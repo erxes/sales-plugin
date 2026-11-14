@@ -47,6 +47,7 @@ export const createApp = () => {
   app.post('/api/automations/actions/:type', express.json({ limit: '1mb' }), async (req, res) => {
     const type = req.params.type;
     const key = req.get('idempotency-key');
+
     const caller = await verifyCoreCall(bearerOf(req.headers.authorization) ?? '', {
       coreUrl: config.coreUrl,
       plugin: PLUGIN,

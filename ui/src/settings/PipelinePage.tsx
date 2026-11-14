@@ -62,15 +62,19 @@ const Editor = ({ pipeline }: { pipeline: PipelineDetail }) => {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
   const [draft, setDraft] = useState(() => draftOf(pipeline));
+
   const set = (change: Partial<PipelineDraft>) =>
     setDraft((current) => ({ ...current, ...change }));
+
   const keys = [orpc.pipelines.key(), orpc.boards.key(), orpc.stages.key()];
   const save = useMutation(orpc.pipelines.update.mutationOptions(useMutationHandlers(keys)));
+
   const remove = useMutation(
     orpc.pipelines.remove.mutationOptions(
       useMutationHandlers(keys, () => void navigate(paths.settingsBoards)),
     ),
   );
+
   const valid = draft.name.trim() && (draft.stages ?? []).every((stage) => stage.name.trim());
 
   return (

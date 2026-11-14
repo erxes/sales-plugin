@@ -7,6 +7,7 @@ const forbidden = { code: 'FORBIDDEN' };
 describe('pos setup', () => {
   it('creates a POS with a token shown once, lists, changes and removes it', async () => {
     const client = clientAs('org-p1');
+
     const created = await client.pos.create({
       name: 'Main till',
       paymentTypes: [{ type: 'voucher', title: 'Voucher' }],
@@ -48,6 +49,7 @@ describe('pos setup', () => {
   it('saves menu groups and tables in place, keeping ids it knows', async () => {
     const client = clientAs('org-p2');
     const { id: posId } = await client.pos.create({ name: 'Cafe' });
+
     const [drinks, food] = await client.pos.setProductGroups({
       posId,
       groups: [
@@ -73,6 +75,7 @@ describe('pos setup', () => {
       posId,
       slots: [{ code: 'T1', name: 'Window' }, { code: 'T2' }],
     });
+
     const swapped = await client.pos.setSlots({
       posId,
       slots: [

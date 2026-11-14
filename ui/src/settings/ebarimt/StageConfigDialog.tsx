@@ -96,14 +96,17 @@ export const StageConfigDialog = ({
 }) => {
   const { t } = useTranslation('sales');
   const [pipelineId, setPipelineId] = useState(config?.pipelineId ?? null);
+
   const [draft, setDraft] = useState<StageConfigInput>(() => ({
     stageId: config?.stageId ?? '',
     kind: config?.kind ?? 'put',
     title: config?.title ?? '',
     overrides: config?.overrides ?? {},
   }));
+
   const set = (patch: Partial<StageConfigInput>) =>
     setDraft((current) => ({ ...current, ...patch }));
+
   const save = useMutation({
     ...useMutationHandlers([orpc.ebarimt.key()], onClose),
     // One setting per stage: moving it to another stage drops the old one.
@@ -117,6 +120,7 @@ export const StageConfigDialog = ({
       return saved;
     },
   });
+
   const title = config ? t('edit-stage-config', 'Edit stage') : t('new-stage-config', 'New stage');
 
   return (

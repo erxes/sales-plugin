@@ -16,9 +16,11 @@ export const Rules = () => {
   const labels = useEbarimtLabels();
   const rules = useQuery(orpc.ebarimtRules.list.queryOptions());
   const [editing, setEditing] = useState<{ rule?: ProductRule } | null>(null);
+
   const remove = useMutation(
     orpc.ebarimtRules.remove.mutationOptions(useMutationHandlers([orpc.ebarimtRules.key()])),
   );
+
   const detailOf = (rule: ProductRule) =>
     [
       rule.kind === 'vat'

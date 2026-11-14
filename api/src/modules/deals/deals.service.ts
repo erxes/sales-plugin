@@ -12,6 +12,7 @@ import { refreshTotals } from './lines.service.ts';
 export const dealColumns = columnsOf(deals);
 
 type Deal = typeof deals.$inferSelect;
+
 type Stage = typeof stages.$inferSelect;
 
 /** The deal with its stage and pipeline, if the member can see it. */
@@ -58,6 +59,7 @@ export const publishStageEntry = async (
     totalAmount: deal.totalAmount,
     currency: deal.currency,
   };
+
   const common = {
     payload,
     ...subjectOf(deal),
@@ -66,6 +68,7 @@ export const publishStageEntry = async (
     entityId: deal.id,
     link: `/sales/deals?deal=${deal.id}`,
   };
+
   const watchers = deal.watcherIds.filter((id) => id !== member.userId);
 
   if (from) {

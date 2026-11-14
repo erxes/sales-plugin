@@ -7,6 +7,7 @@ export const startApp = async () => {
       const listening = createApp().listen(0, () => resolve(listening));
     },
   );
+
   const address = server.address();
 
   if (!address || typeof address === 'string') throw new Error('not listening on a port');
@@ -24,6 +25,7 @@ export const startApp = async () => {
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
+
       const json: unknown = await response.json();
 
       return { status: response.status, json };

@@ -63,6 +63,7 @@ export const OrderPayments = ({
   const [editing, setEditing] = useState(false);
   const titles = new Map(paymentTypes.map((type) => [type.type, type.title]));
   const { currency } = order;
+
   const canChange =
     me.can('pos_order.change_payments') && Boolean(order.paidAt) && order.status !== 'return';
 

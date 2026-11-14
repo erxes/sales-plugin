@@ -1,6 +1,6 @@
+import { resolve } from 'node:path';
+import { preset } from '@erxes/lint';
 import { configDefaults, defineConfig } from 'vite-plus';
-import { budgetOverrides, budgetRules } from './tools/config/budgets.ts';
-import { browserRules, lintBase, rules } from './tools/config/rules.ts';
 import { noSkips } from './tools/test/no-skips.ts';
 
 // The type check is tsrs (TypeScript 7) running as oxlint's tsgolint.
@@ -10,35 +10,14 @@ const tsrs = 'OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint';
 // install that changes a dependency always reruns the task.
 const tracked = { input: [{ auto: true }, 'pnpm-lock.yaml'] };
 
-// Core owns these; the plugin reaches them through erxes-ui's public exports.
-const restrictedImports = {
-  patterns: [
-    {
-      group: [
-        '@radix-ui/*',
-        'radix-ui',
-        '@apollo/*',
-        'graphql',
-        'mongoose',
-        'erxes-ui/*',
-        '!erxes-ui/*.css',
-        '!erxes-ui/federation',
-      ],
-      message: 'Use erxes-ui through its public exports; data goes through oRPC (ui/src/orpc.ts).',
-    },
-    {
-      group: ['@erxes/core-db', '@erxes/core-db/*'],
-      message:
-        "Core's tables are core's. Reach core through @erxes/plugin-sdk (api/src/core.ts); the plugin's own tables are in api/src/db.",
-    },
-  ],
-};
-
 export default defineConfig({
   run: {
     tasks: {
       // A rerun with no edits replays the last result.
-      check: { command: `${tsrs} vp check`, cache: tracked },
+      check: {
+        command: `erxes-check-escapes && ${tsrs} vp check && knip && erxes-check-docs && pnpm check:generated`,
+        cache: tracked,
+      },
       fix: { command: `${tsrs} vp check --fix`, cache: false },
       test: { command: 'vp test run', cache: { ...tracked, env: ['DATA_TEST_URL'] } },
     },
@@ -55,63 +34,17 @@ export default defineConfig({
       'pnpm-lock.yaml',
     ],
   },
+  // The rules core and every plugin share, with the overrides for a plugin's api/, ui/ and
+  // migration kit. Change them in core's packages/lint; a new @erxes/lint brings them here.
   lint: {
-    ...lintBase,
-    // erxes's own rules from @erxes/lint: no-dto-mapper keeps API output flat rows.
-    jsPlugins: [...lintBase.jsPlugins, { name: 'erxes', specifier: '@erxes/lint/erxes' }],
+    ...preset,
     ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**', 'e2e/test-results/**'],
-    rules: { ...rules, 'no-restricted-imports': ['error', restrictedImports] },
     overrides: [
+      ...preset.overrides,
       {
-        // The plugin's code. The migration kit is a one-off tool, outside the limits.
-        files: ['api/**', 'ui/**'],
-        rules: budgetRules,
-      },
-      ...budgetOverrides,
-      {
-        files: ['api/**'],
-        env: { node: true },
-        rules: { 'erxes/no-dto-mapper': 'error' },
-      },
-      {
-        files: ['ui/**'],
-        plugins: ['react', 'jsx-a11y'],
-        env: { browser: true },
-        rules: {
-          ...browserRules,
-          'no-restricted-globals': [
-            'error',
-            { name: 'fetch', message: 'Call the API through ui/src/orpc.ts.' },
-          ],
-        },
-      },
-      {
-        // Where settings come from the environment: the API's config, tests and build configs.
-        files: [
-          'api/src/config.ts',
-          'api/src/test/**',
-          'e2e/playwright.config.ts',
-          'vite.config.ts',
-          'api/drizzle.config.ts',
-          'ui/rsbuild.config.ts',
-        ],
-        rules: { 'node/no-process-env': 'off' },
-      },
-      {
-        // Command-line tools that print to the terminal and read their settings.
-        files: ['migration/**', 'scripts/**'],
-        env: { node: true },
-        rules: { 'no-console': 'off', 'node/no-process-env': 'off' },
-      },
-      {
-        // Tools load these through their default export.
-        files: [
-          'vite.config.ts',
-          'api/drizzle.config.ts',
-          'ui/rsbuild.config.ts',
-          'e2e/playwright.config.ts',
-        ],
-        rules: { 'import/no-default-export': 'off' },
+        // The browser flows read where the stack runs, and Playwright loads its config's default export.
+        files: ['e2e/playwright.config.ts'],
+        rules: { 'node/no-process-env': 'off', 'import/no-default-export': 'off' },
       },
     ],
   },
@@ -124,7 +57,7 @@ export default defineConfig({
           name: 'api',
           include: ['src/**/*.test.ts'],
           environment: 'node',
-          setupFiles: ['src/test/setup.ts'],
+          setupFiles: [resolve(import.meta.dirname, 'api/src/test/setup.ts')],
           // config.ts needs these; tests never reach core.
           env: {
             CORE_URL: 'http://127.0.0.1:9',

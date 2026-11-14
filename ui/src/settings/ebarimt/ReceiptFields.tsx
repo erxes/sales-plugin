@@ -10,7 +10,9 @@ type TextKey =
   | 'posNo'
   | 'branchNo'
   | 'classificationCode';
+
 type PercentKey = 'vatPercent' | 'cityTaxPercent';
+
 type FlagKey = 'hasVat' | 'hasCityTax' | 'skip' | 'sendEmail';
 
 /** The settings a stage may change; the organisation's form has them all. */
@@ -79,10 +81,13 @@ const patchOf = <K extends keyof ReceiptFieldValues>(key: K, next: ReceiptFieldV
 /** The merchant and tax fields shared by the organisation's settings and a stage's. */
 export const ReceiptFields = ({ idPrefix, value, inherited, onChange }: Props) => {
   const labels = useFieldLabels();
+
   const text = (key: TextKey, raw: string) =>
     onChange(patchOf(key, inherited ? raw.trim() || undefined : raw));
+
   const percent = (key: PercentKey, raw: string) =>
     onChange(patchOf(key, raw === '' && inherited ? undefined : Number(raw)));
+
   const flag = (key: FlagKey) => value[key] ?? inherited?.[key] ?? false;
 
   return (

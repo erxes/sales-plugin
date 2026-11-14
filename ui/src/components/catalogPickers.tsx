@@ -18,6 +18,7 @@ const productLabel = (product: { name: string; code: string | null }) =>
 const useProductOptions = (picked: string[], search: string) => {
   const known = useProducts(picked);
   const found = useProductSearch(search);
+
   const rows = [
     ...picked.flatMap((id) => known.get(id) ?? []),
     ...(found.data?.data ?? []).filter((product) => !picked.includes(product.id)),

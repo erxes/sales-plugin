@@ -41,6 +41,7 @@ const list = reads(permission('deal.view'))
       .from(boards)
       .where(input.archived ? isNotNull(boards.archivedAt) : isNull(boards.archivedAt))
       .orderBy(asc(boards.order), asc(boards.createdAt));
+
     const visible = await tx
       .select({ id: pipelines.id, boardId: pipelines.boardId, name: pipelines.name })
       .from(pipelines)
@@ -73,6 +74,7 @@ const create = writes(permission('board.manage'))
     const [last] = await tx
       .select({ order: sql<number>`coalesce(max(${boards.order}), -1)` })
       .from(boards);
+
     const board = one(
       await tx
         .insert(boards)

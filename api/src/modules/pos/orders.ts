@@ -15,6 +15,7 @@ const view = permission('pos_order.view');
 const one = found('order');
 const orderColumns = columnsOf(posOrders);
 const ShownOrder = PosOrder.extend({ posName: z.string() });
+
 const Page = z.object({
   limit: z.int().min(1).max(100).default(30),
   offset: z.int().min(0).default(0),
@@ -28,6 +29,7 @@ const list = reads(view)
     const after = cursor
       ? sql`(${posOrders.createdAt}, ${posOrders.id}) < (select created_at, id from ${posOrders} where id = ${cursor})`
       : undefined;
+
     const rows = await tx
       .select({ ...orderColumns, posName: pos.name })
       .from(posOrders)
@@ -35,6 +37,7 @@ const list = reads(view)
       .where(and(orderConditions(member, filters), after))
       .orderBy(desc(posOrders.createdAt), desc(posOrders.id))
       .limit(limit + 1);
+
     const items = rows.slice(0, limit);
 
     return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
@@ -92,6 +95,7 @@ const byBuyer = reads(view)
   )
   .handler(async ({ input: { limit, offset, ...filters }, context: { tx, member } }) => {
     const where = and(orderConditions(member, filters), isNotNull(posOrders.buyerId));
+
     const items = await tx
       .select({
         buyerType: posOrders.buyerType,
@@ -106,6 +110,7 @@ const byBuyer = reads(view)
       .orderBy(desc(max(posOrders.createdAt)), asc(posOrders.buyerId))
       .limit(limit)
       .offset(offset);
+
     const [total] = await tx
       .select({
         count: sql<number>`count(distinct (${posOrders.buyerType}, ${posOrders.buyerId}))::int`,
@@ -139,6 +144,7 @@ const lines = reads(view)
   )
   .handler(async ({ input: { limit, offset, ...filters }, context: { tx, member } }) => {
     const where = orderConditions(member, filters);
+
     const items = await tx
       .select({
         ...columnsOf(posOrderLines),
@@ -160,6 +166,7 @@ const lines = reads(view)
       .orderBy(desc(posOrders.createdAt), asc(posOrderLines.order), asc(posOrderLines.id))
       .limit(limit)
       .offset(offset);
+
     const [total] = await tx
       .select({ count: count(posOrderLines.id) })
       .from(posOrderLines)

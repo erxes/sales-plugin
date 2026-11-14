@@ -72,6 +72,7 @@ test('an order the till pushed shows in the orders table and its sheet', async (
   const now = new Date().toISOString();
 
   const till = { request: page.request, pluginURL, token: pos.token };
+
   const pushed = await pushFromTill(till, '/orders', {
     orders: [
       {

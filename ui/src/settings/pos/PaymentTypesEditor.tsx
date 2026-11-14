@@ -59,6 +59,7 @@ export const PaymentTypesEditor = ({
   const { t } = useTranslation('sales');
   // Rows keep a key of their own: a payment's code changes as it is typed.
   const [keys, setKeys] = useState<string[]>(() => payments.map(() => crypto.randomUUID()));
+
   const update = (next: PaymentType[], nextKeys: string[]) => {
     setKeys(nextKeys);
     onChange(next);

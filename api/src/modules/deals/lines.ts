@@ -32,6 +32,7 @@ const add = callsCore(manage)
     const { deal, pipeline } = await withOrg(member.orgId, (tx) =>
       dealFor(tx, member, input.dealId),
     );
+
     const prepared = await prepareLines(member.orgId, pipeline, input.lines, deal.currency);
 
     return inOrg(async (tx, afterCommit) => {
@@ -44,6 +45,7 @@ const add = callsCore(manage)
         .select({ order: sql<number>`coalesce(max(${dealLines.order}), -1)` })
         .from(dealLines)
         .where(eq(dealLines.dealId, deal.id));
+
       const start = (last?.order ?? -1) + 1;
 
       await tx.insert(dealLines).values(
@@ -77,6 +79,7 @@ const update = callsCore(manage)
           .where(eq(dealLines.id, input.id)),
       ),
     );
+
     const { deal, pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
     const [prepared] = await prepareLines(member.orgId, pipeline, [input.line], deal.currency);
 
@@ -110,6 +113,7 @@ const remove = writes(manage)
         .from(dealLines)
         .where(eq(dealLines.id, input.id)),
     );
+
     const { stage } = await dealFor(tx, member, dealId);
 
     assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');

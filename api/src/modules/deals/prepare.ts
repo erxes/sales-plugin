@@ -19,8 +19,10 @@ export const prepareLines = async (
 ) => {
   const ids = inputs.flatMap((line) => (line.productId ? [line.productId] : []));
   const products = ids.length ? await lookupProducts(orgId, ids) : new Map<string, Product>();
+
   const filtersByCategory =
     pipeline.productCategoryIds.length > 0 || pipeline.excludeCategoryIds.length > 0;
+
   const pathOf = filtersByCategory
     ? await categoryTree(orgId)
     : (categoryId: string | null) => (categoryId ? [categoryId] : []);

@@ -15,6 +15,7 @@ export const ClientToken = ({ posId }: { posId: string }) => {
   const issuedAt = list.data?.find((one) => one.id === posId)?.tokenIssuedAt;
   const { confirm } = useConfirm();
   const [token, setToken] = useState<string | null>(null);
+
   const issue = useMutation(
     orpc.pos.issueClientToken.mutationOptions(useMutationHandlers([orpc.pos.key()])),
   );

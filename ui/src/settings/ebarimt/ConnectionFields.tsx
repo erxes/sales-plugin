@@ -21,6 +21,7 @@ const CompanyLookup = ({
   onFound: (found: ReceiptFieldValues) => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const lookup = useMutation(
     orpc.ebarimt.findCompany.mutationOptions({
       onSuccess: ({ tin, name }) =>

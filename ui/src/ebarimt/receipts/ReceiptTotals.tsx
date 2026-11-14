@@ -27,6 +27,7 @@ export const ReceiptTotals = ({ filters }: { filters: ReceiptFilterState['filter
   const issued = rows.filter((row) => row.kind === 'put' && row.status === 'success');
   const returned = rows.filter((row) => row.kind === 'return' && row.status === 'success');
   const failed = rows.filter((row) => row.status === 'failed');
+
   const sum = (group: typeof rows, key: 'receipts' | 'totalAmount' | 'totalVat' | 'totalCityTax') =>
     group.reduce((total, row) => total + row[key], 0);
 

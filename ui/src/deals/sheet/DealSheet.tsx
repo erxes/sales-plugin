@@ -106,6 +106,7 @@ const Body = ({
   const me = useMe();
   const mutations = useDealMutations(onClose);
   const disabled = !me.can('deal.manage');
+
   const saveDescription = useDebounced((description: string) =>
     mutations.update.mutate({ id: deal.id, description }),
   );

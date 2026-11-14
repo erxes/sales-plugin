@@ -15,9 +15,11 @@ export const StageConfigs = () => {
   const configs = useQuery(orpc.ebarimt.stageConfigs.queryOptions());
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
   const [editing, setEditing] = useState<{ config?: StageConfig } | null>(null);
+
   const remove = useMutation(
     orpc.ebarimt.removeStageConfig.mutationOptions(useMutationHandlers([orpc.ebarimt.key()])),
   );
+
   const pipelineName = new Map(
     (boards.data ?? []).flatMap((board) =>
       board.pipelines.map((pipeline) => [pipeline.id, `${board.name} / ${pipeline.name}`]),

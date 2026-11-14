@@ -10,11 +10,13 @@ import { orpc } from '../../orpc.ts';
 
 const List = ({ dealId }: { dealId: string }) => {
   const { t } = useTranslation('sales');
+
   const receipts = useQuery(
     orpc.ebarimt.receipts.queryOptions({
       input: { contentType: 'deal', contentId: dealId, limit: 20 },
     }),
   );
+
   const items = receipts.data?.items ?? [];
 
   if (items.length === 0) return null;

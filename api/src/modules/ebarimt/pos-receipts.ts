@@ -24,12 +24,14 @@ const orderOf = (orgId: string, orderId: string) =>
 /** Paid amounts by payment type: cash, mobile and the POS's own types. */
 const paymentsOf = (order: typeof posOrders.$inferSelect) => {
   const payments: Record<string, number> = {};
+
   const add = (type: string, amount: number) => {
     if (amount > 0) payments[type] = (payments[type] ?? 0) + amount;
   };
 
   add('cash', order.cashAmount);
   add('mobile', order.mobileAmount);
+
   for (const paid of order.paidAmounts) add(paid.type, paid.amount);
 
   return payments;

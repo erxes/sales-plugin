@@ -24,9 +24,11 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 const Note = ({ cover, disabled }: { cover: PosCover; disabled: boolean }) => {
   const { t } = useTranslation('sales');
   const [note, setNote] = useState(cover.note ?? '');
+
   const save = useMutation(
     orpc.posCovers.update.mutationOptions(useMutationHandlers([orpc.posCovers.key()])),
   );
+
   const changed = note.trim() !== (cover.note ?? '');
 
   return (
@@ -76,6 +78,7 @@ const Body = ({
   const statuses = useCoverStatusLabels();
   const cashiers = useMembers([cover.userId]);
   const canManage = me.can('pos_cover.manage');
+
   const remove = useMutation(
     orpc.posCovers.remove.mutationOptions(useMutationHandlers([orpc.posCovers.key()], onClose)),
   );

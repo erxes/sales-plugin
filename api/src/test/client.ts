@@ -2,7 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { createRouterClient } from '@orpc/server';
 import { sql } from 'drizzle-orm';
 import { ALL_PERMISSIONS } from '#/core.ts';
-import { db } from '#/db/client.ts';
+import { withOrg } from '#/db/client.ts';
 import { router } from '#/router.ts';
 
 /** The typed client the UI uses, served in-process as this member. */
@@ -27,13 +27,24 @@ export const clientAs = (
 
 /** What the plugin published through core_publish_event in an organisation, oldest first. */
 export const eventsOf = async (orgId: string) => {
-  const result = await db.execute<{
-    type: string;
-    payload: Record<string, unknown>;
-    notify: unknown;
-  }>(sql`select type, payload, notify from test_core_events where org_id = ${orgId} order by id`);
+  const result = await withOrg(orgId, (tx) =>
+    tx.execute<{
+      type: string;
+      payload: Record<string, unknown>;
+      notify: unknown;
+    }>(sql`select type, payload, notify from test_core_events order by id`),
+  );
 
   return result.rows;
+};
+
+/** The audit actions the plugin recorded in an organisation, oldest first. */
+export const auditOf = async (orgId: string) => {
+  const result = await withOrg(orgId, (tx) =>
+    tx.execute<{ action: string }>(sql`select action from test_core_audit order by id`),
+  );
+
+  return result.rows.map((row) => row.action);
 };
 
 /** A board with one pipeline and stages named after `stageNames`. */
@@ -42,6 +53,7 @@ export const pipelineWith = async (
   stageNames: string[] = ['New', 'Won'],
 ) => {
   const board = await client.boards.create({ name: `Board ${Math.random()}` });
+
   const pipeline = await client.pipelines.create({
     boardId: board.id,
     name: 'Pipeline',
@@ -50,6 +62,7 @@ export const pipelineWith = async (
       probability: name === 'Won' ? ('won' as const) : ('10' as const),
     })),
   });
+
   const detail = await client.pipelines.get({ id: pipeline.id });
 
   return { board, pipeline: detail, stages: detail.stages };

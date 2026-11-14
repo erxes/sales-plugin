@@ -32,12 +32,13 @@ const claimReturns = (orgId: string, request: ReturnRequest) =>
           request.receiptId ? eq(ebarimtReceipts.id, request.receiptId) : undefined,
         ),
       );
-    const claimed: { original: Receipt; returnId: string }[] = [];
 
-    for (const original of originals) {
-      const [row] = await tx
-        .insert(ebarimtReceipts)
-        .values({
+    if (!originals.length) return { url: settings.posApiUrl, claimed: [] };
+
+    const rows = await tx
+      .insert(ebarimtReceipts)
+      .values(
+        originals.map((original): typeof ebarimtReceipts.$inferInsert => ({
           orgId,
           key: `${request.key}:${original.id}`,
           kind: 'return',
@@ -56,15 +57,21 @@ const claimReturns = (orgId: string, request: ReturnRequest) =>
           returnOfId: original.id,
           request: { id: original.billId, date: original.billDate },
           createdBy: request.userId,
-        })
-        .onConflictDoUpdate({
-          target: [ebarimtReceipts.orgId, ebarimtReceipts.key],
-          ...retry,
-        })
-        .returning({ id: ebarimtReceipts.id });
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [ebarimtReceipts.orgId, ebarimtReceipts.key],
+        ...retry,
+      })
+      .returning({ id: ebarimtReceipts.id, returnOfId: ebarimtReceipts.returnOfId });
 
-      if (row) claimed.push({ original, returnId: row.id });
-    }
+    const byOriginal = new Map(originals.map((original) => [original.id, original]));
+
+    const claimed = rows.flatMap(({ id, returnOfId }) => {
+      const original = returnOfId ? byOriginal.get(returnOfId) : undefined;
+
+      return original ? [{ original, returnId: id }] : [];
+    });
 
     return { url: settings.posApiUrl, claimed };
   });
@@ -79,33 +86,33 @@ export const returnReceipts = async (orgId: string, request: ReturnRequest) => {
 
   if (!prepared) return [];
 
-  const results: Receipt[] = [];
+  const results = await Promise.all(
+    prepared.claimed.map(async ({ original, returnId }) => {
+      const error =
+        original.billId && original.billDate
+          ? await deleteReceipt(prepared.url, { id: original.billId, date: original.billDate })
+          : 'The receipt has no PosAPI date to return it by';
 
-  for (const { original, returnId } of prepared.claimed) {
-    const error =
-      original.billId && original.billDate
-        ? await deleteReceipt(prepared.url, { id: original.billId, date: original.billDate })
-        : 'The receipt has no PosAPI date to return it by';
+      if (error) logger.warn({ orgId, receiptId: original.id, error }, 'eBarimt return failed');
 
-    if (error) logger.warn({ orgId, receiptId: original.id, error }, 'eBarimt return failed');
+      const [row] = await withOrg(orgId, async (tx) => {
+        if (!error) {
+          await tx
+            .update(ebarimtReceipts)
+            .set({ inactiveAt: new Date(), updatedAt: new Date() })
+            .where(eq(ebarimtReceipts.id, original.id));
+        }
 
-    const [row] = await withOrg(orgId, async (tx) => {
-      if (!error) {
-        await tx
+        return tx
           .update(ebarimtReceipts)
-          .set({ inactiveAt: new Date(), updatedAt: new Date() })
-          .where(eq(ebarimtReceipts.id, original.id));
-      }
+          .set({ status: error ? 'failed' : 'success', error, updatedAt: new Date() })
+          .where(eq(ebarimtReceipts.id, returnId))
+          .returning();
+      });
 
-      return tx
-        .update(ebarimtReceipts)
-        .set({ status: error ? 'failed' : 'success', error, updatedAt: new Date() })
-        .where(eq(ebarimtReceipts.id, returnId))
-        .returning();
-    });
+      return row;
+    }),
+  );
 
-    if (row) results.push(row);
-  }
-
-  return results;
+  return results.filter((row): row is Receipt => Boolean(row));
 };

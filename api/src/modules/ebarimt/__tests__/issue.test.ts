@@ -38,6 +38,7 @@ describe('ebarimt receipts', () => {
   it('issues one receipt when a deal enters a configured stage', async () => {
     const { client, open, paid, phone } = await setUp('org-r1');
     const before = posApi.puts.length;
+
     const deal = await client.deals.create({
       stageId: open,
       name: 'Phone sale',
@@ -96,11 +97,13 @@ describe('ebarimt receipts', () => {
 
   it('returns the receipt when the deal enters a return stage', async () => {
     const { client, paid, returned, phone } = await setUp('org-r2');
+
     const deal = await client.deals.create({
       stageId: paid,
       name: 'Created paid',
       lines: [{ productId: phone.id, quantity: 1 }],
     });
+
     const [issued] = (await client.ebarimt.receipts({ contentId: deal.id })).items;
 
     expect(issued).toMatchObject({ status: 'success', totalAmount: 110_000 });
@@ -175,6 +178,7 @@ describe('ebarimt receipts', () => {
 
   it('keeps a refused receipt as failed without failing the move, and sends it again', async () => {
     const { client, open, paid, phone } = await setUp('org-r4');
+
     const deal = await client.deals.create({
       stageId: open,
       name: 'Refused',
@@ -202,12 +206,14 @@ describe('ebarimt receipts', () => {
   it('issues a company receipt for a deal company with a known registration number', async () => {
     const { client, paid, phone } = await setUp('org-r5');
     const company = addCompany('org-r5', 'Acme', '1234567');
+
     const deal = await client.deals.create({
       stageId: paid,
       name: 'B2B',
       companyId: company.id,
       lines: [{ productId: phone.id, quantity: 1 }],
     });
+
     const [receipt] = (await client.ebarimt.receipts({ contentId: deal.id })).items;
 
     expect(receipt).toMatchObject({
@@ -227,6 +233,7 @@ describe('ebarimt receipts', () => {
 
   it('replaces the earlier receipt when the deal enters the stage again', async () => {
     const { client, open, paid, phone } = await setUp('org-r7');
+
     const deal = await client.deals.create({
       stageId: paid,
       name: 'Twice',

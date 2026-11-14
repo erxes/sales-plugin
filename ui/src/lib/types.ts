@@ -3,41 +3,75 @@ import type { Client } from '@sales/api';
 type Output<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
 
 export type Board = Output<Client['boards']['list']>[number];
+
 export type Team = Output<Client['teams']['list']>[number];
+
 export type TeamKind = Team['kind'];
+
 export type TeamInput = Parameters<Client['teams']['create']>[0];
+
 export type PipelineDetail = Output<Client['pipelines']['get']>;
+
 export type Stage = Output<Client['stages']['list']>[number];
+
 export type Label = PipelineDetail['labels'][number];
+
 export type Deal = Output<Client['deals']['list']>['items'][number];
+
 export type DealDetail = Output<Client['deals']['get']>;
+
 export type DealLine = DealDetail['lines'][number];
+
 export type Checklist = Output<Client['checklists']['list']>[number];
+
 export type Priority = NonNullable<Deal['priority']>;
+
 export type Probability = Stage['probability'];
+
 export type Pos = Output<Client['pos']['list']>[number];
+
 export type PosDetail = Output<Client['pos']['get']>;
+
 export type PosOrder = Output<Client['posOrders']['list']>['items'][number];
+
 export type PosOrderDetail = Output<Client['posOrders']['get']>;
+
 export type PosCover = Output<Client['posCovers']['get']>;
+
 export type OrderStatus = PosOrder['status'];
+
 export type OrderType = PosOrder['type'];
+
 export type PaymentType = PosDetail['paymentTypes'][number];
 
 export type EbarimtSettings = NonNullable<Output<Client['ebarimt']['settings']>>;
+
 export type SettingsInput = Parameters<Client['ebarimt']['saveSettings']>[0];
+
 export type StageConfig = Output<Client['ebarimt']['stageConfigs']>[number];
+
 export type StageConfigInput = Parameters<Client['ebarimt']['saveStageConfig']>[0];
+
 export type Overrides = NonNullable<StageConfigInput['overrides']>;
+
 export type ProductRule = Output<Client['ebarimtRules']['list']>[number];
+
 export type RuleInput = Parameters<Client['ebarimtRules']['create']>[0];
+
 export type ProductGroup = Output<Client['ebarimtGroups']['list']>[number];
+
 export type GroupInput = Parameters<Client['ebarimtGroups']['create']>[0];
+
 export type Receipt = Output<Client['ebarimt']['receipts']>['items'][number];
+
 export type ReceiptDetail = Output<Client['ebarimt']['receipt']>;
+
 export type ReceiptStatus = Receipt['status'];
+
 export type ContentType = Receipt['contentType'];
+
 export type TaxType = NonNullable<ProductRule['taxType']>;
+
 export type PaymentCode = NonNullable<Overrides['paymentCodes']>[string];
 
 /** Most urgent first, as the pickers list them. */

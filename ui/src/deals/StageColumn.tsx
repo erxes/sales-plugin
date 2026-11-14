@@ -12,6 +12,7 @@ import { DealCard } from './DealCard.tsx';
 import type { useDealFilters } from './useDealFilters.ts';
 
 const PAGE = 30;
+
 /** The first page has no cursor; later ones start after the last deal shown. */
 type Filters = ReturnType<typeof useDealFilters>['filters'];
 
@@ -29,6 +30,7 @@ export const StageColumn = memo(function StageColumn({
   onAdd?: (stageId: string) => void;
 }) {
   const { t } = useTranslation('sales');
+
   const query = useInfiniteQuery(
     orpc.deals.list.infiniteOptions({
       input: (cursor) => ({ ...filters, stageId: stage.id, limit: PAGE, cursor }),
@@ -36,6 +38,7 @@ export const StageColumn = memo(function StageColumn({
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
+
   const { setNodeRef, isOver } = useDroppable({ id: stage.id, data: { stageId: stage.id } });
   const deals = query.data?.pages.flatMap((page) => page.items) ?? [];
   const sentinel = useLoadMore(query);

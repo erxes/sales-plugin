@@ -14,7 +14,9 @@ const PutAnswer = z.object({
   qrData: z.string().nullish(),
   message: z.string().nullish(),
 });
+
 const ErrorAnswer = z.object({ message: z.string().nullish() });
+
 const TaxpayerAnswer = z.object({
   status: z.number().optional(),
   data: z.union([z.string(), z.object({ name: z.string().nullish() })]).nullish(),
@@ -103,6 +105,7 @@ export const findCompany = async (checkTaxpayerUrl: string, no: string) => {
           cause: error,
         });
       });
+
   let tin = no.trim();
 
   if (!TIN.test(tin)) {

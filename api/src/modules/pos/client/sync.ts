@@ -17,6 +17,7 @@ const priced = (order: ClientOrder) => {
 
     return { ...line, amount: gross - line.discount, order: index };
   });
+
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
 
   if (lines.some((line) => line.amount < 0)) {
@@ -65,12 +66,15 @@ const upsertOrder = async (
   { lines, total }: Priced,
 ) => {
   const { id: clientId, lines: _lines, ...fields } = order;
+
   const [before] = await tx
     .select({ paidAt: posOrders.paidAt, status: posOrders.status })
     .from(posOrders)
     .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)))
     .for('update');
+
   const values = { ...fields, totalAmount: total, currency };
+
   const [saved] = await tx
     .insert(posOrders)
     // A new order takes its POS's branch and department; an update keeps the ones it came with.
@@ -129,26 +133,22 @@ const upsertOrder = async (
  */
 export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
   const currency = await orgCurrency(ref.orgId);
-  const results = [];
 
-  for (const order of orders) {
-    const prices = priced(order);
+  return Promise.all(
+    orders.map(async (order) => {
+      const prices = priced(order);
 
-    if ('error' in prices) {
-      results.push({ clientId: order.id, error: prices.error });
-      continue;
-    }
+      if ('error' in prices) return { clientId: order.id, error: prices.error };
 
-    const { id, receipt } = await withOrg(ref.orgId, (tx) =>
-      upsertOrder(tx, ref, currency, order, prices),
-    );
+      const { id, receipt } = await withOrg(ref.orgId, (tx) =>
+        upsertOrder(tx, ref, currency, order, prices),
+      );
 
-    if (receipt) await runPosReceipt(ref.orgId, id, receipt, order.userId ?? null);
+      if (receipt) await runPosReceipt(ref.orgId, id, receipt, order.userId ?? null);
 
-    results.push({ clientId: order.id, id });
-  }
-
-  return results;
+      return { clientId: order.id, id };
+    }),
+  );
 };
 
 /** Saves a cash-up the POS client confirmed; the office's note is kept. */

@@ -55,6 +55,7 @@ const check = (base: string | undefined) => {
 
   const before = journal(base);
   const after = journal('HEAD');
+
   const problems = [
     ...changedFiles(base),
     ...before.flatMap((tag, index) =>

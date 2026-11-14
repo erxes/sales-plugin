@@ -58,9 +58,11 @@ const codesUnique = (slots: SlotDraft[]) =>
 export const SlotsEditor = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
   const [slots, setSlots] = useState(() => slotsOf(pos.slots));
+
   const save = useMutation(
     orpc.pos.setSlots.mutationOptions(useMutationHandlers([orpc.pos.key()])),
   );
+
   const unique = codesUnique(slots);
 
   return (

@@ -7,11 +7,13 @@ const seller = [permission('deal.view'), permission('deal.manage')];
 describe('teams', () => {
   it('keeps departments in a tree with their members', async () => {
     const owner = clientAs('org-t1');
+
     const sales = await owner.teams.create({
       kind: 'department',
       name: 'Sales',
       supervisorId: 'boss',
     });
+
     const retail = await owner.teams.create({
       kind: 'department',
       name: 'Retail',
@@ -38,17 +40,21 @@ describe('teams', () => {
   it('removing a team moves its teams up and takes it off records', async () => {
     const owner = clientAs('org-t2');
     const top = await owner.teams.create({ kind: 'department', name: 'Top' });
+
     const middle = await owner.teams.create({
       kind: 'department',
       name: 'Middle',
       parentId: top.id,
     });
+
     const leaf = await owner.teams.create({
       kind: 'department',
       name: 'Leaf',
       parentId: middle.id,
     });
+
     const { stages } = await pipelineWith(owner, ['Open']);
+
     const deal = await owner.deals.create({
       stageId: stages[0]?.id ?? '',
       name: 'Tagged',
@@ -79,18 +85,22 @@ describe('teams', () => {
   it('only members of a private pipeline’s departments and branches see it', async () => {
     const owner = clientAs('org-t4');
     const board = await owner.boards.create({ name: 'Team' });
+
     const parent = await owner.teams.create({
       kind: 'department',
       name: 'Parent',
       supervisorId: 'head',
     });
+
     const team = await owner.teams.create({
       kind: 'department',
       name: 'Team',
       parentId: parent.id,
       memberIds: ['insider'],
     });
+
     const shop = await owner.teams.create({ kind: 'branch', name: 'Shop', memberIds: ['clerk'] });
+
     const hidden = await owner.pipelines.create({
       boardId: board.id,
       name: 'Secret',

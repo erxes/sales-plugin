@@ -8,12 +8,16 @@ CREATE TABLE test_core_audit (
   id serial PRIMARY KEY, org_id text, action text, actor_user_id text, target_type text,
   target_id text, target_label text, changes jsonb
 );
+-- Tests read them in withOrg, as the plugin reads its own tables; the functions write
+-- them as their owner, as core's do.
+SELECT core_enable_tenant_rls('test_core_events');
+SELECT core_enable_tenant_rls('test_core_audit');
 CREATE OR REPLACE FUNCTION core_publish_event(
   p_org_id text, p_source text, p_type text, p_payload jsonb DEFAULT '{}'::jsonb,
   p_subject_type text DEFAULT NULL, p_subject_id text DEFAULT NULL, p_summary text DEFAULT NULL,
   p_link text DEFAULT NULL, p_notify jsonb DEFAULT NULL, p_dedupe_key text DEFAULT NULL,
   p_actor_user_id text DEFAULT NULL, p_entity_type text DEFAULT NULL, p_entity_id text DEFAULT NULL
-) RETURNS text LANGUAGE plpgsql AS $$
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
   IF p_type NOT LIKE p_source || '.%' THEN
     RAISE EXCEPTION 'core_publish_event: the type must start with "%."', p_source;
@@ -27,7 +31,7 @@ CREATE OR REPLACE FUNCTION core_record_audit(
   p_target_type text DEFAULT NULL, p_target_id text DEFAULT NULL, p_target_label text DEFAULT NULL,
   p_changes jsonb DEFAULT NULL, p_metadata jsonb DEFAULT NULL, p_ip text DEFAULT NULL,
   p_user_agent text DEFAULT NULL
-) RETURNS text LANGUAGE plpgsql AS $$
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
   IF p_action NOT LIKE p_source || '.%' THEN
     RAISE EXCEPTION 'core_record_audit: the action must start with "%."', p_source;

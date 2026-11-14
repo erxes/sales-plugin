@@ -43,6 +43,7 @@ const list = reads(view)
       )
       .orderBy(desc(posCovers.createdAt), desc(posCovers.id))
       .limit(input.limit + 1);
+
     const items = rows.slice(0, input.limit);
 
     return { items, nextCursor: rows.length > input.limit ? (items.at(-1)?.id ?? null) : null };

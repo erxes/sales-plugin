@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 /** A new client token, shown this once: erxes keeps only its hash. */
 export const TokenDialog = ({ token, onClose }: { token: string; onClose: () => void }) => {
   const { t } = useTranslation('sales');
+
   const copy = () =>
     void navigator.clipboard.writeText(token).then(
       () => toast({ title: t('token-copied', 'Token copied') }),

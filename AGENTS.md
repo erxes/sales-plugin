@@ -21,7 +21,6 @@ without line-by-line review.
 - Use a maintained library when one does the job. Keep dependencies near their latest release and off deprecated APIs. [typescript/no-deprecated, review]
 - One way to do each job. Search for the existing helper before writing one, merge the repeats you find, delete what nothing uses. [knip, review]
 - Types flow from the database schema to the contract to the UI. Infer them, so each shape is written once. [pnpm check:generated, review]
-- API input, output and events are flat rows, as the table stores them: `referenceType` and `referenceId`, never a nested `{ type, id }` object or a `to…Dto` mapper. A value the row lacks comes from the query. [erxes/no-dto-mapper, review]
 - Parse outside input with zod and narrow it, so the code needs no `any`, cast or `!`. [typescript/no-explicit-any, typescript/no-unsafe-type-assertion, typescript/no-non-null-assertion]
 - Lint and type rules are the spec: when one fires, fix the code. Silencing it is never the fix, whether by a disable comment, `@ts-ignore`, an override, an ignore, a weaker option or a raised limit. A rule that is wrong changes in its own PR. [typescript/ban-ts-comment, review]
 - Split a file or function that outgrows its limit by responsibility (router, service, queries). [max-lines, max-lines-per-function, review]
@@ -36,20 +35,23 @@ without line-by-line review.
 
 ## This repo
 
-- Gates: `vp run check` (format, lint, types), `vp run test` (real Postgres via
-  `DATA_TEST_URL`), `pnpm check:rls`, `pnpm build`. `vp run fix` formats and fixes lint.
-- Two checks the section names aren't here yet, so their rules are `[review]`
-  in this repo: knip, and `pnpm check:generated` (CI's migration drift check is
-  the nearest).
+- `vp run check` runs the escape guard, format, lint, types, knip, the docs guard
+  and `pnpm check:generated`, which compares the migrations with the schema.
+- Other gates: `vp run test` on real Postgres via `DATA_TEST_URL`,
+  `pnpm check:rls`, `pnpm build`, and `pnpm e2e` against a running stack.
+  `vp run fix` formats and fixes lint.
 - Core finds the plugin by these names, so they stay fixed: plugin `sales`,
   remote `sales_ui` exposing `./config` and `./sales`, pages under `/sales/*`.
 - Every table, index and constraint starts with `sales_`, and every table has
   `org_id` with forced row-level security, or is listed in `tools/no-org-id.sql`
   with the reason. Core and other plugins share the database. [pnpm check:rls]
-- `tools/config/`, `tools/test/no-skips.ts` and `tools/check-rls.sql` come from
-  core unchanged, as does the quality section above. Change them in core.
-- The plugin reaches core only through `@erxes/plugin-sdk` (`api/src/core.ts`)
-  and the UI's `pluginFetch`. It never reads `core_*` tables or imports core code.
+- The lint rules are `@erxes/lint`'s preset (`vite.config.ts`). It,
+  `tools/test/no-skips.ts` and `tools/check-rls.sql` come from core unchanged, as
+  does the quality section above. Change them in core.
+- The API reaches core through `@erxes/plugin-sdk` (`api/src/core.ts`), the UI
+  through `@erxes/core-contract/client` with the member's session. Neither reads
+  `core_*` tables or imports core's app code.
+- API input, output and events are flat rows, as the table stores them: `referenceType` and `referenceId`, never a nested `{ type, id }` object or a `to…Dto` mapper. A value the row lacks comes from the query. [erxes/no-dto-mapper, review]
 - Core has no departments or branches. Sales keeps its own in `sales_teams`
   and `sales_team_members` (`api/src/modules/teams`), imported with old core's
   ids, and records hold those ids (`departmentIds`, `branchIds`).

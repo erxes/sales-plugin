@@ -12,18 +12,22 @@ const teamPipeline = async (
   rule: { onlyOwnDeals?: boolean; onlyTeamDeals?: boolean },
 ) => {
   const owner = clientAs(orgId);
+
   const parent = await owner.teams.create({
     kind: 'department',
     name: 'Parent',
     supervisorId: 'boss',
   });
+
   const team = await owner.teams.create({
     kind: 'department',
     name: 'Team',
     parentId: parent.id,
     memberIds: ['ann', 'bob'],
   });
+
   const board = await owner.boards.create({ name: 'Board' });
+
   const pipeline = await owner.pipelines.create({
     boardId: board.id,
     name: 'Pipeline',
@@ -31,6 +35,7 @@ const teamPipeline = async (
     ...rule,
     stages: [{ name: 'Open' }],
   });
+
   const { stages } = await owner.pipelines.get({ id: pipeline.id });
   const stageId = stages[0]?.id ?? '';
 

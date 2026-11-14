@@ -17,9 +17,11 @@ const columns = {
     from ${teamMembers} where ${teamMembers.teamId} = ${teams.id}
   ), '{}')`.as('member_ids'),
 };
+
 const Team = createSelectSchema(teams)
   .omit({ orgId: true })
   .extend({ memberIds: z.array(z.string()) });
+
 const one = found('team');
 const manage = permission('team.manage');
 
@@ -96,7 +98,9 @@ const update = writes(manage)
     const team = await byId(tx, id);
 
     if (fields.parentId) await assertParent(tx, team.kind, fields.parentId, id);
+
     if (Object.keys(fields).length) await tx.update(teams).set(fields).where(eq(teams.id, id));
+
     if (memberIds) await replaceMembers(tx, member.orgId, id, memberIds);
 
     return byId(tx, id);

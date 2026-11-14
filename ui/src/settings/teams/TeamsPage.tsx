@@ -20,12 +20,15 @@ const Teams = ({ kind }: { kind: TeamKind }) => {
   const all = teams.data ?? [];
   const supervisors = useMembers(all.map((team) => team.supervisorId));
   const [editing, setEditing] = useState<{ team?: Team } | null>(null);
+
   const remove = useMutation(
     orpc.teams.remove.mutationOptions(useMutationHandlers([orpc.teams.key()])),
   );
+
   const rows = all
     .map((team) => ({ team, path: pathOf(team, all) }))
     .toSorted((a, b) => a.path.localeCompare(b.path));
+
   const detailOf = (team: Team) =>
     [
       team.code,
@@ -37,6 +40,7 @@ const Teams = ({ kind }: { kind: TeamKind }) => {
     ]
       .filter(Boolean)
       .join(' · ');
+
   const isDepartment = kind === 'department';
 
   return (

@@ -25,6 +25,7 @@ const idsOf = async (
     .delete(target)
     .where(eq(target.posId, posId))
     .returning({ id: target.id });
+
   const own = new Set(existing.map((row) => row.id));
 
   return rows.map((row) => (row.id && own.has(row.id) ? row.id : undefined));

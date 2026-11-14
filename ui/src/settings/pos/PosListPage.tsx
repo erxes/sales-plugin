@@ -39,6 +39,7 @@ export const PosListPage = () => {
   const list = useQuery(orpc.pos.list.queryOptions({ input: {} }));
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
+
   const create = useMutation(
     orpc.pos.create.mutationOptions(useMutationHandlers([orpc.pos.key()])),
   );

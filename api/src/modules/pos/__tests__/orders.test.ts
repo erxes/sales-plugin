@@ -1,7 +1,5 @@
-import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
-import { db } from '#/db/client.ts';
-import { clientAs } from '#/test/client.ts';
+import { auditOf, clientAs } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 import { saveOrders } from '../client/sync.ts';
 
@@ -159,11 +157,7 @@ describe('pos orders', () => {
       client.posOrders.changePayments({ id, cashAmount: 100_000, mobileAmount: 500_000 }),
     ).resolves.toMatchObject({ cashAmount: 100_000, mobileAmount: 500_000 });
 
-    const audit = await db.execute(
-      sql`select action from test_core_audit where org_id = ${ORG} order by id`,
-    );
-
-    expect(audit.rows.map((row) => row.action)).toContain('sales.pos_order.payments_changed');
+    await expect(auditOf(ORG)).resolves.toContain('sales.pos_order.payments_changed');
   });
 
   it('keeps a POS that has orders', async () => {

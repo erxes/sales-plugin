@@ -40,11 +40,13 @@ test('a board and pipeline are set up in settings', async ({ page, errors }) => 
 
 test('a deal is added, edited and dragged to the next stage', async ({ page, sales, errors }) => {
   const board = await sales.boards.create({ name: `Board ${unique()}` });
+
   const pipeline = await sales.pipelines.create({
     boardId: board.id,
     name: 'Wholesale',
     stages: [{ name: 'Lead' }, { name: 'Offer' }, { name: 'Won', probability: 'won' }],
   });
+
   const name = `Deal ${unique()}`;
 
   await page.goto(`/sales/deals/${pipeline.id}`);
@@ -74,6 +76,7 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   ).toBeVisible();
 
   const { items } = await sales.deals.list({ pipelineId: pipeline.id, search: name });
+
   const [stage] = (await sales.pipelines.get({ id: pipeline.id })).stages.filter(
     (one) => one.name === 'Offer',
   );
@@ -84,11 +87,13 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
 
 test('the list view shows the pipeline deals', async ({ page, sales, errors }) => {
   const board = await sales.boards.create({ name: `Board ${unique()}` });
+
   const pipeline = await sales.pipelines.create({
     boardId: board.id,
     name: 'Projects',
     stages: [{ name: 'Open' }],
   });
+
   const [open] = (await sales.pipelines.get({ id: pipeline.id })).stages;
   const name = `Listed ${unique()}`;
 

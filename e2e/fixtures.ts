@@ -23,6 +23,7 @@ const fetchWith =
       headers: { ...Object.fromEntries(init.headers), ...headers },
       data: init.body ? Buffer.from(init.body) : undefined,
     });
+
     // A 204 must have no body at all, not an empty one.
     const body = await response.text();
 
@@ -32,6 +33,7 @@ const fetchWith =
 /** Core's typed client. Writes carry the header browsers send, which core's CSRF check reads. */
 export const coreClient = (request: APIRequestContext, baseURL: string | undefined) => {
   const send = fetchWith(request, { 'sec-fetch-site': 'same-origin' });
+
   const client: ContractRouterClient<typeof coreContract> = createORPCClient(
     new OpenAPILink(coreContract, {
       url: `${baseURL ?? ''}${CORE_API_PREFIX}`,
@@ -55,6 +57,7 @@ const pluginClient = async (
 ) => {
   const { token } = await coreClient(request, baseURL).plugins.session({ name: 'sales' });
   const send = fetchWith(request, { authorization: `Bearer ${token}` });
+
   const client: Client = createORPCClient(
     new RPCLink({
       url: `${pluginURL}/api/rpc`,
@@ -87,6 +90,7 @@ export const expectAccessible = async (page: Page) => {
   );
 
   const { violations } = await new AxeBuilder({ page }).analyze();
+
   const blocking = violations
     .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
     .map(

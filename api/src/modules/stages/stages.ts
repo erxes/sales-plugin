@@ -43,6 +43,7 @@ const list = reads(permission('deal.view'))
         ),
       )
       .orderBy(asc(stages.order), asc(stages.createdAt));
+
     const totals = await tx
       .select({
         stageId: deals.stageId,

@@ -66,10 +66,12 @@ interface Item {
 /** A prepaid share (payment types an earlier receipt covered) comes off every line. */
 const withoutPrepaid = (lines: SaleLine[], content: ReceiptContent, config: ReceiptConfig) => {
   const paid = Object.values(content.payments).reduce((sum, amount) => sum + amount, 0);
+
   const prepaid = config.preTaxPaymentTypes.reduce(
     (sum, type) => sum + (content.payments[type] ?? 0),
     0,
   );
+
   const ratio = prepaid && prepaid <= paid ? prepaid / paid : 0;
 
   return lines.map((line) => {
@@ -87,12 +89,14 @@ const itemsOf = (input: BuildInput): Item[] => {
 
   return withoutPrepaid(grouped, input.content, input.config).map((line) => {
     const product = (line.productId && input.products.get(line.productId)) || null;
+
     const tax = lineTax(
       input.rules,
       input.config,
       product && line.productId ? { id: line.productId, categoryPath: product.categoryPath } : null,
       input.stageId,
     );
+
     const percent = 100 + tax.vatPercent + tax.cityTaxPercent;
 
     return {
@@ -159,15 +163,19 @@ const paymentsOf = (total: number, payments: Record<string, number>, config: Rec
 /** The totals in the smallest unit, and the receipt as PosAPI takes it. */
 const receiptOf = (items: Item[], input: BuildInput, payments: boolean) => {
   const { config, content, buyer } = input;
+
   const totals = {
     totalAmount: sum(items, (item) => item.line.amount),
     totalVat: sum(items, (item) => item.vat),
     totalCityTax: sum(items, (item) => item.cityTax),
   };
+
   const today = input.today ?? new Date();
+
   const earlier =
     content.date.getMonth() !== today.getMonth() ||
     content.date.getFullYear() !== today.getFullYear();
+
   const byType = Map.groupBy(items, (item) => item.taxType);
 
   return {

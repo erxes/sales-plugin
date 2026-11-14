@@ -81,6 +81,7 @@ describe('ebarimt settings', () => {
 
   it('keeps product rules and groups per organisation', async () => {
     const client = clientAs('org-e4');
+
     const rule = await client.ebarimtRules.create({
       title: 'Books',
       kind: 'vat',

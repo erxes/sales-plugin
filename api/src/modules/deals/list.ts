@@ -76,11 +76,13 @@ export const listDeals = async (
   page: { cursor?: string; limit: number },
 ) => {
   const inStage = Boolean(filters.stageId);
+
   const after = page.cursor
     ? inStage
       ? sql`(${deals.order}, ${deals.id}) > (select "order", id from ${deals} where id = ${page.cursor})`
       : sql`(${deals.createdAt}, ${deals.id}) < (select created_at, id from ${deals} where id = ${page.cursor})`
     : undefined;
+
   const rows = await tx
     .select({ ...dealColumns, pipelineId: stages.pipelineId })
     .from(deals)
@@ -91,6 +93,7 @@ export const listDeals = async (
       ...(inStage ? [asc(deals.order), asc(deals.id)] : [desc(deals.createdAt), desc(deals.id)]),
     )
     .limit(page.limit + 1);
+
   const items = rows.slice(0, page.limit);
 
   return {

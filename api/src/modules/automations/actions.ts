@@ -78,10 +78,12 @@ const HANDLERS: Record<
 > = {
   [ACTIONS.dealCreate]: async (caller, once, input, subject) => {
     const member = actingMember(caller);
+
     const fields = CreateDeal.omit({ lines: true }).parse({
       ...DealAction.parse(input),
       ...contactOf(subject),
     });
+
     const currency = await orgCurrency(caller.orgId);
 
     return once(async (tx, afterCommit) => {

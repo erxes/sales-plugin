@@ -19,6 +19,7 @@ import { prepareLines, type PreparedLine } from './prepare.ts';
 import type { CreateDeal } from './schemas.ts';
 
 type CreateInput = z.infer<typeof CreateDeal>;
+
 /** Writes the deal and its lines; the caller has checked contacts and products with core. */
 export const insertDeal = async (
   tx: Tx,

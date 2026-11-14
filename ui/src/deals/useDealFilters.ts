@@ -17,6 +17,7 @@ export const useDealFilters = () => {
   const assignedUserIds = listOf(params.get('assignees'));
   const departmentIds = listOf(params.get('departments'));
   const branchIds = listOf(params.get('branches'));
+
   const filters = {
     ...(params.get('q') ? { search: params.get('q') ?? '' } : {}),
     ...(params.get('mine') ? { mine: true } : {}),

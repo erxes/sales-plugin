@@ -7,6 +7,7 @@ export const useCoverFilters = () => {
   const endFrom = dayStart(params.get('from'));
   const endTo = dayEnd(params.get('to'));
   const cashier = params.get('cashier');
+
   const filters = {
     ...(endFrom ? { endFrom } : {}),
     ...(endTo ? { endTo } : {}),

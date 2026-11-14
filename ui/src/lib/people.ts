@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { core } from '../core.ts';
+import { orpc as core } from '@erxes/core-contract/client';
 
 const STALE = 5 * 60_000;
 
@@ -30,6 +30,7 @@ export const nameOf = (record: Named | undefined) =>
 /** Team members with these ids, by id. */
 export const useMembers = (ids: (string | null | undefined)[]) => {
   const wanted = idsOf(ids);
+
   const { data } = useQuery({
     ...core.users.list.queryOptions({ input: { ids: wanted.join(','), limit: 100 } }),
     enabled: wanted.length > 0,
@@ -51,6 +52,7 @@ export const useMemberSearch = (search: string) =>
 
 export const useCustomers = (ids: (string | null | undefined)[]) => {
   const wanted = idsOf(ids);
+
   const { data } = useQuery({
     ...core.customers.list.queryOptions({ input: { ids: wanted.join(','), limit: 100 } }),
     enabled: wanted.length > 0,
@@ -69,6 +71,7 @@ export const useCustomerSearch = (search: string) =>
 
 export const useCompanies = (ids: (string | null | undefined)[]) => {
   const wanted = idsOf(ids);
+
   const { data } = useQuery({
     ...core.companies.list.queryOptions({ input: { ids: wanted.join(','), limit: 100 } }),
     enabled: wanted.length > 0,
@@ -98,6 +101,7 @@ export const useProductSearch = (search: string) =>
 /** Products with these ids, archived ones too, by id. */
 export const useProducts = (ids: (string | null | undefined)[]) => {
   const wanted = idsOf(ids);
+
   const { data } = useQuery({
     ...core.products.lookup.queryOptions({ input: { ids: wanted.join(',') } }),
     enabled: wanted.length > 0,

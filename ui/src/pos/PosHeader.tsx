@@ -10,6 +10,7 @@ export const PosHeader = ({ posId, name }: { posId: string; name?: string }) => 
   const { t } = useTranslation('sales');
   const { pathname } = useLocation();
   const me = useMe();
+
   const tabs = [
     { path: paths.posOrders(posId), name: t('orders', 'Orders') },
     { path: paths.posCovers(posId), name: t('covers', 'Covers') },

@@ -44,6 +44,7 @@ export const saveStages = async (
   wanted: StageInput[],
 ) => {
   const keep = wanted.flatMap((stage) => (stage.id ? [stage.id] : []));
+
   const dropped = await tx
     .select({ id: stages.id })
     .from(stages)
@@ -66,24 +67,36 @@ export const saveStages = async (
     );
   }
 
-  for (const [order, { id, ...fields }] of wanted.entries()) {
-    if (id) {
-      const updated = await tx
-        .update(stages)
-        .set({ ...fields, order })
-        .where(and(eq(stages.id, id), eq(stages.pipelineId, pipelineId)))
-        .returning({ id: stages.id });
+  const ordered = wanted.map((stage, order) => ({ ...stage, order }));
+  const added = ordered.filter((stage) => !stage.id);
 
-      if (!updated.length) throw new ORPCError('NOT_FOUND', { message: 'No such stage' });
-    } else {
-      await tx.insert(stages).values({
+  const updated = await Promise.all(
+    ordered.flatMap(({ id, ...fields }) =>
+      id
+        ? [
+            tx
+              .update(stages)
+              .set(fields)
+              .where(and(eq(stages.id, id), eq(stages.pipelineId, pipelineId)))
+              .returning({ id: stages.id }),
+          ]
+        : [],
+    ),
+  );
+
+  if (updated.some((rows) => !rows.length)) {
+    throw new ORPCError('NOT_FOUND', { message: 'No such stage' });
+  }
+
+  if (added.length) {
+    await tx.insert(stages).values(
+      added.map(({ id: _id, ...fields }) => ({
         ...fields,
-        order,
         pipelineId,
         orgId: member.orgId,
         createdBy: member.userId,
-      });
-    }
+      })),
+    );
   }
 };
 
@@ -95,6 +108,7 @@ export const copyPipeline = async (
   boardId: string,
 ) => {
   const { id: _id, createdAt: _c, updatedAt: _u, lastNumber: _n, ...fields } = source;
+
   const [copy] = await tx
     .insert(pipelines)
     .values({

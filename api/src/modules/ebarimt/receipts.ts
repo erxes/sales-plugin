@@ -65,12 +65,14 @@ const list = reads(view)
     const after = cursor
       ? sql`(${ebarimtReceipts.createdAt}, ${ebarimtReceipts.id}) < (select created_at, id from ${ebarimtReceipts} where id = ${cursor})`
       : undefined;
+
     const rows = await tx
       .select(columns)
       .from(ebarimtReceipts)
       .where(and(conditions(filters), after))
       .orderBy(desc(ebarimtReceipts.createdAt), desc(ebarimtReceipts.id))
       .limit(limit + 1);
+
     const items = rows.slice(0, limit);
 
     return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
@@ -112,6 +114,7 @@ const get = reads(view)
     const receipt = one(
       await tx.select(columns).from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
     );
+
     const returns = await tx
       .select(columns)
       .from(ebarimtReceipts)

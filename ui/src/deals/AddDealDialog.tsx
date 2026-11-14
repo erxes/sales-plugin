@@ -68,6 +68,7 @@ export const AddDealDialog = ({
   onCreated: (id: string) => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const [draft, setDraft] = useState<Draft>({
     name: '',
     stageId,
@@ -76,7 +77,9 @@ export const AddDealDialog = ({
     assignedUserIds: [],
     closeDate: null,
   });
+
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
+
   const create = useMutation(
     orpc.deals.create.mutationOptions(useMutationHandlers([orpc.deals.key(), orpc.stages.key()])),
   );

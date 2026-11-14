@@ -17,10 +17,12 @@ export const lineAmounts = (line: {
   taxPercent: number;
 }) => {
   const gross = Math.round(line.quantity * line.unitPrice);
+
   const discount = Math.min(
     gross,
     line.discount ?? Math.round((gross * line.discountPercent) / 100),
   );
+
   const tax = Math.round(((gross - discount) * line.taxPercent) / 100);
 
   return { discount, tax, amount: gross - discount + tax };
@@ -35,6 +37,7 @@ export const productAllowed = (
   const path = categoryPath(product.categoryId);
 
   if (pipeline.excludeProductIds.includes(product.id)) return false;
+
   if (path.some((id) => pipeline.excludeCategoryIds.includes(id))) return false;
 
   const listed = pipeline.productIds.length || pipeline.productCategoryIds.length;

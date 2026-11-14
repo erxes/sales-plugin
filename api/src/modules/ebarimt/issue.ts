@@ -170,6 +170,7 @@ const send = async (
     }
 
     const { ok: _ok, response, ...bill } = result;
+
     const rows = await update(tx, receipt.id, {
       ...receipt.buyer,
       ...fieldsOf(receipt.sent),
@@ -211,12 +212,15 @@ const build = async (orgId: string, request: IssueRequest, prepared: Prepared) =
   if (request.currency !== 'MNT') throw new Error('eBarimt takes receipts in MNT only');
 
   const { config, rules } = prepared;
+
   const products = await productsOf(
     orgId,
     request.content.lines,
     rules.some((rule) => rule.categoryIds.length || rule.excludeCategoryIds.length),
   );
+
   const buyer = await findBuyer(orgId, config, request.content);
+
   const built = buildReceipts({
     ...prepared,
     content: request.content,

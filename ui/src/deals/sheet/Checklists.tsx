@@ -112,6 +112,7 @@ const ChecklistBlock = ({ checklist, disabled }: { checklist: Checklist; disable
 export const Checklists = ({ dealId, disabled }: { dealId: string; disabled: boolean }) => {
   const { t } = useTranslation('sales');
   const lists = useQuery(orpc.checklists.list.queryOptions({ input: { dealId } }));
+
   const create = useMutation(
     orpc.checklists.create.mutationOptions(useMutationHandlers([orpc.checklists.key()])),
   );

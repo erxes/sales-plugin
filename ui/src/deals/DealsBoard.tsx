@@ -69,6 +69,7 @@ export const DealsBoard = ({
     const stageId = target.stageId ?? beforeDeal?.stageId;
 
     if (!stageId || target.beforeId === dragging.id) return;
+
     if (!beforeDeal && stageId === dragging.stageId) return;
 
     const order = orderFor(client, stageId, dragging.id, target.beforeId);

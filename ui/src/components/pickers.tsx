@@ -33,10 +33,12 @@ export const MembersPicker = ({
   const [search, setSearch] = useState('');
   const picked = useMembers(value);
   const found = useMemberSearch(search);
+
   const options = [
     ...value.flatMap((id) => picked.get(id) ?? []),
     ...(found.data?.data ?? []).filter((member) => !value.includes(member.id)),
   ];
+
   const current = value.flatMap((id) => picked.get(id) ?? []);
 
   return (

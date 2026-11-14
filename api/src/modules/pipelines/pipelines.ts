@@ -62,6 +62,7 @@ const create = writes(manage)
       .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
       .from(pipelines)
       .where(eq(pipelines.boardId, fields.boardId));
+
     const pipeline = one(
       await tx
         .insert(pipelines)

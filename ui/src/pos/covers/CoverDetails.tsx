@@ -63,6 +63,7 @@ export const CoverDetails = ({
   paymentTypes: PaymentType[];
 }) => {
   const { t } = useTranslation('sales');
+
   const titles = new Map<string, string>([
     ['cash', t('cash', 'Cash')],
     ['mobile', t('card', 'Card')],

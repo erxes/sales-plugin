@@ -10,6 +10,7 @@ import type { Deal } from '../lib/types.ts';
 import { orpc } from '../orpc.ts';
 
 type Page = { items: Deal[]; nextCursor: string | null };
+
 type Column = InfiniteData<Page>;
 
 /** Loaded stage columns: one stage, or all of them. */
@@ -63,9 +64,11 @@ const moveInCache = async (client: QueryClient, deal: Deal, stageId: string, ord
       ...page,
       items: page.items.filter((item) => item.id !== deal.id),
     }));
+
     const inTarget = cache.pages.some((page) =>
       page.items.some((item) => item.stageId === stageId),
     );
+
     const last = pages.at(-1);
 
     if (!inTarget || !last || (last.nextCursor && order === undefined)) return { ...cache, pages };

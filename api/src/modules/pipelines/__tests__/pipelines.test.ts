@@ -83,12 +83,14 @@ describe('boards, pipelines and stages', () => {
   it('hides private pipelines from members who are not in them', async () => {
     const owner = clientAs('org-p4');
     const board = await owner.boards.create({ name: 'Team' });
+
     const hidden = await owner.pipelines.create({
       boardId: board.id,
       name: 'Secret',
       visibility: 'private',
       memberIds: ['insider'],
     });
+
     const seller = [permission('deal.view'), permission('deal.manage')];
     const outsider = clientAs('org-p4', seller, 'outsider');
     const insider = clientAs('org-p4', seller, 'insider');
@@ -120,6 +122,7 @@ describe('boards, pipelines and stages', () => {
   it('keeps labels unique per pipeline and takes a removed label off deals', async () => {
     const client = clientAs('org-p6');
     const { pipeline, stages } = await pipelineWith(client, ['Open']);
+
     const label = await client.labels.create({
       pipelineId: pipeline.id,
       name: 'VIP',

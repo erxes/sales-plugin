@@ -21,12 +21,15 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
   const set = (change: Partial<PosDraft>) => setDraft((current) => ({ ...current, ...change }));
   const keys = [orpc.pos.key()];
   const save = useMutation(orpc.pos.update.mutationOptions(useMutationHandlers(keys)));
+
   const remove = useMutation(
     orpc.pos.remove.mutationOptions(
       useMutationHandlers(keys, () => void navigate(paths.settingsPosList)),
     ),
   );
+
   const payments = draft.paymentTypes ?? [];
+
   const valid =
     draft.name.trim() && payments.every((payment) => payment.type.trim() && payment.title.trim());
 

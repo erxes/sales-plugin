@@ -18,6 +18,7 @@ const ProbabilitySelect = ({
   onChange: (probability: Probability) => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const labelOf = (probability: Probability) =>
     probability === 'won'
       ? t('won', 'Won')

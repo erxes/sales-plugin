@@ -145,6 +145,7 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
   const update = useMutation(orpc.dealLines.update.mutationOptions(handlers));
   const remove = useMutation(orpc.dealLines.remove.mutationOptions(handlers));
   const { currency } = deal;
+
   const save = (line: DealLine, change: LineChange) =>
     update.mutate({ id: line.id, line: lineInput(line, change) });
 

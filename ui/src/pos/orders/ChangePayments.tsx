@@ -62,14 +62,17 @@ export const ChangePayments = ({
 }) => {
   const { t } = useTranslation('sales');
   const { currency } = order;
+
   const [parts, setParts] = useState<Part[]>(() =>
     partsOf(order, t('cash', 'Cash'), t('card', 'Card'), paymentTypes),
   );
+
   const change = useMutation(
     orpc.posOrders.changePayments.mutationOptions(
       useMutationHandlers([orpc.posOrders.key()], onDone),
     ),
   );
+
   const left = order.totalAmount - parts.reduce((sum, part) => sum + part.amount, 0);
   const amountOf = (key: string) => parts.find((part) => part.key === key)?.amount ?? 0;
   const info = new Map(order.paidAmounts.map((part) => [part.type, part.info]));

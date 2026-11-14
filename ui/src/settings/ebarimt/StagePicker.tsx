@@ -19,10 +19,12 @@ export const StagePicker = ({
 }) => {
   const { t } = useTranslation('sales');
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
+
   const stages = useQuery({
     ...orpc.stages.list.queryOptions({ input: { pipelineId: pipelineId ?? '' } }),
     enabled: Boolean(pipelineId),
   });
+
   const pipelines = (boards.data ?? []).flatMap((board) =>
     board.pipelines.map((pipeline) => ({
       value: pipeline.id,

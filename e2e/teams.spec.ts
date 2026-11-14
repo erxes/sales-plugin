@@ -43,11 +43,13 @@ test('a pipeline is kept to a department, and its deals filtered by one', async 
 }) => {
   const team = await sales.teams.create({ kind: 'department', name: `Field ${unique()}` });
   const board = await sales.boards.create({ name: `Board ${unique()}` });
+
   const pipeline = await sales.pipelines.create({
     boardId: board.id,
     name: 'Field sales',
     stages: [{ name: 'Open' }],
   });
+
   const [open] = (await sales.pipelines.get({ id: pipeline.id })).stages;
   const ours = `Ours ${unique()}`;
   const theirs = `Theirs ${unique()}`;

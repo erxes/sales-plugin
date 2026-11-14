@@ -24,17 +24,21 @@ const productsOfGroup = async (orgId: string, group: Group) => {
     withSubcategories(orgId, group.categoryIds),
     withSubcategories(orgId, group.excludedCategoryIds),
   ]);
+
   const skipCategories = new Set(excluded);
   const skipProducts = new Set(group.excludedProductIds);
   const found = new Map<string, Product>();
 
-  for (const categoryId of included.filter((id) => !skipCategories.has(id))) {
-    for (const product of await productsInCategory(orgId, categoryId)) {
-      found.set(product.id, product);
-    }
-  }
+  const [byCategory, named] = await Promise.all([
+    Promise.all(
+      included
+        .filter((id) => !skipCategories.has(id))
+        .map((categoryId) => productsInCategory(orgId, categoryId)),
+    ),
+    lookupProducts(orgId, group.productIds),
+  ]);
 
-  for (const product of (await lookupProducts(orgId, group.productIds)).values()) {
+  for (const product of [...byCategory.flat(), ...named.values()]) {
     found.set(product.id, product);
   }
 
@@ -69,13 +73,13 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
         .orderBy(asc(posSlots.code)),
     };
   });
-  const menu = [];
 
-  for (const group of groups) {
-    const { orgId: _orgId, ...fields } = group;
-
-    menu.push({ ...fields, products: await productsOfGroup(orgId, group) });
-  }
+  const menu = await Promise.all(
+    groups.map(async ({ orgId: _orgId, ...fields }) => ({
+      ...fields,
+      products: await productsOfGroup(orgId, { ...fields, orgId }),
+    })),
+  );
 
   const extraIds = settings.categoryProducts.map((mapping) => mapping.productId);
 

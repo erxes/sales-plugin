@@ -87,6 +87,7 @@ const covers = (rule: Rule, productId: string, categoryPath: string[], stageId: 
   if (rule.stageIds.length && !(stageId && rule.stageIds.includes(stageId))) return false;
 
   const included = rule.productIds.includes(productId) || overlaps(rule.categoryIds, categoryPath);
+
   const excluded =
     rule.excludeProductIds.includes(productId) || overlaps(rule.excludeCategoryIds, categoryPath);
 
@@ -113,6 +114,7 @@ export const lineTax = (
   const matching = product
     ? rules.filter((rule) => covers(rule, product.id, product.categoryPath, stageId))
     : [];
+
   const vat = matching.find((rule) => rule.kind === 'vat');
   const cityTax = matching.find((rule) => rule.kind === 'ctax');
   const taxType = vat?.taxType ?? 'VAT_ABLE';

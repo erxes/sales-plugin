@@ -58,6 +58,7 @@ export const moveDeal = async (
 /** A copy in the same stage with its lines and checklists, numbered anew. */
 export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
   const { deal, pipeline } = await dealFor(tx, member, id);
+
   const {
     id: _id,
     number: _number,
@@ -67,6 +68,7 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
     archivedAt: _archivedAt,
     ...fields
   } = deal;
+
   const [copy] = await tx
     .insert(deals)
     .values({
@@ -95,26 +97,27 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
 
   const lists = await tx.select().from(checklists).where(eq(checklists.dealId, deal.id));
 
-  for (const { id: listId, createdAt: _c, ...list } of lists) {
-    const [newList] = await tx
-      .insert(checklists)
-      .values({ ...list, dealId: copy.id, createdBy: member.userId })
-      .returning({ id: checklists.id });
-    const items = await tx
-      .select()
-      .from(checklistItems)
-      .where(eq(checklistItems.checklistId, listId));
+  await Promise.all(
+    lists.map(async ({ id: listId, createdAt: _c, ...list }) => {
+      const [[newList], items] = await Promise.all([
+        tx
+          .insert(checklists)
+          .values({ ...list, dealId: copy.id, createdBy: member.userId })
+          .returning({ id: checklists.id }),
+        tx.select().from(checklistItems).where(eq(checklistItems.checklistId, listId)),
+      ]);
 
-    if (newList && items.length) {
-      await tx.insert(checklistItems).values(
-        items.map(({ id: _itemId, createdAt: _ic, ...item }) => ({
-          ...item,
-          checklistId: newList.id,
-          createdBy: member.userId,
-        })),
-      );
-    }
-  }
+      if (newList && items.length) {
+        await tx.insert(checklistItems).values(
+          items.map(({ id: _itemId, createdAt: _ic, ...item }) => ({
+            ...item,
+            checklistId: newList.id,
+            createdBy: member.userId,
+          })),
+        );
+      }
+    }),
+  );
 
   return copy;
 };

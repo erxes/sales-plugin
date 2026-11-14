@@ -48,6 +48,7 @@ export const CoversTable = ({
   onOpen: (id: string) => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const query = useInfiniteQuery(
     orpc.posCovers.list.infiniteOptions({
       input: (cursor) => ({ ...filters, posId, limit: PAGE, cursor }),
@@ -55,6 +56,7 @@ export const CoversTable = ({
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
+
   const sentinel = useLoadMore(query);
 
   if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;

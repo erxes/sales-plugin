@@ -14,13 +14,17 @@ export const Groups = () => {
   const { t } = useTranslation('sales');
   const canChange = useMe().can('ebarimt.manage');
   const groups = useQuery(orpc.ebarimtGroups.list.queryOptions());
+
   const products = useProducts(
     (groups.data ?? []).flatMap((group) => [group.mainProductId, group.subProductId]),
   );
+
   const [editing, setEditing] = useState<{ group?: ProductGroup } | null>(null);
+
   const remove = useMutation(
     orpc.ebarimtGroups.remove.mutationOptions(useMutationHandlers([orpc.ebarimtGroups.key()])),
   );
+
   const nameOf = (id: string) => products.get(id)?.name ?? id;
 
   return (

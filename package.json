@@ -16,13 +16,14 @@
     "image:context": "pnpm build && rm -rf .runtime && pnpm --filter @sales/api deploy --prod .runtime",
     "migrate:inventory": "node migration/inventory.ts",
     "migrate:checklist": "node migration/checklist.ts && vp fmt MIGRATION.md migration",
-    "migrate:import": "node --env-file-if-exists=.env scripts/import-mongo.ts"
+    "migrate:import": "node --env-file-if-exists=.env scripts/import-mongo.ts",
+    "check:generated": "node tools/check-generated.ts"
   },
   "devDependencies": {
     "@ast-grep/napi": "^0.51.2",
     "@axe-core/playwright": "^4.14.0",
-    "@erxes/core-contract": "v2-next",
-    "@erxes/lint": "^0.1.1",
+    "@erxes/core-contract": "0.1.0-v2.3",
+    "@erxes/lint": "0.1.1",
     "@orpc/client": "1.16.2",
     "@orpc/contract": "1.16.2",
     "@orpc/openapi-client": "1.16.2",
@@ -31,6 +32,7 @@
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "drizzle-orm": "0.45.4",
+    "knip": "^6.45.1",
     "mongodb": "^7.8.0",
     "pg": "^8.23.1",
     "tsrs": "0.25.0-ts7.1.0-beta",

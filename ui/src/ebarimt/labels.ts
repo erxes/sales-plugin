@@ -10,6 +10,7 @@ export const RECEIPT_STATUSES = [
   'pending',
   'unsent',
 ] satisfies ReceiptStatus[];
+
 export const CONTENT_TYPES = ['deal', 'pos_order'] satisfies ContentType[];
 export const TAX_TYPES = ['VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'] satisfies TaxType[];
 export const PAYMENT_CODES = ['CASH', 'PAYMENT_CARD'] satisfies PaymentCode[];

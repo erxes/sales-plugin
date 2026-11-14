@@ -13,6 +13,7 @@ const PosGroup = ({ pos }: { pos: Pos }) => {
   const { t } = useTranslation('sales');
   const { pathname } = useLocation();
   const [open, setOpen] = useState(true);
+
   const links = [
     { path: paths.posOrders(pos.id), name: t('orders', 'Orders') },
     { path: paths.posCovers(pos.id), name: t('covers', 'Covers') },

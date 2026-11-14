@@ -6,6 +6,7 @@ const listOf = (value: string | null) => (value ? value.split(',').filter(Boolea
 
 const paidOf = (value: string | null) => {
   if (value === 'yes') return { paid: true };
+
   if (value === 'no') return { paid: false };
 
   return {};
@@ -22,6 +23,7 @@ export const useOrderFilters = () => {
   const types = listOf(params.get('type')).filter(isOrderType);
   const createdFrom = dayStart(params.get('from'));
   const createdTo = dayEnd(params.get('to'));
+
   const filters = {
     ...(params.get('q') ? { search: params.get('q') ?? '' } : {}),
     ...(createdFrom ? { createdFrom } : {}),

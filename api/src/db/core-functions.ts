@@ -65,6 +65,7 @@ export const audit = async (tx: Tx, userId: string, entry: AuditEntry) => {
 /** The event subject of a record that may belong to a customer or company, to spread into an event. */
 export const subjectOf = (record: { customerId: string | null; companyId: string | null }) => {
   if (record.customerId) return { subjectType: 'customer' as const, subjectId: record.customerId };
+
   if (record.companyId) return { subjectType: 'company' as const, subjectId: record.companyId };
 
   return { subjectType: null, subjectId: null };

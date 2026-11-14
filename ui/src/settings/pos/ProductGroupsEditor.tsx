@@ -123,6 +123,7 @@ const GroupCard = ({
 export const ProductGroupsEditor = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
   const [groups, setGroups] = useState(() => groupsOf(pos.productGroups));
+
   const save = useMutation(
     orpc.pos.setProductGroups.mutationOptions(useMutationHandlers([orpc.pos.key()])),
   );

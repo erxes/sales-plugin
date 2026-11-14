@@ -61,6 +61,7 @@ export const RuleDialog = ({ rule, onClose }: { rule?: ProductRule; onClose: () 
   const { t } = useTranslation('sales');
   const [draft, setDraft] = useState(() => ruleDraftOf(rule));
   const set = (patch: Partial<RuleDraft>) => setDraft((current) => ({ ...current, ...patch }));
+
   const save = useMutation({
     ...useMutationHandlers([orpc.ebarimtRules.key()], onClose),
     mutationFn: (input: RuleDraft) =>
@@ -68,6 +69,7 @@ export const RuleDialog = ({ rule, onClose }: { rule?: ProductRule; onClose: () 
         ? client.ebarimtRules.update({ id: rule.id, rule: ruleInputOf(input) })
         : client.ebarimtRules.create(ruleInputOf(input)),
   });
+
   const covers = draft.productIds.length > 0 || draft.categoryIds.length > 0;
   const title = rule ? t('edit-rule', 'Edit rule') : t('new-rule', 'New rule');
 

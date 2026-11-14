@@ -30,6 +30,7 @@ export const TeamDialog = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const [draft, setDraft] = useState<TeamInput>(() => ({
     kind,
     name: team?.name ?? '',
@@ -38,6 +39,7 @@ export const TeamDialog = ({
     supervisorId: team?.supervisorId ?? null,
     memberIds: team?.memberIds ?? [],
   }));
+
   const save = useMutation({
     ...useMutationHandlers([orpc.teams.key()], onClose),
     mutationFn: (input: TeamInput) =>
@@ -52,6 +54,7 @@ export const TeamDialog = ({
           })
         : client.teams.create(input),
   });
+
   const title = useTitle(kind, Boolean(team));
   const valid = draft.name.trim().length > 0;
 

@@ -52,6 +52,7 @@ const list = reads(permission('deal.view'))
       .from(checklists)
       .where(eq(checklists.dealId, input.dealId))
       .orderBy(asc(checklists.order), asc(checklists.createdAt));
+
     const items = lists.length
       ? await tx
           .select(itemColumns)

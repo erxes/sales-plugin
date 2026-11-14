@@ -9,6 +9,7 @@ describe('automation actions', () => {
     const client = clientAs('org-a1');
     const { stages } = await pipelineWith(client, ['Open']);
     const caller = { orgId: 'org-a1', userId: 'automation-owner' };
+
     const body = {
       input: {
         name: 'Follow up',

@@ -17,7 +17,8 @@ export const runInOrg = async <T>(
   const followUps: FollowUp[] = [];
   const result = await withOrg(orgId, (tx) => fn(tx, (work) => followUps.push(work)));
 
-  for (const work of followUps) await work();
+  // In the order queued: a stage move returns the old receipt before it issues the new one.
+  await followUps.reduce<Promise<unknown>>((done, work) => done.then(work), Promise.resolve());
 
   return result;
 };

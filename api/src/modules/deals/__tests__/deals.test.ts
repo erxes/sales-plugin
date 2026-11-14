@@ -77,12 +77,14 @@ describe('deals', () => {
     const { board } = await pipelineWith(client);
     const allowed = await addProduct('org-d3', { name: 'Allowed', price: 1 });
     const other = await addProduct('org-d3', { name: 'Other', price: 1 });
+
     const pipeline = await client.pipelines.create({
       boardId: board.id,
       name: 'Only one product',
       productIds: [allowed.id],
       stages: [{ name: 'Open' }],
     });
+
     const [stage] = (await client.pipelines.get({ id: pipeline.id })).stages;
 
     await expect(
@@ -104,6 +106,7 @@ describe('deals', () => {
   it('numbers deals from the pipeline format without repeats', async () => {
     const client = clientAs('org-d4');
     const board = await client.boards.create({ name: 'B' });
+
     const pipeline = await client.pipelines.create({
       boardId: board.id,
       name: 'Numbered',
@@ -111,7 +114,9 @@ describe('deals', () => {
       numberSize: 3,
       stages: [{ name: 'Open' }],
     });
+
     const [stage] = (await client.pipelines.get({ id: pipeline.id })).stages;
+
     const created = await Promise.all(
       [1, 2, 3].map((n) => client.deals.create({ stageId: stage?.id ?? '', name: `Deal ${n}` })),
     );
@@ -146,11 +151,13 @@ describe('deals', () => {
   it('lets only listed members move deals into a restricted stage', async () => {
     const owner = clientAs('org-d6');
     const board = await owner.boards.create({ name: 'B' });
+
     const pipeline = await owner.pipelines.create({
       boardId: board.id,
       name: 'Gated',
       stages: [{ name: 'Open' }, { name: 'Approved', canMoveMemberIds: ['boss'] }],
     });
+
     const [open, approved] = stageIds((await owner.pipelines.get({ id: pipeline.id })).stages);
     const seller = [permission('deal.view'), permission('deal.manage')];
     const deal = await owner.deals.create({ stageId: open ?? '', name: 'Needs approval' });
@@ -166,12 +173,14 @@ describe('deals', () => {
   it('shows only own deals in a pipeline set to it', async () => {
     const owner = clientAs('org-d7');
     const board = await owner.boards.create({ name: 'B' });
+
     const pipeline = await owner.pipelines.create({
       boardId: board.id,
       name: 'Own only',
       onlyOwnDeals: true,
       stages: [{ name: 'Open' }],
     });
+
     const [open] = stageIds((await owner.pipelines.get({ id: pipeline.id })).stages);
     const seller = [permission('deal.view'), permission('deal.manage')];
     const ann = clientAs('org-d7', seller, 'ann');
@@ -266,11 +275,13 @@ describe('deals', () => {
   it('changes only the fields an update sends', async () => {
     const client = clientAs('org-d13');
     const { pipeline, stages } = await pipelineWith(client, ['Open']);
+
     const label = await client.labels.create({
       pipelineId: pipeline.id,
       name: 'Hot',
       color: '#ff0000',
     });
+
     const deal = await client.deals.create({
       stageId: stages[0]?.id ?? '',
       name: 'Before',

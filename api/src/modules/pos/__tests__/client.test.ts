@@ -9,14 +9,17 @@ const app = await startApp();
 afterAll(app.close);
 
 const Message = z.object({ message: z.string() });
+
 const Saved = z.object({
   orders: z.array(z.object({ clientId: z.string(), id: z.string().optional() }).loose()),
 });
+
 const Config = z
   .object({
     productGroups: z.array(z.object({ products: z.array(z.object({ name: z.string() })) })),
   })
   .loose();
+
 const Cover = z.object({ id: z.string() });
 
 const call = app.callPos;
@@ -91,10 +94,12 @@ describe('pos client', () => {
 
   it('saves pushed orders once, totals their lines and publishes created and paid', async () => {
     const client = clientAs('org-c3');
+
     const { id: posId, token } = await client.pos.create({
       name: 'Cafe',
       paymentTypes: [{ type: 'voucher', title: 'Gift voucher' }],
     });
+
     const buyer = { buyerType: 'customer', buyerId: 'cust-1' };
 
     const first = await call(token, '/orders', { orders: [order('a', buyer)] });
@@ -114,6 +119,7 @@ describe('pos client', () => {
       cashAmount: 700_000,
       paidAmounts: [{ type: 'voucher', amount: 300_000 }],
     };
+
     const again = await call(token, '/orders', {
       orders: [order('a', paid), order('a', paid), order('b', { paidAt: paid.paidAt })],
     });
@@ -144,6 +150,7 @@ describe('pos client', () => {
   it('upserts covers and keeps the office note', async () => {
     const client = clientAs('org-c4');
     const { id: posId, token } = await client.pos.create({ name: 'Till' });
+
     const cover = {
       id: 'cover-1',
       endAt: '2026-11-10T12:00:00Z',

@@ -23,6 +23,7 @@ export const RULE_KINDS = ['vat', 'ctax'] as const;
 export const STAGE_CONFIG_KINDS = ['put', 'return'] as const;
 export const CONTENT_TYPES = ['deal', 'pos_order'] as const;
 export const RECEIPT_KINDS = ['put', 'return'] as const;
+
 /** `unsent`: built but kept off PosAPI (skip mode, or lines taxed NOT_SEND). */
 export const RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unsent'] as const;
 

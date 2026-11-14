@@ -27,6 +27,7 @@ export const orgCurrency = async (orgId: string) => {
     .forOrg(orgId)
     .organizations.current()
     .catch(unavailable('settings'));
+
   const currency = organization?.currency ?? 'MNT';
 
   currencies.set(orgId, { currency, until: Date.now() + 5 * 60_000 });
@@ -34,21 +35,29 @@ export const orgCurrency = async (orgId: string) => {
   return currency;
 };
 
+/** The ids without repeats, in pages of 100: core takes at most that many per call. */
+const pagesOf = (ids: string[]) => {
+  const unique = [...new Set(ids)];
+
+  return Array.from({ length: Math.ceil(unique.length / 100) }, (_, page) =>
+    unique.slice(page * 100, page * 100 + 100),
+  );
+};
+
 /** Core's products by id; unknown ids are missing from the map. */
 export const lookupProducts = async (orgId: string, ids: string[]) => {
-  const unique = [...new Set(ids)];
-  const found = new Map<string, Product>();
+  const pages = await Promise.all(
+    pagesOf(ids).map((page) =>
+      core
+        .forOrg(orgId)
+        .products.lookup({ ids: page.join(',') })
+        .catch(unavailable('products')),
+    ),
+  );
 
-  for (let start = 0; start < unique.length; start += 100) {
-    const page = await core
-      .forOrg(orgId)
-      .products.lookup({ ids: unique.slice(start, start + 100).join(',') })
-      .catch(unavailable('products'));
-
-    for (const product of page?.data ?? []) found.set(product.id, product);
-  }
-
-  return found;
+  return new Map<string, Product>(
+    pages.flatMap((page) => page?.data ?? []).map((product) => [product.id, product]),
+  );
 };
 
 const categoryParents = async (orgId: string) => {
@@ -80,22 +89,21 @@ export const withSubcategories = async (orgId: string, ids: string[]) => {
 };
 
 /** Every active product core has in a category, sold by any plugin. */
-export const productsInCategory = async (orgId: string, categoryId: string) => {
-  const products: Product[] = [];
-  let cursor: string | undefined;
+export const productsInCategory = async (
+  orgId: string,
+  categoryId: string,
+  cursor?: string,
+): Promise<Product[]> => {
+  const page = await core
+    .forOrg(orgId)
+    .products.list({ categoryId, all: true, limit: 100, cursor })
+    .catch(unavailable('products'));
 
-  for (;;) {
-    const page = await core
-      .forOrg(orgId)
-      .products.list({ categoryId, all: true, limit: 100, cursor })
-      .catch(unavailable('products'));
+  const products = page?.data ?? [];
 
-    products.push(...(page?.data ?? []));
+  if (!page?.pageInfo.hasNextPage || !page.pageInfo.endCursor) return products;
 
-    if (!page?.pageInfo.hasNextPage || !page.pageInfo.endCursor) return products;
-
-    cursor = page.pageInfo.endCursor;
-  }
+  return [...products, ...(await productsInCategory(orgId, categoryId, page.pageInfo.endCursor))];
 };
 
 /** Fails with BAD_REQUEST when the customer or company isn't in core. */
@@ -124,14 +132,14 @@ export const assertContacts = async (
 
 /** Marks products as used by sales, so core lists them among sales' products. */
 export const useProducts = async (orgId: string, ids: string[]) => {
-  const unique = [...new Set(ids)];
-
-  for (let start = 0; start < unique.length; start += 100) {
-    await core
-      .forOrg(orgId)
-      .products.use({ ids: unique.slice(start, start + 100), used: true })
-      .catch((error: unknown) => {
-        logger.warn({ err: error, orgId }, 'could not mark products as used by sales');
-      });
-  }
+  await Promise.all(
+    pagesOf(ids).map((page) =>
+      core
+        .forOrg(orgId)
+        .products.use({ ids: page, used: true })
+        .catch((error: unknown) => {
+          logger.warn({ err: error, orgId }, 'could not mark products as used by sales');
+        }),
+    ),
+  );
 };

@@ -52,6 +52,7 @@ const Editor = ({ saved }: { saved: EbarimtSettings | null }) => {
   const me = useMe();
   const [draft, setDraft] = useState(() => draftOf(saved));
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+
   const save = useMutation(
     orpc.ebarimt.saveSettings.mutationOptions(useMutationHandlers([orpc.ebarimt.key()])),
   );

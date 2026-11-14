@@ -81,10 +81,13 @@ export const productSales = async (
 ) => {
   const sold = byProduct(await inOrg((tx) => salesByHour(tx, member, filters)));
   const catalog = await lookupProducts(member.orgId, [...sold.keys()]);
+
   const categories = categoryId
     ? new Set(await withSubcategories(member.orgId, [categoryId]))
     : null;
+
   const needle = productSearch?.toLowerCase();
+
   const rows = [...sold.entries()]
     .map(([productId, sale]) => {
       const product = catalog.get(productId);

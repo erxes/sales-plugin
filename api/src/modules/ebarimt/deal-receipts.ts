@@ -77,6 +77,7 @@ export const queueDealReceipt = async (
   if (!action) return;
 
   const key = `deal:${deal.id}:${deal.stageId}:${deal.stageChangedAt.toISOString()}`;
+
   const work =
     action.kind === 'put'
       ? () => issueDealReceipt(orgId, { dealId: deal.id, stageId: deal.stageId, key, userId })

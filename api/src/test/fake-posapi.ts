@@ -42,8 +42,10 @@ const TAXPAYERS = new Map([['1234567', '10000000001']]);
 export const startPosApi = async () => {
   const state = { puts: [] as z.infer<typeof Put>[], returns: [] as z.infer<typeof Bill>[] };
   const control = { refuse: false };
+
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://posapi');
+
     const reply = (status: number, body: unknown) => {
       response.writeHead(status, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(body));
@@ -81,6 +83,7 @@ export const startPosApi = async () => {
 
     return reply(404, { message: 'not found' });
   };
+
   const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
       response.writeHead(500);

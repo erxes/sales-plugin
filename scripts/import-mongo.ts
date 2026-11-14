@@ -120,6 +120,7 @@ try {
 
       // `unwind` turns one document into a row per item of that array field (a user's departmentIds).
       const items: unknown[] = unwind ? [document[unwind]].flat() : [];
+
       const copies = unwind
         ? items
             .filter((item) => item !== undefined && item !== null)

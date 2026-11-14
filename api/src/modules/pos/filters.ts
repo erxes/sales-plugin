@@ -7,6 +7,7 @@ import type { OrderFilters } from './schemas.ts';
 
 const cashier = (member: PluginMember, userId: OrderFilters['userId']) => {
   if (!userId) return undefined;
+
   if (userId === 'none') return isNull(posOrders.userId);
 
   return eq(posOrders.userId, userId === 'me' ? member.userId : userId);

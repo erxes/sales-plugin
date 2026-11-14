@@ -29,7 +29,8 @@ const list = reads(view)
     tx
       .select({ ...columns, tokenIssuedAt: posTokens.createdAt })
       .from(pos)
-      .leftJoin(posTokens, and(eq(posTokens.posOrgId, pos.orgId), eq(posTokens.posId, pos.id)))
+      // A POS id is unique across organisations, so it alone finds the POS's token.
+      .leftJoin(posTokens, eq(posTokens.posId, pos.id))
       .where(
         and(
           input.search ? ilike(pos.name, `%${escapeLike(input.search)}%`) : undefined,
@@ -79,6 +80,7 @@ const create = writes(manage)
         .values({ ...input, orgId: member.orgId, createdBy: member.userId })
         .returning(columns),
     );
+
     const token = await issueToken(tx, member.orgId, created.id);
 
     await audit(tx, member.userId, {
@@ -132,6 +134,7 @@ const remove = writes(manage)
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     const current = await posFor(tx, input.id);
+
     const [order] = await tx
       .select({ id: posOrders.id })
       .from(posOrders)

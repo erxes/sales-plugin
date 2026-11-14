@@ -53,6 +53,7 @@ export const ReceiptsTable = ({
   onOpen: (id: string) => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const query = useInfiniteQuery(
     orpc.ebarimt.receipts.infiniteOptions({
       input: (cursor) => ({ ...filters, limit: PAGE, cursor }),
@@ -60,6 +61,7 @@ export const ReceiptsTable = ({
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
+
   const sentinel = useLoadMore(query);
 
   if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;

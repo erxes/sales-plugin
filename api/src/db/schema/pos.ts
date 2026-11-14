@@ -27,7 +27,9 @@ export const ORDER_STATUSES = [
   'pending',
   'return',
 ] as const;
+
 export const ORDER_TYPES = ['take', 'eat', 'save', 'delivery', 'spend', 'loss', 'reject'] as const;
+
 /** Who bought: a core customer or company, or a team member (staff sales). */
 export const BUYER_TYPES = ['customer', 'company', 'user'] as const;
 

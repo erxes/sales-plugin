@@ -12,6 +12,7 @@ export const useReceiptFilters = () => {
   const contentType = params.get('type');
   const from = params.get('from');
   const to = params.get('to');
+
   const filters = {
     ...(params.get('q') ? { search: params.get('q') ?? '' } : {}),
     ...(isOneOf(RECEIPT_STATUSES, status) ? { status } : {}),

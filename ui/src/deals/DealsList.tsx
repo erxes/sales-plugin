@@ -59,6 +59,7 @@ export const DealsList = ({
   onOpen: (id: string) => void;
 }) => {
   const { t } = useTranslation('sales');
+
   const query = useInfiniteQuery(
     orpc.deals.list.infiniteOptions({
       input: (cursor) => ({ ...filters, pipelineId, limit: PAGE, cursor }),
@@ -66,6 +67,7 @@ export const DealsList = ({
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
+
   const sentinel = useLoadMore(query);
   const stageName = new Map(stages.map((stage) => [stage.id, stage.name]));
 

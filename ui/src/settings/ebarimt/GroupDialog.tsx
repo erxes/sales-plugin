@@ -11,13 +11,16 @@ import { client, orpc } from '../../orpc.ts';
 /** Adds or changes a main product sold with a sub product as one receipt line. */
 export const GroupDialog = ({ group, onClose }: { group?: ProductGroup; onClose: () => void }) => {
   const { t } = useTranslation('sales');
+
   const [draft, setDraft] = useState<GroupInput>(() => ({
     mainProductId: group?.mainProductId ?? '',
     subProductId: group?.subProductId ?? '',
     order: group?.order ?? 0,
     active: group?.active ?? true,
   }));
+
   const set = (patch: Partial<GroupInput>) => setDraft((current) => ({ ...current, ...patch }));
+
   const save = useMutation({
     ...useMutationHandlers([orpc.ebarimtGroups.key()], onClose),
     mutationFn: (input: GroupInput) =>
@@ -25,8 +28,10 @@ export const GroupDialog = ({ group, onClose }: { group?: ProductGroup; onClose:
         ? client.ebarimtGroups.update({ id: group.id, group: input })
         : client.ebarimtGroups.create(input),
   });
+
   const valid =
     draft.mainProductId && draft.subProductId && draft.mainProductId !== draft.subProductId;
+
   const title = group ? t('edit-group', 'Edit product group') : t('new-group', 'New product group');
 
   return (

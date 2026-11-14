@@ -62,10 +62,12 @@ const paymentTitles = async (tx: Tx) => {
 export const orderSummary = async (tx: Tx, where: SQL | undefined) => {
   const filter = where ? sql`where ${where}` : sql``;
   const [main] = (await tx.execute<Totals>(sql`select ${totals} from ${posOrders} ${filter}`)).rows;
+
   const byType = await tx.execute<{ type: string; amount: string }>(
     sql`select paid.type, sum(paid.amount)::bigint as amount
         from ${posOrders} ${paidByType} ${filter} group by 1 order by 1`,
   );
+
   const titles = await paymentTitles(tx);
 
   return {
@@ -90,13 +92,16 @@ export const summaryByPeriod = async (
 ) => {
   const filter = sql`where ${posOrders.paidAt} is not null ${where ? sql`and ${where}` : sql``}`;
   const key = sql`to_char(${posOrders.paidAt} at time zone ${config.timeZone}, ${FORMATS[period]})`;
+
   const main = await tx.execute<Totals & { period: string }>(
     sql`select ${key} as period, ${totals} from ${posOrders} ${filter} group by 1 order by 1`,
   );
+
   const byType = await tx.execute<{ period: string; type: string; amount: string }>(
     sql`select ${key} as period, paid.type, sum(paid.amount)::bigint as amount
         from ${posOrders} ${paidByType} ${filter} group by 1, 2`,
   );
+
   const titles = await paymentTitles(tx);
   const types: Record<string, string> = {};
 
