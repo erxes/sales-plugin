@@ -5,6 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
 import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
+import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import {
   applyDefaultTick,
@@ -19,7 +20,8 @@ import { nextNumber } from './numbering.ts';
 /**
  * Moves a deal to `stageId` at `order` (the UI sends the midpoint of its new
  * neighbours; none: last). Entering another stage publishes moved, won or lost,
- * and issues or returns eBarimt receipts when the stage is set up for it.
+ * splits and places its lines when the stage has product places, and issues or
+ * returns eBarimt receipts when the stage is set up for it.
  */
 export const moveDeal = async (
   tx: Tx,
@@ -48,6 +50,7 @@ export const moveDeal = async (
 
   if (changesStage) {
     await applyDefaultTick(tx, moved.id, to);
+    await applyPlaces(tx, moved);
     await publishStageEntry(tx, member, moved, from, to);
     await queueDealReceipt(tx, member, moved, afterCommit);
   }
