@@ -17,6 +17,7 @@ import { orpc } from '../../orpc.ts';
 import { Checklists } from './Checklists.tsx';
 import { DealLines } from './DealLines.tsx';
 import { DealProperties } from './DealProperties.tsx';
+import { DealReceipts } from './DealReceipts.tsx';
 import { useDealMutations } from './useDealMutations.ts';
 
 const Actions = ({
@@ -143,6 +144,7 @@ const Body = ({
         />
         <DealLines deal={deal} disabled={disabled} />
         <Checklists dealId={deal.id} disabled={disabled} />
+        <DealReceipts dealId={deal.id} />
       </Sheet.Content>
     </>
   );

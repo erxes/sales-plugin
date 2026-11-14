@@ -1,18 +1,10 @@
 import { IconChevronLeft } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Button,
-  Input,
-  Label,
-  PageContainer,
-  PageHeader,
-  Spinner,
-  Switch,
-  useConfirm,
-} from 'erxes-ui';
+import { Button, Input, PageContainer, PageHeader, Spinner, Switch, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Field } from '../components/Field.tsx';
 import { MembersPicker } from '../components/pickers.tsx';
 import { ErrorState, Loading } from '../components/States.tsx';
 import { paths } from '../layout/paths.ts';
@@ -22,21 +14,6 @@ import { orpc } from '../orpc.ts';
 import { LabelsEditor } from './LabelsEditor.tsx';
 import { draftOf, type PipelineDraft } from './pipelineDraft.ts';
 import { StagesEditor } from './StagesEditor.tsx';
-
-const Field = ({
-  id,
-  label,
-  children,
-}: {
-  id?: string;
-  label: string;
-  children: React.ReactNode;
-}) => (
-  <span className="flex flex-col gap-1.5">
-    <Label htmlFor={id}>{label}</Label>
-    {children}
-  </span>
-);
 
 const General = ({
   draft,

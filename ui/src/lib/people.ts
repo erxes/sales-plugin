@@ -94,3 +94,19 @@ export const useProductSearch = (search: string) =>
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
+
+/** Products with these ids, archived ones too, by id. */
+export const useProducts = (ids: (string | null | undefined)[]) => {
+  const wanted = idsOf(ids);
+  const { data } = useQuery({
+    ...core.products.lookup.queryOptions({ input: { ids: wanted.join(',') } }),
+    enabled: wanted.length > 0,
+    staleTime: STALE,
+  });
+
+  return byId(data?.data);
+};
+
+/** Every product category, by name. */
+export const useProductCategories = () =>
+  useQuery({ ...core.productCategories.list.queryOptions(), staleTime: STALE });

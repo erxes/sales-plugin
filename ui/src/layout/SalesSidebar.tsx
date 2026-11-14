@@ -1,9 +1,15 @@
-import { IconAlertTriangle, IconChevronDown, IconLayoutKanban } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconChevronDown,
+  IconLayoutKanban,
+  IconReceiptTax,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn, Sidebar, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
+import { useMe } from '../lib/me.ts';
 import type { Board } from '../lib/types.ts';
 import { orpc } from '../orpc.ts';
 import { paths } from './paths.ts';
@@ -43,28 +49,59 @@ const BoardGroup = ({ board }: { board: Board }) => {
   );
 };
 
-/** Boards and the pipelines in each that the member can see. */
-export const SalesSidebar = () => {
+/** Tax receipts, for members who may see them. */
+const EbarimtGroup = () => {
   const { t } = useTranslation('sales');
-  const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
+  const { pathname } = useLocation();
 
   return (
     <Sidebar.Group className="px-2 py-1">
-      <Sidebar.GroupLabel>{t('boards', 'Boards')}</Sidebar.GroupLabel>
+      <Sidebar.GroupLabel>{t('ebarimt', 'eBarimt')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {boards.isPending && [0, 1].map((index) => <Skeleton key={index} className="my-1 h-6" />)}
-          {boards.error && (
-            <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive">
-              <IconAlertTriangle className="size-4" />
-              {t('boards-failed', 'Boards did not load')}
-            </p>
-          )}
-          {boards.data?.map((board) => (
-            <BoardGroup key={board.id} board={board} />
-          ))}
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton
+              className="px-2"
+              render={<Link to={paths.ebarimtReceipts} />}
+              isActive={pathname.startsWith(paths.ebarimtReceipts)}
+            >
+              <IconReceiptTax />
+              <span>{t('receipts', 'Receipts')}</span>
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
+  );
+};
+
+/** Boards and the pipelines in each that the member can see, then eBarimt. */
+export const SalesSidebar = () => {
+  const { t } = useTranslation('sales');
+  const me = useMe();
+  const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
+
+  return (
+    <>
+      <Sidebar.Group className="px-2 py-1">
+        <Sidebar.GroupLabel>{t('boards', 'Boards')}</Sidebar.GroupLabel>
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            {boards.isPending &&
+              [0, 1].map((index) => <Skeleton key={index} className="my-1 h-6" />)}
+            {boards.error && (
+              <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive">
+                <IconAlertTriangle className="size-4" />
+                {t('boards-failed', 'Boards did not load')}
+              </p>
+            )}
+            {boards.data?.map((board) => (
+              <BoardGroup key={board.id} board={board} />
+            ))}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+      {me.sees('ebarimt.view') && <EbarimtGroup />}
+    </>
   );
 };
