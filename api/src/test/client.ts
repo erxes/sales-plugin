@@ -13,6 +13,8 @@ export const ALL: Permission[] = [
   permission('deal.remove'),
   permission('board.manage'),
   permission('pipeline.manage'),
+  permission('ebarimt.view'),
+  permission('ebarimt.manage'),
 ];
 
 /** The typed client the UI uses, served in-process as this member. */

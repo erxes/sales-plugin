@@ -3,6 +3,9 @@ import { boardProcedures } from '#/modules/boards/boards.ts';
 import { checklistProcedures } from '#/modules/checklists/checklists.ts';
 import { dealProcedures } from '#/modules/deals/deals.ts';
 import { lineProcedures } from '#/modules/deals/lines.ts';
+import { receiptProcedures } from '#/modules/ebarimt/receipts.ts';
+import { groupProcedures, ruleProcedures } from '#/modules/ebarimt/rules.ts';
+import { settingsProcedures } from '#/modules/ebarimt/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
 import { stageProcedures } from '#/modules/stages/stages.ts';
@@ -16,6 +19,9 @@ export const router = {
   deals: dealProcedures,
   dealLines: lineProcedures,
   checklists: checklistProcedures,
+  ebarimt: { ...settingsProcedures, ...receiptProcedures },
+  ebarimtRules: ruleProcedures,
+  ebarimtGroups: groupProcedures,
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */

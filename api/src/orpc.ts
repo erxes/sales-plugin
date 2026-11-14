@@ -4,7 +4,7 @@ import type { Permission } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 
 /** Work that needs the change committed first, such as a call to core. */
-type FollowUp = () => Promise<unknown>;
+export type FollowUp = () => Promise<unknown>;
 
 /** server.ts has verified the session token: `context.member` is the signed-in member. */
 const base = os.$context<{ member: PluginMember }>();

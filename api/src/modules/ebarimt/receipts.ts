@@ -1,0 +1,194 @@
+import { ORPCError } from '@orpc/server';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+  sum,
+} from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
+import { callsCore, reads } from '#/orpc.ts';
+import { columnsOf, escapeLike, found, Id, notFound } from '#/modules/shared.ts';
+import { issueDealReceipt } from './deal-receipts.ts';
+import { findCompany } from './posapi.ts';
+import { returnReceipts } from './return.ts';
+import { ReceiptFilters, TAXPAYER_URL } from './schemas.ts';
+
+const view = permission('ebarimt.view');
+const manage = permission('ebarimt.manage');
+const columns = columnsOf(ebarimtReceipts);
+const one = found('receipt');
+
+const conditions = (filters: ReceiptFilters) => {
+  const search = filters.search ? `%${escapeLike(filters.search)}%` : undefined;
+
+  return and(
+    filters.contentType ? eq(ebarimtReceipts.contentType, filters.contentType) : undefined,
+    filters.contentId ? eq(ebarimtReceipts.contentId, filters.contentId) : undefined,
+    filters.kind ? eq(ebarimtReceipts.kind, filters.kind) : undefined,
+    filters.status ? eq(ebarimtReceipts.status, filters.status) : undefined,
+    filters.active === undefined
+      ? undefined
+      : filters.active
+        ? isNull(ebarimtReceipts.inactiveAt)
+        : isNotNull(ebarimtReceipts.inactiveAt),
+    search
+      ? or(
+          ilike(ebarimtReceipts.number, search),
+          ilike(ebarimtReceipts.billId, search),
+          ilike(ebarimtReceipts.customerTin, search),
+          ilike(ebarimtReceipts.customerName, search),
+        )
+      : undefined,
+    filters.createdFrom ? gte(ebarimtReceipts.createdAt, filters.createdFrom) : undefined,
+    filters.createdTo ? lte(ebarimtReceipts.createdAt, filters.createdTo) : undefined,
+  );
+};
+
+/** Newest first; `nextCursor` is the id to pass for the next page. */
+const list = reads(view)
+  .input(
+    ReceiptFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
+  )
+  .handler(async ({ input: { cursor, limit, ...filters }, context: { tx } }) => {
+    const after = cursor
+      ? sql`(${ebarimtReceipts.createdAt}, ${ebarimtReceipts.id}) < (select created_at, id from ${ebarimtReceipts} where id = ${cursor})`
+      : undefined;
+    const rows = await tx
+      .select(columns)
+      .from(ebarimtReceipts)
+      .where(and(conditions(filters), after))
+      .orderBy(desc(ebarimtReceipts.createdAt), desc(ebarimtReceipts.id))
+      .limit(limit + 1);
+    const items = rows.slice(0, limit);
+
+    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+  });
+
+/** Count and amounts of the receipts the filters match, by kind and status. */
+const totals = reads(view)
+  .input(ReceiptFilters)
+  .handler(({ input, context: { tx } }) =>
+    tx
+      .select({
+        kind: ebarimtReceipts.kind,
+        status: ebarimtReceipts.status,
+        receipts: count(ebarimtReceipts.id),
+        totalAmount: sum(ebarimtReceipts.totalAmount).mapWith(Number),
+        totalVat: sum(ebarimtReceipts.totalVat).mapWith(Number),
+        totalCityTax: sum(ebarimtReceipts.totalCityTax).mapWith(Number),
+      })
+      .from(ebarimtReceipts)
+      .where(conditions(input))
+      .groupBy(ebarimtReceipts.kind, ebarimtReceipts.status),
+  );
+
+/** A receipt with its returns. */
+const get = reads(view)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx } }) => {
+    const receipt = one(
+      await tx.select(columns).from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
+    );
+    const returns = await tx
+      .select(columns)
+      .from(ebarimtReceipts)
+      .where(eq(ebarimtReceipts.returnOfId, receipt.id))
+      .orderBy(desc(ebarimtReceipts.createdAt));
+
+    return { ...receipt, returns };
+  });
+
+/** Sends a failed receipt again, rebuilt from the deal as it is now. */
+const resend = callsCore(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { member, inOrg } }) => {
+    const receipt = one(
+      await inOrg((tx) =>
+        tx.select().from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
+      ),
+    );
+
+    if (receipt.kind !== 'put' || receipt.status !== 'failed') {
+      throw new ORPCError('CONFLICT', { message: 'Only a failed receipt can be sent again' });
+    }
+
+    if (receipt.contentType !== 'deal' || !receipt.stageId) {
+      throw new ORPCError('BAD_REQUEST', { message: 'Only deal receipts can be sent again yet' });
+    }
+
+    const sent = await issueDealReceipt(member.orgId, {
+      dealId: receipt.contentId,
+      stageId: receipt.stageId,
+      key: receipt.key,
+      userId: member.userId,
+    });
+
+    if (!sent) {
+      throw new ORPCError('BAD_REQUEST', { message: 'eBarimt is off for this deal or stage' });
+    }
+
+    const { orgId: _orgId, ...result } = sent;
+
+    return result;
+  });
+
+/** Returns (cancels) an issued receipt at PosAPI. */
+const returnOne = callsCore(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { member, inOrg } }) => {
+    const receipt = one(
+      await inOrg((tx) =>
+        tx.select().from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
+      ),
+    );
+
+    if (receipt.kind !== 'put' || receipt.status !== 'success' || receipt.inactiveAt) {
+      throw new ORPCError('CONFLICT', {
+        message: 'Only an issued, active receipt can be returned',
+      });
+    }
+
+    const [returned] = await returnReceipts(member.orgId, {
+      contentType: receipt.contentType,
+      contentId: receipt.contentId,
+      key: 'manual',
+      userId: member.userId,
+      receiptId: receipt.id,
+    });
+
+    if (!returned) throw notFound('receipt to return');
+
+    const { orgId: _orgId, ...result } = returned;
+
+    return result;
+  });
+
+/** A company's tax number and name from its registration or tax number. */
+const lookupCompany = callsCore(view)
+  .input(z.object({ no: z.string().trim().min(7).max(20) }))
+  .handler(async ({ input, context: { inOrg } }) => {
+    const [settings] = await inOrg((tx) =>
+      tx.select({ url: ebarimtSettings.checkTaxpayerUrl }).from(ebarimtSettings),
+    );
+
+    return findCompany(settings?.url ?? TAXPAYER_URL, input.no);
+  });
+
+export const receiptProcedures = {
+  receipts: list,
+  receiptTotals: totals,
+  receipt: get,
+  resend,
+  returnReceipt: returnOne,
+  findCompany: lookupCompany,
+};

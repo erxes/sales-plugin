@@ -106,7 +106,9 @@ const update = callsCore(manage)
 
 const move = writes(manage)
   .input(z.object({ id: Id, stageId: Id, order: z.number().optional() }))
-  .handler(({ input, context: { tx, member } }) => moveDeal(tx, member, input));
+  .handler(({ input, context: { tx, member, afterCommit } }) =>
+    moveDeal(tx, member, input, afterCommit),
+  );
 
 const copy = writes(manage)
   .input(z.object({ id: Id }))

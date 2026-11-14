@@ -1,0 +1,123 @@
+import { ORPCError } from '@orpc/server';
+import { asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import { uniqueViolation } from '#/db/client.ts';
+import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
+import { reads, writes } from '#/orpc.ts';
+import { columnsOf, found, Id } from '#/modules/shared.ts';
+import { ProductGroup, ProductRule } from './schemas.ts';
+
+const view = permission('ebarimt.view');
+const manage = permission('ebarimt.manage');
+const ruleColumns = columnsOf(ebarimtProductRules);
+const groupColumns = columnsOf(ebarimtProductGroups);
+const oneRule = found('product rule');
+const oneGroup = found('product group');
+
+/** A rule's columns: a `vat` rule keeps no percent, a `ctax` rule no tax type or code. */
+const ruleFields = (rule: z.infer<typeof ProductRule>) =>
+  rule.kind === 'vat'
+    ? { ...rule, taxPercent: null, taxCode: rule.taxCode ?? null }
+    : { ...rule, taxType: null, taxCode: null };
+
+const listRules = reads(view).handler(({ context: { tx } }) =>
+  tx.select(ruleColumns).from(ebarimtProductRules).orderBy(asc(ebarimtProductRules.createdAt)),
+);
+
+const createRule = writes(manage)
+  .input(ProductRule)
+  .handler(async ({ input, context: { tx, member } }) =>
+    oneRule(
+      await tx
+        .insert(ebarimtProductRules)
+        .values({ ...ruleFields(input), orgId: member.orgId, createdBy: member.userId })
+        .returning(ruleColumns),
+    ),
+  );
+
+const updateRule = writes(manage)
+  .input(z.object({ id: Id, rule: ProductRule }))
+  .handler(async ({ input, context: { tx } }) =>
+    oneRule(
+      await tx
+        .update(ebarimtProductRules)
+        .set(ruleFields(input.rule))
+        .where(eq(ebarimtProductRules.id, input.id))
+        .returning(ruleColumns),
+    ),
+  );
+
+const removeRule = writes(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx } }) =>
+    oneRule(
+      await tx
+        .delete(ebarimtProductRules)
+        .where(eq(ebarimtProductRules.id, input.id))
+        .returning({ id: ebarimtProductRules.id }),
+    ),
+  );
+
+const mainTaken = (error: unknown): never => {
+  if (uniqueViolation(error) === 'sales_ebarimt_product_groups_org_main_key') {
+    throw new ORPCError('CONFLICT', { message: 'The main product is in another group already' });
+  }
+
+  throw error;
+};
+
+const listGroups = reads(view).handler(({ context: { tx } }) =>
+  tx.select(groupColumns).from(ebarimtProductGroups).orderBy(asc(ebarimtProductGroups.order)),
+);
+
+const createGroup = writes(manage)
+  .input(ProductGroup)
+  .handler(async ({ input, context: { tx, member } }) =>
+    oneGroup(
+      await tx
+        .insert(ebarimtProductGroups)
+        .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+        .returning(groupColumns)
+        .catch(mainTaken),
+    ),
+  );
+
+const updateGroup = writes(manage)
+  .input(z.object({ id: Id, group: ProductGroup }))
+  .handler(async ({ input, context: { tx } }) =>
+    oneGroup(
+      await tx
+        .update(ebarimtProductGroups)
+        .set(input.group)
+        .where(eq(ebarimtProductGroups.id, input.id))
+        .returning(groupColumns)
+        .catch(mainTaken),
+    ),
+  );
+
+const removeGroup = writes(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx } }) =>
+    oneGroup(
+      await tx
+        .delete(ebarimtProductGroups)
+        .where(eq(ebarimtProductGroups.id, input.id))
+        .returning({ id: ebarimtProductGroups.id }),
+    ),
+  );
+
+/** Product rules decide a line's VAT and city tax; groups sell two products as one line. */
+export const ruleProcedures = {
+  list: listRules,
+  create: createRule,
+  update: updateRule,
+  remove: removeRule,
+};
+
+export const groupProcedures = {
+  list: listGroups,
+  create: createGroup,
+  update: updateGroup,
+  remove: removeGroup,
+};

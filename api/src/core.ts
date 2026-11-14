@@ -16,6 +16,7 @@ export const core = createCoreClient({
 const GROUPS = {
   deals: 'Sales: deals',
   setup: 'Sales: boards and pipelines',
+  ebarimt: 'Sales: eBarimt',
 };
 
 /**
@@ -33,6 +34,12 @@ const CATALOG = [
     'Change pipelines, their stages and labels, and see private ones',
     GROUPS.setup,
   ],
+  ['ebarimt.view', 'See eBarimt settings and tax receipts', GROUPS.ebarimt],
+  [
+    'ebarimt.manage',
+    'Change eBarimt settings and product rules, resend and return receipts',
+    GROUPS.ebarimt,
+  ],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -49,6 +56,7 @@ export const EVENTS = {
   dealWon: 'sales.deal.won',
   dealLost: 'sales.deal.lost',
   dealAssigned: 'sales.deal.assigned',
+  ebarimtIssued: 'sales.ebarimt.issued',
 } as const;
 
 /**
@@ -72,6 +80,7 @@ export const manifest = {
     { type: EVENTS.dealMoved, label: 'Deal moved to another stage', subject: 'customer' },
     { type: EVENTS.dealWon, label: 'Deal won', subject: 'customer' },
     { type: EVENTS.dealLost, label: 'Deal lost', subject: 'customer' },
+    { type: EVENTS.ebarimtIssued, label: 'eBarimt receipt issued', subject: 'customer' },
   ],
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },

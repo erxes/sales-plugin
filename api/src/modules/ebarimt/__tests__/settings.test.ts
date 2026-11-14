@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { permission } from '#/core.ts';
+import { clientAs, pipelineWith } from '#/test/client.ts';
+
+const SETTINGS = {
+  companyName: 'Shop LLC',
+  posApiUrl: 'http://127.0.0.1:7080',
+  merchantTin: '12345678901',
+  districtCode: '0101',
+  classificationCode: '1234567',
+};
+
+describe('ebarimt settings', () => {
+  it('is off until saved, then reads back what was saved', async () => {
+    const client = clientAs('org-e1');
+
+    await expect(client.ebarimt.settings()).resolves.toBeNull();
+
+    await client.ebarimt.saveSettings({ ...SETTINGS, cityTaxPercent: 1, hasCityTax: true });
+
+    await expect(client.ebarimt.settings()).resolves.toMatchObject({
+      ...SETTINGS,
+      enabled: true,
+      hasVat: true,
+      vatPercent: 10,
+      hasCityTax: true,
+      cityTaxPercent: 1,
+      checkTaxpayerUrl: 'https://api.ebarimt.mn/api/info/check',
+    });
+
+    await client.ebarimt.saveSettings({ ...SETTINGS, companyName: 'Renamed', skip: true });
+
+    await expect(client.ebarimt.settings()).resolves.toMatchObject({
+      companyName: 'Renamed',
+      skip: true,
+    });
+    await expect(clientAs('org-e1-other').ebarimt.settings()).resolves.toBeNull();
+  });
+
+  it('refuses a malformed tax number or district', async () => {
+    const client = clientAs('org-e2');
+
+    await expect(
+      client.ebarimt.saveSettings({ ...SETTINGS, merchantTin: 'abc' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      client.ebarimt.saveSettings({ ...SETTINGS, districtCode: '1' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('keeps one setting per stage, and drops it with the stage', async () => {
+    const client = clientAs('org-e3');
+    const { pipeline, stages } = await pipelineWith(client, ['New', 'Paid']);
+    const paid = stages[1]?.id ?? '';
+
+    await client.ebarimt.saveStageConfig({ stageId: paid, kind: 'put', title: 'Paid' });
+    await client.ebarimt.saveStageConfig({
+      stageId: paid,
+      kind: 'put',
+      title: 'Paid by card',
+      overrides: { posNo: '7', paymentCodes: { visa: 'PAYMENT_CARD' } },
+    });
+
+    await expect(client.ebarimt.stageConfigs()).resolves.toMatchObject([
+      {
+        stageId: paid,
+        stageName: 'Paid',
+        title: 'Paid by card',
+        overrides: { posNo: '7', paymentCodes: { visa: 'PAYMENT_CARD' } },
+      },
+    ]);
+    await expect(clientAs('org-e3-other').ebarimt.stageConfigs()).resolves.toEqual([]);
+    await expect(
+      client.ebarimt.saveStageConfig({ stageId: 'nowhere', kind: 'put', title: 'X' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await client.pipelines.remove({ id: pipeline.id });
+
+    await expect(client.ebarimt.stageConfigs()).resolves.toEqual([]);
+  });
+
+  it('keeps product rules and groups per organisation', async () => {
+    const client = clientAs('org-e4');
+    const rule = await client.ebarimtRules.create({
+      title: 'Books',
+      kind: 'vat',
+      taxType: 'VAT_FREE',
+      taxCode: '305',
+      categoryIds: ['books'],
+    });
+
+    expect(rule).toMatchObject({ kind: 'vat', taxType: 'VAT_FREE', taxPercent: null });
+
+    await expect(
+      client.ebarimtRules.update({
+        id: rule.id,
+        rule: { title: 'Alcohol', kind: 'ctax', taxPercent: 2, productIds: ['vodka'] },
+      }),
+    ).resolves.toMatchObject({ kind: 'ctax', taxType: null, taxPercent: 2 });
+    await expect(
+      client.ebarimtRules.create({ title: 'Empty', kind: 'ctax', taxPercent: 1 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    const group = await client.ebarimtGroups.create({ mainProductId: 'a', subProductId: 'b' });
+
+    await expect(
+      client.ebarimtGroups.create({ mainProductId: 'a', subProductId: 'c' }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(
+      client.ebarimtGroups.create({ mainProductId: 'd', subProductId: 'd' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    const other = clientAs('org-e4-other');
+
+    await expect(other.ebarimtRules.list()).resolves.toEqual([]);
+    await expect(other.ebarimtGroups.list()).resolves.toEqual([]);
+    await expect(other.ebarimtRules.remove({ id: rule.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+
+    await client.ebarimtRules.remove({ id: rule.id });
+    await client.ebarimtGroups.remove({ id: group.id });
+
+    await expect(client.ebarimtRules.list()).resolves.toEqual([]);
+    await expect(client.ebarimtGroups.list()).resolves.toEqual([]);
+  });
+
+  it('needs ebarimt.view to read and ebarimt.manage to change', async () => {
+    const nobody = clientAs('org-e5', [permission('deal.view')]);
+    const viewer = clientAs('org-e5', [permission('ebarimt.view')]);
+    const forbidden = { code: 'FORBIDDEN' };
+
+    await expect(nobody.ebarimt.settings()).rejects.toMatchObject(forbidden);
+    await expect(nobody.ebarimt.receipts({})).rejects.toMatchObject(forbidden);
+    await expect(nobody.ebarimtRules.list()).rejects.toMatchObject(forbidden);
+    await expect(viewer.ebarimt.settings()).resolves.toBeNull();
+    await expect(viewer.ebarimt.saveSettings(SETTINGS)).rejects.toMatchObject(forbidden);
+    await expect(viewer.ebarimt.resend({ id: 'x' })).rejects.toMatchObject(forbidden);
+    await expect(
+      viewer.ebarimtGroups.create({ mainProductId: 'a', subProductId: 'b' }),
+    ).rejects.toMatchObject(forbidden);
+  });
+});
