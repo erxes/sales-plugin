@@ -1,0 +1,138 @@
+import { and, eq } from 'drizzle-orm';
+import type { z } from 'zod';
+import { EVENTS } from '#/core.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import { publishEvent } from '#/db/core-functions.ts';
+import { posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { orgCurrency } from '#/modules/deals/catalog.ts';
+import { paidTotal } from '../schemas.ts';
+import type { PosRef } from './config.ts';
+import type { ClientOrder, PushCover } from './schemas.ts';
+
+/** The order's lines priced, or why they can't be. */
+const priced = (order: ClientOrder) => {
+  const lines = order.lines.map((line, index) => {
+    const gross = Math.round(line.quantity * line.unitPrice);
+
+    return { ...line, amount: gross - line.discount, order: index };
+  });
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+
+  if (lines.some((line) => line.amount < 0)) {
+    return { error: 'A line is discounted below zero' } as const;
+  }
+
+  // A paid sale's payments must cover it exactly; a return refunds through returnInfo.
+  if (order.paidAt && order.status !== 'return' && paidTotal(order) !== total) {
+    return { error: `The payments add up to ${paidTotal(order)}, not the total ${total}` } as const;
+  }
+
+  return { lines, total } as const;
+};
+
+type Priced = Extract<ReturnType<typeof priced>, { total: number }>;
+
+const subjectOf = (order: ClientOrder) =>
+  order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
+    ? { type: order.buyerType, id: order.buyerId }
+    : null;
+
+const upsertOrder = async (
+  tx: Tx,
+  { orgId, posId }: PosRef,
+  currency: string,
+  order: ClientOrder,
+  { lines, total }: Priced,
+) => {
+  const { id: clientId, lines: _lines, ...fields } = order;
+  const [before] = await tx
+    .select({ paidAt: posOrders.paidAt })
+    .from(posOrders)
+    .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)))
+    .for('update');
+  const values = { ...fields, totalAmount: total, currency };
+  const [saved] = await tx
+    .insert(posOrders)
+    .values({ ...values, orgId, posId, clientId })
+    .onConflictDoUpdate({
+      target: [posOrders.orgId, posOrders.posId, posOrders.clientId],
+      set: values,
+    })
+    .returning({ id: posOrders.id, number: posOrders.number });
+
+  if (!saved) throw new Error(`POS order ${clientId} was not saved`);
+
+  await tx.delete(posOrderLines).where(eq(posOrderLines.orderId, saved.id));
+
+  if (lines.length) {
+    await tx
+      .insert(posOrderLines)
+      .values(lines.map((line) => ({ ...line, orgId, orderId: saved.id })));
+  }
+
+  const payload = { orderId: saved.id, posId, number: saved.number, totalAmount: total, currency };
+  const event = { payload, subject: subjectOf(order), entity: { type: 'pos_order', id: saved.id } };
+
+  if (!before) {
+    await publishEvent(tx, {
+      ...event,
+      type: EVENTS.posOrderCreated,
+      summary: `POS order ${saved.number} taken`,
+      dedupeKey: `pos_order.created:${saved.id}`,
+    });
+  }
+
+  if (order.paidAt && !before?.paidAt) {
+    await publishEvent(tx, {
+      ...event,
+      type: EVENTS.posOrderPaid,
+      summary: `POS order ${saved.number} paid`,
+      dedupeKey: `pos_order.paid:${saved.id}`,
+    });
+  }
+
+  return saved.id;
+};
+
+/**
+ * Saves the orders a POS client pushed, each in its own transaction, so one
+ * bad order doesn't hold back the rest. Pushing an order again replaces it and
+ * its lines. Returns each order's outcome in the order sent.
+ */
+export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
+  const currency = await orgCurrency(ref.orgId);
+  const results = [];
+
+  for (const order of orders) {
+    const prices = priced(order);
+
+    if ('error' in prices) {
+      results.push({ clientId: order.id, error: prices.error });
+      continue;
+    }
+
+    const id = await withOrg(ref.orgId, (tx) => upsertOrder(tx, ref, currency, order, prices));
+
+    results.push({ clientId: order.id, id });
+  }
+
+  return results;
+};
+
+/** Saves a cash-up the POS client confirmed; the office's note is kept. */
+export const saveCover = async (
+  { orgId, posId }: PosRef,
+  { id: clientId, ...fields }: z.infer<typeof PushCover>,
+) =>
+  withOrg(orgId, async (tx) => {
+    const [saved] = await tx
+      .insert(posCovers)
+      .values({ ...fields, orgId, posId, clientId })
+      .onConflictDoUpdate({
+        target: [posCovers.orgId, posCovers.posId, posCovers.clientId],
+        set: fields,
+      })
+      .returning({ id: posCovers.id });
+
+    return saved;
+  });

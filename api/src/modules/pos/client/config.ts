@@ -1,0 +1,91 @@
+import type { Product } from '@erxes/core-contract';
+import { asc, eq } from 'drizzle-orm';
+import { withOrg } from '#/db/client.ts';
+import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
+import {
+  lookupProducts,
+  orgCurrency,
+  productsInCategory,
+  withSubcategories,
+} from '#/modules/deals/catalog.ts';
+import { columnsOf } from '#/modules/shared.ts';
+import { posFor } from '../pos.service.ts';
+
+type Group = typeof productGroups.$inferSelect;
+
+export interface PosRef {
+  orgId: string;
+  posId: string;
+}
+
+/** Active core products in the group's categories (and their subcategories) and its picked products. */
+const productsOfGroup = async (orgId: string, group: Group) => {
+  const [included, excluded] = await Promise.all([
+    withSubcategories(orgId, group.categoryIds),
+    withSubcategories(orgId, group.excludedCategoryIds),
+  ]);
+  const skipCategories = new Set(excluded);
+  const skipProducts = new Set(group.excludedProductIds);
+  const found = new Map<string, Product>();
+
+  for (const categoryId of included.filter((id) => !skipCategories.has(id))) {
+    for (const product of await productsInCategory(orgId, categoryId)) {
+      found.set(product.id, product);
+    }
+  }
+
+  for (const product of (await lookupProducts(orgId, group.productIds)).values()) {
+    found.set(product.id, product);
+  }
+
+  return [...found.values()].filter(
+    (product) =>
+      product.status === 'active' &&
+      !skipProducts.has(product.id) &&
+      !(product.categoryId && skipCategories.has(product.categoryId)),
+  );
+};
+
+/**
+ * Everything a POS client needs to sell: its settings, its menu with core's
+ * products, its tables, and the products its settings name (service charge,
+ * category add-ons).
+ */
+export const clientConfig = async ({ orgId, posId }: PosRef) => {
+  const { settings, groups, slots } = await withOrg(orgId, async (tx) => {
+    await tx.update(pos).set({ lastSyncedAt: new Date() }).where(eq(pos.id, posId));
+
+    return {
+      settings: await posFor(tx, posId),
+      groups: await tx
+        .select()
+        .from(productGroups)
+        .where(eq(productGroups.posId, posId))
+        .orderBy(asc(productGroups.order)),
+      slots: await tx
+        .select(columnsOf(posSlots))
+        .from(posSlots)
+        .where(eq(posSlots.posId, posId))
+        .orderBy(asc(posSlots.code)),
+    };
+  });
+  const menu = [];
+
+  for (const group of groups) {
+    const { orgId: _orgId, ...fields } = group;
+
+    menu.push({ ...fields, products: await productsOfGroup(orgId, group) });
+  }
+
+  const extraIds = settings.categoryProducts.map((mapping) => mapping.productId);
+
+  if (settings.serviceChargeProductId) extraIds.push(settings.serviceChargeProductId);
+
+  return {
+    pos: settings,
+    currency: await orgCurrency(orgId),
+    productGroups: menu,
+    slots,
+    extraProducts: extraIds.length ? [...(await lookupProducts(orgId, extraIds)).values()] : [],
+  };
+};

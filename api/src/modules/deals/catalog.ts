@@ -51,18 +51,51 @@ export const lookupProducts = async (orgId: string, ids: string[]) => {
   return found;
 };
 
-/** Core's category tree: `pathOf(id)` is the category and its ancestors. */
-export const categoryTree = async (orgId: string) => {
+const categoryParents = async (orgId: string) => {
   const result = await core.forOrg(orgId).productCategories.list().catch(unavailable('categories'));
-  const parents = new Map((result?.data ?? []).map((category) => [category.id, category.parentId]));
 
-  return (categoryId: string | null) => {
-    const path: string[] = [];
+  return new Map((result?.data ?? []).map((category) => [category.id, category.parentId]));
+};
 
-    for (let id = categoryId; id && !path.includes(id); id = parents.get(id) ?? null) path.push(id);
+const pathIn = (parents: Map<string, string | null>) => (categoryId: string | null) => {
+  const path: string[] = [];
 
-    return path;
-  };
+  for (let id = categoryId; id && !path.includes(id); id = parents.get(id) ?? null) path.push(id);
+
+  return path;
+};
+
+/** Core's category tree: `pathOf(id)` is the category and its ancestors. */
+export const categoryTree = async (orgId: string) => pathIn(await categoryParents(orgId));
+
+/** The categories and every category under them. */
+export const withSubcategories = async (orgId: string, ids: string[]) => {
+  if (!ids.length) return [];
+
+  const parents = await categoryParents(orgId);
+  const pathOf = pathIn(parents);
+  const wanted = new Set(ids);
+
+  return [...parents.keys()].filter((id) => pathOf(id).some((above) => wanted.has(above)));
+};
+
+/** Every active product core has in a category, sold by any plugin. */
+export const productsInCategory = async (orgId: string, categoryId: string) => {
+  const products: Product[] = [];
+  let cursor: string | undefined;
+
+  for (;;) {
+    const page = await core
+      .forOrg(orgId)
+      .products.list({ categoryId, all: true, limit: 100, cursor })
+      .catch(unavailable('products'));
+
+    products.push(...(page?.data ?? []));
+
+    if (!page?.pageInfo.hasNextPage || !page.pageInfo.endCursor) return products;
+
+    cursor = page.pageInfo.endCursor;
+  }
 };
 
 /** Fails with BAD_REQUEST when the customer or company isn't in core. */

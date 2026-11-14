@@ -1,0 +1,200 @@
+import { ORPCError } from '@orpc/server';
+import { and, asc, count, desc, eq, isNotNull, max, sql, sum } from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import { audit } from '#/db/core-functions.ts';
+import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { reads, readsCore, writes } from '#/orpc.ts';
+import { columnsOf, found, Id } from '#/modules/shared.ts';
+import { orderConditions } from './filters.ts';
+import { productSales } from './products.ts';
+import { OrderFilters, paidTotal, Payments } from './schemas.ts';
+import { orderSummary, PERIODS, summaryByPeriod } from './summary.ts';
+
+const view = permission('pos_order.view');
+const one = found('order');
+const orderColumns = columnsOf(posOrders);
+const Page = z.object({
+  limit: z.int().min(1).max(100).default(30),
+  offset: z.int().min(0).default(0),
+});
+
+/** Newest first; `nextCursor` is the id to pass for the next page. */
+const list = reads(view)
+  .input(OrderFilters.extend({ cursor: Id.optional(), limit: Page.shape.limit }))
+  .handler(async ({ input: { cursor, limit, ...filters }, context: { tx, member } }) => {
+    const after = cursor
+      ? sql`(${posOrders.createdAt}, ${posOrders.id}) < (select created_at, id from ${posOrders} where id = ${cursor})`
+      : undefined;
+    const rows = await tx
+      .select({ ...orderColumns, posName: pos.name })
+      .from(posOrders)
+      .innerJoin(pos, eq(pos.id, posOrders.posId))
+      .where(and(orderConditions(member, filters), after))
+      .orderBy(desc(posOrders.createdAt), desc(posOrders.id))
+      .limit(limit + 1);
+    const items = rows.slice(0, limit);
+
+    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+  });
+
+/** Count, amounts and each payment type's total of the matching orders. */
+const summary = reads(view)
+  .input(OrderFilters)
+  .handler(({ input, context: { tx, member } }) =>
+    orderSummary(tx, orderConditions(member, input)),
+  );
+
+const summaryByPeriodProcedure = reads(view)
+  .input(OrderFilters.extend({ period: z.enum(PERIODS) }))
+  .handler(({ input: { period, ...filters }, context: { tx, member } }) =>
+    summaryByPeriod(tx, orderConditions(member, filters), period),
+  );
+
+/** An order with its lines. */
+const get = reads(view)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx } }) => {
+    const order = one(
+      await tx
+        .select({ ...orderColumns, posName: pos.name })
+        .from(posOrders)
+        .innerJoin(pos, eq(pos.id, posOrders.posId))
+        .where(eq(posOrders.id, input.id)),
+    );
+
+    return {
+      ...order,
+      lines: await tx
+        .select(columnsOf(posOrderLines))
+        .from(posOrderLines)
+        .where(eq(posOrderLines.orderId, order.id))
+        .orderBy(asc(posOrderLines.order)),
+    };
+  });
+
+/** Orders per buyer: how many and for how much, latest buyers first. */
+const byBuyer = reads(view)
+  .input(OrderFilters.extend(Page.shape))
+  .handler(async ({ input: { limit, offset, ...filters }, context: { tx, member } }) => {
+    const where = and(orderConditions(member, filters), isNotNull(posOrders.buyerId));
+    const items = await tx
+      .select({
+        buyerType: posOrders.buyerType,
+        buyerId: posOrders.buyerId,
+        orders: count(posOrders.id),
+        totalAmount: sum(posOrders.totalAmount).mapWith(Number),
+        lastOrderAt: max(posOrders.createdAt),
+      })
+      .from(posOrders)
+      .where(where)
+      .groupBy(posOrders.buyerType, posOrders.buyerId)
+      .orderBy(desc(max(posOrders.createdAt)), asc(posOrders.buyerId))
+      .limit(limit)
+      .offset(offset);
+    const [total] = await tx
+      .select({
+        count: sql<number>`count(distinct (${posOrders.buyerType}, ${posOrders.buyerId}))::int`,
+      })
+      .from(posOrders)
+      .where(where);
+
+    return { items, totalCount: total?.count ?? 0 };
+  });
+
+/** Every line of the matching orders with its order's facts, newest first. */
+const lines = reads(view)
+  .input(OrderFilters.extend(Page.shape))
+  .handler(async ({ input: { limit, offset, ...filters }, context: { tx, member } }) => {
+    const where = orderConditions(member, filters);
+    const items = await tx
+      .select({
+        ...columnsOf(posOrderLines),
+        number: posOrders.number,
+        status: posOrders.status,
+        type: posOrders.type,
+        posId: posOrders.posId,
+        posName: pos.name,
+        userId: posOrders.userId,
+        buyerType: posOrders.buyerType,
+        buyerId: posOrders.buyerId,
+        paidAt: posOrders.paidAt,
+        orderedAt: posOrders.createdAt,
+      })
+      .from(posOrderLines)
+      .innerJoin(posOrders, eq(posOrders.id, posOrderLines.orderId))
+      .innerJoin(pos, eq(pos.id, posOrders.posId))
+      .where(where)
+      .orderBy(desc(posOrders.createdAt), asc(posOrderLines.order), asc(posOrderLines.id))
+      .limit(limit)
+      .offset(offset);
+    const [total] = await tx
+      .select({ count: count(posOrderLines.id) })
+      .from(posOrderLines)
+      .innerJoin(posOrders, eq(posOrders.id, posOrderLines.orderId))
+      .where(where);
+
+    return { items, totalCount: total?.count ?? 0 };
+  });
+
+/** Quantity and amount sold per product, with hours of the day. */
+const products = readsCore(view)
+  .input(
+    OrderFilters.extend({
+      categoryId: Id.optional(),
+      productSearch: z.string().trim().max(200).optional(),
+      ...Page.shape,
+    }),
+  )
+  .handler(({ input, context: { member, inOrg } }) => productSales(member, inOrg, input));
+
+/** Records how a paid order was really paid; the parts must add up to its total. */
+const changePayments = writes(permission('pos_order.change_payments'))
+  .input(Payments.extend({ id: Id }))
+  .handler(async ({ input: { id, ...payments }, context: { tx, member } }) => {
+    const order = one(
+      await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),
+    );
+
+    if (order.status === 'return') {
+      throw new ORPCError('CONFLICT', { message: 'This order was returned' });
+    }
+
+    if (paidTotal(payments) !== order.totalAmount) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `The payments add up to ${paidTotal(payments)}, not the order's ${order.totalAmount}`,
+      });
+    }
+
+    const updated = one(
+      await tx.update(posOrders).set(payments).where(eq(posOrders.id, id)).returning(orderColumns),
+    );
+
+    await audit(tx, member.userId, {
+      action: 'pos_order.payments_changed',
+      targetType: 'pos_order',
+      targetId: id,
+      label: order.number,
+      changes: {
+        before: {
+          cashAmount: order.cashAmount,
+          mobileAmount: order.mobileAmount,
+          paidAmounts: order.paidAmounts,
+        },
+        after: payments,
+      },
+    });
+
+    return updated;
+  });
+
+export const posOrderProcedures = {
+  list,
+  summary,
+  summaryByPeriod: summaryByPeriodProcedure,
+  get,
+  byBuyer,
+  lines,
+  products,
+  changePayments,
+};

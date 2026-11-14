@@ -5,6 +5,9 @@ import { dealProcedures } from '#/modules/deals/deals.ts';
 import { lineProcedures } from '#/modules/deals/lines.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { me } from '#/modules/me.ts';
+import { posCoverProcedures } from '#/modules/pos/covers.ts';
+import { posOrderProcedures } from '#/modules/pos/orders.ts';
+import { posProcedures } from '#/modules/pos/pos.ts';
 import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
 import { stageProcedures } from '#/modules/stages/stages.ts';
 
@@ -18,6 +21,9 @@ export const router = {
   deals: dealProcedures,
   dealLines: lineProcedures,
   checklists: checklistProcedures,
+  pos: posProcedures,
+  posOrders: posOrderProcedures,
+  posCovers: posCoverProcedures,
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */

@@ -1,0 +1,117 @@
+import { z } from 'zod';
+import { BUYER_TYPES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
+import { PaymentType } from '#/modules/pipelines/schemas.ts';
+import { Id, Ids, Name } from '#/modules/shared.ts';
+
+const Text = z.string().trim().max(2000);
+const Settings = z.record(z.string(), z.unknown());
+
+export const PosFields = z.object({
+  name: Name,
+  description: Text.nullish(),
+  isOnline: z.boolean().default(false),
+  orderPassword: z.string().max(100).nullish(),
+  pdomain: z.string().trim().max(300).nullish(),
+  adminIds: Ids.default([]),
+  cashierIds: Ids.default([]),
+  productDetails: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+  paymentTypes: z.array(PaymentType).max(30).default([]),
+  serviceChargePercent: z.number().min(0).max(100).default(0),
+  serviceChargeProductId: Id.nullish(),
+  beginNumber: z.string().trim().max(30).nullish(),
+  maxSkipNumber: z.int().min(0).max(100_000).nullish(),
+  allowTypes: z.array(z.enum(ORDER_TYPES)).max(ORDER_TYPES.length).default([]),
+  categoryProducts: z
+    .array(
+      z.object({
+        categoryId: Id,
+        productId: Id,
+        code: z.string().max(100).optional(),
+        name: z.string().max(200).optional(),
+      }),
+    )
+    .max(200)
+    .default([]),
+  initialCategoryIds: Ids.default([]),
+  kioskExcludeCategoryIds: Ids.default([]),
+  kioskExcludeProductIds: Ids.default([]),
+  showRemainder: z.boolean().default(false),
+  checkRemainder: z.boolean().default(false),
+  checkExcludeCategoryIds: Ids.default([]),
+  saveRemainder: z.boolean().default(false),
+  banFractions: z.boolean().default(false),
+  waitingScreen: Settings.default({}),
+  kioskMachine: Settings.default({}),
+  kitchenScreen: Settings.default({}),
+  uiOptions: Settings.default({}),
+  deliveryConfig: Settings.default({}),
+  cardsConfig: Settings.default({}),
+  permissionConfig: Settings.default({}),
+  customerCreateConfig: Settings.default({}),
+});
+
+export const GroupInput = z.object({
+  /** An existing group keeps its id; a new one has none. */
+  id: Id.optional(),
+  name: Name,
+  description: Text.nullish(),
+  categoryIds: Ids.default([]),
+  excludedCategoryIds: Ids.default([]),
+  productIds: Ids.default([]),
+  excludedProductIds: Ids.default([]),
+});
+
+export const SlotInput = z.object({
+  id: Id.optional(),
+  code: z.string().trim().min(1).max(50),
+  name: z.string().trim().max(200).nullish(),
+  option: Settings.default({}),
+});
+
+const Day = z.coerce.date();
+
+/** The order list's filters; summaries and product sales take the same ones. */
+export const OrderFilters = z.object({
+  posId: Id.optional(),
+  /** Number, origin or description. */
+  search: z.string().trim().max(200).optional(),
+  paidFrom: Day.optional(),
+  paidTo: Day.optional(),
+  createdFrom: Day.optional(),
+  createdTo: Day.optional(),
+  /** Paid orders only, or unpaid only. */
+  paid: z.boolean().optional(),
+  /** A cashier; `me` is the member, `none` orders without one. */
+  userId: z.union([z.literal('me'), z.literal('none'), Id]).optional(),
+  buyerType: z.enum(BUYER_TYPES).optional(),
+  buyerId: Id.optional(),
+  types: z.array(z.enum(ORDER_TYPES)).max(ORDER_TYPES.length).optional(),
+  statuses: z.array(z.enum(ORDER_STATUSES)).max(ORDER_STATUSES.length).optional(),
+  excludeStatuses: z.array(z.enum(ORDER_STATUSES)).max(ORDER_STATUSES.length).optional(),
+  dealId: Id.optional(),
+});
+
+export type OrderFilters = z.infer<typeof OrderFilters>;
+
+/** Money in the smallest unit. */
+export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
+
+export const PaidAmount = z.object({
+  type: z.string().trim().min(1).max(50),
+  amount: Amount,
+  info: Settings.optional(),
+});
+
+export const Payments = z.object({
+  cashAmount: Amount.default(0),
+  mobileAmount: Amount.default(0),
+  paidAmounts: z.array(PaidAmount).max(30).default([]),
+});
+
+export type Payments = z.infer<typeof Payments>;
+
+/** What the order's payments add up to. */
+export const paidTotal = (payments: Payments) =>
+  payments.cashAmount +
+  payments.mobileAmount +
+  payments.paidAmounts.reduce((sum, paid) => sum + paid.amount, 0);

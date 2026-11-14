@@ -113,9 +113,11 @@ const products = (data: OrgData) => ({
       return product ? [product] : [];
     }),
   }),
-  list: async ({ search }: { search?: string }) => {
+  list: async ({ search, categoryId }: { search?: string; categoryId?: string }) => {
     const found = [...data.products.values()].filter(
-      (product) => !search || product.name.toLowerCase().includes(search.toLowerCase()),
+      (product) =>
+        (!search || product.name.toLowerCase().includes(search.toLowerCase())) &&
+        (!categoryId || product.categoryId === categoryId),
     );
 
     return {
@@ -299,6 +301,10 @@ export const addCompany = (orgId: string, primaryName: string) => {
 
   return company;
 };
+
+/** Puts a product category in core. */
+export const addCategory = (orgId: string, name: string, parentId?: string) =>
+  productCategories(dataOf(orgId)).create({ name, parentId });
 
 /** Puts a product in core's catalog. */
 export const addProduct = (orgId: string, fields: ProductFields & { name: string }) =>

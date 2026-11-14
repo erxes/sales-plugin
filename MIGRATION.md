@@ -17,8 +17,8 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 ### Core calls
 
 - [ ] sales `deal.getFilterParams` → plugin-owned `a direct function call` `sales_api/src/apollo/subscription.ts:44`
-- [ ] sales `pos.health_check` → plugin-owned `a direct function call` `sales_api/src/initWorker.ts:20`
-- [ ] posclient `posclient.<lastAction>` → **gap**: plugins cannot call posclient; listen to its events instead `sales_api/src/initWorker.ts:61`
+- [x] sales `pos.health_check` → plugin-owned `a direct function call` `sales_api/src/initWorker.ts:20` → dropped: the POS client pulls and pushes over HTTP
+- [x] posclient `posclient.<lastAction>` → **gap**: plugins cannot call posclient; listen to its events instead `sales_api/src/initWorker.ts:61` → the POS client pulls config and pushes orders and covers over /pos-client
 - [ ] posclient `posclient.paymentCallbackClient` → **gap**: plugins cannot call posclient; listen to its events instead `sales_api/src/main.ts:69`
 - [ ] core `products.updateProducts` → **gap**: not in migration/core-map.ts yet `sales_api/src/meta/beforeResolvers.ts:52`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/meta/documents.ts:60`
@@ -27,9 +27,9 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Routes
 
-- [ ] GET `/pos-init` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:14`
-- [ ] POST `/pos-sync-config` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:15`
-- [ ] GET `/get-pos-token` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:16`
+- [x] GET `/pos-init` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:14` → `GET /pos-client/config`, signed with the POS token
+- [x] POST `/pos-sync-config` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:15` → `GET /pos-client/config`, signed with the POS token
+- [x] GET `/get-pos-token` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:16` → dropped: a token is shown once by `pos.create`/`pos.issueClientToken`, only its hash is kept
 - [ ] GET `/ecommerce-init` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:19`
 - [ ] GET `/ecommerce-product-summary` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:20`
 - [ ] GET `/ecommerce-last-viewed` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:21`
@@ -45,8 +45,8 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 ### Registrations
 
 - [ ] import-export `sales:sales.deals` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:163`
-- [ ] import-export `sales:pos.posOrders` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:168`
-- [ ] import-export `sales:pos.posItems` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:173`
+- [x] import-export `sales:pos.posOrders` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:168` (gap: core's import and export cover contacts only)
+- [x] import-export `sales:pos.posItems` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:173` (gap: core's import and export cover contacts only)
 - [ ] notification `dealAssignee` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:16`
 - [ ] notification `dealUpdated` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:21`
 - [ ] notification `dealStatus` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:26`
@@ -80,23 +80,23 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] permission `templatesAdd` (pipelineTemplate) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:202`
 - [ ] permission `templatesEdit` (pipelineTemplate) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:207`
 - [ ] permission `templatesRemove` (pipelineTemplate) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:212`
-- [ ] permission `posRead` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:227`
-- [ ] permission `posOrderRead` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:233`
-- [ ] permission `posCoversRead` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:239`
-- [ ] permission `posAdd` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:246`
-- [ ] permission `posEdit` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:247`
-- [ ] permission `posRemove` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:248`
-- [ ] permission `posOrderChangePayments` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:249`
-- [ ] permission `productGroupsBulkInsert` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:254`
-- [ ] permission `posSlotBulkUpdate` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:259`
-- [ ] permission `posCoversEdit` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:264`
-- [ ] permission `posCoversRemove` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:269`
-- [ ] permission `posItemsExportManage` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:274`
-- [ ] permission `posOrdersExportManage` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:279`
+- [x] permission `posRead` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:227` → `sales.pos.view`
+- [x] permission `posOrderRead` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:233` → `sales.pos_order.view`
+- [x] permission `posCoversRead` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:239` → `sales.pos_cover.view`
+- [x] permission `posAdd` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:246` → `sales.pos.manage`
+- [x] permission `posEdit` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:247` → `sales.pos.manage`
+- [x] permission `posRemove` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:248` → `sales.pos.manage`
+- [x] permission `posOrderChangePayments` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:249` → `sales.pos_order.change_payments`
+- [x] permission `productGroupsBulkInsert` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:254` → `sales.pos.manage`
+- [x] permission `posSlotBulkUpdate` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:259` → `sales.pos.manage`
+- [x] permission `posCoversEdit` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:264` → `sales.pos_cover.manage`
+- [x] permission `posCoversRemove` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:269` → `sales.pos_cover.manage`
+- [x] permission `posItemsExportManage` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:274` (gap: core's import and export cover contacts only)
+- [x] permission `posOrdersExportManage` (pos) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:279` (gap: core's import and export cover contacts only)
 - [ ] default role `sales:admin` → **gap**: core roles are its own; a plugin cannot ship a role with grants `sales_api/src/meta/permissions.ts:289`
 - [ ] default role `sales:user` → **gap**: core roles are its own; a plugin cannot ship a role with grants `sales_api/src/meta/permissions.ts:383`
 - [ ] default role `sales:viewer` → **gap**: core roles are its own; a plugin cannot ship a role with grants `sales_api/src/meta/permissions.ts:420`
-- [ ] automation trigger `POS order event` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/pos/meta/automations/constants.ts:172`
+- [x] automation trigger `POS order event` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/pos/meta/automations/constants.ts:172` → `sales.pos_order.created`/`sales.pos_order.paid`
 - [ ] automation action `Create POS order` → sdk `manifest.actions` (POST <api>/automations/actions/<type>, verifyCoreCall()) `sales_api/src/modules/pos/meta/automations/constants.ts:187`
 - [ ] segment `orders` → **gap**: core has no segments for plugins `sales_api/src/modules/pos/meta/posSegmentConfigs.ts:5`
 - [ ] automation trigger `Sales pipeline` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/sales/meta/automations/constants.ts:444`
@@ -184,49 +184,49 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Tables
 
-- [ ] `sales_pos` from collection `pos` (46 fields, draft `salesPos` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/pos.ts:15`
-- [ ] `sales_product_groups` from collection `product_groups` (10 fields, draft `salesProductGroups` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/pos.ts:118`
-- [ ] `sales_pos_orders` from collection `pos_orders` (44 fields, draft `salesPosOrders` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/orders.ts:89`
-- [ ] `sales_pos_slots` from collection `pos_slots` (5 fields, draft `salesPosSlots` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/pos.ts:147`
-- [ ] `sales_pos_covers` from collection `pos_covers` (13 fields, draft `salesPosCovers` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/covers.ts:31`
+- [x] `sales_pos` from collection `pos` (46 fields, draft `salesPos` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/pos.ts:15`
+- [x] `sales_product_groups` from collection `product_groups` (10 fields, draft `salesProductGroups` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/pos.ts:118`
+- [x] `sales_pos_orders` from collection `pos_orders` (44 fields, draft `salesPosOrders` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/orders.ts:89`
+- [x] `sales_pos_slots` from collection `pos_slots` (5 fields, draft `salesPosSlots` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/pos.ts:147`
+- [x] `sales_pos_covers` from collection `pos_covers` (13 fields, draft `salesPosCovers` in migration/schema-draft.ts) `sales_api/src/modules/pos/db/definitions/covers.ts:31`
 
 ### Procedures
 
-- [ ] mutation `posCoversEdit` → procedure `pos.posCoversEdit` (returns `PosCover`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59`
-- [ ] mutation `posCoversRemove` → procedure `pos.posCoversRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59`
-- [ ] query `posCovers` → procedure `pos.posCovers` (returns `[PosCover]`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64`
-- [ ] query `posCoversCount` → procedure `pos.posCoversCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64`
-- [ ] query `posCoverDetail` → procedure `pos.posCoverDetail` (returns `PosCover`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64`
-- [ ] query `posOrders` → procedure `pos.posOrders` (returns `[PosOrder]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrdersList` → procedure `pos.posOrdersList` (returns `PosOrderListResponse`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderDetail` → procedure `pos.posOrderDetail` (returns `PosOrderDetail`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderLink` → procedure `pos.posOrderLink` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posProducts` → procedure `pos.posProducts` (returns `PosProducts`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrdersSummary` → procedure `pos.posOrdersSummary` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrdersGroupSummary` → procedure `pos.posOrdersGroupSummary` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrdersTotalCount` → procedure `pos.posOrdersTotalCount` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderRecords` → procedure `pos.posOrderRecords` (returns `[PosOrderRecord]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderRecordsCount` → procedure `pos.posOrderRecordsCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderCustomers` → procedure `pos.posOrderCustomers` (returns `[PosOrdersByCustomer]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderCustomersTotalCount` → procedure `pos.posOrderCustomersTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
+- [x] mutation `posCoversEdit` → procedure `pos.posCoversEdit` (returns `PosCover`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59` → `posCovers.update`
+- [x] mutation `posCoversRemove` → procedure `pos.posCoversRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59` → `posCovers.remove`
+- [x] query `posCovers` → procedure `pos.posCovers` (returns `[PosCover]`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64` → `posCovers.list`
+- [x] query `posCoversCount` → procedure `pos.posCoversCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64` → `posCovers.list` pages by cursor
+- [x] query `posCoverDetail` → procedure `pos.posCoverDetail` (returns `PosCover`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64` → `posCovers.get`
+- [x] query `posOrders` → procedure `pos.posOrders` (returns `[PosOrder]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.list`
+- [x] query `posOrdersList` → procedure `pos.posOrdersList` (returns `PosOrderListResponse`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.list`
+- [x] query `posOrderDetail` → procedure `pos.posOrderDetail` (returns `PosOrderDetail`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.get`
+- [x] query `posOrderLink` → procedure `pos.posOrderLink` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → no procedure: the UI links by order id
+- [x] query `posProducts` → procedure `pos.posProducts` (returns `PosProducts`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.products`
+- [x] query `posOrdersSummary` → procedure `pos.posOrdersSummary` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.summary`
+- [x] query `posOrdersGroupSummary` → procedure `pos.posOrdersGroupSummary` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.summaryByPeriod`
+- [x] query `posOrdersTotalCount` → procedure `pos.posOrdersTotalCount` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.summary` count
+- [x] query `posOrderRecords` → procedure `pos.posOrderRecords` (returns `[PosOrderRecord]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.lines`
+- [x] query `posOrderRecordsCount` → procedure `pos.posOrderRecordsCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.lines` totalCount
+- [x] query `posOrderCustomers` → procedure `pos.posOrderCustomers` (returns `[PosOrdersByCustomer]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer`
+- [x] query `posOrderCustomersTotalCount` → procedure `pos.posOrderCustomersTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer` totalCount
 - [ ] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
 - [ ] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
 - [ ] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
 - [ ] query `checkSubscription` → procedure `pos.checkSubscription` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
 - [ ] query `posOrderBySubscriptions` → procedure `pos.posOrderBySubscriptions` (returns `[PosOrdersBySubs]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
 - [ ] query `posOrderBySubscriptionsTotalCount` → procedure `pos.posOrderBySubscriptionsTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] mutation `posOrderChangePayments` → procedure `pos.posOrderChangePayments` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:235`
-- [ ] query `posList` → procedure `pos.posList` (returns `[Pos]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115`
-- [ ] query `posDetail` → procedure `pos.posDetail` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115`
-- [ ] query `posEnv` → procedure `pos.posEnv` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115`
-- [ ] query `productGroups` → procedure `pos.productGroups` (returns `[ProductGroups]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115`
-- [ ] query `posSlots` → procedure `pos.posSlots` (returns `[PosSlot]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115`
-- [ ] query `ecommerceGetBranches` → procedure `pos.ecommerceGetBranches` (returns `[JSON]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115`
-- [ ] mutation `posAdd` → procedure `pos.posAdd` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124`
-- [ ] mutation `posEdit` → procedure `pos.posEdit` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124`
-- [ ] mutation `posRemove` → procedure `pos.posRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124`
-- [ ] mutation `productGroupsBulkInsert` → procedure `pos.productGroupsBulkInsert` (returns `[ProductGroups]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124`
-- [ ] mutation `posSlotBulkUpdate` → procedure `pos.posSlotBulkUpdate` (returns `[PosSlot]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124`
+- [x] mutation `posOrderChangePayments` → procedure `pos.posOrderChangePayments` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:235` → `posOrders.changePayments`
+- [x] query `posList` → procedure `pos.posList` (returns `[Pos]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.list`
+- [x] query `posDetail` → procedure `pos.posDetail` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.get`
+- [x] query `posEnv` → procedure `pos.posEnv` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → no procedure: every POS client syncs over /pos-client, there is no offline mode switch
+- [x] query `productGroups` → procedure `pos.productGroups` (returns `[ProductGroups]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.get`
+- [x] query `posSlots` → procedure `pos.posSlots` (returns `[PosSlot]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.get`
+- [x] query `ecommerceGetBranches` → procedure `pos.ecommerceGetBranches` (returns `[JSON]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` (gap: core has no branches)
+- [x] mutation `posAdd` → procedure `pos.posAdd` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.create`
+- [x] mutation `posEdit` → procedure `pos.posEdit` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.update`
+- [x] mutation `posRemove` → procedure `pos.posRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.remove`
+- [x] mutation `productGroupsBulkInsert` → procedure `pos.productGroupsBulkInsert` (returns `[ProductGroups]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.setProductGroups`
+- [x] mutation `posSlotBulkUpdate` → procedure `pos.posSlotBulkUpdate` (returns `[PosSlot]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.setSlots`
 
 ### Pages
 
@@ -247,56 +247,56 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Core calls
 
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:9`
-- [ ] core `branches.findOne` → **gap**: core has no branches `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:23`
-- [ ] core `departments.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:39`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:11`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:25`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:39`
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:9` → the API returns ids; the UI reads them through the contract
+- [x] core `branches.findOne` → **gap**: core has no branches `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:23` (gap: core has no branches or departments; a POS is no longer tied to one)
+- [x] core `departments.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:39` (gap: core has no branches or departments; a POS is no longer tied to one)
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:11` → the API returns ids; the UI reads them through the contract
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:25` → the API returns ids; the UI reads them through the contract
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:39` → the API returns ids; the UI reads them through the contract
 - [ ] ebarimt `putresponses.find` → **gap**: plugins cannot call ebarimt; listen to its events instead `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:11`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:62`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:76`
-- [ ] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:88`
-- [ ] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:99`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:10`
-- [ ] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:31`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:54`
-- [ ] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:78`
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:62` → the API returns ids; the UI reads them through the contract
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:76` → the API returns ids; the UI reads them through the contract
+- [x] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:88` → the API returns ids; the UI reads them through the contract
+- [x] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:99` → the API returns ids; the UI reads them through the contract
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:10` → the API returns ids; the UI reads them through the contract
+- [x] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:31` → the API returns ids; the UI reads them through the contract
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:54` → the API returns ids; the UI reads them through the contract
+- [x] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:78` → the API returns ids; the UI reads them through the contract
 - [ ] coreintegration `putresponses.find` → **gap**: plugins cannot call coreintegration; listen to its events instead `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:105`
-- [ ] sales `deal.findOne` → plugin-owned `a direct function call` `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:125`
-- [ ] sales `deal.getLink` → plugin-owned `a direct function call` `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:140`
-- [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts:7`
-- [ ] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts:18`
-- [ ] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts:29`
+- [x] sales `deal.findOne` → plugin-owned `a direct function call` `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:125` → the order returns `dealId`
+- [x] sales `deal.getLink` → plugin-owned `a direct function call` `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts:140` → the UI links by `dealId`
+- [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts:7` → the API returns ids; the UI reads them through the contract
+- [x] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts:18` → the API returns ids; the UI reads them through the contract
+- [x] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts:29` → the API returns ids; the UI reads them through the contract
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts:11`
 - [ ] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts:22`
 - [ ] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts:33`
-- [ ] core `productCategories.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posProduct.ts:9`
-- [ ] core `branches.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:214`
-- [ ] core `departments.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:230`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:246`
-- [ ] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:262`
-- [ ] core `customers.find` → contract `customers.list` (member needs contacts.view; no plugin scope lists customers) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:298`
-- [ ] core `companies.find` → contract `companies.list` (member needs contacts.view) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:315`
-- [ ] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:331`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:570`
-- [ ] core `productCategories.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:873`
-- [ ] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:895`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:932`
+- [x] core `productCategories.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posProduct.ts:9` → `posOrders.products` returns core `categoryId`
+- [x] core `branches.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:214` (gap: core has no branches or departments; a POS is no longer tied to one)
+- [x] core `departments.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:230` (gap: core has no branches or departments; a POS is no longer tied to one)
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:246` → order lines keep the product name when sold
+- [x] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:262` → `productId` returned; names from core in the UI
+- [x] core `customers.find` → contract `customers.list` (member needs contacts.view; no plugin scope lists customers) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:298` → the API returns ids; the UI reads them through the contract
+- [x] core `companies.find` → contract `companies.list` (member needs contacts.view) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:315` → the API returns ids; the UI reads them through the contract
+- [x] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:331` → the API returns ids; the UI reads them through the contract
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:570` → order lines keep the product name when sold
+- [x] core `productCategories.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:873` → `products.lookup` and `productCategories.list` (sdk) after the plugin query
+- [x] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:895` → `products.lookup` and `productCategories.list` (sdk) after the plugin query
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:932` → `products.lookup` and `productCategories.list` (sdk) after the plugin query
 - [ ] payment `payment.getOrCreateInvoiceUrl` → **gap**: plugins cannot call payment; listen to its events instead `sales_api/src/modules/pos/meta/automations/resolvers/resolvePosOrderPaymentUrl.ts:108`
-- [ ] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/routes.ts:18`
-- [ ] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/routes.ts:35`
+- [x] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/routes.ts:18` → config sends `adminIds`/`cashierIds`, never password hashes (gap: core gives plugins no team member lookup for the POS client to sign cashiers in)
+- [x] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/routes.ts:35` → config sends `adminIds`/`cashierIds`, never password hashes (gap: core gives plugins no team member lookup for the POS client to sign cashiers in)
 - [ ] mongolian `mnConfigs.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/routes.ts:51`
 - [ ] mongolian `mnConfigs.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/routes.ts:84`
 - [ ] mongolian `mnConfigs.getConfig` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/routes.ts:133`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:144`
-- [ ] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:160`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:239`
-- [ ] core `productConfigs.getConfig` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:306`
-- [ ] core `config.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/pos/utils.ts:22`
-- [ ] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:34`
-- [ ] core `tag.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:49`
-- [ ] core `branches.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:104`
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:144` → `/pos-client/config` with `products.list`/`products.lookup` (sdk)
+- [x] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:160` → `/pos-client/config` with `products.list`/`products.lookup` (sdk)
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:239` → `/pos-client/config` with `products.list`/`products.lookup` (sdk)
+- [x] core `productConfigs.getConfig` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/routes.ts:306` (gap: core has no product similarity groups)
+- [x] core `config.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/pos/utils.ts:22` → `organizations.current` currency
+- [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:34` → `productCategories.list` (sdk)
+- [x] core `tag.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:49` → product groups pick by category and product only (gap: core products have no tags)
+- [x] core `branches.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:104` (gap: core has no branches or departments; a POS is no longer tied to one)
 - [ ] loyalty `score.spend` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:175`
 - [ ] loyalty `score.earn` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:217`
 - [ ] loyalty `score.applyPurchaseTier` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:242`
@@ -315,19 +315,19 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] mongolian `putResponses.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/utils/cancelOrder.ts:27`
 - [ ] loyalty `score.refund` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/cancelOrder.ts:57`
 - [ ] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/getProductPricing.ts:21`
-- [ ] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:9`
-- [ ] core `tags.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:25`
+- [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:9` → `productCategories.list` (sdk)
+- [x] core `tags.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:25` → product groups pick by category and product only (gap: core products have no tags)
 
 ### Events
 
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Orders.ts:65`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Orders.ts:72`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Orders.ts:124`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:60`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:87`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:110`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:116`
-- [ ] `sendAutomationTrigger` → sdk `core_publish_event() in the same transaction` (declare the type in manifest.events; automations start from events) `sales_api/src/modules/pos/utils.ts:795`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Orders.ts:65` → `sales.pos_order.created`/`paid` events; payment changes audited
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Orders.ts:72` → `sales.pos_order.created`/`paid` events; payment changes audited
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Orders.ts:124` → `sales.pos_order.created`/`paid` events; payment changes audited
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:60` → `audit` pos.created/updated/removed
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:87` → `audit` pos.created/updated/removed
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:110` → `audit` pos.created/updated/removed
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:116` → `audit` pos.created/updated/removed
+- [x] `sendAutomationTrigger` → sdk `core_publish_event() in the same transaction` (declare the type in manifest.events; automations start from events) `sales_api/src/modules/pos/utils.ts:795` → `sales.pos_order.paid` (manifest event)
 
 ## sales
 
