@@ -180,6 +180,27 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:172`
 - [ ] core `configs.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:292`
 
+## ebarimt
+
+From `mongolian_api/src/modules/ebarimt` and its `configs`, so sales needs no Mongolian plugin.
+Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
+
+- [x] config `EBARIMT` → `sales_ebarimt_settings`, one row per organisation; off until saved (`ebarimt.settings`, `ebarimt.saveSettings`)
+- [x] configs `stageInEbarimt`, `returnStageInEbarimt` → `sales_ebarimt_stage_configs`, one per stage, `put` or `return`, with overrides of the settings, payment codes and prepaid (`preTax`) payment types (`ebarimt.stageConfigs`, `ebarimt.saveStageConfig`, `ebarimt.removeStageConfig`)
+- [x] config `dealBillType` → `buyer` rules: a deal property picks person or company, another holds the registration number; else the deal's company code
+- [x] collection `ebarimt_product_rules` → `sales_ebarimt_product_rules` by core product and category ids; tag filters dropped (core products have no tags); rules apply to every stage unless `stageIds` limits them (`ebarimtRules.*`)
+- [x] collection `ebarimt_product_groups` → `sales_ebarimt_product_groups` (`ebarimtGroups.*`)
+- [x] collection `putresponses` → `sales_ebarimt_receipts`, amounts in the smallest unit, `content_type` deal or pos_order, return and replace links (`ebarimt.receipts`, `ebarimt.receipt`, `ebarimt.receiptTotals`)
+- [x] `afterMutations` on deal move → `queueDealReceipt` in `moveDeal` and `createDeal`, run after commit; one receipt per stage entry (unique `key`); a failure is stored on the receipt and logged, never fails the move
+- [x] `PutResponses.putData` → `issueReceipt(orgId, { contentType, contentId, key, ... })`, reusable by POS orders; re-entering a stage replaces the earlier receipt (`inactiveId`)
+- [x] `PutResponses.returnBill` → `returnReceipts`; manual return `ebarimt.returnReceipt`; manual resend of a failed receipt `ebarimt.resend`
+- [x] `getCompanyInfo` / `companyCheckCode` → `ebarimt.findCompany`
+- [x] `skipEbarimt` → `skip`: receipts are built and kept as `unsent`; NOT_SEND (inner) lines become their own `unsent` receipt
+- [x] `ebarimtResponded` subscription → event `sales.ebarimt.issued` (the UI reads receipts by deal)
+- [x] `sendEbarimtEmail` → `sendEmail` in the `sales.ebarimt.issued` payload; core has no plugin email API, so an automation sends it
+- [ ] `posInEbarimt` per-POS settings and the POS order hook → with POS orders (`issueReceipt` takes `pos_order`)
+- [ ] receipt print layout (`headerText`, `footerText`, `withDescription`) → UI
+
 ## pos
 
 ### Tables
@@ -253,7 +274,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:11`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:25`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:39`
-- [ ] ebarimt `putresponses.find` → **gap**: plugins cannot call ebarimt; listen to its events instead `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:11`
+- [x] ebarimt `putresponses.find` → plugin-owned `sales_ebarimt_receipts` (see `## ebarimt`) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:11`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:62`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:76`
 - [ ] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts:88`
@@ -308,11 +329,11 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:495`
 - [ ] sales `deal.create` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:508`
 - [ ] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:535`
-- [ ] mongolian `putResponses.syncPutResponses` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/utils.ts:778`
-- [ ] mongolian `putResponses.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/utils.ts:890`
-- [ ] mongolian `productRules.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/utils.ts:998`
-- [ ] mongolian `productRules.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/utils.ts:1011`
-- [ ] mongolian `putResponses.find` → **gap**: plugins cannot call mongolian; listen to its events instead `sales_api/src/modules/pos/utils/cancelOrder.ts:27`
+- [x] mongolian `putResponses.syncPutResponses` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:778`
+- [x] mongolian `putResponses.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:890`
+- [x] mongolian `productRules.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:998`
+- [x] mongolian `productRules.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:1011`
+- [x] mongolian `putResponses.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils/cancelOrder.ts:27`
 - [ ] loyalty `score.refund` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/cancelOrder.ts:57`
 - [ ] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/getProductPricing.ts:21`
 - [ ] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:9`
