@@ -3,6 +3,7 @@ import { AppLayout, AppLayoutFooterLink } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DealsPage } from './deals/DealsPage.tsx';
+import { ReceiptsPage } from './ebarimt/receipts/ReceiptsPage.tsx';
 import { paths } from './layout/paths.ts';
 import { SalesSidebar } from './layout/SalesSidebar.tsx';
 import { SettingsRoutes } from './settings/SettingsRoutes.tsx';
@@ -25,6 +26,7 @@ const MainRoutes = () => {
     >
       <Routes>
         <Route path="deals/:pipelineId?" element={<DealsPage />} />
+        <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>

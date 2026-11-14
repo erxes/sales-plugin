@@ -13,6 +13,22 @@ export type Checklist = Output<Client['checklists']['list']>[number];
 export type Priority = NonNullable<Deal['priority']>;
 export type Probability = Stage['probability'];
 
+export type EbarimtSettings = NonNullable<Output<Client['ebarimt']['settings']>>;
+export type SettingsInput = Parameters<Client['ebarimt']['saveSettings']>[0];
+export type StageConfig = Output<Client['ebarimt']['stageConfigs']>[number];
+export type StageConfigInput = Parameters<Client['ebarimt']['saveStageConfig']>[0];
+export type Overrides = NonNullable<StageConfigInput['overrides']>;
+export type ProductRule = Output<Client['ebarimtRules']['list']>[number];
+export type RuleInput = Parameters<Client['ebarimtRules']['create']>[0];
+export type ProductGroup = Output<Client['ebarimtGroups']['list']>[number];
+export type GroupInput = Parameters<Client['ebarimtGroups']['create']>[0];
+export type Receipt = Output<Client['ebarimt']['receipts']>['items'][number];
+export type ReceiptDetail = Output<Client['ebarimt']['receipt']>;
+export type ReceiptStatus = Receipt['status'];
+export type ContentType = Receipt['contentType'];
+export type TaxType = NonNullable<ProductRule['taxType']>;
+export type PaymentCode = NonNullable<Overrides['paymentCodes']>[string];
+
 /** Most urgent first, as the pickers list them. */
 export const PRIORITIES = ['critical', 'high', 'normal', 'low'] satisfies Priority[];
 

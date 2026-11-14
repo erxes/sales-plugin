@@ -1,36 +1,12 @@
-import { IconLayoutKanban, IconList, IconPlus, IconSearch } from '@tabler/icons-react';
-import { Button, Input, Toggle, ToggleGroup } from 'erxes-ui';
-import { useState } from 'react';
+import { IconLayoutKanban, IconList, IconPlus } from '@tabler/icons-react';
+import { Button, Toggle, ToggleGroup } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { LabelsPicker, MembersPicker, PriorityPicker } from '../components/pickers.tsx';
+import { SearchInput } from '../components/SearchInput.tsx';
 import type { Label } from '../lib/types.ts';
-import { useDebounced } from '../lib/useDebounced.ts';
 import type { useDealFilters } from './useDealFilters.ts';
 
 type Filters = ReturnType<typeof useDealFilters>;
-
-const Search = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => {
-  const { t } = useTranslation('sales');
-  const [text, setText] = useState(value);
-  const save = useDebounced(onChange, 300);
-
-  return (
-    <span className="relative">
-      <IconSearch className="absolute top-2 left-2 size-4 text-muted-foreground" />
-      <Input
-        type="search"
-        aria-label={t('search-deals', 'Search deals')}
-        placeholder={t('search-deals', 'Search deals')}
-        className="h-8 w-48 pl-8"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          save(event.target.value);
-        }}
-      />
-    </span>
-  );
-};
 
 /** Search, filters, board or list, and a new deal. */
 export const DealsToolbar = ({
@@ -47,7 +23,11 @@ export const DealsToolbar = ({
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-      <Search value={filters.search ?? ''} onChange={(value) => set('q', value)} />
+      <SearchInput
+        label={t('search-deals', 'Search deals')}
+        value={filters.search ?? ''}
+        onChange={(value) => set('q', value)}
+      />
       <Toggle
         size="sm"
         variant="outline"

@@ -7,15 +7,20 @@ type Action =
   | 'deal.archive'
   | 'deal.remove'
   | 'board.manage'
-  | 'pipeline.manage';
+  | 'pipeline.manage'
+  | 'ebarimt.view'
+  | 'ebarimt.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {
   const { data } = useQuery({ ...orpc.me.queryOptions(), staleTime: 5 * 60_000 });
 
+  const has = (action: Action) => Boolean(data?.permissions.includes(`sales.${action}`));
+
   return {
     userId: data?.userId,
-    can: (action: Action) =>
-      Boolean(data?.canChange && data.permissions.includes(`sales.${action}`)),
+    /** May see what `action` covers, in a read-only organisation too. */
+    sees: has,
+    can: (action: Action) => Boolean(data?.canChange) && has(action),
   };
 };
