@@ -1,4 +1,5 @@
 import { core } from '#/core.ts';
+import type { BillTo } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
 import type { Buyer } from './build.ts';
 import type { ReceiptConfig } from './config.ts';
@@ -12,6 +13,8 @@ export interface BuyerSource {
   customerId: string | null;
   companyId: string | null;
   properties: Record<string, unknown>;
+  /** What the sale says outright (a POS order); otherwise read from `properties`. */
+  billTo?: BillTo | null;
 }
 
 const textOf = (value: unknown) =>
@@ -71,8 +74,22 @@ const person = async (orgId: string, customerId: string | null): Promise<Buyer> 
   }
 };
 
+/** What the deal's properties ask for, under the field names the settings give. */
+const askedIn = (
+  rules: ReceiptConfig['buyer'],
+  properties: Record<string, unknown>,
+): BillTo | null => {
+  const billType = rules.billTypeField ? textOf(properties[rules.billTypeField]) : '';
+
+  if (COMPANY_VALUES.includes(billType)) {
+    return { type: 'company', regNo: rules.regNoField ? textOf(properties[rules.regNoField]) : '' };
+  }
+
+  return PERSON_VALUES.includes(billType) ? { type: 'person' } : null;
+};
+
 /**
- * A company receipt when a deal property says so (an unknown registration
+ * A company receipt when the sale says so (an unknown registration
  * number then fails the receipt) or the deal's company has a known one;
  * otherwise a receipt for a person.
  */
@@ -81,16 +98,11 @@ export const findBuyer = async (
   config: ReceiptConfig,
   source: BuyerSource,
 ): Promise<Buyer> => {
-  const rules = config.buyer;
-  const billType = rules.billTypeField ? textOf(source.properties[rules.billTypeField]) : '';
+  const asked = source.billTo ?? askedIn(config.buyer, source.properties);
 
-  if (COMPANY_VALUES.includes(billType)) {
-    const regNo = rules.regNoField ? textOf(source.properties[rules.regNoField]) : '';
+  if (asked?.type === 'company') return company(config.checkTaxpayerUrl, asked.regNo, null);
 
-    return company(config.checkTaxpayerUrl, regNo, null);
-  }
-
-  if (!PERSON_VALUES.includes(billType) && rules.useDealCompany !== false && source.companyId) {
+  if (asked?.type !== 'person' && config.buyer.useDealCompany !== false && source.companyId) {
     const found = await dealCompany(orgId, config, source.companyId);
 
     if (found) return found;

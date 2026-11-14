@@ -1,27 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { createApp } from '#/server.ts';
 import { clientAs, eventsOf } from '#/test/client.ts';
+import { startApp } from '#/test/app.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 
-let base = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+const app = await startApp();
 
-beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    server = createApp().listen(0, () => resolve());
-  });
-
-  const address = server.address();
-
-  if (!address || typeof address === 'string') throw new Error('not listening on a port');
-
-  base = `http://127.0.0.1:${address.port}`;
-});
-
-afterAll(() => {
-  server.close();
-});
+afterAll(app.close);
 
 const Message = z.object({ message: z.string() });
 const Saved = z.object({
@@ -34,17 +19,7 @@ const Config = z
   .loose();
 const Cover = z.object({ id: z.string() });
 
-const call = async (token: string, path: string, body?: unknown) => {
-  const response = await fetch(`${base}/pos-client${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-
-  const json: unknown = await response.json();
-
-  return { status: response.status, json };
-};
+const call = app.callPos;
 
 const order = (id: string, fields: Record<string, unknown> = {}) => ({
   id,
@@ -105,7 +80,7 @@ describe('pos client', () => {
 
   it('refuses unknown tokens and bad bodies', async () => {
     expect((await call('pos_forged', '/config')).status).toBe(401);
-    expect((await fetch(`${base}/pos-client/config`)).status).toBe(401);
+    expect((await fetch(`${app.url}/pos-client/config`)).status).toBe(401);
 
     const { token } = await clientAs('org-c2').pos.create({ name: 'Till' });
     const bad = await call(token, '/orders', { orders: [{ id: 'o1' }] });

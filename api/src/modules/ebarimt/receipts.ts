@@ -19,6 +19,7 @@ import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { columnsOf, escapeLike, found, Id, notFound } from '#/modules/shared.ts';
 import { issueDealReceipt } from './deal-receipts.ts';
+import { issuePosReceipt } from './pos-receipts.ts';
 import { findCompany } from './posapi.ts';
 import { returnReceipts } from './return.ts';
 import { ReceiptFilters, TAXPAYER_URL } from './schemas.ts';
@@ -108,7 +109,7 @@ const get = reads(view)
     return { ...receipt, returns };
   });
 
-/** Sends a failed receipt again, rebuilt from the deal as it is now. */
+/** Sends a failed receipt again, rebuilt from the deal or POS order as it is now. */
 const resend = callsCore(manage)
   .input(z.object({ id: Id }))
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -122,19 +123,23 @@ const resend = callsCore(manage)
       throw new ORPCError('CONFLICT', { message: 'Only a failed receipt can be sent again' });
     }
 
-    if (receipt.contentType !== 'deal' || !receipt.stageId) {
-      throw new ORPCError('BAD_REQUEST', { message: 'Only deal receipts can be sent again yet' });
-    }
-
-    const sent = await issueDealReceipt(member.orgId, {
-      dealId: receipt.contentId,
-      stageId: receipt.stageId,
-      key: receipt.key,
-      userId: member.userId,
-    });
+    const sent =
+      receipt.contentType === 'pos_order'
+        ? await issuePosReceipt(member.orgId, {
+            orderId: receipt.contentId,
+            key: receipt.key,
+            userId: member.userId,
+          })
+        : receipt.stageId &&
+          (await issueDealReceipt(member.orgId, {
+            dealId: receipt.contentId,
+            stageId: receipt.stageId,
+            key: receipt.key,
+            userId: member.userId,
+          }));
 
     if (!sent) {
-      throw new ORPCError('BAD_REQUEST', { message: 'eBarimt is off for this deal or stage' });
+      throw new ORPCError('BAD_REQUEST', { message: 'eBarimt is off for this sale' });
     }
 
     const { orgId: _orgId, ...result } = sent;

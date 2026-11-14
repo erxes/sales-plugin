@@ -46,6 +46,19 @@ export const ClientOrder = Payments.extend({
     })
     .nullish(),
   deliveryInfo: z.record(z.string(), z.unknown()).nullish(),
+  /** The eBarimt receipt the buyer asked for; none: decided from the buyer. */
+  billTo: z
+    .discriminatedUnion('type', [
+      z.object({ type: z.literal('person') }),
+      z.object({
+        type: z.literal('company'),
+        regNo: z
+          .string()
+          .trim()
+          .regex(/^\d{7,12}$/),
+      }),
+    ])
+    .nullish(),
   lines: z.array(ClientLine).max(500),
 });
 

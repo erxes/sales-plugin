@@ -64,6 +64,9 @@ export interface CoverDetail {
 
 type Settings = Record<string, unknown>;
 
+/** A receipt for a person, or for a company by its registration number. */
+export type BillTo = { type: 'person' } | { type: 'company'; regNo: string };
+
 export const pos = table(
   'pos',
   {
@@ -101,6 +104,8 @@ export const pos = table(
     saveRemainder: boolean().notNull().default(false),
     /** Whole quantities only. */
     banFractions: boolean().notNull().default(false),
+    /** Paid orders get an eBarimt receipt (with eBarimt on in the settings). */
+    issueEbarimt: boolean().notNull().default(false),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<Settings>().notNull().default({}),
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),
@@ -231,6 +236,8 @@ export const posOrders = table(
     dueAt: timestamp({ withTimezone: true }),
     returnInfo: jsonb().$type<ReturnInfo>(),
     deliveryInfo: jsonb().$type<Settings>(),
+    /** Who the buyer asked the eBarimt receipt for; none: decided from the buyer. */
+    billTo: jsonb().$type<BillTo>(),
     /** The deal made from it, if any. */
     dealId: text(),
     /** When the POS took it. */

@@ -3,7 +3,8 @@ import type { z } from 'zod';
 import { EVENTS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
-import { posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { pos, posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { type PosReceiptAction, runPosReceipt } from '#/modules/ebarimt/pos-receipts.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { paidTotal } from '../schemas.ts';
 import type { PosRef } from './config.ts';
@@ -37,6 +38,25 @@ const subjectOf = (order: ClientOrder) =>
     ? { type: order.buyerType, id: order.buyerId }
     : null;
 
+/** A receipt when the order is first paid and the POS issues them; a return when first returned. */
+const receiptAction = async (
+  tx: Tx,
+  posId: string,
+  order: ClientOrder,
+  before: { paidAt: Date | null; status: string } | undefined,
+): Promise<PosReceiptAction | null> => {
+  if (order.status === 'return') return before && before.status !== 'return' ? 'return' : null;
+
+  if (!order.paidAt || before?.paidAt) return null;
+
+  const [settings] = await tx
+    .select({ issueEbarimt: pos.issueEbarimt })
+    .from(pos)
+    .where(eq(pos.id, posId));
+
+  return settings?.issueEbarimt ? 'put' : null;
+};
+
 const upsertOrder = async (
   tx: Tx,
   { orgId, posId }: PosRef,
@@ -46,7 +66,7 @@ const upsertOrder = async (
 ) => {
   const { id: clientId, lines: _lines, ...fields } = order;
   const [before] = await tx
-    .select({ paidAt: posOrders.paidAt })
+    .select({ paidAt: posOrders.paidAt, status: posOrders.status })
     .from(posOrders)
     .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)))
     .for('update');
@@ -91,7 +111,7 @@ const upsertOrder = async (
     });
   }
 
-  return saved.id;
+  return { id: saved.id, receipt: await receiptAction(tx, posId, order, before) };
 };
 
 /**
@@ -111,7 +131,11 @@ export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
       continue;
     }
 
-    const id = await withOrg(ref.orgId, (tx) => upsertOrder(tx, ref, currency, order, prices));
+    const { id, receipt } = await withOrg(ref.orgId, (tx) =>
+      upsertOrder(tx, ref, currency, order, prices),
+    );
+
+    if (receipt) await runPosReceipt(ref.orgId, id, receipt, order.userId ?? null);
 
     results.push({ clientId: order.id, id });
   }
