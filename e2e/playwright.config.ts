@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
-import { OWNER_STATE } from './fixtures.ts';
+import { OWNER_STATE, type PluginOptions } from './fixtures.ts';
 
-// The stack under test: deploy/docker-compose.yml, as CI starts it.
-const { CI, E2E_BASE_URL } = process.env;
+// The stack under test: deploy/docker-compose.yml, as CI starts it. It publishes
+// the plugin on SALES_PORT; E2E_PLUGIN_URL follows it when that isn't 3399.
+const { CI, E2E_BASE_URL, E2E_PLUGIN_URL } = process.env;
 
 /**
  * Daily flows in Chromium against core's web with sales installed, on a fresh
@@ -10,7 +11,7 @@ const { CI, E2E_BASE_URL } = process.env;
  * spec reuses its owner session. Each flow runs in the light and the dark theme,
  * so axe checks contrast in both.
  */
-export default defineConfig({
+export default defineConfig<PluginOptions>({
   testDir: '.',
   outputDir: 'test-results',
   fullyParallel: true,
@@ -19,6 +20,7 @@ export default defineConfig({
   reporter: CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: E2E_BASE_URL ?? 'http://localhost:8080',
+    pluginURL: E2E_PLUGIN_URL ?? 'http://localhost:3399',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

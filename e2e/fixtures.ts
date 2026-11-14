@@ -11,9 +11,6 @@ import { resolve } from 'node:path';
 
 export const OWNER_STATE = resolve(import.meta.dirname, 'test-results/.auth/owner.json');
 
-/** The plugin as this host reaches it (the stack publishes port 3399). */
-const PLUGIN_URL = 'http://localhost:3399';
-
 /** A suffix that keeps records from parallel tests (and reruns) apart. */
 export const unique = () => randomBytes(3).toString('hex');
 
@@ -51,12 +48,16 @@ export const coreClient = (request: APIRequestContext, baseURL: string | undefin
 };
 
 /** The sales API as the signed-in member: core issues the session token, as for the UI. */
-const pluginClient = async (request: APIRequestContext, baseURL: string | undefined) => {
+const pluginClient = async (
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  pluginURL: string,
+) => {
   const { token } = await coreClient(request, baseURL).plugins.session({ name: 'sales' });
   const send = fetchWith(request, { authorization: `Bearer ${token}` });
   const client: Client = createORPCClient(
     new RPCLink({
-      url: `${PLUGIN_URL}/api/rpc`,
+      url: `${pluginURL}/api/rpc`,
       fetch: async (call) =>
         send(call.url, {
           method: call.method,
@@ -98,16 +99,22 @@ export const expectAccessible = async (page: Page) => {
   expect(blocking, `axe on ${page.url()}`).toEqual([]);
 };
 
-export const test = base.extend<{
-  api: ReturnType<typeof coreClient>;
-  sales: Client;
-  errors: string[];
-}>({
+/** Where this host reaches the plugin's API; the config sets it from E2E_PLUGIN_URL. */
+export type PluginOptions = { pluginURL: string };
+
+export const test = base.extend<
+  PluginOptions & {
+    api: ReturnType<typeof coreClient>;
+    sales: Client;
+    errors: string[];
+  }
+>({
+  pluginURL: ['http://localhost:3399', { option: true }],
   api: async ({ page, baseURL }, use) => {
     await use(coreClient(page.request, baseURL));
   },
-  sales: async ({ page, baseURL }, use) => {
-    await use(await pluginClient(page.request, baseURL));
+  sales: async ({ page, baseURL, pluginURL }, use) => {
+    await use(await pluginClient(page.request, baseURL, pluginURL));
   },
   // Uncaught errors in the page: a spec that ends with any fails.
   errors: async ({ page }, use) => {
