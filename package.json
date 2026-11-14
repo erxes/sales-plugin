@@ -15,8 +15,7 @@
     "image:context": "pnpm build && rm -rf .runtime && pnpm --filter @sales/api deploy --prod .runtime",
     "migrate:inventory": "node migration/inventory.ts",
     "migrate:checklist": "node migration/checklist.ts && vp fmt MIGRATION.md migration",
-    "migrate:import": "node --env-file-if-exists=.env scripts/import-mongo.ts",
-    "core:packs": "bash tools/core-packs.sh"
+    "migrate:import": "node --env-file-if-exists=.env scripts/import-mongo.ts"
   },
   "devDependencies": {
     "@ast-grep/napi": "^0.51.2",

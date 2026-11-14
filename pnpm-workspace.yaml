@@ -11,10 +11,6 @@ catalog:
 minimumReleaseAgeExclude:
   - '@erxes/*'
 overrides:
-  # Core's packages built from its postgre branch until the next v2-next release
-  # (`pnpm core:packs <core checkout>` refreshes them).
-  '@erxes/core-contract': 'file:.packs/erxes-core-contract-0.1.0-v2.0.tgz'
-  '@erxes/plugin-sdk': 'file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz'
   'vite@*': 'catalog:'
 # Install scripts nothing here needs: esbuild ships its binary as an optional
 # dependency, and the other two only print or check.

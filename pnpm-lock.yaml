@@ -12,8 +12,6 @@ catalogs:
       version: 1.6.0
 
 overrides:
-  '@erxes/core-contract': file:.packs/erxes-core-contract-0.1.0-v2.0.tgz
-  '@erxes/plugin-sdk': file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz
   vite@*: npm:@voidzero-dev/vite-plus-core@1.6.0
 
 importers:
@@ -54,11 +52,11 @@ importers:
   api:
     dependencies:
       '@erxes/core-contract':
-        specifier: file:../.packs/erxes-core-contract-0.1.0-v2.0.tgz
-        version: file:.packs/erxes-core-contract-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        specifier: v2-next
+        version: 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       '@erxes/plugin-sdk':
-        specifier: file:../.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz
-        version: file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        specifier: v2-next
+        version: 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       '@opentelemetry/instrumentation':
         specifier: ^0.301.1
         version: 0.301.2(@opentelemetry/api@1.10.0)
@@ -120,7 +118,25 @@ importers:
 
   ui:
     dependencies:
+      '@dnd-kit/core':
+        specifier: 6.3.1
+        version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/sortable':
+        specifier: 10.0.0
+        version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities':
+        specifier: 3.2.2
+        version: 3.2.2(react@19.3.1)
+      '@erxes/core-contract':
+        specifier: v2-next
+        version: 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client':
+        specifier: 1.16.2
+        version: 1.16.2(@opentelemetry/api@1.10.0)
+      '@orpc/contract':
+        specifier: 1.16.2
+        version: 1.16.2(@opentelemetry/api@1.10.0)
+      '@orpc/openapi-client':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/tanstack-query':
@@ -133,8 +149,8 @@ importers:
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
       erxes-ui:
-        specifier: file:../.packs/erxes-ui-4.0.0-v2.0.tgz
-        version: '@erxes/ui@file:.packs/erxes-ui-4.0.0-v2.0.tgz(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@rspack/core@2.3.2(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24))(@standard-schema/spec@1.1.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jotai@2.20.3(@babel/core@7.29.13)(@babel/template@7.29.7)(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@15.7.4(i18next@27.1.1(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-is@17.0.2)(react-router-dom@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(redux@5.0.1)(typescript@7.0.2)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)'
+        specifier: npm:@erxes/ui@v2-next
+        version: '@erxes/ui@4.0.0-v2.1(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@rspack/core@2.3.2(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24))(@standard-schema/spec@1.1.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jotai@2.20.3(@babel/core@7.29.13)(@babel/template@7.29.7)(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@15.7.4(i18next@27.1.1(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-is@17.0.2)(react-router-dom@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(redux@5.0.1)(typescript@7.0.2)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)'
       jotai:
         specifier: ^2.20.3
         version: 2.20.3(@babel/core@7.29.13)(@babel/template@7.29.7)(@types/react@19.3.0)(react@19.3.1)
@@ -510,17 +526,14 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@erxes/core-contract@file:.packs/erxes-core-contract-0.1.0-v2.0.tgz':
-    resolution: {integrity: sha512-sKMiXf4hJWwTyDi80SIF/7HV0jWsZrmdXwNiMGJQZt4FjBshqiLpZg7/IGzbLL/6m982Z0C9S+kMQxlMZuVkww==, tarball: file:.packs/erxes-core-contract-0.1.0-v2.0.tgz}
-    version: 0.1.0-v2.0
+  '@erxes/core-contract@0.1.0-v2.1':
+    resolution: {integrity: sha512-In6hTauJQWMMDwSMEoB8r3/MVH0r+6VP9PcQLyii4qrioYVK5MPPAn1UVdaV32gBPTvvSASV68lNalFae42x3w==}
 
-  '@erxes/plugin-sdk@file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz':
-    resolution: {integrity: sha512-IAe4k3tmzGN+D/ts9gS8yvmdHmbXMvD9hekYraYcU6pSR467PYDFSrHUjzupQPjJykbC/fm5CQ5Xc2GjLTXT2A==, tarball: file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz}
-    version: 0.1.0-v2.0
+  '@erxes/plugin-sdk@0.1.0-v2.1':
+    resolution: {integrity: sha512-DIZXuqt+QDnScWXs6+hrcchKnnxEEbKkwO+xcol3vCfZqcfhaLsYEzniwRHvoPBmy/ADZqK2r0SaCwCzElQMlQ==}
 
-  '@erxes/ui@file:.packs/erxes-ui-4.0.0-v2.0.tgz':
-    resolution: {integrity: sha512-xLuD+JhfdU/XqgBYCL4cJMNQsYRz1j6/SSdTwzjUA2g76y0iBdpNPQXAGc966tACYV6P5UaeOTUsBJRMNEFF9w==, tarball: file:.packs/erxes-ui-4.0.0-v2.0.tgz}
-    version: 4.0.0-v2.0
+  '@erxes/ui@4.0.0-v2.1':
+    resolution: {integrity: sha512-MeHE1hQ4hwpqCCVxPyOMgKqCZQ4a065tYa/85DrRlalHUSjgzgRgD9VvNkHkQ4IL+JGPs+FDSlH+5wKu2EyAtQ==}
     peerDependencies:
       jotai: ^3.0.2
       react: ^19.3.1
@@ -4908,7 +4921,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@erxes/core-contract@file:.packs/erxes-core-contract-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)':
+  '@erxes/core-contract@0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)':
     dependencies:
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
       country-to-currency: 3.0.2
@@ -4947,9 +4960,9 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@erxes/plugin-sdk@file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)':
+  '@erxes/plugin-sdk@0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)':
     dependencies:
-      '@erxes/core-contract': file:.packs/erxes-core-contract-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/core-contract': 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/openapi-client': 1.16.2(@opentelemetry/api@1.10.0)
@@ -4987,7 +5000,7 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@erxes/ui@file:.packs/erxes-ui-4.0.0-v2.0.tgz(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@rspack/core@2.3.2(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24))(@standard-schema/spec@1.1.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jotai@2.20.3(@babel/core@7.29.13)(@babel/template@7.29.7)(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@15.7.4(i18next@27.1.1(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-is@17.0.2)(react-router-dom@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(redux@5.0.1)(typescript@7.0.2)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
+  '@erxes/ui@4.0.0-v2.1(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@rspack/core@2.3.2(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24))(@standard-schema/spec@1.1.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jotai@2.20.3(@babel/core@7.29.13)(@babel/template@7.29.7)(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@15.7.4(i18next@27.1.1(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-is@17.0.2)(react-router-dom@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(redux@5.0.1)(typescript@7.0.2)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@blocknote/core': 0.57.0(@types/hast@3.0.5)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
@@ -6213,7 +6226,7 @@ snapshots:
       immer: 11.2.10
       redux: 5.0.1
       redux-thunk: 3.1.0(redux@5.0.1)
-      reselect: 5.2.0
+      reselect: 5.3.0
     optionalDependencies:
       '@types/react': 19.3.0
       react: 19.3.1
@@ -6329,8 +6342,8 @@ snapshots:
 
   '@sales/api@file:api(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(ws@8.21.3)':
     dependencies:
-      '@erxes/core-contract': file:.packs/erxes-core-contract-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      '@erxes/plugin-sdk': file:.packs/erxes-plugin-sdk-0.1.0-v2.0.tgz(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/core-contract': 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/plugin-sdk': 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       '@opentelemetry/instrumentation': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation-express': 0.73.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation-http': 0.301.2(@opentelemetry/api@1.10.0)

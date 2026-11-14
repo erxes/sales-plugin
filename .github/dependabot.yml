@@ -1,4 +1,4 @@
-# Weekly grouped updates; core's packages come from .packs/ until npm's v2-next catches up.
+# Weekly grouped updates; core's @erxes packages follow npm's v2-next tag.
 version: 2
 updates:
   - package-ecosystem: npm
