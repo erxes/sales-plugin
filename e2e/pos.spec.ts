@@ -131,7 +131,10 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
 
   await sheet.getByLabel('Note').fill(note);
   await sheet.getByRole('button', { name: 'Save note' }).click();
-  await expect(page.getByRole('cell', { name: note })).toBeAttached();
+  await expect(sheet.getByRole('button', { name: 'Save note' })).toBeDisabled();
   await expectAccessible(page);
+  // The open sheet hides the table from assistive tech, so close it to read the row.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('cell', { name: note })).toBeVisible();
   expect(errors).toEqual([]);
 });
