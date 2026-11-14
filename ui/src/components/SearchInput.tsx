@@ -1,5 +1,5 @@
 import { IconSearch } from '@tabler/icons-react';
-import { Input } from 'erxes-ui';
+import { InputGroup } from 'erxes-ui';
 import { useState } from 'react';
 import { useDebounced } from '../lib/useDebounced.ts';
 
@@ -18,19 +18,20 @@ export const SearchInput = ({
   const save = useDebounced(onChange, 300);
 
   return (
-    <span className="relative">
-      <IconSearch className="absolute top-2 left-2 size-4 text-muted-foreground" />
-      <Input
+    <InputGroup className="h-8 w-48">
+      <InputGroup.Addon>
+        <IconSearch className="size-4" />
+      </InputGroup.Addon>
+      <InputGroup.Input
         type="search"
         aria-label={label}
         placeholder={label}
-        className="h-8 w-48 pl-8"
         value={text}
         onChange={(event) => {
           setText(event.target.value);
           save(event.target.value);
         }}
       />
-    </span>
+    </InputGroup>
   );
 };

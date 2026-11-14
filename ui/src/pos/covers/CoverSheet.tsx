@@ -1,24 +1,18 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Badge, Button, Label, Sheet, Spinner, Textarea, useConfirm } from 'erxes-ui';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DetailRow as Row } from '../../components/DetailRow.tsx';
 import { ErrorState, Loading } from '../../components/States.tsx';
+import { useDates } from '../../lib/format.ts';
 import { useMe } from '../../lib/me.ts';
 import { useMutationHandlers } from '../../lib/mutations.ts';
 import { nameOf, useMembers } from '../../lib/people.ts';
 import type { PaymentType, PosCover } from '../../lib/types.ts';
 import { orpc } from '../../orpc.ts';
-import { formatDateTime } from '../../lib/format.ts';
 import { useCoverStatusLabels } from '../labels.ts';
 import { CoverDetails } from './CoverDetails.tsx';
-
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="grid grid-cols-[8rem_1fr] gap-2 text-sm">
-    <dt className="text-muted-foreground">{label}</dt>
-    <dd className="min-w-0">{children}</dd>
-  </div>
-);
 
 /** The office's note, which the POS app never overwrites. */
 const Note = ({ cover, disabled }: { cover: PosCover; disabled: boolean }) => {
@@ -77,6 +71,7 @@ const Body = ({
   const { confirm } = useConfirm();
   const statuses = useCoverStatusLabels();
   const cashiers = useMembers([cover.userId]);
+  const dates = useDates();
   const canManage = me.can('pos_cover.manage');
 
   const remove = useMutation(
@@ -86,9 +81,11 @@ const Body = ({
   return (
     <>
       <Sheet.Header>
-        <Sheet.Title className="flex min-w-0 flex-1 items-center gap-2">
-          {t('cover-of', 'Cover {{date}}', { date: formatDateTime(cover.endAt) })}
-          <Badge variant="secondary">{statuses[cover.status]}</Badge>
+        <Sheet.Title>
+          <span className="flex items-center gap-2">
+            {t('cover-of', 'Cover {{date}}', { date: dates.dateTime(cover.endAt) })}
+            <Badge variant="secondary">{statuses[cover.status]}</Badge>
+          </span>
         </Sheet.Title>
         <Sheet.Description className="sr-only">{cover.posName}</Sheet.Description>
         {canManage && (
@@ -110,19 +107,21 @@ const Body = ({
         )}
         <Sheet.Close />
       </Sheet.Header>
-      <Sheet.Content className="styled-scroll flex min-h-0 flex-col gap-6 overflow-y-auto">
-        <dl className="flex flex-col gap-1.5">
-          <Row label={t('shift-start', 'Shift start')}>{formatDateTime(cover.beginAt)}</Row>
-          <Row label={t('shift-end', 'Shift end')}>{formatDateTime(cover.endAt)}</Row>
-          <Row label={t('cashier', 'Cashier')}>
-            {nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}
-          </Row>
-          {cover.description && (
-            <Row label={t('description', 'Description')}>{cover.description}</Row>
-          )}
-        </dl>
-        <CoverDetails cover={cover} paymentTypes={paymentTypes} />
-        <Note key={cover.updatedAt.toString()} cover={cover} disabled={!canManage} />
+      <Sheet.Content className="min-h-0 overflow-y-auto">
+        <div className="flex flex-col gap-6">
+          <dl className="flex flex-col gap-1.5">
+            <Row label={t('shift-start', 'Shift start')}>{dates.dateTime(cover.beginAt)}</Row>
+            <Row label={t('shift-end', 'Shift end')}>{dates.dateTime(cover.endAt)}</Row>
+            <Row label={t('cashier', 'Cashier')}>
+              {nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}
+            </Row>
+            {cover.description && (
+              <Row label={t('description', 'Description')}>{cover.description}</Row>
+            )}
+          </dl>
+          <CoverDetails cover={cover} paymentTypes={paymentTypes} />
+          <Note key={cover.updatedAt.toString()} cover={cover} disabled={!canManage} />
+        </div>
       </Sheet.Content>
     </>
   );

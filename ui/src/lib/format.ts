@@ -1,24 +1,36 @@
-const formats = new Map<string, Intl.NumberFormat>();
+import { useFormat } from 'erxes-ui';
 
-const formatOf = (currency: string) => {
-  const known = formats.get(currency);
+/** ISO 4217 currencies with no minor unit. */
+const ZERO_DECIMALS = new Set([
+  'BIF',
+  'CLP',
+  'DJF',
+  'GNF',
+  'ISK',
+  'JPY',
+  'KMF',
+  'KRW',
+  'PYG',
+  'RWF',
+  'UGX',
+  'VND',
+  'VUV',
+  'XAF',
+  'XOF',
+  'XPF',
+]);
 
-  if (known) return known;
-
-  const format = new Intl.NumberFormat(undefined, { style: 'currency', currency });
-
-  formats.set(currency, format);
-
-  return format;
-};
+/** ISO 4217 currencies with a thousandth as their minor unit. */
+const THREE_DECIMALS = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']);
 
 /** Decimals of a currency: amounts are integers in its smallest unit. */
-const digitsOf = (currency: string) =>
-  formatOf(currency).resolvedOptions().maximumFractionDigits ?? 2;
+const digitsOf = (currency: string) => {
+  const code = currency.toUpperCase();
 
-/** 1250 USD → "$12.50". */
-export const formatMoney = (amount: number, currency: string) =>
-  formatOf(currency).format(amount / 10 ** digitsOf(currency));
+  if (ZERO_DECIMALS.has(code)) return 0;
+
+  return THREE_DECIMALS.has(code) ? 3 : 2;
+};
 
 /** The amount a person typed ("12.5") in the currency's smallest unit (1250). */
 export const toMinor = (typed: number, currency: string) =>
@@ -27,15 +39,21 @@ export const toMinor = (typed: number, currency: string) =>
 /** The smallest unit (1250) as a person reads it (12.5). */
 export const toMajor = (amount: number, currency: string) => amount / 10 ** digitsOf(currency);
 
-export const formatDate = (value: Date | string | null | undefined) =>
-  value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)) : '';
+/** Formats an amount in the currency's smallest unit: 1250 USD → "USD 12.50". */
+export const useMoney = () => {
+  const format = useFormat();
 
-export const formatDateTime = (value: Date | string | null | undefined) =>
-  value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value),
-      )
-    : '';
+  return (amount: number, currency: string) => format.currency(toMajor(amount, currency), currency);
+};
 
-/** A plain number as the reader's locale writes it: 12500 → "12,500". */
-export const formatNumber = (value: number) => new Intl.NumberFormat().format(value);
+type DateValue = Date | string | null | undefined;
+
+/** Dates in the UI's language; a missing date reads as ''. */
+export const useDates = () => {
+  const format = useFormat();
+
+  return {
+    date: (value: DateValue) => (value ? format.date(value) : ''),
+    dateTime: (value: DateValue) => (value ? format.dateTime(value) : ''),
+  };
+};

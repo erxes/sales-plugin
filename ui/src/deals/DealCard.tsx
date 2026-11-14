@@ -4,7 +4,7 @@ import { cn } from 'erxes-ui';
 import { memo } from 'react';
 import { MemberAvatars } from '../components/MemberAvatar.tsx';
 import { usePriorityLabels } from '../components/pickers.tsx';
-import { formatDate, formatMoney } from '../lib/format.ts';
+import { useDates, useMoney } from '../lib/format.ts';
 import { useMembers } from '../lib/people.ts';
 import { useNow } from '../lib/useNow.ts';
 import type { Deal, Label } from '../lib/types.ts';
@@ -21,6 +21,8 @@ export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
   const priorities = usePriorityLabels();
   const members = useMembers(deal.assignedUserIds);
   const assignees = deal.assignedUserIds.flatMap((id) => members.get(id) ?? []);
+  const money = useMoney();
+  const dates = useDates();
   const own = labels.filter((label) => deal.labelIds.includes(label.id));
   const overdue = deal.closeDate && !deal.isComplete && new Date(deal.closeDate).getTime() < now;
 
@@ -31,8 +33,8 @@ export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
           {own.map((label) => (
             <span
               key={label.id}
-              className="rounded px-1.5 py-0.5 text-[11px] font-medium text-white"
-              style={{ background: label.color }}
+              className="rounded bg-(--label-color) px-1.5 py-0.5 text-xs font-medium text-white"
+              style={{ '--label-color': label.color }}
             >
               {label.name}
             </span>
@@ -44,7 +46,7 @@ export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
         {deal.name}
       </span>
       {deal.totalAmount > 0 && (
-        <span className="text-sm tabular-nums">{formatMoney(deal.totalAmount, deal.currency)}</span>
+        <span className="text-sm tabular-nums">{money(deal.totalAmount, deal.currency)}</span>
       )}
       <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         {deal.priority && (
@@ -58,7 +60,7 @@ export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
         {deal.closeDate && (
           <span className={cn('flex items-center gap-1', overdue && 'text-destructive')}>
             <IconCalendar className="size-3.5" />
-            {formatDate(deal.closeDate)}
+            {dates.date(deal.closeDate)}
           </span>
         )}
         <span className="ml-auto">

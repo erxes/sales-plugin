@@ -75,7 +75,7 @@ export const RuleDialog = ({ rule, onClose }: { rule?: ProductRule; onClose: () 
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Content className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <Dialog.Content className="max-h-screen max-w-2xl overflow-y-auto">
         <Dialog.Header>
           <Dialog.Title>{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{title}</Dialog.Description>

@@ -33,7 +33,7 @@ export const TokenDialog = ({ token, onClose }: { token: string; onClose: () => 
             readOnly
             aria-label={t('client-token', 'Client token')}
             value={token}
-            className="font-mono text-xs"
+
             onFocus={(event) => event.target.select()}
           />
           <Button variant="outline" onClick={copy}>

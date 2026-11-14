@@ -9,7 +9,7 @@ import type { LineInput } from './schemas.ts';
 type Pipeline = typeof pipelines.$inferSelect;
 
 /** The money on a line, in the smallest unit: gross − discount + tax. */
-export const lineAmounts = (line: {
+const lineAmounts = (line: {
   quantity: number;
   unitPrice: number;
   discount?: number;

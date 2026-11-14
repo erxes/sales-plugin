@@ -4,7 +4,7 @@ import { Button, Input, Table } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ProductPicker } from '../../components/ProductPicker.tsx';
 import { TeamSelect } from '../../components/teamPickers.tsx';
-import { formatMoney, toMajor, toMinor } from '../../lib/format.ts';
+import { toMajor, toMinor, useMoney } from '../../lib/format.ts';
 import { useMutationHandlers } from '../../lib/mutations.ts';
 import type { DealDetail, DealLine } from '../../lib/types.ts';
 import { orpc } from '../../orpc.ts';
@@ -56,7 +56,7 @@ const NumberCell = ({
     aria-label={label}
     disabled={disabled}
     defaultValue={value}
-    className="h-8 w-24 text-right tabular-nums"
+    className="h-8 w-24 text-right"
     onBlur={(event) => {
       const next = Number(event.target.value);
 
@@ -78,11 +78,14 @@ const LineRow = ({
   onSave: (change: LineChange) => void;
   onRemove: () => void;
 }) => {
+  const money = useMoney();
   const { t } = useTranslation('sales');
 
   return (
     <Table.Row>
-      <Table.Cell className="max-w-48 truncate">{line.name}</Table.Cell>
+      <Table.Cell className="max-w-48">
+        <span className="block truncate">{line.name}</span>
+      </Table.Cell>
       <Table.Cell className="text-right">
         <NumberCell
           value={line.quantity}
@@ -119,8 +122,8 @@ const LineRow = ({
           onChange={(branchId) => onSave({ branchId })}
         />
       </Table.Cell>
-      <Table.Cell className="text-right tabular-nums">
-        {formatMoney(line.amount, currency)}
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{money(line.amount, currency)}</span>
       </Table.Cell>
       <Table.Cell>
         <Button
@@ -139,6 +142,7 @@ const LineRow = ({
 
 /** The deal's products: add from core's catalog, change quantity, price and discount. */
 export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) => {
+  const money = useMoney();
   const { t } = useTranslation('sales');
   const handlers = useMutationHandlers([orpc.deals.key(), orpc.stages.key()]);
   const add = useMutation(orpc.dealLines.add.mutationOptions(handlers));
@@ -193,11 +197,11 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
       <span className="flex justify-end gap-4 text-sm">
         {deal.unusedAmount > 0 && (
           <span className="text-muted-foreground">
-            {t('unused', 'Unused')} {formatMoney(deal.unusedAmount, currency)}
+            {t('unused', 'Unused')} {money(deal.unusedAmount, currency)}
           </span>
         )}
         <span className="font-semibold tabular-nums">
-          {t('total', 'Total')} {formatMoney(deal.totalAmount, currency)}
+          {t('total', 'Total')} {money(deal.totalAmount, currency)}
         </span>
       </span>
     </section>

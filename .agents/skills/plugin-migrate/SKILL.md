@@ -16,14 +16,14 @@ data only. The inventory reads code, never a database.
 1. Read `MIGRATION.md`. Port the module with the fewest unticked items first;
    `Plugin-wide` goes last.
 2. Tables. Move the module's tables from `migration/schema-draft.ts` into
-   `api/src/db/schema.ts`, then follow the `schema-change` skill. Fix the draft
+   a file in `api/src/db/schema/`, then follow the `schema-change` skill. Fix the draft
    types while moving: whole numbers become `integer()`, fixed string sets
    become `text({ enum })`, required ids stay `text().notNull()`, and a value
    the old code kept unique by checking first gets a unique index. Drop
    columns nothing reads. Update the table's entry in
    `migration/import-map.ts` to match.
 3. Procedures. One per GraphQL operation listed, following the `endpoint`
-   skill and shaped like `api/src/modules/items`. Name it after what it does
+   skill and shaped like `api/src/modules/teams`. Name it after what it does
    (`tasks.list`, not `getTasks`), and fold operations that only differ by
    filter into one input. A failure the UI acts on gets a typed error. An
    operation the new UI never calls is ticked with no procedure.
@@ -32,7 +32,7 @@ data only. The inventory reads code, never a database.
    `manifest.scopes`; `contract` is a call from the UI with the member's own
    session; `plugin-owned` lives in this plugin's tables or code.
 5. Pages. One per UI route, under `ui/src/<module>/`, built from `erxes-ui`
-   the way `ui/src/items/` is. The old `ui-modules` components don't exist
+   the way `ui/src/settings/teams/` is. The old `ui-modules` components don't exist
    here: erxes-ui's old-to-new component table, `packages/ui/MIGRATION.md` in
    the erxes repo (branch `postgre`), says what replaces each one.
 6. Check parity in the browser, following the `verify` skill: open the old

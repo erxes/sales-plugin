@@ -15,9 +15,11 @@ import type { DealDetail, PipelineDetail } from '../../lib/types.ts';
 import type { useDealMutations } from './useDealMutations.ts';
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <span className="grid grid-cols-[8rem_1fr] items-center gap-2">
-    <Label className="text-xs font-normal text-muted-foreground">{label}</Label>
-    <span className="min-w-0">{children}</span>
+  <span className="flex items-center gap-2">
+    <Label variant="muted" className="w-32 shrink-0">
+      {label}
+    </Label>
+    <span className="min-w-0 flex-1">{children}</span>
   </span>
 );
 

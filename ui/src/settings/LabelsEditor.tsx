@@ -23,7 +23,10 @@ export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; label
       </h2>
       {labels.map((label) => (
         <span key={label.id} className="flex items-center gap-2 text-sm">
-          <span className="size-3 rounded-full" style={{ background: label.color }} />
+          <span
+            className="size-3 rounded-full bg-(--label-color)"
+            style={{ '--label-color': label.color }}
+          />
           <span className="flex-1">{label.name}</span>
           <Button
             variant="ghost"
@@ -45,7 +48,7 @@ export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; label
         <Input
           type="color"
           aria-label={t('label-color', 'Label colour')}
-          className="h-8 w-10 p-1"
+          className="h-8 w-10"
           value={color}
           onChange={(event) => setColor(event.target.value)}
         />

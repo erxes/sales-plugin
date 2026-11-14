@@ -27,7 +27,7 @@ const Code = z.string().trim().max(50);
 const Percent = z.number().min(0).max(100);
 const PropertyKey = z.string().trim().min(1).max(100);
 
-export const Buyer = z.object({
+const Buyer = z.object({
   billTypeField: PropertyKey.optional(),
   regNoField: PropertyKey.optional(),
   useDealCompany: z.boolean().optional(),
@@ -59,7 +59,7 @@ const Overridable = {
 };
 
 /** What a stage may change in the organisation's settings. */
-export const Overrides = z
+const Overrides = z
   .object(Overridable)
   .partial()
   .extend({

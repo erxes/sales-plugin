@@ -24,7 +24,7 @@ const SettingsSidebar = () => {
 
   return (
     <>
-      <Sidebar.Header className="px-2 pt-0 pb-1">
+      <Sidebar.Header>
         <Sidebar.Menu>
           <Sidebar.MenuItem>
             <Sidebar.MenuButton render={<Link to={paths.deals} />}>
@@ -34,7 +34,7 @@ const SettingsSidebar = () => {
           </Sidebar.MenuItem>
         </Sidebar.Menu>
       </Sidebar.Header>
-      <Sidebar.Content className="styled-scroll gap-1">
+      <Sidebar.Content>
         <Sidebar.Group>
           <Sidebar.GroupContent>
             <Sidebar.Menu>

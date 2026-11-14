@@ -2,7 +2,8 @@ import { IconPencil } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney, formatDateTime } from '../../lib/format.ts';
+import { DetailRow } from '../../components/DetailRow.tsx';
+import { useDates, useMoney } from '../../lib/format.ts';
 import { useMe } from '../../lib/me.ts';
 import type { PaymentType, PosOrderDetail } from '../../lib/types.ts';
 import { ChangePayments } from './ChangePayments.tsx';
@@ -15,16 +16,20 @@ const Amount = ({
   label: string;
   amount: number;
   currency: string;
-}) => (
-  <div className="grid grid-cols-[8rem_1fr] gap-2 text-sm">
-    <dt className="text-muted-foreground">{label}</dt>
-    <dd className="tabular-nums">{formatMoney(amount, currency)}</dd>
-  </div>
-);
+}) => {
+  const money = useMoney();
+
+  return (
+    <DetailRow label={label}>
+      <span className="tabular-nums">{money(amount, currency)}</span>
+    </DetailRow>
+  );
+};
 
 /** What a returned order gave back. */
 const Refund = ({ order, titles }: { order: PosOrderDetail; titles: Map<string, string> }) => {
   const { t } = useTranslation('sales');
+  const dates = useDates();
   const { returnInfo, currency } = order;
 
   if (!returnInfo) return null;
@@ -32,7 +37,7 @@ const Refund = ({ order, titles }: { order: PosOrderDetail; titles: Map<string, 
   return (
     <div className="flex flex-col gap-1">
       <p className="text-sm text-muted-foreground">
-        {t('returned-at', 'Returned {{date}}', { date: formatDateTime(returnInfo.returnedAt) })}
+        {t('returned-at', 'Returned {{date}}', { date: dates.dateTime(returnInfo.returnedAt) })}
         {returnInfo.description ? `: ${returnInfo.description}` : ''}
       </p>
       <dl aria-label={t('refund', 'Refund')} className="flex flex-col gap-1">

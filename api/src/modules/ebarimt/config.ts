@@ -5,7 +5,7 @@ import { ebarimtSettings, ebarimtStageConfigs } from '#/db/schema/ebarimt.ts';
 type Settings = typeof ebarimtSettings.$inferSelect;
 
 /** The settings a receipt is built with: the organisation's, then its stage's changes. */
-export const mergeConfig = (
+const mergeConfig = (
   settings: Settings,
   overrides: (typeof ebarimtStageConfigs.$inferSelect)['overrides'] = {},
 ) => ({

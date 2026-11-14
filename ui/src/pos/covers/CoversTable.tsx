@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Skeleton, Table } from 'erxes-ui';
+import { Badge, Skeleton, Table, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/States.tsx';
-import { formatNumber, formatDateTime } from '../../lib/format.ts';
+import { useDates } from '../../lib/format.ts';
 import { nameOf, useMembers } from '../../lib/people.ts';
 import type { PosCover } from '../../lib/types.ts';
 import { noCursor, useLoadMore } from '../../lib/useLoadMore.ts';
@@ -14,10 +14,12 @@ import type { CoverFilterState } from './useCoverFilters.ts';
 const PAGE = 50;
 
 const Row = ({ cover, onOpen }: { cover: PosCover; onOpen: (id: string) => void }) => {
+  const dates = useDates();
+  const format = useFormat();
   const { t } = useTranslation('sales');
   const statuses = useCoverStatusLabels();
   const cashiers = useMembers([cover.userId]);
-  const label = formatDateTime(cover.endAt) || t('open-shift', 'Open shift');
+  const label = dates.dateTime(cover.endAt) || t('open-shift', 'Open shift');
 
   return (
     <Table.Row className="cursor-pointer" onClick={() => onOpen(cover.id)}>
@@ -26,13 +28,17 @@ const Row = ({ cover, onOpen }: { cover: PosCover; onOpen: (id: string) => void 
           {label}
         </button>
       </Table.Cell>
-      <Table.Cell>{formatDateTime(cover.beginAt)}</Table.Cell>
+      <Table.Cell>{dates.dateTime(cover.beginAt)}</Table.Cell>
       <Table.Cell>{nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}</Table.Cell>
       <Table.Cell>
         <Badge variant="secondary">{statuses[cover.status]}</Badge>
       </Table.Cell>
-      <Table.Cell className="text-right tabular-nums">{formatNumber(coverTotal(cover))}</Table.Cell>
-      <Table.Cell className="max-w-64 truncate text-muted-foreground">{cover.note}</Table.Cell>
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{format.number(coverTotal(cover))}</span>
+      </Table.Cell>
+      <Table.Cell className="max-w-64">
+        <span className="block truncate text-muted-foreground">{cover.note}</span>
+      </Table.Cell>
     </Table.Row>
   );
 };

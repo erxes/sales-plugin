@@ -103,10 +103,12 @@ export const TeamsPage = () => {
         onValueChange={(next: TeamKind) => setParams({ tab: next }, { replace: true })}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Tabs.List variant="underline" className="px-6">
-          <Tabs.Trigger value="department">{t('departments', 'Departments')}</Tabs.Trigger>
-          <Tabs.Trigger value="branch">{t('branches', 'Branches')}</Tabs.Trigger>
-        </Tabs.List>
+        <span className="px-6">
+          <Tabs.List variant="underline">
+            <Tabs.Trigger value="department">{t('departments', 'Departments')}</Tabs.Trigger>
+            <Tabs.Trigger value="branch">{t('branches', 'Branches')}</Tabs.Trigger>
+          </Tabs.List>
+        </span>
         <div className="styled-scroll min-h-0 flex-1 overflow-y-auto p-6">
           <Tabs.Content value="department">
             <Teams kind="department" />

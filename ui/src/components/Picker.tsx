@@ -2,7 +2,7 @@ import { Combobox, Command, cn, Popover } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export type PickerOption = { value: string; label: string; icon?: ReactNode };
+type PickerOption = { value: string; label: string; icon?: ReactNode };
 
 type Common = {
   options: PickerOption[];
@@ -30,7 +30,7 @@ const Trigger = ({
   <Combobox.Trigger
     disabled={disabled}
     variant={variant === 'ghost' ? 'ghost' : 'outline'}
-    className={cn('h-8 min-w-0 justify-start gap-2 font-normal', className)}
+    className={cn('h-8 min-w-0 justify-start', className)}
     hideChevron={variant === 'ghost'}
   >
     {/* The name reads "Assignees: Nobody": the label first, then what the button shows. */}
@@ -110,7 +110,7 @@ export const Picker = ({
             <span className="truncate text-muted-foreground">{none ?? common.placeholder}</span>
           ))}
       </Trigger>
-      <Combobox.Content className="w-64 p-0">
+      <Combobox.Content className="w-64">
         <List
           {...common}
           none={none}
@@ -148,7 +148,7 @@ export const MultiPicker = ({
             <span className="truncate text-muted-foreground">{common.placeholder}</span>
           ))}
       </Trigger>
-      <Combobox.Content className="w-64 p-0">
+      <Combobox.Content className="w-64">
         <List
           {...common}
           selected={(candidate) => values.includes(candidate)}

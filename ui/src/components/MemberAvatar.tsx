@@ -11,7 +11,7 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('');
 
-export const MemberAvatar = ({ member, size = 'sm' }: { member: Person; size?: 'xs' | 'sm' }) => {
+const MemberAvatar = ({ member, size = 'sm' }: { member: Person; size?: 'xs' | 'sm' }) => {
   const name = nameOf(member);
 
   return (

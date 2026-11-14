@@ -83,7 +83,7 @@ export const DealsBoard = ({
     return (
       <div className="flex min-h-0 flex-1 gap-3 p-3">
         {[0, 1, 2, 3].map((key) => (
-          <Skeleton key={key} className="h-full w-72 shrink-0 rounded-xl" />
+          <Skeleton key={key} className="h-full w-72 shrink-0" />
         ))}
       </div>
     );

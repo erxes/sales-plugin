@@ -16,26 +16,28 @@ const Sections = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
 
   return (
-    <Tabs defaultValue="settings" className="p-6">
-      <Tabs.List className="mb-6">
-        <Tabs.Trigger value="settings">{t('settings', 'Settings')}</Tabs.Trigger>
-        <Tabs.Trigger value="menu">{t('menu', 'Menu')}</Tabs.Trigger>
-        <Tabs.Trigger value="tables">{t('tables', 'Tables')}</Tabs.Trigger>
-        <Tabs.Trigger value="token">{t('client-token', 'Client token')}</Tabs.Trigger>
-      </Tabs.List>
-      <Tabs.Content value="settings" keepMounted>
-        <PosForm key={pos.updatedAt.toString()} pos={pos} />
-      </Tabs.Content>
-      <Tabs.Content value="menu" keepMounted>
-        <ProductGroupsEditor pos={pos} />
-      </Tabs.Content>
-      <Tabs.Content value="tables" keepMounted>
-        <SlotsEditor pos={pos} />
-      </Tabs.Content>
-      <Tabs.Content value="token">
-        <ClientToken posId={pos.id} />
-      </Tabs.Content>
-    </Tabs>
+    <div className="p-6">
+      <Tabs defaultValue="settings">
+        <Tabs.List className="mb-6">
+          <Tabs.Trigger value="settings">{t('settings', 'Settings')}</Tabs.Trigger>
+          <Tabs.Trigger value="menu">{t('menu', 'Menu')}</Tabs.Trigger>
+          <Tabs.Trigger value="tables">{t('tables', 'Tables')}</Tabs.Trigger>
+          <Tabs.Trigger value="token">{t('client-token', 'Client token')}</Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="settings" keepMounted>
+          <PosForm key={pos.updatedAt.toString()} pos={pos} />
+        </Tabs.Content>
+        <Tabs.Content value="menu" keepMounted>
+          <ProductGroupsEditor pos={pos} />
+        </Tabs.Content>
+        <Tabs.Content value="tables" keepMounted>
+          <SlotsEditor pos={pos} />
+        </Tabs.Content>
+        <Tabs.Content value="token">
+          <ClientToken posId={pos.id} />
+        </Tabs.Content>
+      </Tabs>
+    </div>
   );
 };
 

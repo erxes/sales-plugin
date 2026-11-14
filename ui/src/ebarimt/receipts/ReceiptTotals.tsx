@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../../lib/format.ts';
+import { useMoney } from '../../lib/format.ts';
 import { orpc } from '../../orpc.ts';
 import { MNT } from '../labels.ts';
 import type { ReceiptFilterState } from './useReceiptFilters.ts';
@@ -16,6 +16,7 @@ const Tile = ({ label, value, detail }: { label: string; value: string; detail?:
 
 /** Issued, returned and failed receipts the filters match, with their amounts. */
 export const ReceiptTotals = ({ filters }: { filters: ReceiptFilterState['filters'] }) => {
+  const money = useMoney();
   const { t } = useTranslation('sales');
   const totals = useQuery(orpc.ebarimt.receiptTotals.queryOptions({ input: filters }));
 
@@ -35,15 +36,15 @@ export const ReceiptTotals = ({ filters }: { filters: ReceiptFilterState['filter
     <section className="flex flex-wrap gap-2 px-3 pt-3" aria-label={t('totals', 'Totals')}>
       <Tile
         label={t('issued-receipts', 'Issued: {{count}}', { count: sum(issued, 'receipts') })}
-        value={formatMoney(sum(issued, 'totalAmount'), MNT)}
+        value={money(sum(issued, 'totalAmount'), MNT)}
         detail={t('vat-and-city-tax', 'VAT {{vat}}, city tax {{cityTax}}', {
-          vat: formatMoney(sum(issued, 'totalVat'), MNT),
-          cityTax: formatMoney(sum(issued, 'totalCityTax'), MNT),
+          vat: money(sum(issued, 'totalVat'), MNT),
+          cityTax: money(sum(issued, 'totalCityTax'), MNT),
         })}
       />
       <Tile
         label={t('returned-receipts', 'Returned: {{count}}', { count: sum(returned, 'receipts') })}
-        value={formatMoney(sum(returned, 'totalAmount'), MNT)}
+        value={money(sum(returned, 'totalAmount'), MNT)}
       />
       <Tile label={t('failed-receipts', 'Failed')} value={String(sum(failed, 'receipts'))} />
     </section>

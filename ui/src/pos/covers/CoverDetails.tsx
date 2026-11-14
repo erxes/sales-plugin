@@ -1,19 +1,20 @@
-import { Table } from 'erxes-ui';
+import { Table, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { formatNumber } from '../../lib/format.ts';
+
 import type { PaymentType, PosCover } from '../../lib/types.ts';
 import { detailTotal } from './coverTotals.ts';
 
 type Detail = PosCover['details'][number];
 
 const DetailTable = ({ detail, title }: { detail: Detail; title: string }) => {
+  const format = useFormat();
   const { t } = useTranslation('sales');
 
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
       <span className="flex justify-between text-sm">
         <h4 className="font-medium">{title}</h4>
-        <span className="font-semibold tabular-nums">{formatNumber(detailTotal(detail))}</span>
+        <span className="font-semibold tabular-nums">{format.number(detailTotal(detail))}</span>
       </span>
       {detail.paidSummary.length > 0 && (
         <Table>
@@ -29,14 +30,14 @@ const DetailTable = ({ detail, title }: { detail: Detail; title: string }) => {
             {detail.paidSummary.map((row) => (
               <Table.Row key={`${row.kind}-${row.kindOfVal}`}>
                 <Table.Cell>{row.kind}</Table.Cell>
-                <Table.Cell className="text-right tabular-nums">
-                  {formatNumber(row.kindOfVal)}
+                <Table.Cell className="text-right">
+                  <span className="tabular-nums">{format.number(row.kindOfVal)}</span>
                 </Table.Cell>
-                <Table.Cell className="text-right tabular-nums">
-                  {formatNumber(row.value)}
+                <Table.Cell className="text-right">
+                  <span className="tabular-nums">{format.number(row.value)}</span>
                 </Table.Cell>
-                <Table.Cell className="text-right tabular-nums">
-                  {formatNumber(row.amount)}
+                <Table.Cell className="text-right">
+                  <span className="tabular-nums">{format.number(row.amount)}</span>
                 </Table.Cell>
               </Table.Row>
             ))}

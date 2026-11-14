@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, Input, Label, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney, toMajor, toMinor } from '../../lib/format.ts';
+import { toMajor, toMinor, useMoney } from '../../lib/format.ts';
 import { patched } from '../../lib/list.ts';
 import { useMutationHandlers } from '../../lib/mutations.ts';
 import type { PaymentType, PosOrderDetail } from '../../lib/types.ts';
@@ -32,21 +32,23 @@ const PartInput = ({
   currency: string;
   onChange: (amount: number) => void;
 }) => (
-  <span className="grid grid-cols-[8rem_1fr] items-center gap-2">
-    <Label htmlFor={`pay-${part.key}`} className="text-xs font-normal text-muted-foreground">
+  <span className="flex items-center gap-2">
+    <Label htmlFor={`pay-${part.key}`} variant="muted" className="w-32 shrink-0">
       {part.label}
     </Label>
-    <Input
-      id={`pay-${part.key}`}
-      type="number"
-      min={0}
-      step="any"
-      className="h-8 w-40 text-right tabular-nums"
-      value={toMajor(part.amount, currency)}
-      onChange={(event) =>
-        onChange(toMinor(Math.max(0, Number(event.target.value) || 0), currency))
-      }
-    />
+    <span className="tabular-nums">
+      <Input
+        id={`pay-${part.key}`}
+        type="number"
+        min={0}
+        step="any"
+        className="h-8 w-40 text-right"
+        value={toMajor(part.amount, currency)}
+        onChange={(event) =>
+          onChange(toMinor(Math.max(0, Number(event.target.value) || 0), currency))
+        }
+      />
+    </span>
   </span>
 );
 
@@ -61,6 +63,7 @@ export const ChangePayments = ({
   onDone: () => void;
 }) => {
   const { t } = useTranslation('sales');
+  const money = useMoney();
   const { currency } = order;
 
   const [parts, setParts] = useState<Part[]>(() =>
@@ -107,7 +110,7 @@ export const ChangePayments = ({
         {left === 0
           ? t('payments-match', 'The payments add up to the total.')
           : t('payments-left', '{{amount}} left to assign', {
-              amount: formatMoney(left, currency),
+              amount: money(left, currency),
             })}
       </output>
       <span className="flex gap-2">

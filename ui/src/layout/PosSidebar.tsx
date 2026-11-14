@@ -21,11 +21,7 @@ const PosGroup = ({ pos }: { pos: Pos }) => {
 
   return (
     <Sidebar.MenuItem>
-      <Sidebar.MenuButton
-        className="px-2"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
+      <Sidebar.MenuButton aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <IconBuildingStore />
         <span className="min-w-0 flex-1 truncate">{pos.name}</span>
         <IconChevronDown
@@ -60,7 +56,7 @@ export const PosSidebar = () => {
   if (!allowed || !list.data?.length) return null;
 
   return (
-    <Sidebar.Group className="px-2 py-1">
+    <Sidebar.Group>
       <Sidebar.GroupLabel>{t('point-of-sale', 'Point of sale')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>

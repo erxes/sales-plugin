@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ErrorState, Loading } from '../../components/States.tsx';
 import { paths } from '../../layout/paths.ts';
-import { formatDateTime, formatMoney } from '../../lib/format.ts';
+import { useDates, useMoney } from '../../lib/format.ts';
 import type { ReceiptDetail } from '../../lib/types.ts';
 import { orpc } from '../../orpc.ts';
 import { MNT } from '../labels.ts';
@@ -14,14 +14,18 @@ import { ReceiptActions } from './ReceiptActions.tsx';
 import { ReceiptSource } from './ReceiptSource.tsx';
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <span className="grid grid-cols-[9rem_1fr] items-baseline gap-2 text-sm">
-    <Label className="text-xs font-normal text-muted-foreground">{label}</Label>
-    <span className="min-w-0 break-words">{children || '—'}</span>
+  <span className="flex items-baseline gap-2 text-sm">
+    <Label variant="muted" className="w-36 shrink-0">
+      {label}
+    </Label>
+    <span className="min-w-0 flex-1 break-words">{children || '—'}</span>
   </span>
 );
 
 const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
   const { t } = useTranslation('sales');
+  const money = useMoney();
+  const dates = useDates();
 
   return (
     <div className="flex flex-col gap-2">
@@ -36,7 +40,7 @@ const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
       </Row>
       <Row label={t('number', 'Number')}>{receipt.number}</Row>
       <Row label={t('bill-date', 'Bill date')}>
-        {receipt.billDate ?? formatDateTime(receipt.createdAt)}
+        {receipt.billDate ?? dates.dateTime(receipt.createdAt)}
       </Row>
       <Row label={t('lottery', 'Lottery')}>
         <span className="font-mono">{receipt.lottery}</span>
@@ -51,12 +55,12 @@ const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
       <Row label={t('buyer', 'Buyer')}>
         {[receipt.customerName, receipt.customerTin, receipt.consumerNo].filter(Boolean).join(', ')}
       </Row>
-      <Row label={t('amount', 'Amount')}>{formatMoney(receipt.totalAmount, MNT)}</Row>
-      <Row label={t('vat', 'VAT')}>{formatMoney(receipt.totalVat, MNT)}</Row>
-      <Row label={t('city-tax', 'City tax')}>{formatMoney(receipt.totalCityTax, MNT)}</Row>
+      <Row label={t('amount', 'Amount')}>{money(receipt.totalAmount, MNT)}</Row>
+      <Row label={t('vat', 'VAT')}>{money(receipt.totalVat, MNT)}</Row>
+      <Row label={t('city-tax', 'City tax')}>{money(receipt.totalCityTax, MNT)}</Row>
       {receipt.inactiveAt && (
         <Row label={t('inactive-since', 'Inactive since')}>
-          {formatDateTime(receipt.inactiveAt)}
+          {dates.dateTime(receipt.inactiveAt)}
         </Row>
       )}
       {receipt.returnOfId && (
@@ -75,6 +79,7 @@ const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
 
 const Returns = ({ receipt }: { receipt: ReceiptDetail }) => {
   const { t } = useTranslation('sales');
+  const dates = useDates();
 
   if (receipt.returns.length === 0) return null;
 
@@ -89,7 +94,7 @@ const Returns = ({ receipt }: { receipt: ReceiptDetail }) => {
           to={paths.ebarimtReceipt(one.id)}
           className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted/50"
         >
-          <span className="flex-1">{formatDateTime(one.createdAt)}</span>
+          <span className="flex-1">{dates.dateTime(one.createdAt)}</span>
           <StatusBadge receipt={one} />
         </Link>
       ))}
@@ -125,25 +130,29 @@ export const ReceiptSheet = ({ id, onClose }: { id: string; onClose: () => void 
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <Sheet.View size="lg">
         <Sheet.Header>
-          <Sheet.Title className="flex-1 truncate">
-            {receipt.data?.billId ?? receipt.data?.number ?? t('receipt', 'Receipt')}
+          <Sheet.Title>
+            <span className="block truncate">
+              {receipt.data?.billId ?? receipt.data?.number ?? t('receipt', 'Receipt')}
+            </span>
           </Sheet.Title>
           <Sheet.Description className="sr-only">{t('receipt', 'Receipt')}</Sheet.Description>
           {receipt.data && <ReceiptActions receipt={receipt.data} />}
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content className="styled-scroll flex min-h-0 flex-col gap-6 overflow-y-auto">
-          {receipt.error && (
-            <ErrorState error={receipt.error} retry={() => void receipt.refetch()} />
-          )}
-          {receipt.isPending && <Loading />}
-          {receipt.data && (
-            <>
-              <Properties receipt={receipt.data} />
-              <Returns receipt={receipt.data} />
-              <Response receipt={receipt.data} />
-            </>
-          )}
+        <Sheet.Content className="min-h-0 overflow-y-auto">
+          <div className="flex flex-col gap-6">
+            {receipt.error && (
+              <ErrorState error={receipt.error} retry={() => void receipt.refetch()} />
+            )}
+            {receipt.isPending && <Loading />}
+            {receipt.data && (
+              <>
+                <Properties receipt={receipt.data} />
+                <Returns receipt={receipt.data} />
+                <Response receipt={receipt.data} />
+              </>
+            )}
+          </div>
         </Sheet.Content>
       </Sheet.View>
     </Sheet>

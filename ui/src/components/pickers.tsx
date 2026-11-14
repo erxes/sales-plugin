@@ -165,7 +165,12 @@ export const LabelsPicker = ({
       options={labels.map((label) => ({
         value: label.id,
         label: label.name,
-        icon: <span className="size-2.5 rounded-full" style={{ background: label.color }} />,
+        icon: (
+          <span
+            className="size-2.5 rounded-full bg-(--label-color)"
+            style={{ '--label-color': label.color }}
+          />
+        ),
       }))}
     />
   );
@@ -222,6 +227,6 @@ export const DateField = ({
     variant="ghost"
     clearable
     allowNull
-    className="h-8 justify-start font-normal"
+    className="h-8 justify-start"
   />
 );

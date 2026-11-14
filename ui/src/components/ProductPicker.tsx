@@ -2,7 +2,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { Button, Combobox, Command, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../lib/format.ts';
+import { useMoney } from '../lib/format.ts';
 import { useProductSearch } from '../lib/people.ts';
 
 /** Picks a product from core's shared catalog; `onPick` gets its id. */
@@ -15,6 +15,7 @@ export const ProductPicker = ({
   onPick: (productId: string) => void;
   disabled?: boolean;
 }) => {
+  const money = useMoney();
   const { t } = useTranslation('sales');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -26,7 +27,7 @@ export const ProductPicker = ({
         <IconPlus className="size-4" />
         {t('add-product', 'Add product')}
       </Popover.Trigger>
-      <Combobox.Content className="w-80 p-0">
+      <Combobox.Content className="w-80">
         <Command shouldFilter={false}>
           <Command.Input
             placeholder={t('search-products', 'Search products')}
@@ -53,7 +54,7 @@ export const ProductPicker = ({
                   {product.name}
                 </span>
                 <span className="text-xs tabular-nums text-muted-foreground">
-                  {formatMoney(product.price, currency)}
+                  {money(product.price, currency)}
                 </span>
               </Command.Item>
             ))}

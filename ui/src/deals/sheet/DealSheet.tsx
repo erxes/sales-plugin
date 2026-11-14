@@ -114,38 +114,49 @@ const Body = ({
   return (
     <>
       <Sheet.Header>
-        <Sheet.Title className="flex min-w-0 flex-1 items-center gap-2">
-          {deal.number && <span className="shrink-0 text-muted-foreground">{deal.number}</span>}
-          <Input
-            key={deal.name}
-            aria-label={t('name', 'Name')}
-            defaultValue={deal.name}
-            disabled={disabled}
-            className="h-8 border-transparent text-base font-semibold shadow-none"
-            onBlur={(event) => {
-              const name = event.target.value.trim();
+        <Sheet.Title>
+          <span className="flex items-center gap-2">
+            {deal.number && <span className="shrink-0 text-muted-foreground">{deal.number}</span>}
+            <Input
+              key={deal.name}
+              aria-label={t('name', 'Name')}
+              defaultValue={deal.name}
+              disabled={disabled}
+              variant="flush"
+              text="title"
+              className="h-8"
+              onBlur={(event) => {
+                const name = event.target.value.trim();
 
-              if (name && name !== deal.name) mutations.update.mutate({ id: deal.id, name });
-            }}
-          />
+                if (name && name !== deal.name) mutations.update.mutate({ id: deal.id, name });
+              }}
+            />
+          </span>
         </Sheet.Title>
         <Sheet.Description className="sr-only">{deal.stageName}</Sheet.Description>
         <Actions deal={deal} mutations={mutations} onCopied={onOpen} />
         <Sheet.Close />
       </Sheet.Header>
-      <Sheet.Content className="styled-scroll flex min-h-0 flex-col gap-6 overflow-y-auto">
-        <DealProperties deal={deal} pipeline={pipeline} mutations={mutations} disabled={disabled} />
-        <Textarea
-          aria-label={t('description', 'Description')}
-          placeholder={t('add-description', 'Add a description')}
-          defaultValue={deal.description}
-          disabled={disabled}
-          rows={4}
-          onChange={(event) => saveDescription(event.target.value)}
-        />
-        <DealLines deal={deal} disabled={disabled} />
-        <Checklists dealId={deal.id} disabled={disabled} />
-        <DealReceipts dealId={deal.id} />
+      <Sheet.Content className="min-h-0 overflow-y-auto">
+        <div className="flex flex-col gap-6">
+          <DealProperties
+            deal={deal}
+            pipeline={pipeline}
+            mutations={mutations}
+            disabled={disabled}
+          />
+          <Textarea
+            aria-label={t('description', 'Description')}
+            placeholder={t('add-description', 'Add a description')}
+            defaultValue={deal.description}
+            disabled={disabled}
+            rows={4}
+            onChange={(event) => saveDescription(event.target.value)}
+          />
+          <DealLines deal={deal} disabled={disabled} />
+          <Checklists dealId={deal.id} disabled={disabled} />
+          <DealReceipts dealId={deal.id} />
+        </div>
       </Sheet.Content>
     </>
   );

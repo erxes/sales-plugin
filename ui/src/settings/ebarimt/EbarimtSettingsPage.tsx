@@ -30,12 +30,14 @@ export const EbarimtSettingsPage = () => {
         onValueChange={(next: Tab) => setParams({ tab: next }, { replace: true })}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Tabs.List variant="underline" className="px-6">
-          <Tabs.Trigger value="general">{t('general', 'General')}</Tabs.Trigger>
-          <Tabs.Trigger value="stages">{t('stage-configs', 'Stages')}</Tabs.Trigger>
-          <Tabs.Trigger value="rules">{t('tax-rules', 'Tax rules')}</Tabs.Trigger>
-          <Tabs.Trigger value="groups">{t('product-groups', 'Product groups')}</Tabs.Trigger>
-        </Tabs.List>
+        <span className="px-6">
+          <Tabs.List variant="underline">
+            <Tabs.Trigger value="general">{t('general', 'General')}</Tabs.Trigger>
+            <Tabs.Trigger value="stages">{t('stage-configs', 'Stages')}</Tabs.Trigger>
+            <Tabs.Trigger value="rules">{t('tax-rules', 'Tax rules')}</Tabs.Trigger>
+            <Tabs.Trigger value="groups">{t('product-groups', 'Product groups')}</Tabs.Trigger>
+          </Tabs.List>
+        </span>
         <div className="styled-scroll min-h-0 flex-1 overflow-y-auto p-6">
           <Tabs.Content value="general">
             <GeneralSettings />

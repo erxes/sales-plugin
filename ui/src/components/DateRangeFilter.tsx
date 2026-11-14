@@ -19,7 +19,7 @@ export const DateRangeFilter = ({
     clearable
     allowNull
     placeholder={placeholder}
-    className="h-8 w-auto justify-start font-normal"
+    className="h-8 w-auto justify-start"
     value={{ from: dayStart(from), to: dayStart(to) }}
     onChange={(range) => {
       if (range && !(range instanceof Date) && !Array.isArray(range)) {

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { MemberAvatars } from '../components/MemberAvatar.tsx';
 import { usePriorityLabels } from '../components/pickers.tsx';
 import { ErrorState } from '../components/States.tsx';
-import { formatDate, formatMoney } from '../lib/format.ts';
+import { useDates, useMoney } from '../lib/format.ts';
 import { useMembers } from '../lib/people.ts';
 import type { Deal, Stage } from '../lib/types.ts';
 import { noCursor, useLoadMore } from '../lib/useLoadMore.ts';
@@ -24,6 +24,8 @@ const Row = ({
 }) => {
   const priorities = usePriorityLabels();
   const members = useMembers(deal.assignedUserIds);
+  const money = useMoney();
+  const dates = useDates();
 
   return (
     <Table.Row className="cursor-pointer" onClick={() => onOpen(deal.id)}>
@@ -34,14 +36,14 @@ const Row = ({
         </button>
       </Table.Cell>
       <Table.Cell>{stageName}</Table.Cell>
-      <Table.Cell className="text-right tabular-nums">
-        {formatMoney(deal.totalAmount, deal.currency)}
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{money(deal.totalAmount, deal.currency)}</span>
       </Table.Cell>
       <Table.Cell>
         <MemberAvatars members={deal.assignedUserIds.flatMap((id) => members.get(id) ?? [])} />
       </Table.Cell>
       <Table.Cell>{deal.priority ? priorities[deal.priority] : ''}</Table.Cell>
-      <Table.Cell>{formatDate(deal.closeDate)}</Table.Cell>
+      <Table.Cell>{dates.date(deal.closeDate)}</Table.Cell>
     </Table.Row>
   );
 };

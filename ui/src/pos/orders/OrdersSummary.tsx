@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../../lib/format.ts';
+import { useMoney } from '../../lib/format.ts';
 import type { OrderFilterState } from './useOrderFilters.ts';
 import { orpc } from '../../orpc.ts';
 
@@ -22,6 +22,7 @@ export const OrdersSummary = ({
   filters: OrderFilterState['filters'];
   currency: string;
 }) => {
+  const inCurrency = useMoney();
   const { t } = useTranslation('sales');
   const summary = useQuery(orpc.posOrders.summary.queryOptions({ input: { ...filters, posId } }));
 
@@ -29,7 +30,7 @@ export const OrdersSummary = ({
 
   if (!summary.data) return null;
 
-  const money = (amount: number) => formatMoney(amount, currency);
+  const money = (amount: number) => inCurrency(amount, currency);
 
   return (
     <dl

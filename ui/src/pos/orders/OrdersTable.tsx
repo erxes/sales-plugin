@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Badge, Skeleton, Table } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/States.tsx';
-import { formatMoney, formatDateTime } from '../../lib/format.ts';
+import { useMoney, useDates } from '../../lib/format.ts';
 import { nameOf, useMembers } from '../../lib/people.ts';
 import type { PosOrder } from '../../lib/types.ts';
 import { noCursor, useLoadMore } from '../../lib/useLoadMore.ts';
@@ -14,10 +14,12 @@ import type { OrderFilterState } from './useOrderFilters.ts';
 const PAGE = 50;
 
 const Row = ({ order, onOpen }: { order: PosOrder; onOpen: (id: string) => void }) => {
+  const inCurrency = useMoney();
+  const dates = useDates();
   const statuses = useOrderStatusLabels();
   const types = useOrderTypeLabels();
   const cashiers = useMembers([order.userId]);
-  const money = (amount: number) => formatMoney(amount, order.currency);
+  const money = (amount: number) => inCurrency(amount, order.currency);
 
   return (
     <Table.Row className="cursor-pointer" onClick={() => onOpen(order.id)}>
@@ -26,8 +28,8 @@ const Row = ({ order, onOpen }: { order: PosOrder; onOpen: (id: string) => void 
           {order.number}
         </button>
       </Table.Cell>
-      <Table.Cell>{formatDateTime(order.createdAt)}</Table.Cell>
-      <Table.Cell>{formatDateTime(order.paidAt)}</Table.Cell>
+      <Table.Cell>{dates.dateTime(order.createdAt)}</Table.Cell>
+      <Table.Cell>{dates.dateTime(order.paidAt)}</Table.Cell>
       <Table.Cell>
         <Badge variant="secondary">{statuses[order.status]}</Badge>
       </Table.Cell>
@@ -36,10 +38,14 @@ const Row = ({ order, onOpen }: { order: PosOrder; onOpen: (id: string) => void 
       <Table.Cell>
         <BuyerName order={order} />
       </Table.Cell>
-      <Table.Cell className="text-right tabular-nums">{money(order.cashAmount)}</Table.Cell>
-      <Table.Cell className="text-right tabular-nums">{money(order.mobileAmount)}</Table.Cell>
-      <Table.Cell className="text-right font-medium tabular-nums">
-        {money(order.totalAmount)}
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{money(order.cashAmount)}</span>
+      </Table.Cell>
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{money(order.mobileAmount)}</span>
+      </Table.Cell>
+      <Table.Cell className="text-right">
+        <span className="font-medium tabular-nums">{money(order.totalAmount)}</span>
       </Table.Cell>
     </Table.Row>
   );

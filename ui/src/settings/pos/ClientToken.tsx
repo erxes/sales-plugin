@@ -3,13 +3,14 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Spinner, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatDate } from '../../lib/format.ts';
+import { useDates } from '../../lib/format.ts';
 import { useMutationHandlers } from '../../lib/mutations.ts';
 import { orpc } from '../../orpc.ts';
 import { TokenDialog } from './TokenDialog.tsx';
 
 /** When the POS app's token was issued, and a new one that replaces it. */
 export const ClientToken = ({ posId }: { posId: string }) => {
+  const dates = useDates();
   const { t } = useTranslation('sales');
   const list = useQuery(orpc.pos.list.queryOptions({ input: {} }));
   const issuedAt = list.data?.find((one) => one.id === posId)?.tokenIssuedAt;
@@ -25,7 +26,7 @@ export const ClientToken = ({ posId }: { posId: string }) => {
       <p className="text-sm text-muted-foreground">
         {issuedAt
           ? t('token-issued', 'The POS app signs in with a token issued on {{date}}.', {
-              date: formatDate(issuedAt),
+              date: dates.date(issuedAt),
             })
           : t('token-none', 'This POS has no token, so no POS app can sign in.')}
       </p>

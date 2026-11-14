@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Skeleton, Table } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/States.tsx';
-import { formatDateTime, formatMoney } from '../../lib/format.ts';
+import { useMoney, useDates } from '../../lib/format.ts';
 import type { Receipt } from '../../lib/types.ts';
 import { noCursor, useLoadMore } from '../../lib/useLoadMore.ts';
 import { orpc } from '../../orpc.ts';
@@ -13,6 +13,8 @@ import type { ReceiptFilterState } from './useReceiptFilters.ts';
 const PAGE = 50;
 
 const Row = ({ receipt, onOpen }: { receipt: Receipt; onOpen: (id: string) => void }) => {
+  const money = useMoney();
+  const dates = useDates();
   const { t } = useTranslation('sales');
   const labels = useEbarimtLabels();
   const sign = receipt.kind === 'return' ? -1 : 1;
@@ -24,18 +26,18 @@ const Row = ({ receipt, onOpen }: { receipt: Receipt; onOpen: (id: string) => vo
           {receipt.billId ?? receipt.number ?? t('no-bill-id', 'No bill id')}
         </button>
       </Table.Cell>
-      <Table.Cell>{formatDateTime(receipt.createdAt)}</Table.Cell>
+      <Table.Cell>{dates.dateTime(receipt.createdAt)}</Table.Cell>
       <Table.Cell>
         {receipt.kind === 'return'
           ? t('return', 'Return')
           : labels.contentType[receipt.contentType]}
       </Table.Cell>
       <Table.Cell>{receipt.customerName ?? receipt.customerTin ?? ''}</Table.Cell>
-      <Table.Cell className="text-right tabular-nums">
-        {formatMoney(sign * receipt.totalAmount, MNT)}
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{money(sign * receipt.totalAmount, MNT)}</span>
       </Table.Cell>
-      <Table.Cell className="text-right tabular-nums">
-        {formatMoney(sign * receipt.totalVat, MNT)}
+      <Table.Cell className="text-right">
+        <span className="tabular-nums">{money(sign * receipt.totalVat, MNT)}</span>
       </Table.Cell>
       <Table.Cell>
         <StatusBadge receipt={receipt} />

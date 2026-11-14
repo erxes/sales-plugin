@@ -4,7 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, cn, Skeleton } from 'erxes-ui';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../lib/format.ts';
+import { useMoney } from '../lib/format.ts';
 import type { Label, Stage } from '../lib/types.ts';
 import { noCursor, useLoadMore } from '../lib/useLoadMore.ts';
 import { orpc } from '../orpc.ts';
@@ -30,6 +30,7 @@ export const StageColumn = memo(function StageColumn({
   onAdd?: (stageId: string) => void;
 }) {
   const { t } = useTranslation('sales');
+  const money = useMoney();
 
   const query = useInfiniteQuery(
     orpc.deals.list.infiniteOptions({
@@ -71,13 +72,12 @@ export const StageColumn = memo(function StageColumn({
           )}
         </span>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {stage.amounts.map((total) => formatMoney(total.amount, total.currency)).join(' · ') ||
-            ' '}
+          {stage.amounts.map((total) => money(total.amount, total.currency)).join(' · ') || ' '}
         </span>
       </header>
       <div className="styled-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {query.isPending &&
-          [0, 1, 2].map((key) => <Skeleton key={key} className="h-20 shrink-0 rounded-lg" />)}
+          [0, 1, 2].map((key) => <Skeleton key={key} radius="lg" className="h-20 shrink-0" />)}
         {query.error && <p className="p-2 text-xs text-destructive">{query.error.message}</p>}
         {deals.map((deal) => (
           <DealCard key={deal.id} deal={deal} labels={labels} onOpen={onOpen} />
@@ -88,7 +88,7 @@ export const StageColumn = memo(function StageColumn({
           </div>
         )}
         <div ref={sentinel} className="h-px shrink-0" />
-        {query.isFetchingNextPage && <Skeleton className="h-20 shrink-0 rounded-lg" />}
+        {query.isFetchingNextPage && <Skeleton radius="lg" className="h-20 shrink-0" />}
       </div>
     </section>
   );

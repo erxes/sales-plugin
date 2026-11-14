@@ -21,11 +21,7 @@ const BoardGroup = ({ board }: { board: Board }) => {
 
   return (
     <Sidebar.MenuItem>
-      <Sidebar.MenuButton
-        className="px-2"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
+      <Sidebar.MenuButton aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <IconLayoutKanban />
         <span className="min-w-0 flex-1 truncate">{board.name}</span>
         <IconChevronDown
@@ -56,7 +52,7 @@ const BoardsSidebar = () => {
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
   return (
-    <Sidebar.Group className="px-2 py-1">
+    <Sidebar.Group>
       <Sidebar.GroupLabel>{t('boards', 'Boards')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
@@ -82,13 +78,12 @@ const EbarimtGroup = () => {
   const { pathname } = useLocation();
 
   return (
-    <Sidebar.Group className="px-2 py-1">
+    <Sidebar.Group>
       <Sidebar.GroupLabel>{t('ebarimt', 'eBarimt')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           <Sidebar.MenuItem>
             <Sidebar.MenuButton
-              className="px-2"
               render={<Link to={paths.ebarimtReceipts} />}
               isActive={pathname.startsWith(paths.ebarimtReceipts)}
             >

@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom';
 import { MNT } from '../../ebarimt/labels.ts';
 import { StatusBadge } from '../../ebarimt/StatusBadge.tsx';
 import { paths } from '../../layout/paths.ts';
-import { formatDateTime, formatMoney } from '../../lib/format.ts';
+import { useMoney, useDates } from '../../lib/format.ts';
 import { useMe } from '../../lib/me.ts';
 import { orpc } from '../../orpc.ts';
 
 const List = ({ dealId }: { dealId: string }) => {
+  const money = useMoney();
+  const dates = useDates();
   const { t } = useTranslation('sales');
 
   const receipts = useQuery(
@@ -34,9 +36,9 @@ const List = ({ dealId }: { dealId: string }) => {
         >
           <span className="flex-1 truncate">
             {receipt.kind === 'return' ? `${t('return', 'Return')} · ` : ''}
-            {receipt.billId ?? formatDateTime(receipt.createdAt)}
+            {receipt.billId ?? dates.dateTime(receipt.createdAt)}
           </span>
-          <span className="tabular-nums">{formatMoney(receipt.totalAmount, MNT)}</span>
+          <span className="tabular-nums">{money(receipt.totalAmount, MNT)}</span>
           <StatusBadge receipt={receipt} />
         </Link>
       ))}
