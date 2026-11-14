@@ -8,6 +8,13 @@
       "when": 1794640826731,
       "tag": "0000_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794641729934,
+      "tag": "0001_ebarimt",
+      "breakpoints": true
     }
   ]
 }
