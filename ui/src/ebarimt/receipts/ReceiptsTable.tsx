@@ -4,15 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { ErrorState } from '../../components/States.tsx';
 import { formatDateTime, formatMoney } from '../../lib/format.ts';
 import type { Receipt } from '../../lib/types.ts';
-import { useLoadMore } from '../../lib/useLoadMore.ts';
+import { noCursor, useLoadMore } from '../../lib/useLoadMore.ts';
 import { orpc } from '../../orpc.ts';
 import { MNT, useEbarimtLabels } from '../labels.ts';
 import { StatusBadge } from '../StatusBadge.tsx';
 import type { ReceiptFilterState } from './useReceiptFilters.ts';
 
 const PAGE = 50;
-
-const noCursor = (): string | undefined => undefined;
 
 const Row = ({ receipt, onOpen }: { receipt: Receipt; onOpen: (id: string) => void }) => {
   const { t } = useTranslation('sales');

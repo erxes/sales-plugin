@@ -1,4 +1,9 @@
-import { IconChevronLeft, IconLayoutKanban, IconReceiptTax } from '@tabler/icons-react';
+import {
+  IconBuildingStore,
+  IconChevronLeft,
+  IconLayoutKanban,
+  IconReceiptTax,
+} from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
@@ -7,6 +12,8 @@ import { useMe } from '../lib/me.ts';
 import { BoardsPage } from './BoardsPage.tsx';
 import { EbarimtSettingsPage } from './ebarimt/EbarimtSettingsPage.tsx';
 import { PipelinePage } from './PipelinePage.tsx';
+import { PosListPage } from './pos/PosListPage.tsx';
+import { PosPage } from './pos/PosPage.tsx';
 
 /** As core's own apps keep settings: their own sidebar, with the way back on top. */
 const SettingsSidebar = () => {
@@ -34,6 +41,12 @@ const SettingsSidebar = () => {
                 path="boards"
                 name={t('boards-pipelines', 'Boards and pipelines')}
                 icon={IconLayoutKanban}
+              />
+              <NavigationMenuLinkItem
+                pathPrefix="sales/settings"
+                path="pos"
+                name={t('point-of-sale', 'Point of sale')}
+                icon={IconBuildingStore}
               />
               {me.sees('ebarimt.view') && (
                 <NavigationMenuLinkItem
@@ -63,6 +76,8 @@ export const SettingsRoutes = () => {
       <Routes>
         <Route path="boards" element={<BoardsPage />} />
         <Route path="pipelines/:pipelineId" element={<PipelinePage />} />
+        <Route path="pos" element={<PosListPage />} />
+        <Route path="pos/:posId" element={<PosPage />} />
         <Route path="ebarimt" element={<EbarimtSettingsPage />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />
       </Routes>

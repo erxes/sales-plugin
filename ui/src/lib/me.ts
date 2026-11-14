@@ -8,6 +8,12 @@ type Action =
   | 'deal.remove'
   | 'board.manage'
   | 'pipeline.manage'
+  | 'pos.view'
+  | 'pos.manage'
+  | 'pos_order.view'
+  | 'pos_order.change_payments'
+  | 'pos_cover.view'
+  | 'pos_cover.manage'
   | 'ebarimt.view'
   | 'ebarimt.manage';
 
@@ -19,8 +25,9 @@ export const useMe = () => {
 
   return {
     userId: data?.userId,
+    /** May change: a read-only member may still see. */
+    can: (action: Action) => Boolean(data?.canChange) && has(action),
     /** May see what `action` covers, in a read-only organisation too. */
     sees: has,
-    can: (action: Action) => Boolean(data?.canChange) && has(action),
   };
 };

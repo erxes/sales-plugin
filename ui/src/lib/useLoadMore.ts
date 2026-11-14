@@ -31,3 +31,6 @@ export const useLoadMore = ({
 
   return sentinel;
 };
+
+/** The first page's cursor: none, typed as the cursor so `infiniteOptions` infers it. */
+export const noCursor = (): string | undefined => undefined;

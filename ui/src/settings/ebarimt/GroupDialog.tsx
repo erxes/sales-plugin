@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Dialog, Input, Spinner, Switch } from 'erxes-ui';
+import { Button, Dialog, Input, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field } from '../../components/Field.tsx';
-import { ProductSelect } from '../../components/productPickers.tsx';
+import { Field, SwitchField } from '../../components/Field.tsx';
+import { ProductSelect } from '../../components/catalogPickers.tsx';
 import { useMutationHandlers } from '../../lib/mutations.ts';
 import type { GroupInput, ProductGroup } from '../../lib/types.ts';
 import { client, orpc } from '../../orpc.ts';
@@ -47,6 +47,8 @@ export const GroupDialog = ({ group, onClose }: { group?: ProductGroup; onClose:
           <Field label={t('main-product', 'Main product')}>
             <ProductSelect
               label={t('main-product', 'Main product')}
+              empty={t('pick-product', 'Pick a product')}
+              className="w-full"
               value={draft.mainProductId || null}
               onChange={(id) => set({ mainProductId: id ?? '' })}
             />
@@ -54,6 +56,8 @@ export const GroupDialog = ({ group, onClose }: { group?: ProductGroup; onClose:
           <Field label={t('sub-product', 'Sub product')}>
             <ProductSelect
               label={t('sub-product', 'Sub product')}
+              empty={t('pick-product', 'Pick a product')}
+              className="w-full"
               value={draft.subProductId || null}
               onChange={(id) => set({ subProductId: id ?? '' })}
             />
@@ -66,14 +70,11 @@ export const GroupDialog = ({ group, onClose }: { group?: ProductGroup; onClose:
               onChange={(event) => set({ order: Number(event.target.value) })}
             />
           </Field>
-          <span className="flex items-center gap-2 text-sm">
-            <Switch
-              checked={draft.active ?? true}
-              aria-label={t('active', 'Active')}
-              onCheckedChange={(active) => set({ active })}
-            />
-            {t('active', 'Active')}
-          </span>
+          <SwitchField
+            label={t('active', 'Active')}
+            checked={draft.active ?? true}
+            onChange={(active) => set({ active })}
+          />
           <Dialog.Footer>
             <Button type="button" variant="outline" onClick={onClose}>
               {t('cancel', 'Cancel')}

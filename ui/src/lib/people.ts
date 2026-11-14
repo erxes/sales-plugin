@@ -107,6 +107,13 @@ export const useProducts = (ids: (string | null | undefined)[]) => {
   return byId(data?.data);
 };
 
-/** Every product category, by name. */
+/** Every product category. */
 export const useProductCategories = () =>
   useQuery({ ...core.productCategories.list.queryOptions(), staleTime: STALE });
+
+/** The organisation's currency, which POS amounts are in. */
+export const useOrgCurrency = () => {
+  const { data } = useQuery({ ...core.organizations.current.queryOptions(), staleTime: STALE });
+
+  return data?.currency;
+};

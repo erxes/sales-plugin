@@ -1,10 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
+import { dayEnd, dayStart } from '../../lib/dates.ts';
 import { CONTENT_TYPES, isOneOf, RECEIPT_STATUSES } from '../labels.ts';
-
-/** `2026-11-14` as the start of that day, in the member's time zone. */
-const dayStart = (value: string | null) => (value ? new Date(`${value}T00:00:00`) : undefined);
-
-const dayEnd = (value: string | null) => (value ? new Date(`${value}T23:59:59.999`) : undefined);
 
 /**
  * The receipts' filters, kept in the address:

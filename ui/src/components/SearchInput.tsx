@@ -10,6 +10,7 @@ export const SearchInput = ({
   onChange,
 }: {
   value: string;
+  /** Names the box and shows as its placeholder. */
   label: string;
   onChange: (value: string) => void;
 }) => {

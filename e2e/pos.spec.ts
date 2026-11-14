@@ -1,0 +1,137 @@
+import type { APIRequestContext } from '@playwright/test';
+import { expect, expectAccessible, test, unique } from './fixtures.ts';
+
+/** Sends what the POS app sends, signed with its POS's token. */
+const pushFromTill = async (
+  till: { request: APIRequestContext; pluginURL: string; token: string },
+  path: '/orders' | '/covers',
+  body: unknown,
+) => {
+  const response = await till.request.post(`${till.pluginURL}/pos-client${path}`, {
+    headers: { authorization: `Bearer ${till.token}` },
+    data: body,
+  });
+
+  expect(response.ok(), await response.text()).toBe(true);
+
+  return response;
+};
+
+test('a POS is set up in settings, given a token and listed in the sidebar', async ({
+  page,
+  errors,
+}) => {
+  const name = `Till ${unique()}`;
+
+  await page.goto('/sales/settings/pos');
+  await page.getByRole('button', { name: 'Add POS' }).click();
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // The token shows once, then the POS's settings open.
+  const dialog = page.getByRole('dialog', { name: 'Client token' });
+
+  await expect(dialog.getByLabel('Client token')).toHaveValue(/^pos_/);
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page).toHaveURL(/\/sales\/settings\/pos\/[^/]+$/);
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+
+  await page.getByLabel('Issue an eBarimt receipt for each paid order').click();
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  await page.getByLabel('Payment code').fill('voucher');
+  await page.getByLabel('Payment title').fill('Voucher');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expectAccessible(page);
+
+  await page.getByRole('tab', { name: 'Client token' }).click();
+  await page.getByRole('button', { name: 'Issue new token' }).click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Client token' }).getByLabel('Client token'),
+  ).toHaveValue(/^pos_/);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.goto('/sales/deals');
+  // The POS's own menu item, which holds its Orders and Covers links.
+  const entry = page.getByRole('button', { name, exact: true }).locator('xpath=ancestor::li[1]');
+
+  await entry.getByRole('link', { name: 'Orders' }).click();
+  await expect(page).toHaveURL(/\/sales\/pos\/[^/]+\/orders$/);
+  expect(errors).toEqual([]);
+});
+
+test('an order the till pushed shows in the orders table and its sheet', async ({
+  page,
+  sales,
+  pluginURL,
+  errors,
+}) => {
+  const pos = await sales.pos.create({ name: `Cafe ${unique()}` });
+  const number = `E2E-${unique()}`;
+  const now = new Date().toISOString();
+
+  const till = { request: page.request, pluginURL, token: pos.token };
+  const pushed = await pushFromTill(till, '/orders', {
+    orders: [
+      {
+        id: `client-${unique()}`,
+        number,
+        status: 'complete',
+        type: 'eat',
+        createdAt: now,
+        paidAt: now,
+        cashAmount: 500_000,
+        lines: [{ productId: 'e2e-latte', name: 'Latte', quantity: 2, unitPrice: 250_000 }],
+      },
+    ],
+  });
+
+  expect(await pushed.json()).toMatchObject({ orders: [{ id: expect.any(String) }] });
+  await page.goto(`/sales/pos/${pos.id}/orders`);
+  await expect(page.getByRole('cell', { name: number })).toBeVisible();
+  await expect(page.getByRole('definition').first()).toHaveText('1');
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: number }).click();
+
+  const sheet = page.getByRole('dialog');
+
+  await expect(sheet.getByRole('cell', { name: 'Latte' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Payments' })).toBeVisible();
+  await expectAccessible(page);
+  expect(errors).toEqual([]);
+});
+
+test('the covers page lists a cash-up and opens it', async ({ page, sales, pluginURL, errors }) => {
+  const pos = await sales.pos.create({ name: `Shop ${unique()}` });
+  const note = `Checked ${unique()}`;
+
+  await pushFromTill({ request: page.request, pluginURL, token: pos.token }, '/covers', {
+    id: `cover-${unique()}`,
+    status: 'confirm',
+    beginAt: new Date(Date.now() - 8 * 3_600_000).toISOString(),
+    endAt: new Date().toISOString(),
+    details: [
+      {
+        paidType: 'cash',
+        paidSummary: [{ kind: 'note', kindOfVal: 20_000, value: 3, amount: 60_000 }],
+      },
+    ],
+  });
+
+  await page.goto(`/sales/pos/${pos.id}/covers`);
+  await expect(page.getByRole('heading', { name: pos.name })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '60,000' })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('row').nth(1).getByRole('button').click();
+
+  const sheet = page.getByRole('dialog');
+
+  await sheet.getByLabel('Note').fill(note);
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByRole('cell', { name: note })).toBeAttached();
+  await expectAccessible(page);
+  expect(errors).toEqual([]);
+});

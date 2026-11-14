@@ -4,7 +4,7 @@ import { Button, Input, PageContainer, PageHeader, Spinner, Switch, useConfirm }
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Field } from '../components/Field.tsx';
+import { Field, SwitchField } from '../components/Field.tsx';
 import { MembersPicker } from '../components/pickers.tsx';
 import { ErrorState, Loading } from '../components/States.tsx';
 import { paths } from '../layout/paths.ts';
@@ -71,14 +71,11 @@ const General = ({
           onChange={(event) => set({ numberSize: Number(event.target.value) })}
         />
       </Field>
-      <span className="flex items-center gap-2 text-sm">
-        <Switch
-          checked={draft.onlyOwnDeals ?? false}
-          aria-label={t('only-own-deals', 'Members see only their own deals')}
-          onCheckedChange={(onlyOwnDeals) => set({ onlyOwnDeals })}
-        />
-        {t('only-own-deals', 'Members see only their own deals')}
-      </span>
+      <SwitchField
+        label={t('only-own-deals', 'Members see only their own deals')}
+        checked={draft.onlyOwnDeals ?? false}
+        onChange={(onlyOwnDeals) => set({ onlyOwnDeals })}
+      />
     </section>
   );
 };

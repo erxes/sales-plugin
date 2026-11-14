@@ -11,8 +11,8 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Pages
 
-- [ ] `/sales/:posId/orders` (OrdersMain) `sales_ui/src/modules/pos/Main.tsx:87`
-- [ ] `/sales/:posId/covers` (CoversMain) `sales_ui/src/modules/pos/Main.tsx:89`
+- [x] `/sales/:posId/orders` (OrdersMain) `sales_ui/src/modules/pos/Main.tsx:87` → `/sales/pos/:posId/orders`: filters, summary, load-more table
+- [x] `/sales/:posId/covers` (CoversMain) `sales_ui/src/modules/pos/Main.tsx:89` → `/sales/pos/:posId/covers`
 
 ### Core calls
 
@@ -198,7 +198,7 @@ Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
 - [x] `skipEbarimt` → `skip`: receipts are built and kept as `unsent`; NOT_SEND (inner) lines become their own `unsent` receipt
 - [x] `ebarimtResponded` subscription → event `sales.ebarimt.issued` (the UI reads receipts by deal)
 - [x] `sendEbarimtEmail` → `sendEmail` in the `sales.ebarimt.issued` payload; core has no plugin email API, so an automation sends it
-- [ ] `posInEbarimt` per-POS settings and the POS order hook → with POS orders (`issueReceipt` takes `pos_order`)
+- [x] `posInEbarimt` per-POS settings and the POS order hook → with POS orders (`issueReceipt` takes `pos_order`) → the POS form's `issueEbarimt`; the organisation's eBarimt settings do the rest
 - [ ] receipt print layout (`headerText`, `footerText`, `withDescription`) → UI
 
 ## pos
@@ -251,20 +251,20 @@ Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
 
 ### Pages
 
-- [ ] `/sales/pos/*` (PosMain) `sales_ui/src/modules/Main.tsx:43`
+- [x] `/sales/pos/*` (PosMain) `sales_ui/src/modules/Main.tsx:43` → `/sales/pos/:posId/orders` and `/covers`, each POS listed in the sidebar
 - [ ] `/sales/` (PosMain) `sales_ui/src/modules/pos/Main.tsx:83`
 - [ ] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84`
 - [ ] `/sales/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:85`
 - [ ] `/sales/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:86`
-- [ ] `/sales/:posId/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:88`
-- [ ] `/sales/:posId/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:90`
+- [x] `/sales/:posId/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:88` → the order sheet, `?order=<id>`, with change payments
+- [x] `/sales/:posId/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:90` → the cover sheet, `?cover=<id>`, with note and delete
 - [ ] `/sales/:posId/by-items` (PosByItemsMain) `sales_ui/src/modules/pos/Main.tsx:91`
 - [ ] `/sales/:posId/items` (PosItemsMain) `sales_ui/src/modules/pos/Main.tsx:92`
 - [ ] `/sales/:posId/summary` (PosSummaryMain) `sales_ui/src/modules/pos/Main.tsx:93`
 - [ ] `/sales/:posId/orders-by-customer` (PosOrdersByCustomerMain) `sales_ui/src/modules/pos/Main.tsx:94`
 - [ ] `/sales/:posId/orders-by-subscription` (PosOrdersBySubsMain) `sales_ui/src/modules/pos/Main.tsx:98`
-- [ ] `/sales/pos` (PosSettingsPage) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:48`
-- [ ] `/sales/pos/:id` (PosEditPage) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:49`
+- [x] `/sales/pos` (PosSettingsPage) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:48` → `/sales/settings/pos`
+- [x] `/sales/pos/:id` (PosEditPage) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:49` → `/sales/settings/pos/:posId`: settings and payments, menu groups, tables, client token
 
 ### Core calls
 

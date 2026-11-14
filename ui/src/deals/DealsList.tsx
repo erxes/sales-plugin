@@ -7,13 +7,11 @@ import { ErrorState } from '../components/States.tsx';
 import { formatDate, formatMoney } from '../lib/format.ts';
 import { useMembers } from '../lib/people.ts';
 import type { Deal, Stage } from '../lib/types.ts';
-import { useLoadMore } from '../lib/useLoadMore.ts';
+import { noCursor, useLoadMore } from '../lib/useLoadMore.ts';
 import { orpc } from '../orpc.ts';
 import type { useDealFilters } from './useDealFilters.ts';
 
 const PAGE = 50;
-
-const noCursor = (): string | undefined => undefined;
 
 const Row = ({
   deal,

@@ -13,6 +13,7 @@ import { useMe } from '../lib/me.ts';
 import type { Board } from '../lib/types.ts';
 import { orpc } from '../orpc.ts';
 import { paths } from './paths.ts';
+import { PosSidebar } from './PosSidebar.tsx';
 
 const BoardGroup = ({ board }: { board: Board }) => {
   const { pathname } = useLocation();
@@ -49,6 +50,32 @@ const BoardGroup = ({ board }: { board: Board }) => {
   );
 };
 
+/** Boards and the pipelines in each that the member can see. */
+const BoardsSidebar = () => {
+  const { t } = useTranslation('sales');
+  const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
+
+  return (
+    <Sidebar.Group className="px-2 py-1">
+      <Sidebar.GroupLabel>{t('boards', 'Boards')}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {boards.isPending && [0, 1].map((index) => <Skeleton key={index} className="my-1 h-6" />)}
+          {boards.error && (
+            <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive">
+              <IconAlertTriangle className="size-4" />
+              {t('boards-failed', 'Boards did not load')}
+            </p>
+          )}
+          {boards.data?.map((board) => (
+            <BoardGroup key={board.id} board={board} />
+          ))}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
 /** Tax receipts, for members who may see them. */
 const EbarimtGroup = () => {
   const { t } = useTranslation('sales');
@@ -75,32 +102,14 @@ const EbarimtGroup = () => {
   );
 };
 
-/** Boards and the pipelines in each that the member can see, then eBarimt. */
+/** Boards with their pipelines, each POS with its orders and covers, then eBarimt. */
 export const SalesSidebar = () => {
-  const { t } = useTranslation('sales');
   const me = useMe();
-  const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
   return (
     <>
-      <Sidebar.Group className="px-2 py-1">
-        <Sidebar.GroupLabel>{t('boards', 'Boards')}</Sidebar.GroupLabel>
-        <Sidebar.GroupContent>
-          <Sidebar.Menu>
-            {boards.isPending &&
-              [0, 1].map((index) => <Skeleton key={index} className="my-1 h-6" />)}
-            {boards.error && (
-              <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive">
-                <IconAlertTriangle className="size-4" />
-                {t('boards-failed', 'Boards did not load')}
-              </p>
-            )}
-            {boards.data?.map((board) => (
-              <BoardGroup key={board.id} board={board} />
-            ))}
-          </Sidebar.Menu>
-        </Sidebar.GroupContent>
-      </Sidebar.Group>
+      <BoardsSidebar />
+      <PosSidebar />
       {me.sees('ebarimt.view') && <EbarimtGroup />}
     </>
   );
