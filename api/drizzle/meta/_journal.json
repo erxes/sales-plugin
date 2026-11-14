@@ -29,6 +29,13 @@
       "when": 1794646832010,
       "tag": "0003_pos_ebarimt",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794648778686,
+      "tag": "0004_automation_actions",
+      "breakpoints": true
     }
   ]
 }

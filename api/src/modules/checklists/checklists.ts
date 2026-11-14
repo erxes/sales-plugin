@@ -1,15 +1,14 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { checklistItems, checklists } from '#/db/schema/deals.ts';
 import { reads, writes } from '#/orpc.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
-import { applyOrder, columnsOf, found, Id, Reorder } from '#/modules/shared.ts';
+import { applyOrder, found, Id, Reorder } from '#/modules/shared.ts';
+import { insertChecklist, insertItems, itemColumns, listColumns } from './checklists.service.ts';
 
-const listColumns = columnsOf(checklists);
-const itemColumns = columnsOf(checklistItems);
 const manage = permission('deal.manage');
 const Title = z.string().trim().min(1).max(500);
 
@@ -32,16 +31,6 @@ const itemFor = async (tx: Tx, member: PluginMember, id: string) => {
   await checklistFor(tx, member, item.checklistId);
 
   return item;
-};
-
-/** Past the last order among the rows the condition matches. */
-const nextOrder = async (tx: Tx, of: typeof checklists | typeof checklistItems, where: SQL) => {
-  const [row] = await tx
-    .select({ order: sql<number>`coalesce(max(${of.order}), -1) + 1` })
-    .from(of)
-    .where(where);
-
-  return row?.order ?? 0;
 };
 
 /** A deal's checklists with their items and how many are checked. */
@@ -84,17 +73,7 @@ const create = writes(manage)
   .handler(async ({ input, context: { tx, member } }) => {
     await dealFor(tx, member, input.dealId);
 
-    return found('checklist')(
-      await tx
-        .insert(checklists)
-        .values({
-          ...input,
-          orgId: member.orgId,
-          order: await nextOrder(tx, checklists, eq(checklists.dealId, input.dealId)),
-          createdBy: member.userId,
-        })
-        .returning(listColumns),
-    );
+    return insertChecklist(tx, member, input);
   });
 
 const rename = writes(manage)
@@ -126,28 +105,7 @@ const addItems = writes(manage)
   .handler(async ({ input, context: { tx, member } }) => {
     await checklistFor(tx, member, input.checklistId);
 
-    const start = await nextOrder(
-      tx,
-      checklistItems,
-      eq(checklistItems.checklistId, input.checklistId),
-    );
-    const contents = input.content
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    return tx
-      .insert(checklistItems)
-      .values(
-        contents.map((content, index) => ({
-          content,
-          checklistId: input.checklistId,
-          order: start + index,
-          orgId: member.orgId,
-          createdBy: member.userId,
-        })),
-      )
-      .returning(itemColumns);
+    return insertItems(tx, member, input.checklistId, input.content);
   });
 
 const updateItem = writes(manage)

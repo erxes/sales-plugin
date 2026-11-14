@@ -9,6 +9,19 @@ export type FollowUp = () => Promise<unknown>;
 /** server.ts has verified the session token: `context.member` is the signed-in member. */
 export const base = os.$context<{ member: PluginMember }>();
 
+/** Runs `fn` in the organisation's transaction, then the follow-ups it queued once that commits. */
+export const runInOrg = async <T>(
+  orgId: string,
+  fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>,
+) => {
+  const followUps: FollowUp[] = [];
+  const result = await withOrg(orgId, (tx) => fn(tx, (work) => followUps.push(work)));
+
+  for (const work of followUps) await work();
+
+  return result;
+};
+
 const inOrg = (actions: Permission[], change: boolean) =>
   base.middleware(async ({ context: { member }, next }) => {
     if (actions.length && !actions.some((action) => member.can(action))) {
@@ -21,14 +34,9 @@ const inOrg = (actions: Permission[], change: boolean) =>
       throw new ORPCError('FORBIDDEN', { message: 'Read-only: this plugin left your plan' });
     }
 
-    const followUps: FollowUp[] = [];
-    const result = await withOrg(member.orgId, async (tx) =>
-      next({ context: { tx, afterCommit: (work: FollowUp) => followUps.push(work) } }),
+    return runInOrg(member.orgId, async (tx, afterCommit) =>
+      next({ context: { tx, afterCommit } }),
     );
-
-    for (const work of followUps) await work();
-
-    return result;
   });
 
 /**
@@ -51,16 +59,8 @@ const withCore = (actions: Permission[], change: boolean) =>
 
     return next({
       context: {
-        inOrg: async <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) => {
-          const followUps: FollowUp[] = [];
-          const result = await withOrg(member.orgId, (tx) =>
-            fn(tx, (work) => followUps.push(work)),
-          );
-
-          for (const work of followUps) await work();
-
-          return result;
-        },
+        inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) =>
+          runInOrg(member.orgId, fn),
       },
     });
   });

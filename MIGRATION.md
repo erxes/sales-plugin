@@ -47,35 +47,35 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] import-export `sales:sales.deals` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:163`
 - [x] import-export `sales:pos.posOrders` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:168` (gap: core's import and export cover contacts only)
 - [x] import-export `sales:pos.posItems` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:173` (gap: core's import and export cover contacts only)
-- [ ] notification `dealAssignee` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:16`
-- [ ] notification `dealUpdated` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:21`
+- [x] notification `dealAssignee` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:16` → `sales.deal.assigned`
+- [x] notification `dealUpdated` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:21` → `sales.deal.moved`, to watchers
 - [ ] notification `dealStatus` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:26`
-- [ ] permission `showDeals` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:18`
-- [ ] permission `dealsAdd` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:24`
-- [ ] permission `dealsEdit` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:25`
-- [ ] permission `dealsProductsEdit` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:26`
-- [ ] permission `dealsProductsDelete` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:31`
-- [ ] permission `dealsRemove` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:36`
-- [ ] permission `dealsWatch` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:41`
-- [ ] permission `dealsArchive` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:46`
+- [x] permission `showDeals` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:18` → `sales.deal.view`
+- [x] permission `dealsAdd` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:24` → `sales.deal.manage`
+- [x] permission `dealsEdit` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:25` → `sales.deal.manage`
+- [x] permission `dealsProductsEdit` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:26` → `sales.deal.manage`
+- [x] permission `dealsProductsDelete` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:31` → `sales.deal.manage`
+- [x] permission `dealsRemove` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:36` → `sales.deal.remove`
+- [x] permission `dealsWatch` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:41` → `sales.deal.view`: anyone who sees a deal can watch it
+- [x] permission `dealsArchive` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:46` → `sales.deal.archive`
 - [ ] permission `dealsExportManage` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:51`
-- [ ] permission `boardsAdd` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:65`
-- [ ] permission `boardsArchive` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:70`
-- [ ] permission `boardsEdit` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:76`
-- [ ] permission `boardsRemove` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:81`
+- [x] permission `boardsAdd` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:65` → `sales.board.manage`
+- [x] permission `boardsArchive` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:70` → `sales.board.manage`
+- [x] permission `boardsEdit` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:76` → `sales.board.manage`
+- [x] permission `boardsRemove` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:81` → `sales.board.manage`
 - [ ] permission `updateTimeTracking` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:86`
-- [ ] permission `pipelinesAdd` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:100`
-- [ ] permission `pipelinesEdit` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:105`
-- [ ] permission `pipelinesWatch` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:110`
-- [ ] permission `stagesEdit` (stage) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:124`
-- [ ] permission `stagesRemove` (stage) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:129`
-- [ ] permission `itemsSort` (stage) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:134`
-- [ ] permission `checklistsAdd` (checklist) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:148`
-- [ ] permission `checklistsEdit` (checklist) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:153`
-- [ ] permission `checklistsRemove` (checklist) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:158`
-- [ ] permission `pipelineLabelsAdd` (pipelineLabel) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:172`
-- [ ] permission `pipelineLabelsEdit` (pipelineLabel) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:177`
-- [ ] permission `pipelineLabelsRemove` (pipelineLabel) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:182`
+- [x] permission `pipelinesAdd` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:100` → `sales.board.manage`
+- [x] permission `pipelinesEdit` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:105` → `sales.pipeline.manage`
+- [x] permission `pipelinesWatch` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:110` → `sales.deal.view`
+- [x] permission `stagesEdit` (stage) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:124` → `sales.pipeline.manage`
+- [x] permission `stagesRemove` (stage) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:129` → `sales.pipeline.manage`
+- [x] permission `itemsSort` (stage) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:134` → `sales.deal.manage`
+- [x] permission `checklistsAdd` (checklist) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:148` → `sales.deal.manage`
+- [x] permission `checklistsEdit` (checklist) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:153` → `sales.deal.manage`
+- [x] permission `checklistsRemove` (checklist) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:158` → `sales.deal.manage`
+- [x] permission `pipelineLabelsAdd` (pipelineLabel) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:172` → `sales.pipeline.manage`
+- [x] permission `pipelineLabelsEdit` (pipelineLabel) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:177` → `sales.pipeline.manage`
+- [x] permission `pipelineLabelsRemove` (pipelineLabel) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:182` → `sales.pipeline.manage`
 - [ ] permission `showTemplates` (pipelineTemplate) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:196`
 - [ ] permission `templatesAdd` (pipelineTemplate) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:202`
 - [ ] permission `templatesEdit` (pipelineTemplate) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:207`
@@ -99,11 +99,11 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [x] automation trigger `POS order event` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/pos/meta/automations/constants.ts:172` → `sales.pos_order.created`/`sales.pos_order.paid`
 - [ ] automation action `Create POS order` → sdk `manifest.actions` (POST <api>/automations/actions/<type>, verifyCoreCall()) `sales_api/src/modules/pos/meta/automations/constants.ts:187`
 - [ ] segment `orders` → **gap**: core has no segments for plugins `sales_api/src/modules/pos/meta/posSegmentConfigs.ts:5`
-- [ ] automation trigger `Sales pipeline` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/sales/meta/automations/constants.ts:444`
+- [x] automation trigger `Sales pipeline` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/sales/meta/automations/constants.ts:444` → `sales.deal.created`
 - [ ] automation trigger `Deal reaches stage probability` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/sales/meta/automations/constants.ts:455`
-- [ ] automation trigger `Deal stage changed` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/sales/meta/automations/constants.ts:469`
-- [ ] automation action `Create deal` → sdk `manifest.actions` (POST <api>/automations/actions/<type>, verifyCoreCall()) `sales_api/src/modules/sales/meta/automations/constants.ts:485`
-- [ ] automation action `Create sales checklist` → sdk `manifest.actions` (POST <api>/automations/actions/<type>, verifyCoreCall()) `sales_api/src/modules/sales/meta/automations/constants.ts:501`
+- [x] automation trigger `Deal stage changed` → sdk `manifest.events` (published with core_publish_event()) `sales_api/src/modules/sales/meta/automations/constants.ts:469` → `sales.deal.moved`
+- [x] automation action `Create deal` → sdk `manifest.actions` (POST <api>/automations/actions/<type>, verifyCoreCall()) `sales_api/src/modules/sales/meta/automations/constants.ts:485` → `sales.deal.create`
+- [x] automation action `Create sales checklist` → sdk `manifest.actions` (POST <api>/automations/actions/<type>, verifyCoreCall()) `sales_api/src/modules/sales/meta/automations/constants.ts:501` → `sales.checklist.create`
 - [ ] segment `deals` → **gap**: core has no segments for plugins `sales_api/src/modules/sales/meta/segments/segmentConfigs.ts:24`
 
 ### Environment
@@ -116,11 +116,11 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Pages
 
-- [ ] `/sales/` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:15`
-- [ ] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16`
-- [ ] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41`
+- [x] `/sales/` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:15` → redirects to the first pipeline's board
+- [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16` → deals board and list (`ui/src/deals`)
+- [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41` → deals board and list (`ui/src/deals`)
 - [ ] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42`
-- [ ] `/sales/deals` (DealsSettings) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:47`
+- [x] `/sales/deals` (DealsSettings) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:47` → `/sales/settings/boards` and `/sales/settings/pipelines/:id`
 
 ## ecommerce
 
@@ -459,8 +459,8 @@ Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
 
 ### Pages
 
-- [ ] `/sales/settings/*` (SalesSettingsLayout) `sales_ui/src/modules/Main.tsx:59`
-- [ ] `/sales/*` (SalesAppRoutes) `sales_ui/src/modules/Main.tsx:71`
+- [x] `/sales/settings/*` (SalesSettingsLayout) `sales_ui/src/modules/Main.tsx:59` → `ui/src/settings/SettingsRoutes.tsx`
+- [x] `/sales/*` (SalesAppRoutes) `sales_ui/src/modules/Main.tsx:71` → `ui/src/Sales.tsx`
 
 ### Core calls
 

@@ -1,30 +1,16 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { createRouterClient } from '@orpc/server';
 import { sql } from 'drizzle-orm';
-import { permission, type Permission } from '#/core.ts';
+import { ALL_PERMISSIONS } from '#/core.ts';
 import { db } from '#/db/client.ts';
 import { router } from '#/router.ts';
 
-/** Every permission sales names: an owner's role. */
-export const ALL: Permission[] = [
-  permission('deal.view'),
-  permission('deal.manage'),
-  permission('deal.archive'),
-  permission('deal.remove'),
-  permission('board.manage'),
-  permission('pipeline.manage'),
-  permission('pos.view'),
-  permission('pos.manage'),
-  permission('pos_order.view'),
-  permission('pos_order.change_payments'),
-  permission('pos_cover.view'),
-  permission('pos_cover.manage'),
-  permission('ebarimt.view'),
-  permission('ebarimt.manage'),
-];
-
 /** The typed client the UI uses, served in-process as this member. */
-export const clientAs = (orgId: string, permissions: string[] = ALL, userId = `user-${orgId}`) => {
+export const clientAs = (
+  orgId: string,
+  permissions: string[] = ALL_PERMISSIONS,
+  userId = `user-${orgId}`,
+) => {
   const member: PluginMember = {
     userId,
     orgId,

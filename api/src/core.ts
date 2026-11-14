@@ -56,6 +56,9 @@ export type Permission = `sales.${Action}`;
 /** `permission('deal.view')` is `sales.deal.view`, as core's roles grant it. */
 export const permission = (action: Action): Permission => `sales.${action}`;
 
+/** Every permission sales names: an owner's, and an automation's. */
+export const ALL_PERMISSIONS: Permission[] = CATALOG.map(([action]) => permission(action));
+
 /** What deals publish: automations start from these, and the timeline shows them. */
 export const EVENTS = {
   dealCreated: 'sales.deal.created',
@@ -67,6 +70,19 @@ export const EVENTS = {
   posOrderPaid: 'sales.pos_order.paid',
   ebarimtIssued: 'sales.ebarimt.issued',
 } as const;
+
+/** What automations can ask of sales: core POSTs `<api>/automations/actions/<type>`. */
+export const ACTIONS = {
+  dealCreate: 'sales.deal.create',
+  checklistCreate: 'sales.checklist.create',
+} as const;
+
+const PRIORITY_OPTIONS = [
+  { value: 'critical', label: 'Critical' },
+  { value: 'high', label: 'High' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'low', label: 'Low' },
+];
 
 /**
  * What the plugin adds to core, sent on every start. Everything it names
@@ -96,6 +112,38 @@ export const manifest = {
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },
     { kind: EVENTS.dealMoved, label: 'A deal I watch moved' },
+  ],
+  actions: [
+    {
+      type: ACTIONS.dealCreate,
+      label: 'Create a deal',
+      description: 'For the run’s customer or company, in the stage given',
+      subject: 'any',
+      fields: [
+        { key: 'name', label: 'Name', type: 'text', required: true },
+        { key: 'stageId', label: 'Stage id', type: 'text', required: true },
+        { key: 'description', label: 'Description', type: 'longtext', required: false },
+        { key: 'assignedUserIds', label: 'Assignees', type: 'members', required: false },
+        {
+          key: 'priority',
+          label: 'Priority',
+          type: 'select',
+          required: false,
+          options: PRIORITY_OPTIONS,
+        },
+        { key: 'closeDate', label: 'Close date', type: 'date', required: false },
+      ],
+    },
+    {
+      type: ACTIONS.checklistCreate,
+      label: 'Add a checklist to a deal',
+      subject: 'any',
+      fields: [
+        { key: 'dealId', label: 'Deal id', type: 'text', required: true },
+        { key: 'title', label: 'Title', type: 'text', required: true },
+        { key: 'items', label: 'Items, one per line', type: 'longtext', required: false },
+      ],
+    },
   ],
   activityTypes: [
     { type: EVENTS.dealCreated, label: 'Deal created', icon: 'IconBriefcase', color: '#3B85F4' },

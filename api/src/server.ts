@@ -1,11 +1,13 @@
-import { bearerOf, verifyPluginSession } from '@erxes/plugin-sdk';
+import { bearerOf, verifyCoreCall, verifyPluginSession } from '@erxes/plugin-sdk';
 import { onError, ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
+import { z, ZodError } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
 import { logger } from '#/logger.ts';
+import { isAction, runAction } from '#/modules/automations/actions.ts';
 import { posClientRoutes } from '#/modules/pos/client/routes.ts';
 import { router } from '#/router.ts';
 
@@ -40,6 +42,44 @@ export const createApp = () => {
 
   // The POS client app signs in with its POS's token, not a member's session.
   app.use('/pos-client', posClientRoutes());
+
+  // Core runs automation actions as the plugin, with its own token.
+  app.post('/api/automations/actions/:type', express.json({ limit: '1mb' }), async (req, res) => {
+    const type = req.params.type;
+    const key = req.get('idempotency-key');
+    const caller = await verifyCoreCall(bearerOf(req.headers.authorization) ?? '', {
+      coreUrl: config.coreUrl,
+      plugin: PLUGIN,
+    }).catch(() => null);
+
+    if (!caller) {
+      res.status(401).json({ message: 'Only core runs automation actions' });
+
+      return;
+    }
+
+    if (!isAction(type) || !key) {
+      res
+        .status(400)
+        .json({ message: isAction(type) ? 'Idempotency-Key is missing' : `No action ${type}` });
+
+      return;
+    }
+
+    try {
+      res.json(await runAction(caller, type, key, req.body));
+    } catch (error) {
+      const message =
+        error instanceof ZodError
+          ? z.prettifyError(error)
+          : error instanceof ORPCError
+            ? error.message
+            : null;
+
+      if (!message) logger.error({ err: error, type }, 'automation action failed');
+      res.status(message ? 400 : 500).json({ message: message ?? 'The action failed' });
+    }
+  });
 
   // erxes-ui's pluginFetch adds a 5-minute session token core issued for this member and plugin.
   app.use('/api/rpc', async (req, res, next) => {
