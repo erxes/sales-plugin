@@ -19,6 +19,8 @@ export const ALL: Permission[] = [
   permission('pos_order.change_payments'),
   permission('pos_cover.view'),
   permission('pos_cover.manage'),
+  permission('ebarimt.view'),
+  permission('ebarimt.manage'),
 ];
 
 /** The typed client the UI uses, served in-process as this member. */

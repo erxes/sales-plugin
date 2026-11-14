@@ -11,7 +11,7 @@ interface OrgData {
   products: Map<string, Product>;
   categories: Map<string, ProductCategory>;
   customers: Map<string, Customer>;
-  companies: Map<string, { id: string; primaryName: string }>;
+  companies: Map<string, { id: string; primaryName: string; code: string | null }>;
 }
 
 const orgs = new Map<string, OrgData>();
@@ -293,9 +293,9 @@ export const editCustomer = (orgId: string, id: string, fields: Partial<Customer
   return updated;
 };
 
-/** Puts a company in core. */
-export const addCompany = (orgId: string, primaryName: string) => {
-  const company = { id: randomUUID(), primaryName };
+/** Puts a company in core; `code` is its registration number. */
+export const addCompany = (orgId: string, primaryName: string, code: string | null = null) => {
+  const company = { id: randomUUID(), primaryName, code };
 
   dataOf(orgId).companies.set(company.id, company);
 

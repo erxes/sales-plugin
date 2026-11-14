@@ -15,6 +15,13 @@
       "when": 1794641694844,
       "tag": "0001_pos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794642454745,
+      "tag": "0002_ebarimt",
+      "breakpoints": true
     }
   ]
 }

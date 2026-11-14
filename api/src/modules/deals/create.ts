@@ -5,9 +5,11 @@ import type { z } from 'zod';
 import { EVENTS } from '#/core.ts';
 import { publishEvent, subjectOf } from '#/db/core-functions.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
+import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
+import type { FollowUp } from '#/orpc.ts';
 import { assertContacts, orgCurrency, useProducts } from './catalog.ts';
 import { applyDefaultTick, dealColumns, lastOrder, notifyAssigned } from './deals.service.ts';
 import { refreshTotals } from './lines.service.ts';
@@ -16,8 +18,6 @@ import { prepareLines, type PreparedLine } from './prepare.ts';
 import type { CreateDeal } from './schemas.ts';
 
 type CreateInput = z.infer<typeof CreateDeal>;
-type FollowUp = () => Promise<unknown>;
-
 /** Writes the deal and its lines; the caller has checked contacts and products with core. */
 export const insertDeal = async (
   tx: Tx,
@@ -102,6 +102,8 @@ export const createDeal = async (
     const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
+
+    await queueDealReceipt(tx, member, deal, afterCommit);
 
     return deal;
   });

@@ -17,6 +17,7 @@ const GROUPS = {
   deals: 'Sales: deals',
   setup: 'Sales: boards and pipelines',
   pos: 'Sales: point of sale',
+  ebarimt: 'Sales: eBarimt',
 };
 
 /**
@@ -40,6 +41,12 @@ const CATALOG = [
   ['pos_order.change_payments', 'Change how a POS order was paid', GROUPS.pos],
   ['pos_cover.view', 'See cash-up reports', GROUPS.pos],
   ['pos_cover.manage', 'Note on and remove cash-up reports', GROUPS.pos],
+  ['ebarimt.view', 'See eBarimt settings and tax receipts', GROUPS.ebarimt],
+  [
+    'ebarimt.manage',
+    'Change eBarimt settings and product rules, resend and return receipts',
+    GROUPS.ebarimt,
+  ],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -58,6 +65,7 @@ export const EVENTS = {
   dealAssigned: 'sales.deal.assigned',
   posOrderCreated: 'sales.pos_order.created',
   posOrderPaid: 'sales.pos_order.paid',
+  ebarimtIssued: 'sales.ebarimt.issued',
 } as const;
 
 /**
@@ -83,6 +91,7 @@ export const manifest = {
     { type: EVENTS.dealLost, label: 'Deal lost', subject: 'customer' },
     { type: EVENTS.posOrderCreated, label: 'POS order taken', subject: 'customer' },
     { type: EVENTS.posOrderPaid, label: 'POS order paid', subject: 'customer' },
+    { type: EVENTS.ebarimtIssued, label: 'eBarimt receipt issued', subject: 'customer' },
   ],
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },
