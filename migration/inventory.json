@@ -1,0 +1,6443 @@
+{
+  "source": {
+    "repo": "erxes/erxes",
+    "from": "/Users/enkhtuvshin/Documents/work/erxes/repos/erxes",
+    "plugin": "sales",
+    "ref": "HEAD",
+    "sha": "f83fdc606978c151d27e69db093be71ecbf22f48"
+  },
+  "counts": {
+    "sourceFiles": 994,
+    "modules": 9,
+    "graphqlTypes": 79,
+    "graphqlOperations": 155,
+    "graphqlOperationsByKind": {
+      "mutation": 74,
+      "query": 81
+    },
+    "mongooseSchemas": 36,
+    "collections": 18,
+    "expressRoutes": 10,
+    "webhooks": 0,
+    "uiRoutes": 23,
+    "trpcCalls": 159,
+    "trpcCallsByTarget": {
+      "content": 2,
+      "core": 117,
+      "coreintegration": 1,
+      "ebarimt": 1,
+      "loyalty": 19,
+      "mongolian": 8,
+      "payment": 1,
+      "posclient": 2,
+      "sales": 8
+    },
+    "eventHelperCalls": 45,
+    "uiModulesFiles": 136,
+    "uiModulesSymbols": 125,
+    "workerFiles": 1,
+    "registrations": 61,
+    "registrationsByKind": {
+      "automation action": 3,
+      "automation trigger": 4,
+      "default role": 3,
+      "import-export": 3,
+      "notification": 3,
+      "permission": 43,
+      "segment": 2
+    },
+    "envVars": 5
+  },
+  "modules": [
+    "(plugin)",
+    "automations",
+    "deals",
+    "ecommerce",
+    "loyalty-points",
+    "payments",
+    "pos",
+    "productFilters",
+    "sales"
+  ],
+  "graphql": {
+    "types": [
+      {
+        "kind": "enum",
+        "name": "CacheControlScope",
+        "file": "backend/plugins/sales_api/src/apollo/schema/schema.ts",
+        "line": 88,
+        "module": "(plugin)"
+      },
+      {
+        "kind": "type",
+        "name": "SomeType",
+        "file": "backend/plugins/sales_api/src/apollo/schema/schema.ts",
+        "line": 88,
+        "module": "(plugin)"
+      },
+      {
+        "kind": "type",
+        "name": "AddressCoordinate",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "input",
+        "name": "AddressCoordinateInput",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "Address",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "LastViewedItem",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "AverageReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 1,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "scalar",
+        "name": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/typeDefs.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "scalar",
+        "name": "Date",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/typeDefs.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "Product",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/typeDefs.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "type",
+        "name": "PosCoverTerminalResult",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 1,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosCoverSummary",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 1,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosCoverDetail",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 1,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosCover",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 1,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "ProductCategory",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/extendTypes.ts",
+        "line": 1,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "CustomerPos",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosOrder",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosOrderDetail",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosOrderRecord",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosOrdersByCustomer",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosOrdersBySubs",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosProduct",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosProducts",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosOrderListResponse",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPosScoreLog",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPosScoreLogList",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPosScoreLogPosTotal",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPosScoreLogOrderTotal",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPosScoreLogInsights",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 48,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "CatProd",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "Pos",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "PosSlot",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "ProductGroups",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "input",
+        "name": "GroupInput",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "input",
+        "name": "SlotInput",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "input",
+        "name": "CatProdInput",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 52,
+        "module": "pos"
+      },
+      {
+        "kind": "type",
+        "name": "SalesBoard",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesBoardArchivePreview",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesBoardCount",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesInterval",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPipelineChangeResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesChecklistItem",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesChecklist",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesTotalForType",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "DealsListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLog",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogList",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogActionTotal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogPipelineTotal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogDealTotal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogGroupTotal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogInsights",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "enum",
+        "name": "SalesScoreLogKind",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesScoreLogPeriod",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "enum",
+        "name": "SalesDealScoreLogInterval",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogPeriod",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesDealScoreLogTimeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "IDealFilter",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "DealSubscription",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "DealProductsDataChangeResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPipelineLabel",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesLoyaltyRulePlace",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesLoyaltyRulePlaceInput",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesLoyaltyRule",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesLoyaltyRuleInput",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesLoyaltyTierBand",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesLoyaltyTierBandInput",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesLoyaltyTierRule",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesLoyaltyTierRuleInput",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPipeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 3,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesPipelinesListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 3,
+        "module": "sales"
+      },
+      {
+        "kind": "input",
+        "name": "SalesOrderItem",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 3,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesStageLoyaltyEarn",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesStageLoyaltyTier",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesStageLoyaltyPoints",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 1,
+        "module": "sales"
+      },
+      {
+        "kind": "type",
+        "name": "SalesStage",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 1,
+        "module": "sales"
+      }
+    ],
+    "operations": [
+      {
+        "kind": "query",
+        "name": "address",
+        "returns": "Address",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 44,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "addressList",
+        "returns": "[Address]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 44,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "addressAdd",
+        "returns": "Address",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 65,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "addressUpdate",
+        "returns": "Address",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 65,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "addressRemove",
+        "returns": "Address",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/address.ts",
+        "line": 65,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "lastViewedItems",
+        "returns": "[LastViewedItem]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 16,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "cpLastViewedItems",
+        "returns": "[LastViewedItem]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 16,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "lastViewedItemAdd",
+        "returns": "LastViewedItem",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 22,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "lastViewedItemRemove",
+        "returns": "LastViewedItem",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 22,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpLastViewedItemAdd",
+        "returns": "LastViewedItem",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 22,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpLastViewedItemRemove",
+        "returns": "LastViewedItem",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts",
+        "line": 22,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "productReview",
+        "returns": "AverageReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "productReviews",
+        "returns": "[ProductReview]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "cpProductReviews",
+        "returns": "[ProductReview]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "cpProductReview",
+        "returns": "AverageReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 26,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "productReviewAdd",
+        "returns": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 45,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "productReviewUpdate",
+        "returns": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 45,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "productReviewRemove",
+        "returns": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 45,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpProductReviewAdd",
+        "returns": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 45,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpProductReviewUpdate",
+        "returns": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 45,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpProductReviewRemove",
+        "returns": "ProductReview",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/productReview.ts",
+        "line": 45,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "wish",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 10,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "wishlist",
+        "returns": "[Wish]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 10,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "query",
+        "name": "cpWishlist",
+        "returns": "[Wish]",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 10,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "wishlistAdd",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 17,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "wishlistUpdate",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 17,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "wishlistRemove",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 17,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpWishlistAdd",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 17,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpWishlistUpdate",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 17,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpWishlistRemove",
+        "returns": "Wish",
+        "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts",
+        "line": 17,
+        "module": "ecommerce"
+      },
+      {
+        "kind": "mutation",
+        "name": "posCoversEdit",
+        "returns": "PosCover",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 59,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "posCoversRemove",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 59,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posCovers",
+        "returns": "[PosCover]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 64,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posCoversCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 64,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posCoverDetail",
+        "returns": "PosCover",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/covers.ts",
+        "line": 64,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrders",
+        "returns": "[PosOrder]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrdersList",
+        "returns": "PosOrderListResponse",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderDetail",
+        "returns": "PosOrderDetail",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderLink",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posProducts",
+        "returns": "PosProducts",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrdersSummary",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrdersGroupSummary",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrdersTotalCount",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderRecords",
+        "returns": "[PosOrderRecord]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderRecordsCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderCustomers",
+        "returns": "[PosOrdersByCustomer]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderCustomersTotalCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "salesPosScoreLogs",
+        "returns": "SalesPosScoreLogList",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "salesPosScoreLogInsights",
+        "returns": "SalesPosScoreLogInsights",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "salesPosScoreLogTimeline",
+        "returns": "SalesDealScoreLogTimeline",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "checkSubscription",
+        "returns": "PosOrder",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderBySubscriptions",
+        "returns": "[PosOrdersBySubs]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posOrderBySubscriptionsTotalCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 214,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "posOrderChangePayments",
+        "returns": "PosOrder",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/orders.ts",
+        "line": 235,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posList",
+        "returns": "[Pos]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 115,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posDetail",
+        "returns": "Pos",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 115,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posEnv",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 115,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "productGroups",
+        "returns": "[ProductGroups]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 115,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "posSlots",
+        "returns": "[PosSlot]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 115,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "ecommerceGetBranches",
+        "returns": "[JSON]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 115,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "posAdd",
+        "returns": "Pos",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 124,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "posEdit",
+        "returns": "Pos",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 124,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "posRemove",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 124,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "productGroupsBulkInsert",
+        "returns": "[ProductGroups]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 124,
+        "module": "pos"
+      },
+      {
+        "kind": "mutation",
+        "name": "posSlotBulkUpdate",
+        "returns": "[PosSlot]",
+        "file": "backend/plugins/sales_api/src/modules/pos/graphql/schemas/pos.ts",
+        "line": 124,
+        "module": "pos"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoards",
+        "returns": "[SalesBoard]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoardArchivePreview",
+        "returns": "SalesBoardArchivePreview!",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpSalesBoards",
+        "returns": "[SalesBoard]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoardCounts",
+        "returns": "[SalesBoardCount]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoardGetLast",
+        "returns": "SalesBoard",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoardDetail",
+        "returns": "SalesBoard",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpSalesBoardDetail",
+        "returns": "SalesBoard",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesItemsCountByAssignedUser",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesCardsFields",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoardContentTypeDetail",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesBoardLogs",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesCheckFreeTimes",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpSalesCheckFreeTimes",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 40,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardsAdd",
+        "returns": "SalesBoard",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardsEdit",
+        "returns": "SalesBoard",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardsRemove",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardsArchive",
+        "returns": "SalesBoard!",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardsUnarchive",
+        "returns": "SalesBoard!",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardItemUpdateTimeTracking",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesBoardItemsSaveForGanttTimeline",
+        "returns": "String",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/board.ts",
+        "line": 60,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesChecklists",
+        "returns": "[SalesChecklist]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 23,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesChecklistDetail",
+        "returns": "SalesChecklist",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 23,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistsAdd",
+        "returns": "SalesChecklist",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistsEdit",
+        "returns": "SalesChecklist",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistsRemove",
+        "returns": "SalesChecklist",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistItemsOrder",
+        "returns": "SalesChecklistItem",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistItemsAdd",
+        "returns": "SalesChecklistItem",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistItemsEdit",
+        "returns": "SalesChecklistItem",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesChecklistItemsRemove",
+        "returns": "SalesChecklistItem",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/checklist.ts",
+        "line": 28,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "checkDiscount",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "deals",
+        "returns": "DealsListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "dealDetail",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "dealLink",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "dealsTotalCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesDealScoreLogs",
+        "returns": "SalesDealScoreLogList",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesDealScoreLogInsights",
+        "returns": "SalesDealScoreLogInsights",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesDealScoreLogTimeline",
+        "returns": "SalesDealScoreLogTimeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "dealsTotalAmounts",
+        "returns": "[SalesTotalForType]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "archivedDeals",
+        "returns": "DealsListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "archivedDealsCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpDeals",
+        "returns": "DealsListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpDealDetail",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 301,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsAdd",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsEdit",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsChange",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsRemove",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsWatch",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsCopy",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsArchive",
+        "returns": "String",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsCreateProductsData",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsEditProductData",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "dealsDeleteProductData",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpDealsAdd",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpDealsEdit",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpDealsChange",
+        "returns": "Deal",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpDealsCreateProductsData",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpDealsEditProductData",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/deal.ts",
+        "line": 349,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesPipelineLabels",
+        "returns": "[SalesPipelineLabel]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesPipelineLabelDetail",
+        "returns": "SalesPipelineLabel",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpSalesPipelineLabels",
+        "returns": "[SalesPipelineLabel]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 12,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelineLabelsAdd",
+        "returns": "SalesPipelineLabel",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 25,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelineLabelsEdit",
+        "returns": "SalesPipelineLabel",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 25,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelineLabelsRemove",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 25,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelineLabelsLabel",
+        "returns": "String",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 25,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "cpSalesPipelineLabelsAdd",
+        "returns": "SalesPipelineLabel",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/label.ts",
+        "line": 25,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesLoyaltyRules",
+        "returns": "[SalesLoyaltyRule]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesLoyaltyTierRules",
+        "returns": "[SalesLoyaltyTierRule]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 76,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesLoyaltyRulesSave",
+        "returns": "[SalesLoyaltyRule]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 81,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesLoyaltyTierRulesSave",
+        "returns": "[SalesLoyaltyTierRule]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts",
+        "line": 81,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesPipelines",
+        "returns": "SalesPipelinesListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 71,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesPipelineDetail",
+        "returns": "SalesPipeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 71,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesPipelineAssignedUsers",
+        "returns": "[User]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 71,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesPipelineStateCount",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 71,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpSalesPipelines",
+        "returns": "SalesPipelinesListResponse",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 71,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesAdd",
+        "returns": "SalesPipeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesEdit",
+        "returns": "SalesPipeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesUpdateOrder",
+        "returns": "[SalesPipeline]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesWatch",
+        "returns": "SalesPipeline",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesRemove",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesArchive",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesPipelinesCopied",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/pipeline.ts",
+        "line": 112,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesStages",
+        "returns": "[SalesStage]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 74,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesStageDetail",
+        "returns": "SalesStage",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 74,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesArchivedStages",
+        "returns": "[SalesStage]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 74,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "salesArchivedStagesCount",
+        "returns": "Int",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 74,
+        "module": "sales"
+      },
+      {
+        "kind": "query",
+        "name": "cpSalesStages",
+        "returns": "[SalesStage]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 74,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesStagesUpdateOrder",
+        "returns": "[SalesStage]",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 95,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesStagesRemove",
+        "returns": "JSON",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 95,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesStagesEdit",
+        "returns": "SalesStage",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 95,
+        "module": "sales"
+      },
+      {
+        "kind": "mutation",
+        "name": "salesStagesSortItems",
+        "returns": "String",
+        "file": "backend/plugins/sales_api/src/modules/sales/graphql/schemas/stage.ts",
+        "line": 95,
+        "module": "sales"
+      }
+    ]
+  },
+  "schemas": [
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/address.ts",
+      "line": 4,
+      "module": "ecommerce",
+      "name": "CoordinateSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "lat",
+          "type": "Number",
+          "required": true
+        },
+        {
+          "name": "lng",
+          "type": "Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/address.ts",
+      "line": 12,
+      "module": "ecommerce",
+      "name": "addressSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "alias",
+          "type": "String"
+        },
+        {
+          "name": "customerId",
+          "type": "String"
+        },
+        {
+          "name": "coordinate",
+          "type": "CoordinateSchema"
+        },
+        {
+          "name": "address1",
+          "type": "String"
+        },
+        {
+          "name": "address2",
+          "type": "String"
+        },
+        {
+          "name": "city",
+          "type": "String"
+        },
+        {
+          "name": "district",
+          "type": "String"
+        },
+        {
+          "name": "street",
+          "type": "String"
+        },
+        {
+          "name": "detail",
+          "type": "String"
+        },
+        {
+          "name": "more",
+          "type": "Mixed"
+        },
+        {
+          "name": "w3w",
+          "type": "String"
+        },
+        {
+          "name": "note",
+          "type": "String"
+        },
+        {
+          "name": "phone",
+          "type": "String"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date"
+        },
+        {
+          "name": "updatedAt",
+          "type": "Date"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/lastViewedItem.ts",
+      "line": 4,
+      "module": "ecommerce",
+      "name": "lastvieweditemSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "productId",
+          "type": "String"
+        },
+        {
+          "name": "customerId",
+          "type": "String"
+        },
+        {
+          "name": "modifiedAt",
+          "type": "Date"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/productReview.ts",
+      "line": 4,
+      "module": "ecommerce",
+      "name": "productReviewSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "productId",
+          "type": "String"
+        },
+        {
+          "name": "customerId",
+          "type": "String"
+        },
+        {
+          "name": "review",
+          "type": "Number"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "info",
+          "type": "Object"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date"
+        },
+        {
+          "name": "modifiedAt",
+          "type": "Date"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/wishlist.ts",
+      "line": 4,
+      "module": "ecommerce",
+      "name": "wishlistSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "productId",
+          "type": "String"
+        },
+        {
+          "name": "customerId",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/covers.ts",
+      "line": 4,
+      "module": "pos",
+      "name": "coverSummarySchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "kind",
+          "type": "String"
+        },
+        {
+          "name": "kindOfVal",
+          "type": "Number"
+        },
+        {
+          "name": "value",
+          "type": "Number"
+        },
+        {
+          "name": "amount",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/covers.ts",
+      "line": 15,
+      "module": "pos",
+      "name": "terminalResultSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "bank",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "response",
+          "type": "String"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date",
+          "required": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/covers.ts",
+      "line": 22,
+      "module": "pos",
+      "name": "coverDetailSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "terminalResults",
+          "type": "[terminalResultSchema]",
+          "default": true
+        },
+        {
+          "name": "paidType",
+          "type": "String"
+        },
+        {
+          "name": "paidSummary",
+          "type": "[coverSummarySchema]"
+        },
+        {
+          "name": "paidDetail",
+          "type": "Object"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/covers.ts",
+      "line": 31,
+      "module": "pos",
+      "name": "coverSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "posToken",
+          "type": "String"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "beginDate",
+          "type": "Date"
+        },
+        {
+          "name": "endDate",
+          "type": "Date"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "details",
+          "type": "[coverDetailSchema]"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date"
+        },
+        {
+          "name": "createdBy",
+          "type": "String"
+        },
+        {
+          "name": "modifiedAt",
+          "type": "Date"
+        },
+        {
+          "name": "modifiedBy",
+          "type": "String"
+        },
+        {
+          "name": "note",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts",
+      "line": 6,
+      "module": "pos",
+      "name": "posOrderItemSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date"
+        },
+        {
+          "name": "productId",
+          "type": "String"
+        },
+        {
+          "name": "count",
+          "type": "Number"
+        },
+        {
+          "name": "unitPrice",
+          "type": "Number"
+        },
+        {
+          "name": "discountAmount",
+          "type": "Number"
+        },
+        {
+          "name": "discountPercent",
+          "type": "Number"
+        },
+        {
+          "name": "bonusCount",
+          "type": "Number"
+        },
+        {
+          "name": "bonusVoucherId",
+          "type": "String"
+        },
+        {
+          "name": "orderId",
+          "type": "String"
+        },
+        {
+          "name": "isPackage",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "isTake",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "isInner",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "manufacturedDate",
+          "type": "String"
+        },
+        {
+          "name": "conditionCode",
+          "type": "String"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "attachment",
+          "type": "Object"
+        },
+        {
+          "name": "closeDate",
+          "type": "Date"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts",
+      "line": 49,
+      "module": "pos",
+      "name": "paidAmountSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "type",
+          "type": "String"
+        },
+        {
+          "name": "amount",
+          "type": "Number"
+        },
+        {
+          "name": "info",
+          "type": "Object"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts",
+      "line": 56,
+      "module": "pos",
+      "name": "mobileAmountSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "amount",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts",
+      "line": 61,
+      "module": "pos",
+      "name": "returnInfoSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "cashAmount",
+          "type": "Number"
+        },
+        {
+          "name": "paidAmounts",
+          "type": "[paidAmountSchema]"
+        },
+        {
+          "name": "returnAt",
+          "type": "Date"
+        },
+        {
+          "name": "returnBy",
+          "type": "String"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts",
+      "line": 69,
+      "module": "pos",
+      "name": "subscriptionInfo",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "subscriptionId",
+          "type": "String"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts",
+      "line": 89,
+      "module": "pos",
+      "name": "posOrderSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date"
+        },
+        {
+          "name": "status",
+          "type": "String"
+        },
+        {
+          "name": "paidDate",
+          "type": "Date"
+        },
+        {
+          "name": "dueDate",
+          "type": "Date"
+        },
+        {
+          "name": "number",
+          "type": "String"
+        },
+        {
+          "name": "customerId",
+          "type": "String"
+        },
+        {
+          "name": "customerType",
+          "type": "String"
+        },
+        {
+          "name": "brokerId",
+          "type": "String"
+        },
+        {
+          "name": "brokerType",
+          "type": "String"
+        },
+        {
+          "name": "cashAmount",
+          "type": "Number"
+        },
+        {
+          "name": "mobileAmount",
+          "type": "Number"
+        },
+        {
+          "name": "mobileAmounts",
+          "type": "[mobileAmountSchema]"
+        },
+        {
+          "name": "paidAmounts",
+          "type": "[paidAmountSchema]"
+        },
+        {
+          "name": "totalAmount",
+          "type": "Number"
+        },
+        {
+          "name": "finalAmount",
+          "type": "Number"
+        },
+        {
+          "name": "shouldPrintEbarimt",
+          "type": "Boolean"
+        },
+        {
+          "name": "printedEbarimt",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "billType",
+          "type": "String"
+        },
+        {
+          "name": "billId",
+          "type": "String"
+        },
+        {
+          "name": "registerNumber",
+          "type": "String"
+        },
+        {
+          "name": "oldBillId",
+          "type": "String"
+        },
+        {
+          "name": "type",
+          "type": "String"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "items",
+          "type": "[posOrderItemSchema]"
+        },
+        {
+          "name": "branchId",
+          "type": "String"
+        },
+        {
+          "name": "departmentId",
+          "type": "String"
+        },
+        {
+          "name": "subBranchId",
+          "type": "String"
+        },
+        {
+          "name": "posToken",
+          "type": "String"
+        },
+        {
+          "name": "posId",
+          "type": "String"
+        },
+        {
+          "name": "syncedErkhet",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "syncErkhetInfo",
+          "type": "String"
+        },
+        {
+          "name": "accountingResponse",
+          "type": "String"
+        },
+        {
+          "name": "deliveryInfo",
+          "type": "Object"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "isPre",
+          "type": "Boolean"
+        },
+        {
+          "name": "origin",
+          "type": "String"
+        },
+        {
+          "name": "taxInfo",
+          "type": "Object"
+        },
+        {
+          "name": "convertDealId",
+          "type": "String"
+        },
+        {
+          "name": "scoreLogIds",
+          "type": "[String]"
+        },
+        {
+          "name": "returnInfo",
+          "type": "returnInfoSchema"
+        },
+        {
+          "name": "subscriptionInfo",
+          "type": "subscriptionInfo"
+        },
+        {
+          "name": "closeDate",
+          "type": "Date"
+        },
+        {
+          "name": "extraInfo",
+          "type": "Mixed"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts",
+      "line": 5,
+      "module": "pos",
+      "name": "earnTierSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "accountTypeId",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "bands",
+          "type": "[tierBandSchema]"
+        },
+        {
+          "name": "onlyUpgrade",
+          "type": "Boolean"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts",
+      "line": 15,
+      "module": "pos",
+      "name": "posSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "orderPassword",
+          "type": "String"
+        },
+        {
+          "name": "pdomain",
+          "type": "String"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "createdAt",
+          "type": "Date"
+        },
+        {
+          "name": "productDetails",
+          "type": "[String]"
+        },
+        {
+          "name": "adminIds",
+          "type": "[String]"
+        },
+        {
+          "name": "cashierIds",
+          "type": "[String]"
+        },
+        {
+          "name": "isOnline",
+          "type": "Boolean"
+        },
+        {
+          "name": "paymentIds",
+          "type": "[String]"
+        },
+        {
+          "name": "serviceCharge",
+          "type": "Number"
+        },
+        {
+          "name": "serviceChargeApplicableProductId",
+          "type": "String"
+        },
+        {
+          "name": "paymentTypes",
+          "type": "[Object]"
+        },
+        {
+          "name": "earnScoreCampaignId",
+          "type": "String"
+        },
+        {
+          "name": "earnTier",
+          "type": "earnTierSchema"
+        },
+        {
+          "name": "acceptCoupons",
+          "type": "Boolean"
+        },
+        {
+          "name": "onServer",
+          "type": "Boolean"
+        },
+        {
+          "name": "branchId",
+          "type": "String"
+        },
+        {
+          "name": "departmentId",
+          "type": "String"
+        },
+        {
+          "name": "allowBranchIds",
+          "type": "[String]"
+        },
+        {
+          "name": "beginNumber",
+          "type": "String"
+        },
+        {
+          "name": "maxSkipNumber",
+          "type": "Number"
+        },
+        {
+          "name": "waitingScreen",
+          "type": "Object"
+        },
+        {
+          "name": "kioskMachine",
+          "type": "Object"
+        },
+        {
+          "name": "kitchenScreen",
+          "type": "Object"
+        },
+        {
+          "name": "uiOptions",
+          "type": "Object"
+        },
+        {
+          "name": "token",
+          "type": "String"
+        },
+        {
+          "name": "syncInfos",
+          "type": "Object"
+        },
+        {
+          "name": "catProdMappings",
+          "type": "[Object]"
+        },
+        {
+          "name": "initialCategoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "kioskExcludeCategoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "kioskExcludeProductIds",
+          "type": "[String]"
+        },
+        {
+          "name": "deliveryConfig",
+          "type": "Object"
+        },
+        {
+          "name": "cardsConfig",
+          "type": "Object"
+        },
+        {
+          "name": "permissionConfig",
+          "type": "Object"
+        },
+        {
+          "name": "customerCreateConfig",
+          "type": "Object"
+        },
+        {
+          "name": "allowTypes",
+          "type": "[String]"
+        },
+        {
+          "name": "isShowRemainder",
+          "type": "Boolean"
+        },
+        {
+          "name": "isCheckRemainder",
+          "type": "Boolean"
+        },
+        {
+          "name": "checkExcludeCategoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "saveRemainder",
+          "type": "Boolean"
+        },
+        {
+          "name": "banFractions",
+          "type": "Boolean"
+        },
+        {
+          "name": "status",
+          "type": "String"
+        },
+        {
+          "name": "scopeBrandIds",
+          "type": "[String]"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts",
+      "line": 118,
+      "module": "pos",
+      "name": "productGroupSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "posId",
+          "type": "String"
+        },
+        {
+          "name": "categoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "productIds",
+          "type": "[String]"
+        },
+        {
+          "name": "tagIds",
+          "type": "[String]"
+        },
+        {
+          "name": "excludeTagIds",
+          "type": "[String]"
+        },
+        {
+          "name": "excludedCategoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "excludedProductIds",
+          "type": "[String]"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts",
+      "line": 147,
+      "module": "pos",
+      "name": "posSlotSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongoStringRequired"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "code",
+          "type": "String"
+        },
+        {
+          "name": "posId",
+          "type": "String"
+        },
+        {
+          "name": "option",
+          "type": "Object"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/boards.ts",
+      "line": 5,
+      "module": "sales",
+      "name": "boardSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "archiveInProgress",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "order",
+          "type": "Number"
+        },
+        {
+          "name": "type",
+          "type": "String",
+          "required": true,
+          "default": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/checklists.ts",
+      "line": 4,
+      "module": "sales",
+      "name": "checklistSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "contentType",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "order",
+          "type": "Number"
+        },
+        {
+          "name": "contentTypeId",
+          "type": "String"
+        },
+        {
+          "name": "title",
+          "type": "String"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/checklists.ts",
+      "line": 27,
+      "module": "sales",
+      "name": "checklistItemSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "checklistId",
+          "type": "String"
+        },
+        {
+          "name": "content",
+          "type": "String"
+        },
+        {
+          "name": "isChecked",
+          "type": "Boolean"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "order",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 10,
+      "module": "sales",
+      "name": "discountInfoSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "type",
+          "type": "String"
+        },
+        {
+          "name": "title",
+          "type": "String"
+        },
+        {
+          "name": "amount",
+          "type": "Number"
+        },
+        {
+          "name": "percent",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 20,
+      "module": "sales",
+      "name": "uomInfoSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "uom",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "ratio",
+          "type": "Number",
+          "required": true
+        },
+        {
+          "name": "unitPrice",
+          "type": "Number",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "Number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 45,
+      "module": "sales",
+      "name": "productDataSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "String"
+        },
+        {
+          "name": "productId",
+          "type": "String"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "uom",
+          "type": "String"
+        },
+        {
+          "name": "uomInfo",
+          "type": "uomInfoSchema"
+        },
+        {
+          "name": "currency",
+          "type": "String"
+        },
+        {
+          "name": "quantity",
+          "type": "Number"
+        },
+        {
+          "name": "maxQuantity",
+          "type": "Number"
+        },
+        {
+          "name": "unitPrice",
+          "type": "Number"
+        },
+        {
+          "name": "globalUnitPrice",
+          "type": "Number"
+        },
+        {
+          "name": "unitPricePercent",
+          "type": "Number"
+        },
+        {
+          "name": "taxPercent",
+          "type": "Number"
+        },
+        {
+          "name": "vatPercent",
+          "type": "Number"
+        },
+        {
+          "name": "tax",
+          "type": "Number"
+        },
+        {
+          "name": "discountPercent",
+          "type": "Number"
+        },
+        {
+          "name": "discount",
+          "type": "Number"
+        },
+        {
+          "name": "discountInfos",
+          "type": "[discountInfoSchema]"
+        },
+        {
+          "name": "bonusCount",
+          "type": "Number"
+        },
+        {
+          "name": "amount",
+          "type": "Number"
+        },
+        {
+          "name": "tickUsed",
+          "type": "Boolean"
+        },
+        {
+          "name": "isVatApplied",
+          "type": "Boolean"
+        },
+        {
+          "name": "assignUserId",
+          "type": "String"
+        },
+        {
+          "name": "branchId",
+          "type": "String"
+        },
+        {
+          "name": "departmentId",
+          "type": "String"
+        },
+        {
+          "name": "startDate",
+          "type": "Date"
+        },
+        {
+          "name": "endDate",
+          "type": "Date"
+        },
+        {
+          "name": "information",
+          "type": "Object"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 86,
+      "module": "sales",
+      "name": "timeTrackSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "startDate",
+          "type": "String"
+        },
+        {
+          "name": "timeSpent",
+          "type": "Number"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 99,
+      "module": "sales",
+      "name": "relationSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "start",
+          "type": "String"
+        },
+        {
+          "name": "end",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 108,
+      "module": "sales",
+      "name": "mobileAmountSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "String"
+        },
+        {
+          "name": "amount",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts",
+      "line": 114,
+      "module": "sales",
+      "name": "dealSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "parentId",
+          "type": "String"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "order",
+          "type": "Number"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "startDate",
+          "type": "Date"
+        },
+        {
+          "name": "closeDate",
+          "type": "Date"
+        },
+        {
+          "name": "stageChangedDate",
+          "type": "Date"
+        },
+        {
+          "name": "reminderMinute",
+          "type": "Number"
+        },
+        {
+          "name": "isComplete",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "description",
+          "type": "String"
+        },
+        {
+          "name": "assignedUserIds",
+          "type": "[String]"
+        },
+        {
+          "name": "watchedUserIds",
+          "type": "[String]"
+        },
+        {
+          "name": "labelIds",
+          "type": "[String]"
+        },
+        {
+          "name": "customerId",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "companyId",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "attachments",
+          "type": "[attachmentSchema]"
+        },
+        {
+          "name": "stageId",
+          "type": "String"
+        },
+        {
+          "name": "initialStageId",
+          "type": "String"
+        },
+        {
+          "name": "modifiedBy",
+          "type": "String"
+        },
+        {
+          "name": "searchText",
+          "type": "String"
+        },
+        {
+          "name": "priority",
+          "type": "String"
+        },
+        {
+          "name": "timeTrack",
+          "type": "timeTrackSchema"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "customFieldsData",
+          "type": "[customFieldSchema]"
+        },
+        {
+          "name": "propertiesData",
+          "type": "Mixed"
+        },
+        {
+          "name": "score",
+          "type": "Number"
+        },
+        {
+          "name": "number",
+          "type": "String"
+        },
+        {
+          "name": "relations",
+          "type": "[relationSchema]"
+        },
+        {
+          "name": "tagIds",
+          "type": "[String]"
+        },
+        {
+          "name": "branchIds",
+          "type": "[String]"
+        },
+        {
+          "name": "departmentIds",
+          "type": "[String]"
+        },
+        {
+          "name": "productsData",
+          "type": "[productDataSchema]"
+        },
+        {
+          "name": "totalAmount",
+          "type": "Number"
+        },
+        {
+          "name": "unUsedTotalAmount",
+          "type": "Number"
+        },
+        {
+          "name": "bothTotalAmount",
+          "type": "Number"
+        },
+        {
+          "name": "mobileAmount",
+          "type": "Number"
+        },
+        {
+          "name": "mobileAmounts",
+          "type": "[mobileAmountSchema]"
+        },
+        {
+          "name": "paymentsData",
+          "type": "Object"
+        },
+        {
+          "name": "extraData",
+          "type": "Object"
+        },
+        {
+          "name": "brokerType",
+          "type": "String"
+        },
+        {
+          "name": "brokerId",
+          "type": "String"
+        },
+        {
+          "name": "scoreLogIds",
+          "type": "[String]"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/labels.ts",
+      "line": 4,
+      "module": "sales",
+      "name": "pipelineLabelSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "colorCode",
+          "type": "String"
+        },
+        {
+          "name": "pipelineId",
+          "type": "String"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/loyaltyRules.ts",
+      "line": 5,
+      "module": "sales",
+      "name": "placeSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "probability",
+          "type": "String"
+        },
+        {
+          "name": "stageIds",
+          "type": "[String]"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/loyaltyRules.ts",
+      "line": 14,
+      "module": "sales",
+      "name": "loyaltyRuleSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "type",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "scoreCampaignId",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "boardId",
+          "type": "String"
+        },
+        {
+          "name": "pipelineId",
+          "type": "String"
+        },
+        {
+          "name": "earn",
+          "type": "placeSchema"
+        },
+        {
+          "name": "refund",
+          "type": "placeSchema"
+        },
+        {
+          "name": "createdBy",
+          "type": "String"
+        },
+        {
+          "name": "updatedBy",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/loyaltyRules.ts",
+      "line": 34,
+      "module": "sales",
+      "name": "tierBandSchema",
+      "timestamps": false,
+      "fields": [
+        {
+          "name": "tier",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "min",
+          "type": "Number"
+        },
+        {
+          "name": "max",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/loyaltyRules.ts",
+      "line": 44,
+      "module": "sales",
+      "name": "loyaltyTierRuleSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "type",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "accountTypeId",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "bands",
+          "type": "[tierBandSchema]"
+        },
+        {
+          "name": "onlyUpgrade",
+          "type": "Boolean"
+        },
+        {
+          "name": "boardId",
+          "type": "String"
+        },
+        {
+          "name": "pipelineId",
+          "type": "String"
+        },
+        {
+          "name": "earn",
+          "type": "placeSchema"
+        },
+        {
+          "name": "createdBy",
+          "type": "String"
+        },
+        {
+          "name": "updatedBy",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/pipelines.ts",
+      "line": 9,
+      "module": "sales",
+      "name": "pipelineSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "boardId",
+          "type": "String"
+        },
+        {
+          "name": "tagId",
+          "type": "String"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "visibility",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "watchedUserIds",
+          "type": "[String]"
+        },
+        {
+          "name": "memberIds",
+          "type": "[String]"
+        },
+        {
+          "name": "bgColor",
+          "type": "String"
+        },
+        {
+          "name": "startDate",
+          "type": "Date"
+        },
+        {
+          "name": "endDate",
+          "type": "Date"
+        },
+        {
+          "name": "metric",
+          "type": "String"
+        },
+        {
+          "name": "hackScoringType",
+          "type": "String"
+        },
+        {
+          "name": "templateId",
+          "type": "String"
+        },
+        {
+          "name": "isCheckDate",
+          "type": "Boolean"
+        },
+        {
+          "name": "isCheckUser",
+          "type": "Boolean"
+        },
+        {
+          "name": "isCheckDepartment",
+          "type": "Boolean"
+        },
+        {
+          "name": "excludeCheckUserIds",
+          "type": "[String]"
+        },
+        {
+          "name": "numberConfig",
+          "type": "String"
+        },
+        {
+          "name": "numberSize",
+          "type": "String"
+        },
+        {
+          "name": "nameConfig",
+          "type": "String"
+        },
+        {
+          "name": "lastNum",
+          "type": "String"
+        },
+        {
+          "name": "departmentIds",
+          "type": "[String]"
+        },
+        {
+          "name": "branchIds",
+          "type": "[String]"
+        },
+        {
+          "name": "initialCategoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "productIds",
+          "type": "[String]"
+        },
+        {
+          "name": "tagIds",
+          "type": "[String]"
+        },
+        {
+          "name": "excludeTagIds",
+          "type": "[String]"
+        },
+        {
+          "name": "excludeCategoryIds",
+          "type": "[String]"
+        },
+        {
+          "name": "excludeProductIds",
+          "type": "[String]"
+        },
+        {
+          "name": "paymentIds",
+          "type": "[String]"
+        },
+        {
+          "name": "paymentTypes",
+          "type": "[Object]"
+        },
+        {
+          "name": "propertyIds",
+          "type": "[String]"
+        },
+        {
+          "name": "isPropertySelectionConfigured",
+          "type": "Boolean",
+          "default": true
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "order",
+          "type": "Number"
+        },
+        {
+          "name": "type",
+          "type": "String",
+          "required": true,
+          "default": true
+        }
+      ]
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/definitions/stages.ts",
+      "line": 5,
+      "module": "sales",
+      "name": "stageSchema",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "_id",
+          "type": "mongooseStringRandomId"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "probability",
+          "type": "String"
+        },
+        {
+          "name": "pipelineId",
+          "type": "String"
+        },
+        {
+          "name": "formId",
+          "type": "String"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "visibility",
+          "type": "String",
+          "default": true
+        },
+        {
+          "name": "code",
+          "type": "String"
+        },
+        {
+          "name": "age",
+          "type": "Number"
+        },
+        {
+          "name": "memberIds",
+          "type": "[String]"
+        },
+        {
+          "name": "canMoveMemberIds",
+          "type": "[String]"
+        },
+        {
+          "name": "canEditMemberIds",
+          "type": "[String]"
+        },
+        {
+          "name": "departmentIds",
+          "type": "[String]"
+        },
+        {
+          "name": "defaultTick",
+          "type": "Boolean"
+        },
+        {
+          "name": "refundPoints",
+          "type": "Boolean"
+        },
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "order",
+          "type": "Number"
+        },
+        {
+          "name": "type",
+          "type": "String",
+          "required": true,
+          "default": true
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 125,
+      "collection": "sales_boards",
+      "model": "Boards",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Boards.ts#loadBoardClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/boards.ts#boardSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 131,
+      "collection": "sales_pipelines",
+      "model": "Pipelines",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Pipelines.ts#loadPipelineClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/pipelines.ts#pipelineSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 141,
+      "collection": "sales_stages",
+      "model": "Stages",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Stages.ts#loadStageClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/stages.ts#stageSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 147,
+      "collection": "deals",
+      "model": "Deals",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Deals.ts#loadDealClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/deals.ts#dealSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 153,
+      "collection": "sales_checklists",
+      "model": "Checklists",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts#loadCheckListClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/checklists.ts#checklistSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 163,
+      "collection": "sales_checklist_items",
+      "model": "ChecklistItems",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts#loadCheckListItemClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/checklists.ts#checklistItemSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 173,
+      "collection": "sales_pipeline_labels",
+      "model": "PipelineLabels",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/Labels.ts#loadPipelineLabelClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/labels.ts#pipelineLabelSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 182,
+      "collection": "sales_loyalty_rules",
+      "model": "LoyaltyRules",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyRules.ts#loadLoyaltyRuleClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/loyaltyRules.ts#loyaltyRuleSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 191,
+      "collection": "sales_loyalty_tier_rules",
+      "model": "LoyaltyTierRules",
+      "loader": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts#loadLoyaltyTierRuleClass",
+      "schema": "backend/plugins/sales_api/src/modules/sales/db/definitions/loyaltyRules.ts#loyaltyTierRuleSchema",
+      "module": "sales"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 204,
+      "collection": "pos",
+      "model": "Pos",
+      "loader": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts#loadPosClass",
+      "schema": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts#posSchema",
+      "module": "pos"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 208,
+      "collection": "product_groups",
+      "model": "ProductGroups",
+      "loader": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts#loadProductGroupClass",
+      "schema": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts#productGroupSchema",
+      "module": "pos"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 213,
+      "collection": "pos_orders",
+      "model": "PosOrders",
+      "loader": "backend/plugins/sales_api/src/modules/pos/db/models/Orders.ts#loadPosOrderClass",
+      "schema": "backend/plugins/sales_api/src/modules/pos/db/definitions/orders.ts#posOrderSchema",
+      "module": "pos"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 217,
+      "collection": "pos_slots",
+      "model": "PosSlots",
+      "loader": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts#loadPosSlotClass",
+      "schema": "backend/plugins/sales_api/src/modules/pos/db/definitions/pos.ts#posSlotSchema",
+      "module": "pos"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 221,
+      "collection": "pos_covers",
+      "model": "Covers",
+      "loader": "backend/plugins/sales_api/src/modules/pos/db/models/Covers.ts#loadCoverClass",
+      "schema": "backend/plugins/sales_api/src/modules/pos/db/definitions/covers.ts#coverSchema",
+      "module": "pos"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 225,
+      "collection": "ecommerce_productreview",
+      "model": "ProductReview",
+      "loader": "backend/plugins/sales_api/src/modules/ecommerce/db/models/ProductReview.ts#loadProductReviewClass",
+      "schema": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/productReview.ts#productReviewSchema",
+      "module": "ecommerce"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 229,
+      "collection": "ecommerce_wishlist",
+      "model": "Wishlist",
+      "loader": "backend/plugins/sales_api/src/modules/ecommerce/db/models/Wishlist.ts#loadWishlistClass",
+      "schema": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/wishlist.ts#wishlistSchema",
+      "module": "ecommerce"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 233,
+      "collection": "ecommerce_lastvieweditem",
+      "model": "LastViewedItem",
+      "loader": "backend/plugins/sales_api/src/modules/ecommerce/db/models/LastViewedItems.ts#loadLastViewedItemClass",
+      "schema": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/lastViewedItem.ts#lastvieweditemSchema",
+      "module": "ecommerce"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/connectionResolvers.ts",
+      "line": 238,
+      "collection": "ecommerce_address",
+      "model": "Address",
+      "loader": "backend/plugins/sales_api/src/modules/ecommerce/db/models/Address.ts#loadAddressClass",
+      "schema": "backend/plugins/sales_api/src/modules/ecommerce/db/definitions/address.ts#addressSchema",
+      "module": "ecommerce"
+    }
+  ],
+  "routes": [
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 14,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/pos-init",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 15,
+      "module": "(plugin)",
+      "method": "POST",
+      "path": "/pos-sync-config",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 16,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/get-pos-token",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 19,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/ecommerce-init",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 20,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/ecommerce-product-summary",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 21,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/ecommerce-last-viewed",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 22,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/ecommerce-wishlist",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 23,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/ecommerce-addresses",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 24,
+      "module": "(plugin)",
+      "method": "GET",
+      "path": "/ecommerce-product-reviews",
+      "webhook": false
+    },
+    {
+      "file": "backend/plugins/sales_api/src/routes.ts",
+      "line": 25,
+      "module": "(plugin)",
+      "method": "POST",
+      "path": "/ecommerce-bulk-operations",
+      "webhook": false
+    }
+  ],
+  "uiRoutes": [
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/deals/Main.tsx",
+      "line": 15,
+      "path": "/",
+      "element": "DealsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/deals/Main.tsx",
+      "line": 16,
+      "path": "deals",
+      "element": "DealsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/Main.tsx",
+      "line": 41,
+      "path": "/deals",
+      "element": "DealsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/Main.tsx",
+      "line": 42,
+      "path": "/deals/loyalty",
+      "element": "DealsLoyaltyPoints"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/Main.tsx",
+      "line": 43,
+      "path": "/pos/*",
+      "element": "PosMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/Main.tsx",
+      "line": 59,
+      "path": "settings/*",
+      "element": "SalesSettingsLayout"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/Main.tsx",
+      "line": 71,
+      "path": "*",
+      "element": "SalesAppRoutes"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 83,
+      "path": "/",
+      "element": "PosMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 84,
+      "path": "loyalty",
+      "element": "PosLoyaltyPointsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 85,
+      "path": "orders/:orderId",
+      "element": "PosOrderDetail"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 86,
+      "path": "covers/:coverId",
+      "element": "PosCoverDetail"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 87,
+      "path": ":posId/orders",
+      "element": "OrdersMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 88,
+      "path": ":posId/orders/:orderId",
+      "element": "PosOrderDetail"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 89,
+      "path": ":posId/covers",
+      "element": "CoversMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 90,
+      "path": ":posId/covers/:coverId",
+      "element": "PosCoverDetail"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 91,
+      "path": ":posId/by-items",
+      "element": "PosByItemsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 92,
+      "path": ":posId/items",
+      "element": "PosItemsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 93,
+      "path": ":posId/summary",
+      "element": "PosSummaryMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 94,
+      "path": ":posId/orders-by-customer",
+      "element": "PosOrdersByCustomerMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/modules/pos/Main.tsx",
+      "line": 98,
+      "path": ":posId/orders-by-subscription",
+      "element": "PosOrdersBySubsMain"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/pages/SalesSettingsIndexPage.tsx",
+      "line": 47,
+      "path": "/deals",
+      "element": "DealsSettings"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/pages/SalesSettingsIndexPage.tsx",
+      "line": 48,
+      "path": "/pos",
+      "element": "PosSettingsPage"
+    },
+    {
+      "file": "frontend/plugins/sales_ui/src/pages/SalesSettingsIndexPage.tsx",
+      "line": 49,
+      "path": "/pos/:id",
+      "element": "PosEditPage"
+    }
+  ],
+  "trpcCalls": [
+    {
+      "file": "backend/plugins/sales_api/src/apollo/subscription.ts",
+      "line": 44,
+      "module": "(plugin)",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "getFilterParams"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/initWorker.ts",
+      "line": 20,
+      "module": "(plugin)",
+      "pluginName": "sales",
+      "target": "pos",
+      "action": "health_check",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/initWorker.ts",
+      "line": 61,
+      "module": "(plugin)",
+      "pluginName": "posclient",
+      "target": "posclient",
+      "action": {
+        "dynamic": "lastAction"
+      },
+      "method": {
+        "dynamic": "method"
+      }
+    },
+    {
+      "file": "backend/plugins/sales_api/src/main.ts",
+      "line": 69,
+      "module": "(plugin)",
+      "pluginName": "posclient",
+      "target": "posclient",
+      "action": "paymentCallbackClient",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/meta/beforeResolvers.ts",
+      "line": 52,
+      "module": "(plugin)",
+      "pluginName": "core",
+      "target": "products",
+      "action": "updateProducts",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/meta/documents.ts",
+      "line": 60,
+      "module": "(plugin)",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/meta/export/utils.ts",
+      "line": 146,
+      "module": "(plugin)",
+      "pluginName": "core",
+      "target": {
+        "dynamic": "module"
+      },
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/meta/productUtils.ts",
+      "line": 143,
+      "module": "(plugin)",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/resolvers/queries/lastViewedItem.ts",
+      "line": 16,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/resolvers/queries/lastViewedItem.ts",
+      "line": 51,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts",
+      "line": 16,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts",
+      "line": 39,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts",
+      "line": 72,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/trpc/ecommerce.ts",
+      "line": 216,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/trpc/ecommerce.ts",
+      "line": 329,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/utils.ts",
+      "line": 21,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/utils.ts",
+      "line": 57,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/utils.ts",
+      "line": 92,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/utils.ts",
+      "line": 120,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/utils.ts",
+      "line": 172,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/ecommerce/utils.ts",
+      "line": 292,
+      "module": "ecommerce",
+      "pluginName": "core",
+      "target": "configs",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts",
+      "line": 9,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts",
+      "line": 23,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "branches",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts",
+      "line": 39,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts",
+      "line": 11,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts",
+      "line": 25,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts",
+      "line": 39,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts",
+      "line": 11,
+      "module": "pos",
+      "pluginName": "ebarimt",
+      "target": "putresponses",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts",
+      "line": 62,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts",
+      "line": 76,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts",
+      "line": 88,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "companies",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrder.ts",
+      "line": 99,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 10,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 31,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "companies",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 54,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 78,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 105,
+      "module": "pos",
+      "pluginName": "coreintegration",
+      "target": "putresponses",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 125,
+      "module": "pos",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrderDetail.ts",
+      "line": 140,
+      "module": "pos",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "getLink"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts",
+      "line": 7,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts",
+      "line": 18,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "companies",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersByCustomer.ts",
+      "line": 29,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts",
+      "line": 11,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts",
+      "line": 22,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "companies",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts",
+      "line": 33,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/customResolvers/posProduct.ts",
+      "line": 9,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 214,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "branches",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 230,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 246,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 262,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 298,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 315,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "companies",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 331,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 570,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 873,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 895,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts",
+      "line": 932,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/meta/automations/resolvers/resolvePosOrderPaymentUrl.ts",
+      "line": 108,
+      "module": "pos",
+      "pluginName": "payment",
+      "target": "payment",
+      "action": "getOrCreateInvoiceUrl",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 18,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 35,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 51,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "mnConfigs",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 84,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "mnConfigs",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 133,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "mnConfigs",
+      "action": "getConfig"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 144,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 160,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 239,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 306,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productConfigs",
+      "action": "getConfig"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 22,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "config",
+      "action": "getConfig",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 34,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "withChilds"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 49,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "tag",
+      "action": "findWithChild"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 104,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "branches",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 175,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "spend",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 217,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "earn",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 242,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "applyPurchaseTier",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 274,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "refund",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 303,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "voucher",
+      "action": "returnTarget",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 330,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "loyalty",
+      "action": "confirmLoyalties",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 404,
+      "module": "pos",
+      "pluginName": "core",
+      "target": {
+        "dynamic": "moduleTxt"
+      },
+      "action": "updateOne",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 482,
+      "module": "pos",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "updateOne",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 495,
+      "module": "pos",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "subscriptionWrapper",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 508,
+      "module": "pos",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "create",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 535,
+      "module": "pos",
+      "pluginName": "sales",
+      "target": "deal",
+      "action": "subscriptionWrapper",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 778,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "putResponses",
+      "action": "syncPutResponses",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 890,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "putResponses",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 998,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "productRules",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 1011,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "productRules",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils/cancelOrder.ts",
+      "line": 27,
+      "module": "pos",
+      "pluginName": "mongolian",
+      "target": "putResponses",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils/cancelOrder.ts",
+      "line": 57,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "refund",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils/getProductPricing.ts",
+      "line": 21,
+      "module": "pos",
+      "pluginName": "loyalty",
+      "target": "pricing",
+      "action": "checkPricing"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils/productGroupFilter.ts",
+      "line": 9,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "withChilds"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils/productGroupFilter.ts",
+      "line": 25,
+      "module": "pos",
+      "pluginName": "core",
+      "target": "tags",
+      "action": "findWithChild"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Stages.ts",
+      "line": 164,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "forms",
+      "action": "removeForm",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/documents/dealContent.ts",
+      "line": 229,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/documents/dealContent.ts",
+      "line": 272,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "findActiveCustomers",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/documents/dealContent.ts",
+      "line": 293,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "companies",
+      "action": "findActiveCompanies",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/documents/dealContent.ts",
+      "line": 399,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "productCategories",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/fieldUtils.ts",
+      "line": 135,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "tags",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/fieldUtils.ts",
+      "line": 431,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "segment",
+      "action": "findOne"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/customResolvers/board.ts",
+      "line": 30,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/customResolvers/board.ts",
+      "line": 46,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "findWithChild",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/customResolvers/deal.ts",
+      "line": 163,
+      "module": "sales",
+      "pluginName": "content",
+      "target": "portal",
+      "action": "portalUserCard"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts",
+      "line": 72,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fieldsGroups",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts",
+      "line": 91,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fieldsGroups",
+      "action": "updateGroup",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/clientPortal.ts",
+      "line": 35,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "validateFieldValues",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts",
+      "line": 39,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "loyalty",
+      "action": "checkLoyalties"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts",
+      "line": 125,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "pricing",
+      "action": "checkPricing"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/pipelines.ts",
+      "line": 115,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fieldsGroups",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/pipelines.ts",
+      "line": 134,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fieldsGroups",
+      "action": "updateGroup",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/utils.ts",
+      "line": 84,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "validateFieldValues",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/utils.ts",
+      "line": 275,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "validateFieldValues",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 224,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 312,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 327,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 353,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fieldsGroups",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 371,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 433,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "tags",
+      "action": "findWithChild",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 74,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 85,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "findWithChild",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 118,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 232,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "customers",
+      "action": "findActiveCustomers",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 344,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "branches",
+      "action": "findWithChild",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 362,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "findWithChild",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 397,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "relation",
+      "action": "getRelationIds"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 621,
+      "module": "sales",
+      "pluginName": "content",
+      "target": "portal",
+      "action": "clientPortalUserCards"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 746,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts",
+      "line": 1172,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "loyalty",
+      "action": "checkLoyalties"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/pipelines.ts",
+      "line": 100,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/stages.ts",
+      "line": 64,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/stages.ts",
+      "line": 135,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/common.ts",
+      "line": 20,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/resolvers.ts",
+      "line": 101,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "tags",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/resolvers.ts",
+      "line": 112,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "tags",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/resolvers.ts",
+      "line": 141,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "branches",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/resolvers.ts",
+      "line": 152,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "branches",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/resolvers.ts",
+      "line": 184,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/activity-log/resolvers.ts",
+      "line": 195,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/automations/constants.ts",
+      "line": 109,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/export/getDealExportHeaders.ts",
+      "line": 89,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/trpc/deal.ts",
+      "line": 76,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 256,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "activityLog",
+      "action": "deleteActivityLog",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 267,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "relation",
+      "action": "cleanRelation",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 465,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "departments",
+      "action": "findWithChild",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 557,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 630,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 648,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils.ts",
+      "line": 1072,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "validateFieldValues"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/boardArchive.ts",
+      "line": 130,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "automation",
+      "action": "count",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/dealPoints.ts",
+      "line": 257,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": {
+        "dynamic": "action"
+      },
+      "method": {
+        "dynamic": "action === 'checkSpend' ? 'query' : 'mutation'"
+      }
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/dealPoints.ts",
+      "line": 314,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "loyalty",
+      "action": "confirmLoyalties",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/dealPoints.ts",
+      "line": 340,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "voucher",
+      "action": {
+        "dynamic": "action"
+      },
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/dealPoints.ts",
+      "line": 408,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "voucher",
+      "action": "releaseTarget",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/dealPoints.ts",
+      "line": 423,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "voucher",
+      "action": "returnTarget",
+      "method": "mutation"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts",
+      "line": 133,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "timelineByIds",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/pipelineProperties.ts",
+      "line": 15,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "fields",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/pipelineVisibility.ts",
+      "line": 37,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "users",
+      "action": "findOne",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/productCurrency.ts",
+      "line": 12,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "configs",
+      "action": "getConfig",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/productUom.ts",
+      "line": 38,
+      "module": "sales",
+      "pluginName": "core",
+      "target": "products",
+      "action": "find",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/scoreLogSums.ts",
+      "line": 131,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "filterIds",
+      "method": "query"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/scoreLogSums.ts",
+      "line": 156,
+      "module": "sales",
+      "pluginName": "loyalty",
+      "target": "score",
+      "action": "totalsByIds",
+      "method": "query"
+    }
+  ],
+  "eventCalls": [
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Orders.ts",
+      "line": 65,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Orders.ts",
+      "line": 72,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Orders.ts",
+      "line": 124,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts",
+      "line": 60,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts",
+      "line": 87,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts",
+      "line": 110,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/db/models/Pos.ts",
+      "line": 116,
+      "module": "pos",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 795,
+      "module": "pos",
+      "helper": "sendAutomationTrigger"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Boards.ts",
+      "line": 86,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Boards.ts",
+      "line": 217,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Boards.ts",
+      "line": 236,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Boards.ts",
+      "line": 261,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 76,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 110,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 136,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 157,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 211,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 244,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 265,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Checklists.ts",
+      "line": 305,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Deals.ts",
+      "line": 78,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Deals.ts",
+      "line": 119,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Deals.ts",
+      "line": 182,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Labels.ts",
+      "line": 91,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Labels.ts",
+      "line": 127,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Labels.ts",
+      "line": 141,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyRules.ts",
+      "line": 54,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyRules.ts",
+      "line": 70,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyRules.ts",
+      "line": 82,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts",
+      "line": 57,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts",
+      "line": 74,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts",
+      "line": 86,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Pipelines.ts",
+      "line": 100,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Pipelines.ts",
+      "line": 146,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Pipelines.ts",
+      "line": 178,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Pipelines.ts",
+      "line": 202,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Stages.ts",
+      "line": 82,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "create"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Stages.ts",
+      "line": 123,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Stages.ts",
+      "line": 143,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "update"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/db/models/Stages.ts",
+      "line": 156,
+      "module": "sales",
+      "helper": "sendDbEventLog",
+      "action": "delete"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/utils.ts",
+      "line": 137,
+      "module": "sales",
+      "helper": "sendNotifications"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/mutations/utils.ts",
+      "line": 348,
+      "module": "sales",
+      "helper": "sendNotifications"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/notifications.ts",
+      "line": 102,
+      "module": "sales",
+      "helper": "sendNotification"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/notifications.ts",
+      "line": 117,
+      "module": "sales",
+      "helper": "sendNotification"
+    },
+    {
+      "file": "backend/plugins/sales_api/src/modules/sales/utils/notifications.ts",
+      "line": 139,
+      "module": "sales",
+      "helper": "sendNotification"
+    }
+  ],
+  "uiModules": {
+    "files": 136,
+    "symbols": {
+      "ActivityLogCustomActivity": 1,
+      "ActivityLogs": 4,
+      "AddInternalNote": 2,
+      "AutomationActionFormProps": 5,
+      "AutomationActionNodeConfigProps": 2,
+      "AutomationExecutionActionResultProps": 2,
+      "AutomationExecutionHistoryNameProps": 2,
+      "AutomationNodeMetaInfoRow": 5,
+      "AutomationRemoteEntryProps": 3,
+      "AutomationRemoteEntryWrapper": 2,
+      "automationReturnLinkSearch": 1,
+      "AutomationTriggerConfigProps": 2,
+      "AutomationTriggerFormProps": 4,
+      "BoardSelect": 1,
+      "BranchesInline": 3,
+      "buildAutomationSeedLink": 1,
+      "Can": 6,
+      "CardDetailBadgeItem": 1,
+      "CardDetailBadges": 1,
+      "ContactsRelationField": 1,
+      "ContactWidgetRow": 2,
+      "ContactWidgetSection": 2,
+      "createFavoriteBreadcrumb": 3,
+      "currentUserState": 4,
+      "CustomersInline": 3,
+      "DashboardWidgetCard": 2,
+      "DashboardWidgetEmptyState": 2,
+      "DashboardWidgetListSkeleton": 1,
+      "DataExtensionCreateFields": 1,
+      "DataExtensionRecordSection": 1,
+      "DealSelect": 1,
+      "default": 1,
+      "Export": 3,
+      "FavoriteToggleIconButton": 2,
+      "FieldsInDetail": 1,
+      "FieldsInGroup": 1,
+      "formatFieldValue": 1,
+      "GenericCommandList": 1,
+      "getHostContacts": 1,
+      "getSidePanelRecordPath": 2,
+      "hasFieldValue": 1,
+      "IContactWidgetProps": 3,
+      "IDashboardWidgetProps": 1,
+      "IFieldGroup": 1,
+      "IProduct": 1,
+      "IRecordPanelProps": 1,
+      "IRecordSidePanelTab": 1,
+      "IRelationSettingsPurchaseHistory": 2,
+      "IRelationSettingsWidgetContext": 2,
+      "IRelationWidgetProps": 2,
+      "isFieldVisibleByLogic": 1,
+      "ISidePanelNavigator": 1,
+      "IUser": 3,
+      "LayoutEditor": 1,
+      "MembersInline": 4,
+      "MultipleFieldsInGroup": 1,
+      "mutateFunction": 1,
+      "PageHeader": 13,
+      "PanelField": 2,
+      "PAPER_SIZES": 1,
+      "PAPER_TYPES": 1,
+      "paymentIconOptions": 1,
+      "PipelineSelect": 1,
+      "PlaceholderInput": 3,
+      "pluginsConfigState": 1,
+      "PluginSettingsRoutes": 1,
+      "PluginSharedSettingsNavigation": 1,
+      "PrintDocument": 2,
+      "PropertyAddSheet": 1,
+      "PropertyFormField": 1,
+      "PropertyGroupCard": 1,
+      "PropertyGroupShell": 1,
+      "RecordPickerWidget": 3,
+      "RecordSidePanel": 1,
+      "RELATION_CONTACT_SIDE_TABS": 1,
+      "relationSettingsModuleKey": 2,
+      "RelationSettingsWidget": 2,
+      "RelationWidgetEmptyState": 1,
+      "RelationWidgetList": 1,
+      "RelationWidgetSideTabs": 1,
+      "SelectBoard": 8,
+      "SelectBranches": 8,
+      "SelectBrand": 3,
+      "SelectCategory": 8,
+      "SelectCompany": 6,
+      "SelectCompanyFilterBar": 1,
+      "SelectCustomer": 7,
+      "SelectCustomerFilterBar": 1,
+      "SelectDepartments": 8,
+      "SelectDocument": 1,
+      "SelectMember": 15,
+      "SelectPipeline": 7,
+      "SelectProduct": 7,
+      "SelectProductsBulk": 2,
+      "SelectStage": 9,
+      "SelectTags": 4,
+      "SelectTagsFilterBar": 1,
+      "SettingsHeader": 2,
+      "SIDE_PANEL_QUERY_KEY": 2,
+      "SidePanelNavigatorContext": 1,
+      "splitAutomationNodeType": 4,
+      "TActivityLog": 1,
+      "TagsFilter": 1,
+      "TagsSelect": 1,
+      "TAutomationReturnLink": 1,
+      "TDashboardWidgetConfig": 6,
+      "TNotification": 2,
+      "TPlaceholderInputSuggestion": 2,
+      "TSegmentFieldNode": 2,
+      "useAutomationRemoteFormSubmit": 6,
+      "useBoards": 1,
+      "useFieldGroups": 2,
+      "useFields": 5,
+      "useFormValidationErrorHandler": 6,
+      "usePermissionCheck": 3,
+      "usePipelines": 1,
+      "useProductCategories": 1,
+      "useRelationSettingsModules": 2,
+      "useRelationWidget": 1,
+      "useRelationWidgetTabs": 1,
+      "useSelectMemberContext": 1,
+      "useSidePanel": 10,
+      "useStages": 1,
+      "useTags": 1,
+      "useUsers": 1
+    }
+  },
+  "workerFiles": [
+    {
+      "file": "backend/plugins/sales_api/src/initWorker.ts",
+      "evidence": ["path"]
+    }
+  ],
+  "registrations": [
+    {
+      "kind": "import-export",
+      "file": "backend/plugins/sales_api/src/main.ts",
+      "line": 163,
+      "id": "sales:sales.deals",
+      "group": "export"
+    },
+    {
+      "kind": "import-export",
+      "file": "backend/plugins/sales_api/src/main.ts",
+      "line": 168,
+      "id": "sales:pos.posOrders",
+      "group": "export"
+    },
+    {
+      "kind": "import-export",
+      "file": "backend/plugins/sales_api/src/main.ts",
+      "line": 173,
+      "id": "sales:pos.posItems",
+      "group": "export"
+    },
+    {
+      "kind": "notification",
+      "file": "backend/plugins/sales_api/src/meta/notifications.ts",
+      "line": 16,
+      "id": "dealAssignee",
+      "group": "deals"
+    },
+    {
+      "kind": "notification",
+      "file": "backend/plugins/sales_api/src/meta/notifications.ts",
+      "line": 21,
+      "id": "dealUpdated",
+      "group": "deals"
+    },
+    {
+      "kind": "notification",
+      "file": "backend/plugins/sales_api/src/meta/notifications.ts",
+      "line": 26,
+      "id": "dealStatus",
+      "group": "deals"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 18,
+      "id": "showDeals",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 24,
+      "id": "dealsAdd",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 25,
+      "id": "dealsEdit",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 26,
+      "id": "dealsProductsEdit",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 31,
+      "id": "dealsProductsDelete",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 36,
+      "id": "dealsRemove",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 41,
+      "id": "dealsWatch",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 46,
+      "id": "dealsArchive",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 51,
+      "id": "dealsExportManage",
+      "group": "deal"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 65,
+      "id": "boardsAdd",
+      "group": "board"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 70,
+      "id": "boardsArchive",
+      "group": "board"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 76,
+      "id": "boardsEdit",
+      "group": "board"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 81,
+      "id": "boardsRemove",
+      "group": "board"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 86,
+      "id": "updateTimeTracking",
+      "group": "board"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 100,
+      "id": "pipelinesAdd",
+      "group": "pipeline"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 105,
+      "id": "pipelinesEdit",
+      "group": "pipeline"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 110,
+      "id": "pipelinesWatch",
+      "group": "pipeline"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 124,
+      "id": "stagesEdit",
+      "group": "stage"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 129,
+      "id": "stagesRemove",
+      "group": "stage"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 134,
+      "id": "itemsSort",
+      "group": "stage"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 148,
+      "id": "checklistsAdd",
+      "group": "checklist"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 153,
+      "id": "checklistsEdit",
+      "group": "checklist"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 158,
+      "id": "checklistsRemove",
+      "group": "checklist"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 172,
+      "id": "pipelineLabelsAdd",
+      "group": "pipelineLabel"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 177,
+      "id": "pipelineLabelsEdit",
+      "group": "pipelineLabel"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 182,
+      "id": "pipelineLabelsRemove",
+      "group": "pipelineLabel"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 196,
+      "id": "showTemplates",
+      "group": "pipelineTemplate"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 202,
+      "id": "templatesAdd",
+      "group": "pipelineTemplate"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 207,
+      "id": "templatesEdit",
+      "group": "pipelineTemplate"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 212,
+      "id": "templatesRemove",
+      "group": "pipelineTemplate"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 227,
+      "id": "posRead",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 233,
+      "id": "posOrderRead",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 239,
+      "id": "posCoversRead",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 246,
+      "id": "posAdd",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 247,
+      "id": "posEdit",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 248,
+      "id": "posRemove",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 249,
+      "id": "posOrderChangePayments",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 254,
+      "id": "productGroupsBulkInsert",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 259,
+      "id": "posSlotBulkUpdate",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 264,
+      "id": "posCoversEdit",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 269,
+      "id": "posCoversRemove",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 274,
+      "id": "posItemsExportManage",
+      "group": "pos"
+    },
+    {
+      "kind": "permission",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 279,
+      "id": "posOrdersExportManage",
+      "group": "pos"
+    },
+    {
+      "kind": "default role",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 289,
+      "id": "sales:admin"
+    },
+    {
+      "kind": "default role",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 383,
+      "id": "sales:user"
+    },
+    {
+      "kind": "default role",
+      "file": "backend/plugins/sales_api/src/meta/permissions.ts",
+      "line": 420,
+      "id": "sales:viewer"
+    },
+    {
+      "kind": "automation trigger",
+      "file": "backend/plugins/sales_api/src/modules/pos/meta/automations/constants.ts",
+      "line": 172,
+      "id": "POS order event"
+    },
+    {
+      "kind": "automation action",
+      "file": "backend/plugins/sales_api/src/modules/pos/meta/automations/constants.ts",
+      "line": 187,
+      "id": "Create POS order"
+    },
+    {
+      "kind": "segment",
+      "file": "backend/plugins/sales_api/src/modules/pos/meta/posSegmentConfigs.ts",
+      "line": 5,
+      "id": "orders"
+    },
+    {
+      "kind": "automation trigger",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/automations/constants.ts",
+      "line": 444,
+      "id": "Sales pipeline"
+    },
+    {
+      "kind": "automation trigger",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/automations/constants.ts",
+      "line": 455,
+      "id": "Deal reaches stage probability"
+    },
+    {
+      "kind": "automation trigger",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/automations/constants.ts",
+      "line": 469,
+      "id": "Deal stage changed"
+    },
+    {
+      "kind": "automation action",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/automations/constants.ts",
+      "line": 485,
+      "id": "Create deal"
+    },
+    {
+      "kind": "automation action",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/automations/constants.ts",
+      "line": 501,
+      "id": "Create sales checklist"
+    },
+    {
+      "kind": "segment",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/segments/segmentConfigs.ts",
+      "line": 24,
+      "id": "deals"
+    }
+  ],
+  "env": [
+    {
+      "name": "ALLOW_OFFLINE_POS",
+      "file": "backend/plugins/sales_api/src/modules/pos/utils.ts",
+      "line": 83
+    },
+    {
+      "name": "DOMAIN",
+      "file": "backend/plugins/sales_api/src/modules/sales/meta/references/salesRefernceCustomResolvers.ts",
+      "line": 16
+    },
+    {
+      "name": "GET_CP_TOKEN",
+      "file": "backend/plugins/sales_api/src/modules/pos/routes.ts",
+      "line": 327
+    },
+    {
+      "name": "NODE_ENV",
+      "file": "frontend/plugins/sales_ui/rspack.config.ts",
+      "line": 21
+    },
+    {
+      "name": "TIMEZONE",
+      "file": "backend/plugins/sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts",
+      "line": 417
+    }
+  ]
+}
