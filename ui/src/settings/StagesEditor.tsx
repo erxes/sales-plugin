@@ -1,6 +1,7 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button, Input, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { moved, patched, without } from '../lib/list.ts';
 import { PROBABILITIES, type Probability } from '../lib/types.ts';
 import type { StageDraft } from './pipelineDraft.ts';
 
@@ -109,16 +110,6 @@ export const StagesEditor = ({
   onChange: (stages: StageDraft[]) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...stages];
-    const [a, b] = [next[index], next[index + by]];
-
-    if (!a || !b) return;
-
-    next[index] = b;
-    next[index + by] = a;
-    onChange(next);
-  };
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="stages-heading">
@@ -131,11 +122,9 @@ export const StagesEditor = ({
           stage={stage}
           first={index === 0}
           last={index === stages.length - 1}
-          onChange={(patch) =>
-            onChange(stages.map((one, at) => (at === index ? { ...one, ...patch } : one)))
-          }
-          onMove={(by) => move(index, by)}
-          onRemove={() => onChange(stages.filter((_, at) => at !== index))}
+          onChange={(patch) => onChange(patched(stages, index, patch))}
+          onMove={(by) => onChange(moved(stages, index, by))}
+          onRemove={() => onChange(without(stages, index))}
         />
       ))}
       <Button

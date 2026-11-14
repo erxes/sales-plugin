@@ -7,6 +7,7 @@ import { Link, useLocation } from 'react-router-dom';
 import type { Board } from '../lib/types.ts';
 import { orpc } from '../orpc.ts';
 import { paths } from './paths.ts';
+import { PosSidebar } from './PosSidebar.tsx';
 
 const BoardGroup = ({ board }: { board: Board }) => {
   const { pathname } = useLocation();
@@ -44,7 +45,7 @@ const BoardGroup = ({ board }: { board: Board }) => {
 };
 
 /** Boards and the pipelines in each that the member can see. */
-export const SalesSidebar = () => {
+const BoardsSidebar = () => {
   const { t } = useTranslation('sales');
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
@@ -68,3 +69,11 @@ export const SalesSidebar = () => {
     </Sidebar.Group>
   );
 };
+
+/** Boards with their pipelines, then each POS with its orders and covers. */
+export const SalesSidebar = () => (
+  <>
+    <BoardsSidebar />
+    <PosSidebar />
+  </>
+);

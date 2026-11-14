@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 export const OWNER_STATE = resolve(import.meta.dirname, 'test-results/.auth/owner.json');
 
 /** The plugin as this host reaches it (the stack publishes port 3399). */
-const PLUGIN_URL = 'http://localhost:3399';
+export const PLUGIN_URL = 'http://localhost:3399';
 
 /** A suffix that keeps records from parallel tests (and reruns) apart. */
 export const unique = () => randomBytes(3).toString('hex');

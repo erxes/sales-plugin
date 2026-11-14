@@ -29,3 +29,6 @@ export const toMajor = (amount: number, currency: string) => amount / 10 ** digi
 
 export const formatDate = (value: Date | string | null | undefined) =>
   value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)) : '';
+
+/** A plain number as the reader's locale writes it: 12500 → "12,500". */
+export const formatNumber = (value: number) => new Intl.NumberFormat().format(value);

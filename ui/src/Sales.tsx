@@ -5,6 +5,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { DealsPage } from './deals/DealsPage.tsx';
 import { paths } from './layout/paths.ts';
 import { SalesSidebar } from './layout/SalesSidebar.tsx';
+import { CoversPage } from './pos/covers/CoversPage.tsx';
+import { OrdersPage } from './pos/orders/OrdersPage.tsx';
 import { SettingsRoutes } from './settings/SettingsRoutes.tsx';
 
 const MainRoutes = () => {
@@ -25,6 +27,8 @@ const MainRoutes = () => {
     >
       <Routes>
         <Route path="deals/:pipelineId?" element={<DealsPage />} />
+        <Route path="pos/:posId/orders" element={<OrdersPage />} />
+        <Route path="pos/:posId/covers" element={<CoversPage />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>

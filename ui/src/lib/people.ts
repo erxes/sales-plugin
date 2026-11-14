@@ -94,3 +94,26 @@ export const useProductSearch = (search: string) =>
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
+
+/** Products of the shared catalog with these ids, by id. */
+export const useProducts = (ids: (string | null | undefined)[]) => {
+  const wanted = idsOf(ids);
+  const { data } = useQuery({
+    ...core.products.lookup.queryOptions({ input: { ids: wanted.join(',') } }),
+    enabled: wanted.length > 0,
+    staleTime: STALE,
+  });
+
+  return byId(data?.data);
+};
+
+/** The catalog's categories, every one. */
+export const useProductCategories = () =>
+  useQuery({ ...core.productCategories.list.queryOptions(), staleTime: STALE });
+
+/** The organisation's currency, which POS amounts are in. */
+export const useOrgCurrency = () => {
+  const { data } = useQuery({ ...core.organizations.current.queryOptions(), staleTime: STALE });
+
+  return data?.currency;
+};

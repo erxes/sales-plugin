@@ -12,6 +12,14 @@ export type DealLine = DealDetail['lines'][number];
 export type Checklist = Output<Client['checklists']['list']>[number];
 export type Priority = NonNullable<Deal['priority']>;
 export type Probability = Stage['probability'];
+export type Pos = Output<Client['pos']['list']>[number];
+export type PosDetail = Output<Client['pos']['get']>;
+export type PosOrder = Output<Client['posOrders']['list']>['items'][number];
+export type PosOrderDetail = Output<Client['posOrders']['get']>;
+export type PosCover = Output<Client['posCovers']['get']>;
+export type OrderStatus = PosOrder['status'];
+export type OrderType = PosOrder['type'];
+export type PaymentType = PosDetail['paymentTypes'][number];
 
 /** Most urgent first, as the pickers list them. */
 export const PRIORITIES = ['critical', 'high', 'normal', 'low'] satisfies Priority[];
