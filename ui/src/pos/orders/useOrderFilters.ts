@@ -13,7 +13,7 @@ const paidOf = (value: string | null) => {
 
 /**
  * The orders' filters, kept in the address so a filtered list can be shared:
- * `?q=&from=2026-11-01&to=2026-11-14&status=a,b&type=a,b&paid=yes|no&order=<id>`.
+ * `?q=&from=2026-11-01&to=2026-11-14&status=a,b&type=a,b&paid=yes|no&branch=&department=&order=<id>`.
  * The dates are when the till took the order.
  */
 export const useOrderFilters = () => {
@@ -29,6 +29,8 @@ export const useOrderFilters = () => {
     ...(statuses.length ? { statuses } : {}),
     ...(types.length ? { types } : {}),
     ...paidOf(params.get('paid')),
+    ...(params.get('branch') ? { branchId: params.get('branch') ?? '' } : {}),
+    ...(params.get('department') ? { departmentId: params.get('department') ?? '' } : {}),
   };
 
   return { params, filters, openOrderId: params.get('order'), set };

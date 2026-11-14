@@ -8,19 +8,23 @@ const listOf = (value: string | null) => (value ? value.split(',').filter(Boolea
 
 /**
  * The board's filters, kept in the address so a filtered board can be shared:
- * `?q=&mine=1&priority=&labels=a,b&assignees=a,b&view=list&deal=<id>`.
+ * `?q=&mine=1&priority=&labels=a,b&assignees=a,b&departments=a,b&branches=a,b&view=list&deal=<id>`.
  */
 export const useDealFilters = () => {
   const [params, setParams] = useSearchParams();
   const priority = params.get('priority');
   const labelIds = listOf(params.get('labels'));
   const assignedUserIds = listOf(params.get('assignees'));
+  const departmentIds = listOf(params.get('departments'));
+  const branchIds = listOf(params.get('branches'));
   const filters = {
     ...(params.get('q') ? { search: params.get('q') ?? '' } : {}),
     ...(params.get('mine') ? { mine: true } : {}),
     ...(isPriority(priority) ? { priority } : {}),
     ...(labelIds.length ? { labelIds } : {}),
     ...(assignedUserIds.length ? { assignedUserIds } : {}),
+    ...(departmentIds.length ? { departmentIds } : {}),
+    ...(branchIds.length ? { branchIds } : {}),
   };
 
   const set = (key: string, value: string | string[] | boolean | null) =>

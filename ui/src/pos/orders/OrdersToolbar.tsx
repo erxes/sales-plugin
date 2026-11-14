@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { MultiPicker, Picker } from '../../components/Picker.tsx';
 import { SearchInput } from '../../components/SearchInput.tsx';
 import { DateRangeFilter } from '../../components/DateRangeFilter.tsx';
+import { TeamSelect } from '../../components/teamPickers.tsx';
 import {
   ORDER_STATUSES,
   ORDER_TYPES,
@@ -10,7 +11,7 @@ import {
 } from '../labels.ts';
 import type { OrderFilterState } from './useOrderFilters.ts';
 
-/** Search by number, the days taken, status, order type and paid or not. */
+/** Search by number, the days taken, status, order type, paid or not, branch and department. */
 export const OrdersToolbar = ({ state }: { state: OrderFilterState }) => {
   const { t } = useTranslation('sales');
   const statuses = useOrderStatusLabels();
@@ -57,6 +58,20 @@ export const OrdersToolbar = ({ state }: { state: OrderFilterState }) => {
           { value: 'yes', label: t('paid', 'Paid') },
           { value: 'no', label: t('unpaid', 'Unpaid') },
         ]}
+      />
+      <TeamSelect
+        {...common}
+        kind="branch"
+        empty={t('any-branch', 'Any branch')}
+        value={params.get('branch')}
+        onChange={(branch) => set({ branch })}
+      />
+      <TeamSelect
+        {...common}
+        kind="department"
+        empty={t('any-department', 'Any department')}
+        value={params.get('department')}
+        onChange={(department) => set({ department })}
       />
     </div>
   );

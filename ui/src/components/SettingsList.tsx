@@ -2,12 +2,12 @@ import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button, useConfirm } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorState, Loading } from '../../components/States.tsx';
-import { useMe } from '../../lib/me.ts';
+import { ErrorState, Loading } from './States.tsx';
 
 /** A titled list of settings, with an add button for members who may change them. */
 export const SettingsList = ({
   hint,
+  canChange,
   addLabel,
   onAdd,
   loading,
@@ -17,6 +17,8 @@ export const SettingsList = ({
   children,
 }: {
   hint: string;
+  /** Shows add, edit and delete. */
+  canChange: boolean;
   addLabel: string;
   onAdd: () => void;
   loading: boolean;
@@ -25,44 +27,41 @@ export const SettingsList = ({
   /** Shown when the list has nothing. */
   empty: string | null;
   children: ReactNode;
-}) => {
-  const me = useMe();
-
-  return (
-    <div className="flex max-w-3xl flex-col gap-3">
-      <span className="flex items-center gap-2">
-        <p className="flex-1 text-sm text-muted-foreground">{hint}</p>
-        {me.can('ebarimt.manage') && (
-          <Button size="sm" onClick={onAdd}>
-            <IconPlus className="size-4" />
-            {addLabel}
-          </Button>
-        )}
-      </span>
-      {loading && <Loading />}
-      {error && <ErrorState error={error} retry={retry} />}
-      {empty && <p className="rounded-xl border p-4 text-sm text-muted-foreground">{empty}</p>}
-      {!loading && !error && !empty && (
-        <ul className="flex flex-col rounded-xl border">{children}</ul>
+}) => (
+  <div className="flex max-w-3xl flex-col gap-3">
+    <span className="flex items-center gap-2">
+      <p className="flex-1 text-sm text-muted-foreground">{hint}</p>
+      {canChange && (
+        <Button size="sm" onClick={onAdd}>
+          <IconPlus className="size-4" />
+          {addLabel}
+        </Button>
       )}
-    </div>
-  );
-};
+    </span>
+    {loading && <Loading />}
+    {error && <ErrorState error={error} retry={retry} />}
+    {empty && <p className="rounded-xl border p-4 text-sm text-muted-foreground">{empty}</p>}
+    {!loading && !error && !empty && (
+      <ul className="flex flex-col rounded-xl border">{children}</ul>
+    )}
+  </div>
+);
 
 /** One setting: what it is, a line of detail, then edit and delete. */
 export const SettingsRow = ({
   title,
   detail,
+  canChange,
   onEdit,
   onRemove,
 }: {
   title: string;
   detail: ReactNode;
+  canChange: boolean;
   onEdit: () => void;
   onRemove: () => void;
 }) => {
   const { t } = useTranslation('sales');
-  const me = useMe();
   const { confirm } = useConfirm();
 
   return (
@@ -71,7 +70,7 @@ export const SettingsRow = ({
         <span className="truncate text-sm font-medium">{title}</span>
         <span className="truncate text-xs text-muted-foreground">{detail}</span>
       </span>
-      {me.can('ebarimt.manage') && (
+      {canChange && (
         <>
           <Button
             variant="ghost"

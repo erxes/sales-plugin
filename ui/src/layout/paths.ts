@@ -13,4 +13,5 @@ export const paths = {
   settingsPosList: '/sales/settings/pos',
   settingsPos: (id: string) => `/sales/settings/pos/${id}`,
   settingsEbarimt: '/sales/settings/ebarimt',
+  settingsTeams: '/sales/settings/teams',
 };

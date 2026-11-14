@@ -3,6 +3,9 @@ import type { Client } from '@sales/api';
 type Output<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
 
 export type Board = Output<Client['boards']['list']>[number];
+export type Team = Output<Client['teams']['list']>[number];
+export type TeamKind = Team['kind'];
+export type TeamInput = Parameters<Client['teams']['create']>[0];
 export type PipelineDetail = Output<Client['pipelines']['get']>;
 export type Stage = Output<Client['stages']['list']>[number];
 export type Label = PipelineDetail['labels'][number];

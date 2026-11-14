@@ -8,6 +8,7 @@ type Action =
   | 'deal.remove'
   | 'board.manage'
   | 'pipeline.manage'
+  | 'team.manage'
   | 'pos.view'
   | 'pos.manage'
   | 'pos_order.view'

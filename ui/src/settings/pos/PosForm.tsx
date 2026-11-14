@@ -9,6 +9,7 @@ import type { PosDetail } from '../../lib/types.ts';
 import { orpc } from '../../orpc.ts';
 import { PaymentTypesEditor } from './PaymentTypesEditor.tsx';
 import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
+import { PosTeamFields } from './PosTeamFields.tsx';
 import { draftOf, type PosDraft } from './posDraft.ts';
 
 /** The POS's settings and payments, saved together; and removing the POS. */
@@ -38,6 +39,7 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
       }}
     >
       <GeneralFields draft={draft} set={set} />
+      <PosTeamFields draft={draft} set={set} />
       <TillFields draft={draft} set={set} />
       <PaymentTypesEditor payments={payments} onChange={(paymentTypes) => set({ paymentTypes })} />
       <RuleFields draft={draft} set={set} />

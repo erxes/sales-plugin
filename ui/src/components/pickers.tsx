@@ -54,6 +54,38 @@ export const MembersPicker = ({
   );
 };
 
+/** One team member, or nobody. */
+export const MemberSelect = ({
+  value,
+  onChange,
+  label,
+  empty,
+  ...rest
+}: Variant & { value: string | null; onChange: (id: string | null) => void; label: string }) => {
+  const { t } = useTranslation('sales');
+  const [search, setSearch] = useState('');
+  const known = useMembers([value]);
+  const found = useMemberSearch(search);
+  const current = value ? known.get(value) : undefined;
+  const rows = [...(current ? [current] : []), ...(found.data?.data ?? [])];
+
+  return (
+    <Picker
+      {...rest}
+      label={label}
+      none={empty ?? t('nobody', 'Nobody')}
+      value={value}
+      onChange={onChange}
+      onSearch={setSearch}
+      loading={found.isFetching}
+      options={[...new Map(rows.map((row) => [row.id, row])).values()].map((row) => ({
+        value: row.id,
+        label: nameOf(row),
+      }))}
+    />
+  );
+};
+
 export const CustomerPicker = ({
   value,
   onChange,

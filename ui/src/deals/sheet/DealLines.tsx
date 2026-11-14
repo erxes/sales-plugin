@@ -3,12 +3,18 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, Input, Table } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ProductPicker } from '../../components/ProductPicker.tsx';
+import { TeamSelect } from '../../components/teamPickers.tsx';
 import { formatMoney, toMajor, toMinor } from '../../lib/format.ts';
 import { useMutationHandlers } from '../../lib/mutations.ts';
 import type { DealDetail, DealLine } from '../../lib/types.ts';
 import { orpc } from '../../orpc.ts';
 
-type LineChange = { quantity?: number; unitPrice?: number; discountPercent?: number };
+type LineChange = {
+  quantity?: number;
+  unitPrice?: number;
+  discountPercent?: number;
+  branchId?: string | null;
+};
 
 /** The line as the API takes it back, with `change` applied. */
 const lineInput = (line: DealLine, change: LineChange) => ({
@@ -26,6 +32,8 @@ const lineInput = (line: DealLine, change: LineChange) => ({
   vatApplied: line.vatApplied,
   used: line.used,
   assignedUserId: line.assignedUserId,
+  branchId: change.branchId === undefined ? line.branchId : change.branchId,
+  departmentId: line.departmentId,
 });
 
 /** A number cell that saves when it loses focus with a new value. */
@@ -99,6 +107,18 @@ const LineRow = ({
           onSave={(discountPercent) => discountPercent <= 100 && onSave({ discountPercent })}
         />
       </Table.Cell>
+      <Table.Cell>
+        <TeamSelect
+          kind="branch"
+          variant="ghost"
+          className="w-32"
+          label={t('line-branch', 'Branch of {{name}}', { name: line.name })}
+          empty={t('none', 'None')}
+          disabled={disabled}
+          value={line.branchId}
+          onChange={(branchId) => onSave({ branchId })}
+        />
+      </Table.Cell>
       <Table.Cell className="text-right tabular-nums">
         {formatMoney(line.amount, currency)}
       </Table.Cell>
@@ -150,6 +170,7 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
               <Table.Head className="text-right">{t('quantity', 'Qty')}</Table.Head>
               <Table.Head className="text-right">{t('unit-price', 'Price')}</Table.Head>
               <Table.Head className="text-right">{t('discount-percent', 'Discount %')}</Table.Head>
+              <Table.Head>{t('branch', 'Branch')}</Table.Head>
               <Table.Head className="text-right">{t('amount', 'Amount')}</Table.Head>
               <Table.Head />
             </Table.Row>

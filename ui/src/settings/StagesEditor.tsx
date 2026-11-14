@@ -1,6 +1,7 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button, Input, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { TeamsPicker } from '../components/teamPickers.tsx';
 import { moved, patched, without } from '../lib/list.ts';
 import { PROBABILITIES, type Probability } from '../lib/types.ts';
 import type { StageDraft } from './pipelineDraft.ts';
@@ -40,6 +41,12 @@ const ProbabilitySelect = ({
   );
 };
 
+/** A stage kept to departments is private; with none and no members it is open again. */
+const withDepartments = (stage: StageDraft, departmentIds: string[]): Partial<StageDraft> => ({
+  departmentIds,
+  visibility: departmentIds.length || stage.memberIds?.length ? 'private' : 'public',
+});
+
 const StageRow = ({
   stage,
   first,
@@ -70,6 +77,15 @@ const StageRow = ({
       <ProbabilitySelect
         value={stage.probability}
         onChange={(probability) => onChange({ probability })}
+      />
+      <TeamsPicker
+        kind="department"
+        variant="outline"
+        className="w-44"
+        label={t('stage-departments', 'Departments that see {{name}}', { name: stage.name })}
+        empty={t('everyone', 'Everyone')}
+        value={stage.departmentIds ?? []}
+        onChange={(departmentIds) => onChange(withDepartments(stage, departmentIds))}
       />
       <Button
         variant="ghost"

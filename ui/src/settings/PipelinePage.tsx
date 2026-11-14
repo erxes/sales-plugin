@@ -1,17 +1,17 @@
 import { IconChevronLeft } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Input, PageContainer, PageHeader, Spinner, Switch, useConfirm } from 'erxes-ui';
+import { Button, Input, PageContainer, PageHeader, Spinner, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Field, SwitchField } from '../components/Field.tsx';
-import { MembersPicker } from '../components/pickers.tsx';
+import { Field } from '../components/Field.tsx';
 import { ErrorState, Loading } from '../components/States.tsx';
 import { paths } from '../layout/paths.ts';
 import { useMutationHandlers } from '../lib/mutations.ts';
 import type { PipelineDetail } from '../lib/types.ts';
 import { orpc } from '../orpc.ts';
 import { LabelsEditor } from './LabelsEditor.tsx';
+import { PipelineAccess } from './PipelineAccess.tsx';
 import { draftOf, type PipelineDraft } from './pipelineDraft.ts';
 import { StagesEditor } from './StagesEditor.tsx';
 
@@ -23,7 +23,6 @@ const General = ({
   set: (change: Partial<PipelineDraft>) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const isPrivate = draft.visibility === 'private';
 
   return (
     <section className="grid gap-4 sm:grid-cols-2">
@@ -35,23 +34,6 @@ const General = ({
           value={draft.name}
           onChange={(event) => set({ name: event.target.value })}
         />
-      </Field>
-      <Field label={t('private', 'Private')}>
-        <span className="flex h-9 items-center gap-2">
-          <Switch
-            checked={isPrivate}
-            aria-label={t('private', 'Private')}
-            onCheckedChange={(checked) => set({ visibility: checked ? 'private' : 'public' })}
-          />
-          {isPrivate && (
-            <MembersPicker
-              variant="outline"
-              label={t('members', 'Members')}
-              value={draft.memberIds ?? []}
-              onChange={(memberIds) => set({ memberIds })}
-            />
-          )}
-        </span>
       </Field>
       <Field id="pipeline-number" label={t('number-format', 'Deal numbers, e.g. D-{year}-')}>
         <Input
@@ -71,11 +53,6 @@ const General = ({
           onChange={(event) => set({ numberSize: Number(event.target.value) })}
         />
       </Field>
-      <SwitchField
-        label={t('only-own-deals', 'Members see only their own deals')}
-        checked={draft.onlyOwnDeals ?? false}
-        onChange={(onlyOwnDeals) => set({ onlyOwnDeals })}
-      />
     </section>
   );
 };
@@ -105,6 +82,7 @@ const Editor = ({ pipeline }: { pipeline: PipelineDetail }) => {
       }}
     >
       <General draft={draft} set={set} />
+      <PipelineAccess draft={draft} set={set} />
       <StagesEditor stages={draft.stages ?? []} onChange={(stages) => set({ stages })} />
       <LabelsEditor pipelineId={pipeline.id} labels={pipeline.labels} />
       <span className="flex gap-2">
