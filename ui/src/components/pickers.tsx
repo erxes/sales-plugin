@@ -14,12 +14,19 @@ import { type Label, PRIORITIES, type Priority } from '../lib/types.ts';
 import { MemberAvatars } from './MemberAvatar.tsx';
 import { MultiPicker, Picker } from './Picker.tsx';
 
-type Variant = { variant?: 'ghost' | 'outline'; disabled?: boolean; className?: string };
+type Variant = {
+  variant?: 'ghost' | 'outline';
+  disabled?: boolean;
+  className?: string;
+  /** What shows with nothing picked; a filter says "Any assignee", a field "Nobody". */
+  empty?: string;
+};
 
 export const MembersPicker = ({
   value,
   onChange,
   label,
+  empty,
   ...rest
 }: Variant & { value: string[]; onChange: (ids: string[]) => void; label?: string }) => {
   const { t } = useTranslation('sales');
@@ -36,7 +43,7 @@ export const MembersPicker = ({
     <MultiPicker
       {...rest}
       label={label ?? t('assignees', 'Assignees')}
-      placeholder={t('nobody', 'Nobody')}
+      placeholder={empty ?? t('nobody', 'Nobody')}
       values={value}
       onChange={onChange}
       onSearch={setSearch}
@@ -109,6 +116,7 @@ export const LabelsPicker = ({
   labels,
   value,
   onChange,
+  empty,
   ...rest
 }: Variant & { labels: Label[]; value: string[]; onChange: (ids: string[]) => void }) => {
   const { t } = useTranslation('sales');
@@ -117,7 +125,7 @@ export const LabelsPicker = ({
     <MultiPicker
       {...rest}
       label={t('labels', 'Labels')}
-      placeholder={t('no-labels', 'No labels')}
+      placeholder={empty ?? t('no-labels', 'No labels')}
       values={value}
       onChange={onChange}
       options={labels.map((label) => ({
@@ -146,6 +154,7 @@ const isPriority = (value: string | null): value is Priority =>
 export const PriorityPicker = ({
   value,
   onChange,
+  empty,
   ...rest
 }: Variant & { value: Priority | null; onChange: (priority: Priority | null) => void }) => {
   const { t } = useTranslation('sales');
@@ -155,7 +164,7 @@ export const PriorityPicker = ({
     <Picker
       {...rest}
       label={t('priority', 'Priority')}
-      none={t('no-priority', 'No priority')}
+      none={empty ?? t('no-priority', 'No priority')}
       value={value}
       onChange={(next) => onChange(isPriority(next) ? next : null)}
       options={PRIORITIES.map((priority) => ({ value: priority, label: names[priority] }))}

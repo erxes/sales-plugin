@@ -78,9 +78,10 @@ services:
     command:
       - sh
       - -c
+      # psql fills in :'pw' (quoted) only in what it reads, not in -c.
       - >-
+        echo "ALTER ROLE erxes_plugin_sales PASSWORD :'pw';" |
         psql -h postgres -U erxes -d erxes -v ON_ERROR_STOP=1 -v pw="$$SALES_DATA_PASSWORD"
-        -c "ALTER ROLE erxes_plugin_sales PASSWORD :'pw'"
     depends_on:
       plugin-role: { condition: service_completed_successfully }
     restart: 'no'

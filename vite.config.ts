@@ -50,13 +50,14 @@ export default defineConfig({
       '**/node_modules/**',
       '**/dist/**',
       'coverage/**',
+      'e2e/test-results/**',
       'api/drizzle/**',
       'pnpm-lock.yaml',
     ],
   },
   lint: {
     ...lintBase,
-    ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**'],
+    ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**', 'e2e/test-results/**'],
     rules: { ...rules, 'no-restricted-imports': ['error', restrictedImports] },
     overrides: [
       {
@@ -86,6 +87,7 @@ export default defineConfig({
         files: [
           'api/src/config.ts',
           'api/src/test/**',
+          'e2e/playwright.config.ts',
           'vite.config.ts',
           'api/drizzle.config.ts',
           'ui/rsbuild.config.ts',
@@ -100,7 +102,12 @@ export default defineConfig({
       },
       {
         // Tools load these through their default export.
-        files: ['vite.config.ts', 'api/drizzle.config.ts', 'ui/rsbuild.config.ts'],
+        files: [
+          'vite.config.ts',
+          'api/drizzle.config.ts',
+          'ui/rsbuild.config.ts',
+          'e2e/playwright.config.ts',
+        ],
         rules: { 'import/no-default-export': 'off' },
       },
     ],

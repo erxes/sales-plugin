@@ -59,12 +59,14 @@ export const DealsToolbar = ({
       <MembersPicker
         variant="outline"
         className="w-auto"
+        empty={t('any-assignee', 'Any assignee')}
         value={filters.assignedUserIds ?? []}
         onChange={(ids) => set('assignees', ids)}
       />
       <PriorityPicker
         variant="outline"
         className="w-auto"
+        empty={t('any-priority', 'Any priority')}
         value={filters.priority ?? null}
         onChange={(priority) => set('priority', priority)}
       />
@@ -72,6 +74,7 @@ export const DealsToolbar = ({
         <LabelsPicker
           variant="outline"
           className="w-auto"
+          empty={t('any-label', 'Any label')}
           labels={labels}
           value={filters.labelIds ?? []}
           onChange={(ids) => set('labels', ids)}

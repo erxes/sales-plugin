@@ -140,8 +140,8 @@ const Editor = ({ pipeline }: { pipeline: PipelineDetail }) => {
         </Button>
         <Button
           type="button"
-          variant="outline"
-          className="ml-auto text-destructive"
+          variant="destructive"
+          className="ml-auto"
           onClick={() =>
             void confirm({
               message: t('remove-pipeline-confirm', 'Delete {{name}}?', { name: pipeline.name }),

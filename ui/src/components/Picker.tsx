@@ -28,12 +28,13 @@ const Trigger = ({
   children,
 }: Pick<Common, 'label' | 'disabled' | 'variant' | 'className'> & { children: ReactNode }) => (
   <Combobox.Trigger
-    aria-label={label}
     disabled={disabled}
     variant={variant === 'ghost' ? 'ghost' : 'outline'}
     className={cn('h-8 min-w-0 justify-start gap-2 font-normal', className)}
     hideChevron={variant === 'ghost'}
   >
+    {/* The name reads "Assignees: Nobody": the label first, then what the button shows. */}
+    <span className="sr-only">{label}: </span>
     {children}
   </Combobox.Trigger>
 );

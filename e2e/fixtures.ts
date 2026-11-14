@@ -1,0 +1,122 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { CORE_API_PREFIX, coreContract } from '@erxes/core-contract';
+import { createORPCClient } from '@orpc/client';
+import { RPCLink } from '@orpc/client/fetch';
+import type { ContractRouterClient } from '@orpc/contract';
+import { OpenAPILink } from '@orpc/openapi-client/fetch';
+import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import type { Client } from '@sales/api';
+import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+
+export const OWNER_STATE = resolve(import.meta.dirname, 'test-results/.auth/owner.json');
+
+/** The plugin as this host reaches it (the stack publishes port 3399). */
+const PLUGIN_URL = 'http://localhost:3399';
+
+/** A suffix that keeps records from parallel tests (and reruns) apart. */
+export const unique = () => randomBytes(3).toString('hex');
+
+/** Playwright's request context as `fetch`, so calls share the page's session cookie. */
+const fetchWith =
+  (request: APIRequestContext, headers: Record<string, string>) =>
+  async (url: string, init: { method: string; headers: Headers; body?: ArrayBuffer }) => {
+    const response = await request.fetch(url, {
+      method: init.method,
+      headers: { ...Object.fromEntries(init.headers), ...headers },
+      data: init.body ? Buffer.from(init.body) : undefined,
+    });
+    // A 204 must have no body at all, not an empty one.
+    const body = await response.text();
+
+    return new Response(body || null, { status: response.status(), headers: response.headers() });
+  };
+
+/** Core's typed client. Writes carry the header browsers send, which core's CSRF check reads. */
+export const coreClient = (request: APIRequestContext, baseURL: string | undefined) => {
+  const send = fetchWith(request, { 'sec-fetch-site': 'same-origin' });
+  const client: ContractRouterClient<typeof coreContract> = createORPCClient(
+    new OpenAPILink(coreContract, {
+      url: `${baseURL ?? ''}${CORE_API_PREFIX}`,
+      fetch: async (call) =>
+        send(call.url, {
+          method: call.method,
+          headers: call.headers,
+          body: call.body ? await call.arrayBuffer() : undefined,
+        }),
+    }),
+  );
+
+  return client;
+};
+
+/** The sales API as the signed-in member: core issues the session token, as for the UI. */
+const pluginClient = async (request: APIRequestContext, baseURL: string | undefined) => {
+  const { token } = await coreClient(request, baseURL).plugins.session({ name: 'sales' });
+  const send = fetchWith(request, { authorization: `Bearer ${token}` });
+  const client: Client = createORPCClient(
+    new RPCLink({
+      url: `${PLUGIN_URL}/api/rpc`,
+      fetch: async (call) =>
+        send(call.url, {
+          method: call.method,
+          headers: call.headers,
+          body: call.method === 'GET' ? undefined : await call.arrayBuffer(),
+        }),
+    }),
+  );
+
+  return client;
+};
+
+/**
+ * Fails on serious or critical axe violations on the page as it is now, listing
+ * each rule with the elements that break it.
+ */
+export const expectAccessible = async (page: Page) => {
+  // Colours are checked at rest; spinners loop forever, so only animations that end are waited for.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
+  );
+
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const blocking = violations
+    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+    .map(
+      (violation) =>
+        `${violation.id} (${violation.impact}): ${violation.help}\n${violation.nodes
+          .map((node) => `  ${node.target.join(' ')}\n    ${node.html.slice(0, 200)}`)
+          .join('\n')}`,
+    );
+
+  expect(blocking, `axe on ${page.url()}`).toEqual([]);
+};
+
+export const test = base.extend<{
+  api: ReturnType<typeof coreClient>;
+  sales: Client;
+  errors: string[];
+}>({
+  api: async ({ page, baseURL }, use) => {
+    await use(coreClient(page.request, baseURL));
+  },
+  sales: async ({ page, baseURL }, use) => {
+    await use(await pluginClient(page.request, baseURL));
+  },
+  // Uncaught errors in the page: a spec that ends with any fails.
+  errors: async ({ page }, use) => {
+    const errors: string[] = [];
+
+    page.on('pageerror', (error) => errors.push(error.message));
+    await use(errors);
+    expect(errors, 'uncaught errors in the page').toEqual([]);
+  },
+});
+
+export { expect };

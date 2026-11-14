@@ -30,13 +30,14 @@ wait_for "$CORE/core/v1/setup"
 wait_for "$SALES/health"
 
 step "first-run setup signs in"
+# The owner e2e/owner.ts names: CI runs the browser flows on this database next.
 curl -fsS -c "$JAR" -H "$H" -H 'content-type: application/json' "$CORE/core/v1/setup" \
-  -d '{"organizationName":"Smoke","firstName":"Smoke","email":"smoke@example.com","password":"Smoke-test-1"}' >/dev/null || fail "setup"
+  -d '{"organizationName":"E2E Sales","firstName":"Olivia","lastName":"Owner","email":"owner@e2e.test","password":"E2e-owner-pass-1"}' >/dev/null || fail "setup"
 
 step "core lists sales as installed"
 i=0
 until curl -fsS -b "$JAR" "$CORE/core/v1/plugins" | jq -e '.data[] | select(.name == "sales" and .installed)' >/dev/null; do
-  i=$((i + 1)); [ "$i" -gt 30 ] && fail "sales is not installed"
+  i=$((i + 1)); [ "$i" -gt 60 ] && fail "sales is not installed after 120s"
   sleep 2
 done
 
