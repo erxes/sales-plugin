@@ -6,6 +6,7 @@ import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
+import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { columnsOf, found, Id } from '#/modules/shared.ts';
 import { assertContacts } from './catalog.ts';
@@ -81,6 +82,7 @@ const update = callsCore(manage)
       const { deal, stage, pipeline } = await dealFor(tx, member, id);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+      await assertTeamRefs(tx, fields);
 
       const updated = one(
         await tx

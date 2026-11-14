@@ -49,6 +49,9 @@ without line-by-line review.
   core unchanged, as does the quality section above. Change them in core.
 - The plugin reaches core only through `@erxes/plugin-sdk` (`api/src/core.ts`)
   and the UI's `pluginFetch`. It never reads `core_*` tables or imports core code.
+- Core has no departments or branches. Sales keeps its own in `sales_teams`
+  and `sales_team_members` (`api/src/modules/teams`), imported with old core's
+  ids, and records hold those ids (`departmentIds`, `branchIds`).
 - Members are signed in by core: the UI sends a session token, the API checks it
   with `verifyPluginSession`. There is no public route yet, because core can't
   tell a public request's organisation.

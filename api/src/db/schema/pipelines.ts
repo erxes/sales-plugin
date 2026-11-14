@@ -63,13 +63,21 @@ export const pipelines = table(
     boardId: text().notNull(),
     name: text().notNull(),
     order: integer().notNull().default(0),
-    /** Private: only `memberIds` and members who manage pipelines see it. */
+    /**
+     * Private: only `memberIds`, the members of `departmentIds` and `branchIds`,
+     * and members who manage pipelines see it.
+     */
     visibility: text({ enum: VISIBILITIES }).notNull().default('public'),
     memberIds: text().array().notNull().default(emptyTextArray),
+    /** The pipeline's `sales_teams`; their supervisors see every deal of their members. */
+    departmentIds: text().array().notNull().default(emptyTextArray),
+    branchIds: text().array().notNull().default(emptyTextArray),
     watcherIds: text().array().notNull().default(emptyTextArray),
     bgColor: text(),
     /** Members see only deals they created or are assigned to, unless listed in `seeAllUserIds`. */
     onlyOwnDeals: boolean().notNull().default(false),
+    /** Like `onlyOwnDeals`, and also the deals of the members of their own departments here. */
+    onlyTeamDeals: boolean().notNull().default(false),
     seeAllUserIds: text().array().notNull().default(emptyTextArray),
     /** Deal numbers: `{year}{month}{day}` placeholders and a fixed text, then the counter padded to `numberSize`. */
     numberFormat: text(),
@@ -106,8 +114,10 @@ export const stages = table(
     name: text().notNull(),
     order: integer().notNull().default(0),
     probability: text({ enum: PROBABILITIES }).notNull().default('10'),
+    /** Private: the board shows it only to `memberIds`, `departmentIds` and pipeline managers. */
     visibility: text({ enum: VISIBILITIES }).notNull().default('public'),
     memberIds: text().array().notNull().default(emptyTextArray),
+    departmentIds: text().array().notNull().default(emptyTextArray),
     /** Empty: every member who may change deals. */
     canMoveMemberIds: text().array().notNull().default(emptyTextArray),
     canEditMemberIds: text().array().notNull().default(emptyTextArray),

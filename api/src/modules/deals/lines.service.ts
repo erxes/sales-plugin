@@ -75,6 +75,8 @@ export const lineValues = (input: LineInput, product: Product | undefined, curre
     vatApplied: input.vatApplied,
     used: input.used,
     assignedUserId: input.assignedUserId ?? null,
+    branchId: input.branchId ?? null,
+    departmentId: input.departmentId ?? null,
     startDate: input.startDate ?? null,
     endDate: input.endDate ?? null,
     ...lineAmounts({ ...input, unitPrice }),

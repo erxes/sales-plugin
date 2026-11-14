@@ -5,6 +5,7 @@ import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Reorder } from '#/modules/shared.ts';
+import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertNoDeals, copyPipeline, saveStages, stagesOf } from './pipelines.service.ts';
 import { PipelineInput } from './schemas.ts';
 import { pipelineFor, visiblePipelines } from './visibility.ts';
@@ -52,6 +53,7 @@ const create = writes(manage)
     found('board')(
       await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
     );
+    await assertTeamRefs(tx, fields, ...wanted);
 
     const [last] = await tx
       .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
@@ -84,6 +86,8 @@ const create = writes(manage)
 const update = writes(manage)
   .input(PipelineInput.extend({ id: Id }))
   .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
+    await assertTeamRefs(tx, fields, ...wanted);
+
     const pipeline = one(
       await tx.update(pipelines).set(fields).where(eq(pipelines.id, id)).returning(columns),
     );

@@ -19,6 +19,7 @@ import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { visibleDeals } from '#/modules/pipelines/visibility.ts';
 import { escapeLike } from '#/modules/shared.ts';
+import { subteams } from '#/modules/teams/teams.service.ts';
 import { dealColumns } from './deals.service.ts';
 import type { DealFilters } from './schemas.ts';
 
@@ -39,6 +40,12 @@ export const dealConditions = (member: PluginMember, filters: DealFilters) => {
     filters.customerId ? eq(deals.customerId, filters.customerId) : undefined,
     filters.companyId ? eq(deals.companyId, filters.companyId) : undefined,
     filters.labelIds?.length ? arrayOverlaps(deals.labelIds, filters.labelIds) : undefined,
+    filters.departmentIds?.length
+      ? sql`${deals.departmentIds} && array${subteams(filters.departmentIds)}`
+      : undefined,
+    filters.branchIds?.length
+      ? sql`${deals.branchIds} && array${subteams(filters.branchIds)}`
+      : undefined,
     filters.priority ? eq(deals.priority, filters.priority) : undefined,
     filters.productId
       ? sql`exists (select 1 from ${dealLines} where ${dealLines.dealId} = ${deals.id} and ${dealLines.productId} = ${filters.productId})`

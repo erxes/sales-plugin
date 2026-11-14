@@ -14,6 +14,10 @@ export const PosFields = z.object({
   pdomain: z.string().trim().max(300).nullish(),
   adminIds: Ids.default([]),
   cashierIds: Ids.default([]),
+  /** Sales' own branch and department; orders taken here carry them. */
+  branchId: Id.nullish(),
+  departmentId: Id.nullish(),
+  allowBranchIds: Ids.default([]),
   productDetails: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
   paymentTypes: z.array(PaymentType).max(30).default([]),
   serviceChargePercent: z.number().min(0).max(100).default(0),
@@ -90,6 +94,9 @@ export const OrderFilters = z.object({
   statuses: z.array(z.enum(ORDER_STATUSES)).max(ORDER_STATUSES.length).optional(),
   excludeStatuses: z.array(z.enum(ORDER_STATUSES)).max(ORDER_STATUSES.length).optional(),
   dealId: Id.optional(),
+  /** Orders of this branch or department, or of teams under it. */
+  branchId: Id.optional(),
+  departmentId: Id.optional(),
 });
 
 export type OrderFilters = z.infer<typeof OrderFilters>;

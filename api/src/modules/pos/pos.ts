@@ -2,10 +2,12 @@ import { ORPCError } from '@orpc/server';
 import { and, asc, eq, ilike } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
 import { columnsOf, escapeLike, found, Id } from '#/modules/shared.ts';
+import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, PosFields, SlotInput } from './schemas.ts';
 import { issueToken } from './tokens.ts';
@@ -57,10 +59,17 @@ const get = reads(view)
     };
   });
 
+const assertPosTeams = (
+  tx: Tx,
+  fields: { branchId?: string | null; departmentId?: string | null; allowBranchIds: string[] },
+) => assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
+
 /** Creates a POS and its client token; the token is shown this once. */
 const create = writes(manage)
   .input(PosFields)
   .handler(async ({ input, context: { tx, member } }) => {
+    await assertPosTeams(tx, input);
+
     const created = one(
       await tx
         .insert(pos)
@@ -84,6 +93,9 @@ const update = writes(manage)
   .input(PosFields.extend({ id: Id }))
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const before = await posFor(tx, id);
+
+    await assertPosTeams(tx, fields);
+
     const updated = one(await tx.update(pos).set(fields).where(eq(pos.id, id)).returning(columns));
 
     await audit(tx, member.userId, {

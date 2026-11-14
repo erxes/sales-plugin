@@ -13,10 +13,12 @@ import { posOrderProcedures } from '#/modules/pos/orders.ts';
 import { posProcedures } from '#/modules/pos/pos.ts';
 import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
 import { stageProcedures } from '#/modules/stages/stages.ts';
+import { teamProcedures } from '#/modules/teams/teams.ts';
 
 /** Every procedure, served at `/api/rpc/<group>/<name>`. */
 export const router = {
   me,
+  teams: teamProcedures,
   boards: boardProcedures,
   pipelines: pipelineProcedures,
   stages: stageProcedures,

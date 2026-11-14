@@ -8,6 +8,7 @@ import { dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
+import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
 import { assertContacts, orgCurrency, useProducts } from './catalog.ts';
@@ -29,6 +30,7 @@ export const insertDeal = async (
   const { stage, pipeline } = await stageFor(tx, member, input.stageId);
 
   assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+  await assertTeamRefs(tx, input, ...lines);
 
   if (input.parentId) {
     const [parent] = await tx

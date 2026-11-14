@@ -59,6 +59,9 @@ export const deals = table(
     assignedUserIds: text().array().notNull().default(emptyTextArray),
     watcherIds: text().array().notNull().default(emptyTextArray),
     labelIds: text().array().notNull().default(emptyTextArray),
+    /** `sales_teams` the deal belongs to. */
+    departmentIds: text().array().notNull().default(emptyTextArray),
+    branchIds: text().array().notNull().default(emptyTextArray),
     /** Core's customer and company. */
     customerId: text(),
     companyId: text(),
@@ -126,6 +129,9 @@ export const dealLines = table(
     /** Used lines count in the deal's total; the rest in its unused amount. */
     used: boolean().notNull().default(true),
     assignedUserId: text(),
+    /** The `sales_teams` that sells or delivers this line. */
+    branchId: text(),
+    departmentId: text(),
     startDate: timestamp({ withTimezone: true }),
     endDate: timestamp({ withTimezone: true }),
     order: sortOrder(),

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { EVENTS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -73,7 +73,15 @@ const upsertOrder = async (
   const values = { ...fields, totalAmount: total, currency };
   const [saved] = await tx
     .insert(posOrders)
-    .values({ ...values, orgId, posId, clientId })
+    // A new order takes its POS's branch and department; an update keeps the ones it came with.
+    .values({
+      ...values,
+      orgId,
+      posId,
+      clientId,
+      branchId: sql`(select ${pos.branchId} from ${pos} where ${pos.id} = ${posId})`,
+      departmentId: sql`(select ${pos.departmentId} from ${pos} where ${pos.id} = ${posId})`,
+    })
     .onConflictDoUpdate({
       target: [posOrders.orgId, posOrders.posId, posOrders.clientId],
       set: values,

@@ -6,6 +6,7 @@ import { dealLines } from '#/db/schema/deals.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { applyOrder, columnsOf, found, Id, Reorder } from '#/modules/shared.ts';
+import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
 import { refreshTotals } from './lines.service.ts';
@@ -36,6 +37,7 @@ const add = callsCore(manage)
       const { stage } = await dealFor(tx, member, input.dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+      await assertTeamRefs(tx, ...prepared);
 
       const [last] = await tx
         .select({ order: sql<number>`coalesce(max(${dealLines.order}), -1)` })
@@ -80,6 +82,7 @@ const update = callsCore(manage)
       const { stage } = await dealFor(tx, member, dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+      await assertTeamRefs(tx, input.line);
 
       const line = one(
         await tx

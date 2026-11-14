@@ -6,29 +6,61 @@ import type { Tx } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { notFound } from '#/modules/shared.ts';
+import { colleaguesDeal, inTeams } from '#/modules/teams/teams.service.ts';
 
-/** Public pipelines, private ones the member belongs to, and all of them for pipeline managers. */
-export const visiblePipelines = (member: PluginMember) =>
-  member.can(permission('pipeline.manage'))
-    ? undefined
-    : or(eq(pipelines.visibility, 'public'), sql`${member.userId} = any(${pipelines.memberIds})`);
+const managesPipelines = (member: PluginMember) => member.can(permission('pipeline.manage'));
 
 /**
- * In a pipeline set to "only own deals", members see the deals they created,
- * are assigned to or watch, unless they are listed to see all. Join `stages`
- * and `pipelines` to use it.
+ * Public pipelines; private ones the member is listed on or is in (or
+ * supervises) one of their departments or branches; all of them for pipeline
+ * managers.
+ */
+export const visiblePipelines = (member: PluginMember) =>
+  managesPipelines(member)
+    ? undefined
+    : or(
+        eq(pipelines.visibility, 'public'),
+        sql`${member.userId} = any(${pipelines.memberIds})`,
+        inTeams(member.userId, pipelines.departmentIds),
+        inTeams(member.userId, pipelines.branchIds),
+      );
+
+/** Public stages, and private ones the member is listed on or whose department they are in. */
+export const visibleStages = (member: PluginMember) =>
+  managesPipelines(member)
+    ? undefined
+    : or(
+        eq(stages.visibility, 'public'),
+        sql`${member.userId} = any(${stages.memberIds})`,
+        inTeams(member.userId, stages.departmentIds),
+      );
+
+/**
+ * In a pipeline set to "only own deals" or "only team deals", members see the
+ * deals they created, are assigned to or watch, unless listed to see all.
+ * Supervisors of the pipeline's departments also see their members' deals;
+ * with "only team deals", so does everyone in the same department. Join
+ * `stages` and `pipelines` to use it.
  */
 export const visibleDeals = (member: PluginMember) =>
   and(
     visiblePipelines(member),
-    member.can(permission('pipeline.manage'))
+    visibleStages(member),
+    managesPipelines(member)
       ? undefined
       : or(
-          eq(pipelines.onlyOwnDeals, false),
+          and(eq(pipelines.onlyOwnDeals, false), eq(pipelines.onlyTeamDeals, false)),
           sql`${member.userId} = any(${pipelines.seeAllUserIds})`,
           eq(deals.createdBy, member.userId),
           sql`${member.userId} = any(${deals.assignedUserIds})`,
           sql`${member.userId} = any(${deals.watcherIds})`,
+          colleaguesDeal(
+            member.userId,
+            pipelines.departmentIds,
+            deals.createdBy,
+            deals.assignedUserIds,
+            pipelines.onlyTeamDeals,
+          ),
         ),
   );
 
@@ -44,13 +76,13 @@ export const pipelineFor = async (tx: Tx, member: PluginMember, id: string) => {
   return pipeline;
 };
 
-/** A stage with its pipeline, if the member can see the pipeline. */
+/** A stage with its pipeline, if the member can see both. */
 export const stageFor = async (tx: Tx, member: PluginMember, id: string) => {
   const [row] = await tx
     .select({ stage: stages, pipeline: pipelines })
     .from(stages)
     .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
-    .where(and(eq(stages.id, id), visiblePipelines(member)));
+    .where(and(eq(stages.id, id), visiblePipelines(member), visibleStages(member)));
 
   if (!row) throw notFound('stage');
 

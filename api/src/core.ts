@@ -35,6 +35,11 @@ const CATALOG = [
     'Change pipelines, their stages and labels, and see private ones',
     GROUPS.setup,
   ],
+  [
+    'team.manage',
+    'Create, change and remove departments and branches, and who is in them',
+    GROUPS.setup,
+  ],
   ['pos.view', 'See the POS list, their settings, menus and tables', GROUPS.pos],
   ['pos.manage', 'Create, change and remove POS, and issue their client tokens', GROUPS.pos],
   ['pos_order.view', 'See POS orders, their summaries and product sales', GROUPS.pos],

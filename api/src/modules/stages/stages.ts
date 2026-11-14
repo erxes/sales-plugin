@@ -6,8 +6,14 @@ import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertNoDeals, stageColumns } from '#/modules/pipelines/pipelines.service.ts';
 import { StageChanges } from '#/modules/pipelines/schemas.ts';
-import { pipelineFor, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
+import {
+  pipelineFor,
+  stageFor,
+  visibleDeals,
+  visibleStages,
+} from '#/modules/pipelines/visibility.ts';
 import { applyOrder, found, Id, Reorder } from '#/modules/shared.ts';
+import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 
 const one = found('stage');
 const manage = permission('pipeline.manage');
@@ -25,6 +31,7 @@ const list = reads(permission('deal.view'))
         and(
           eq(stages.pipelineId, input.pipelineId),
           input.archived ? isNotNull(stages.archivedAt) : isNull(stages.archivedAt),
+          visibleStages(member),
         ),
       )
       .orderBy(asc(stages.order), asc(stages.createdAt));
@@ -60,9 +67,13 @@ const list = reads(permission('deal.view'))
 
 const update = writes(manage)
   .input(StageChanges)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) =>
-    one(await tx.update(stages).set(fields).where(eq(stages.id, id)).returning(stageColumns)),
-  );
+  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+    await assertTeamRefs(tx, fields);
+
+    return one(
+      await tx.update(stages).set(fields).where(eq(stages.id, id)).returning(stageColumns),
+    );
+  });
 
 const reorder = writes(manage)
   .input(Reorder)

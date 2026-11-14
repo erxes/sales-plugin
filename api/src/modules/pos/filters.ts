@@ -2,6 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, gte, ilike, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm';
 import { posOrders } from '#/db/schema/pos.ts';
 import { escapeLike } from '#/modules/shared.ts';
+import { subteams } from '#/modules/teams/teams.service.ts';
 import type { OrderFilters } from './schemas.ts';
 
 const cashier = (member: PluginMember, userId: OrderFilters['userId']) => {
@@ -44,5 +45,9 @@ export const orderConditions = (member: PluginMember, filters: OrderFilters) => 
       ? notInArray(posOrders.status, filters.excludeStatuses)
       : undefined,
     filters.dealId ? eq(posOrders.dealId, filters.dealId) : undefined,
+    filters.branchId ? inArray(posOrders.branchId, subteams([filters.branchId])) : undefined,
+    filters.departmentId
+      ? inArray(posOrders.departmentId, subteams([filters.departmentId]))
+      : undefined,
   );
 };
