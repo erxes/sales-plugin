@@ -1,0 +1,92 @@
+import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import { audit } from '#/db/core-functions.ts';
+import { pos, posCovers } from '#/db/schema/pos.ts';
+import { reads, writes } from '#/orpc.ts';
+import { columnsOf, found, Id } from '#/modules/shared.ts';
+
+const columns = columnsOf(posCovers);
+const one = found('cover');
+const view = permission('pos_cover.view');
+const manage = permission('pos_cover.manage');
+
+/** Newest first, filtered by the shift's end. */
+const list = reads(view)
+  .input(
+    z.object({
+      posId: Id.optional(),
+      userId: Id.optional(),
+      endFrom: z.coerce.date().optional(),
+      endTo: z.coerce.date().optional(),
+      cursor: Id.optional(),
+      limit: z.int().min(1).max(100).default(30),
+    }),
+  )
+  .handler(async ({ input, context: { tx } }) => {
+    const rows = await tx
+      .select({ ...columns, posName: pos.name })
+      .from(posCovers)
+      .innerJoin(pos, eq(pos.id, posCovers.posId))
+      .where(
+        and(
+          input.posId ? eq(posCovers.posId, input.posId) : undefined,
+          input.userId ? eq(posCovers.userId, input.userId) : undefined,
+          input.endFrom ? gte(posCovers.endAt, input.endFrom) : undefined,
+          input.endTo ? lte(posCovers.endAt, input.endTo) : undefined,
+          input.cursor
+            ? sql`(${posCovers.createdAt}, ${posCovers.id}) < (select created_at, id from ${posCovers} where id = ${input.cursor})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(posCovers.createdAt), desc(posCovers.id))
+      .limit(input.limit + 1);
+    const items = rows.slice(0, input.limit);
+
+    return { items, nextCursor: rows.length > input.limit ? (items.at(-1)?.id ?? null) : null };
+  });
+
+const get = reads(view)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx } }) =>
+    one(
+      await tx
+        .select({ ...columns, posName: pos.name })
+        .from(posCovers)
+        .innerJoin(pos, eq(pos.id, posCovers.posId))
+        .where(eq(posCovers.id, input.id)),
+    ),
+  );
+
+/** The office's note on a cover; the POS client never overwrites it. */
+const update = writes(manage)
+  .input(z.object({ id: Id, note: z.string().trim().max(2000).nullable() }))
+  .handler(async ({ input, context: { tx, member } }) =>
+    one(
+      await tx
+        .update(posCovers)
+        .set({ note: input.note, updatedBy: member.userId })
+        .where(eq(posCovers.id, input.id))
+        .returning(columns),
+    ),
+  );
+
+/** Removes a cover; the POS client may send it again after the cashier corrects it. */
+const remove = writes(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const cover = one(
+      await tx.delete(posCovers).where(eq(posCovers.id, input.id)).returning(columns),
+    );
+
+    await audit(tx, member.userId, {
+      action: 'pos_cover.removed',
+      targetType: 'pos_cover',
+      targetId: cover.id,
+      label: cover.endAt?.toISOString() ?? cover.id,
+    });
+
+    return { id: cover.id };
+  });
+
+export const posCoverProcedures = { list, get, update, remove };

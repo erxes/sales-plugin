@@ -37,12 +37,7 @@ const inOrg = (actions: Permission[], change: boolean) =>
  */
 export const reads = (...actions: Permission[]) => base.use(inOrg(actions, false));
 
-/**
- * A change that calls core first: like `writes`, but no transaction is open
- * while core answers. `context.inOrg(fn)` runs the plugin's own writes in one;
- * `afterCommit` work queued there runs once it commits.
- */
-export const callsCore = (...actions: Permission[]) =>
+const withCore = (actions: Permission[], change: boolean) =>
   base.use(async ({ context: { member }, next }) => {
     if (actions.length && !actions.some((action) => member.can(action))) {
       throw new ORPCError('FORBIDDEN', {
@@ -50,7 +45,7 @@ export const callsCore = (...actions: Permission[]) =>
       });
     }
 
-    if (!member.canChange()) {
+    if (change && !member.canChange()) {
       throw new ORPCError('FORBIDDEN', { message: 'Read-only: this plugin left your plan' });
     }
 
@@ -69,6 +64,16 @@ export const callsCore = (...actions: Permission[]) =>
       },
     });
   });
+
+/**
+ * A change that calls core first: like `writes`, but no transaction is open
+ * while core answers. `context.inOrg(fn)` runs the plugin's own writes in one;
+ * `afterCommit` work queued there runs once it commits.
+ */
+export const callsCore = (...actions: Permission[]) => withCore(actions, true);
+
+/** A read that also asks core: like `callsCore`, and open to read-only organisations. */
+export const readsCore = (...actions: Permission[]) => withCore(actions, false);
 
 /**
  * A change: like `reads`, and refused while the organisation is read-only.

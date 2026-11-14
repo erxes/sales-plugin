@@ -1,0 +1,172 @@
+import { sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { db } from '#/db/client.ts';
+import { clientAs } from '#/test/client.ts';
+import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { saveOrders } from '../client/sync.ts';
+
+const ORG = 'org-o1';
+const client = clientAs(ORG);
+let posId = '';
+let tea = '';
+let cake = '';
+let hotId = '';
+
+const line = (productId: string, quantity: number, unitPrice: number) => ({
+  productId,
+  name: productId === tea ? 'Tea' : 'Cake',
+  quantity,
+  unitPrice,
+  discountPercent: 0,
+  discount: 0,
+  isPackage: false,
+  isTake: false,
+});
+
+const order = (id: string, fields: Partial<Parameters<typeof saveOrders>[1][number]>) => ({
+  id,
+  number: id,
+  status: 'complete' as const,
+  type: 'eat' as const,
+  isPre: false,
+  createdAt: new Date('2026-11-10T02:00:00Z'),
+  cashAmount: 0,
+  mobileAmount: 0,
+  paidAmounts: [],
+  lines: [],
+  ...fields,
+});
+
+beforeAll(async () => {
+  const hot = await addCategory(ORG, 'Hot');
+
+  hotId = hot.id;
+
+  tea = (await addProduct(ORG, { name: 'Tea', code: 'T-1', categoryId: hot.id })).id;
+  cake = (await addProduct(ORG, { name: 'Cake', code: 'C-1' })).id;
+
+  const created = await client.pos.create({
+    name: 'Cafe',
+    paymentTypes: [{ type: 'voucher', title: 'Gift voucher' }],
+  });
+
+  posId = created.id;
+
+  const results = await saveOrders({ orgId: ORG, posId }, [
+    order('1', {
+      paidAt: new Date('2026-11-10T02:10:00Z'),
+      cashAmount: 600_000,
+      lines: [line(tea, 2, 300_000)],
+      buyerType: 'customer',
+      buyerId: 'ann',
+      userId: 'cashier-1',
+    }),
+    order('2', {
+      paidAt: new Date('2026-11-10T03:20:00Z'),
+      mobileAmount: 200_000,
+      paidAmounts: [{ type: 'voucher', amount: 500_000 }],
+      lines: [line(tea, 1, 300_000), line(cake, 1, 400_000)],
+      buyerType: 'customer',
+      buyerId: 'ann',
+    }),
+    order('3', { status: 'new', type: 'take', lines: [line(cake, 1, 400_000)] }),
+  ]);
+
+  if (!results.every((result) => 'id' in result)) throw new Error('an order was refused');
+});
+
+describe('pos orders', () => {
+  it('filters and pages the order list', async () => {
+    const page = await client.posOrders.list({ posId, limit: 2 });
+
+    expect(page.items).toHaveLength(2);
+
+    const rest = await client.posOrders.list({ posId, limit: 2, cursor: page.nextCursor ?? '' });
+
+    expect(rest).toMatchObject({ items: [{}], nextCursor: null });
+    await expect(client.posOrders.list({ paid: false })).resolves.toMatchObject({
+      items: [{ number: '3' }],
+    });
+    await expect(client.posOrders.list({ types: ['take'] })).resolves.toMatchObject({
+      items: [{ number: '3' }],
+    });
+    await expect(client.posOrders.list({ userId: 'cashier-1' })).resolves.toMatchObject({
+      items: [{ number: '1' }],
+    });
+    await expect(client.posOrders.list({ search: '2' })).resolves.toMatchObject({
+      items: [{ number: '2' }],
+    });
+  });
+
+  it('sums amounts and payment types, overall and per hour', async () => {
+    await expect(client.posOrders.summary({ paid: true })).resolves.toEqual({
+      count: 2,
+      totalAmount: 1_300_000,
+      cashAmount: 600_000,
+      mobileAmount: 200_000,
+      paidAmounts: [{ type: 'voucher', title: 'Gift voucher', amount: 500_000 }],
+    });
+
+    const hourly = await client.posOrders.summaryByPeriod({ period: 'hour' });
+
+    expect(hourly.types).toEqual({ voucher: 'Gift voucher' });
+    expect(hourly.periods).toEqual([
+      expect.objectContaining({ period: '2026-11-10 02', count: 1, paidAmounts: {} }),
+      expect.objectContaining({ period: '2026-11-10 03', paidAmounts: { voucher: 500_000 } }),
+    ]);
+  });
+
+  it('groups orders by buyer and lists every line', async () => {
+    await expect(client.posOrders.byBuyer({})).resolves.toEqual({
+      items: [expect.objectContaining({ buyerId: 'ann', orders: 2, totalAmount: 1_300_000 })],
+      totalCount: 1,
+    });
+
+    const lines = await client.posOrders.lines({ posId });
+
+    expect(lines.totalCount).toBe(4);
+    expect(lines.items[0]).toMatchObject({ posName: 'Cafe' });
+  });
+
+  it('reports product sales with core codes, by category and search', async () => {
+    const all = await client.posOrders.products({ posId });
+
+    expect(all.items).toEqual([
+      expect.objectContaining({
+        productId: tea,
+        quantity: 3,
+        amount: 900_000,
+        byHour: { 2: 2, 3: 1 },
+      }),
+      expect.objectContaining({ productId: cake, code: 'C-1', quantity: 2, amount: 800_000 }),
+    ]);
+
+    const searched = (await client.posOrders.products({ productSearch: 't-1' })).items;
+    const inCategory = (await client.posOrders.products({ categoryId: hotId })).items;
+
+    expect(searched.map((item) => item.name)).toEqual(['Tea']);
+    expect(inCategory.map((item) => item.name)).toEqual(['Tea']);
+  });
+
+  it('changes payments only when they balance, and audits it', async () => {
+    const { items } = await client.posOrders.list({ search: '1', paid: true });
+    const id = items[0]?.id ?? '';
+
+    await expect(client.posOrders.changePayments({ id, cashAmount: 100 })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(
+      client.posOrders.changePayments({ id, cashAmount: 100_000, mobileAmount: 500_000 }),
+    ).resolves.toMatchObject({ cashAmount: 100_000, mobileAmount: 500_000 });
+
+    const audit = await db.execute(
+      sql`select action from test_core_audit where org_id = ${ORG} order by id`,
+    );
+
+    expect(audit.rows.map((row) => row.action)).toContain('sales.pos_order.payments_changed');
+  });
+
+  it('keeps a POS that has orders', async () => {
+    await expect(client.pos.remove({ id: posId })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+});

@@ -18,7 +18,7 @@ export const StageInput = z.object({
 
 export type StageInput = z.infer<typeof StageInput>;
 
-const PaymentType = z.object({
+export const PaymentType = z.object({
   type: z.string().trim().min(1).max(50),
   title: z.string().trim().min(1).max(100),
   icon: z.string().trim().max(60).optional(),

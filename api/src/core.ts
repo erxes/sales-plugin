@@ -16,6 +16,7 @@ export const core = createCoreClient({
 const GROUPS = {
   deals: 'Sales: deals',
   setup: 'Sales: boards and pipelines',
+  pos: 'Sales: point of sale',
 };
 
 /**
@@ -33,6 +34,12 @@ const CATALOG = [
     'Change pipelines, their stages and labels, and see private ones',
     GROUPS.setup,
   ],
+  ['pos.view', 'See the POS list, their settings, menus and tables', GROUPS.pos],
+  ['pos.manage', 'Create, change and remove POS, and issue their client tokens', GROUPS.pos],
+  ['pos_order.view', 'See POS orders, their summaries and product sales', GROUPS.pos],
+  ['pos_order.change_payments', 'Change how a POS order was paid', GROUPS.pos],
+  ['pos_cover.view', 'See cash-up reports', GROUPS.pos],
+  ['pos_cover.manage', 'Note on and remove cash-up reports', GROUPS.pos],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -49,6 +56,8 @@ export const EVENTS = {
   dealWon: 'sales.deal.won',
   dealLost: 'sales.deal.lost',
   dealAssigned: 'sales.deal.assigned',
+  posOrderCreated: 'sales.pos_order.created',
+  posOrderPaid: 'sales.pos_order.paid',
 } as const;
 
 /**
@@ -72,6 +81,8 @@ export const manifest = {
     { type: EVENTS.dealMoved, label: 'Deal moved to another stage', subject: 'customer' },
     { type: EVENTS.dealWon, label: 'Deal won', subject: 'customer' },
     { type: EVENTS.dealLost, label: 'Deal lost', subject: 'customer' },
+    { type: EVENTS.posOrderCreated, label: 'POS order taken', subject: 'customer' },
+    { type: EVENTS.posOrderPaid, label: 'POS order paid', subject: 'customer' },
   ],
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },
@@ -82,5 +93,6 @@ export const manifest = {
     { type: EVENTS.dealMoved, label: 'Deal moved', icon: 'IconBriefcase', color: '#F7CE53' },
     { type: EVENTS.dealWon, label: 'Deal won', icon: 'IconCash', color: '#27AE60' },
     { type: EVENTS.dealLost, label: 'Deal lost', icon: 'IconBriefcase', color: '#EA475D' },
+    { type: EVENTS.posOrderPaid, label: 'POS order paid', icon: 'IconReceipt', color: '#27AE60' },
   ],
 } satisfies PluginManifest;

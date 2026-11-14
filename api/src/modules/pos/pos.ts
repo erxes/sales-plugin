@@ -1,0 +1,165 @@
+import { ORPCError } from '@orpc/server';
+import { and, asc, eq, ilike } from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import { audit } from '#/db/core-functions.ts';
+import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
+import { reads, writes } from '#/orpc.ts';
+import { columnsOf, escapeLike, found, Id } from '#/modules/shared.ts';
+import { posFor, saveGroups, saveSlots } from './pos.service.ts';
+import { GroupInput, PosFields, SlotInput } from './schemas.ts';
+import { issueToken } from './tokens.ts';
+
+const columns = columnsOf(pos);
+const one = found('POS');
+const view = permission('pos.view');
+const manage = permission('pos.manage');
+
+const list = reads(view)
+  .input(
+    z.object({
+      search: z.string().trim().max(200).optional(),
+      isOnline: z.boolean().optional(),
+    }),
+  )
+  .handler(({ input, context: { tx } }) =>
+    tx
+      .select({ ...columns, tokenIssuedAt: posTokens.createdAt })
+      .from(pos)
+      .leftJoin(posTokens, and(eq(posTokens.posOrgId, pos.orgId), eq(posTokens.posId, pos.id)))
+      .where(
+        and(
+          input.search ? ilike(pos.name, `%${escapeLike(input.search)}%`) : undefined,
+          input.isOnline === undefined ? undefined : eq(pos.isOnline, input.isOnline),
+        ),
+      )
+      .orderBy(asc(pos.name), asc(pos.createdAt)),
+  );
+
+/** A POS with its menu groups and tables. */
+const get = reads(view)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx } }) => {
+    const current = await posFor(tx, input.id);
+
+    return {
+      ...current,
+      productGroups: await tx
+        .select(columnsOf(productGroups))
+        .from(productGroups)
+        .where(eq(productGroups.posId, current.id))
+        .orderBy(asc(productGroups.order)),
+      slots: await tx
+        .select(columnsOf(posSlots))
+        .from(posSlots)
+        .where(eq(posSlots.posId, current.id))
+        .orderBy(asc(posSlots.code)),
+    };
+  });
+
+/** Creates a POS and its client token; the token is shown this once. */
+const create = writes(manage)
+  .input(PosFields)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const created = one(
+      await tx
+        .insert(pos)
+        .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+        .returning(columns),
+    );
+    const token = await issueToken(tx, member.orgId, created.id);
+
+    await audit(tx, member.userId, {
+      action: 'pos.created',
+      targetType: 'pos',
+      targetId: created.id,
+      label: created.name,
+    });
+
+    return { ...created, token };
+  });
+
+/** Replaces the POS's settings with the form's. */
+const update = writes(manage)
+  .input(PosFields.extend({ id: Id }))
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const before = await posFor(tx, id);
+    const updated = one(await tx.update(pos).set(fields).where(eq(pos.id, id)).returning(columns));
+
+    await audit(tx, member.userId, {
+      action: 'pos.updated',
+      targetType: 'pos',
+      targetId: id,
+      label: updated.name,
+      changes: {
+        before: Object.fromEntries(Object.entries(before).filter(([key]) => key in fields)),
+        after: fields,
+      },
+    });
+
+    return updated;
+  });
+
+/** A new client token; the POS client signed in with the old one must be set up again. */
+const issueClientToken = writes(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    await posFor(tx, input.id);
+
+    return { token: await issueToken(tx, member.orgId, input.id) };
+  });
+
+/** Removes a POS that has taken no orders, with its menu, tables, covers and token. */
+const remove = writes(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const current = await posFor(tx, input.id);
+    const [order] = await tx
+      .select({ id: posOrders.id })
+      .from(posOrders)
+      .where(eq(posOrders.posId, current.id))
+      .limit(1);
+
+    if (order) {
+      throw new ORPCError('CONFLICT', { message: 'This POS has orders, so it stays' });
+    }
+
+    await tx.delete(pos).where(eq(pos.id, current.id));
+    await audit(tx, member.userId, {
+      action: 'pos.removed',
+      targetType: 'pos',
+      targetId: current.id,
+      label: current.name,
+    });
+
+    return { id: current.id };
+  });
+
+/** Replaces the POS's menu groups with `groups`, in that order. */
+const setProductGroups = writes(manage)
+  .input(z.object({ posId: Id, groups: z.array(GroupInput).max(200) }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    await posFor(tx, input.posId);
+
+    return saveGroups(tx, member.orgId, input.posId, input.groups);
+  });
+
+/** Replaces the POS's tables with `slots`. */
+const setSlots = writes(manage)
+  .input(z.object({ posId: Id, slots: z.array(SlotInput).max(1000) }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    await posFor(tx, input.posId);
+
+    return saveSlots(tx, member.orgId, input.posId, input.slots);
+  });
+
+export const posProcedures = {
+  list,
+  get,
+  create,
+  update,
+  issueClientToken,
+  remove,
+  setProductGroups,
+  setSlots,
+};

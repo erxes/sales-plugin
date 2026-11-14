@@ -6,6 +6,7 @@ import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { config, PLUGIN } from '#/config.ts';
 import { logger } from '#/logger.ts';
+import { posClientRoutes } from '#/modules/pos/client/routes.ts';
 import { router } from '#/router.ts';
 
 const rpc = new RPCHandler(router, {
@@ -36,6 +37,9 @@ export const createApp = () => {
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
+
+  // The POS client app signs in with its POS's token, not a member's session.
+  app.use('/pos-client', posClientRoutes());
 
   // erxes-ui's pluginFetch adds a 5-minute session token core issued for this member and plugin.
   app.use('/api/rpc', async (req, res, next) => {

@@ -13,6 +13,12 @@ export const ALL: Permission[] = [
   permission('deal.remove'),
   permission('board.manage'),
   permission('pipeline.manage'),
+  permission('pos.view'),
+  permission('pos.manage'),
+  permission('pos_order.view'),
+  permission('pos_order.change_payments'),
+  permission('pos_cover.view'),
+  permission('pos_cover.manage'),
 ];
 
 /** The typed client the UI uses, served in-process as this member. */
