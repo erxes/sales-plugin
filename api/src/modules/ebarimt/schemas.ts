@@ -1,6 +1,12 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
   CONTENT_TYPES,
+  ebarimtProductGroups,
+  ebarimtProductRules,
+  ebarimtReceipts,
+  ebarimtSettings,
+  ebarimtStageConfigs,
   PAYMENT_CODES,
   RECEIPT_KINDS,
   RECEIPT_STATUSES,
@@ -10,6 +16,12 @@ import {
   type ReceiptOverrides,
 } from '#/db/schema/ebarimt.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
+
+export const SettingsRow = createSelectSchema(ebarimtSettings).omit({ orgId: true });
+export const StageConfigRow = createSelectSchema(ebarimtStageConfigs).omit({ orgId: true });
+export const RuleRow = createSelectSchema(ebarimtProductRules).omit({ orgId: true });
+export const GroupRow = createSelectSchema(ebarimtProductGroups).omit({ orgId: true });
+export const ReceiptRow = createSelectSchema(ebarimtReceipts).omit({ orgId: true });
 
 const Code = z.string().trim().max(50);
 const Percent = z.number().min(0).max(100);

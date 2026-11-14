@@ -4,10 +4,10 @@ import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
-import { applyOrder, columnsOf, found, Id, Reorder } from '#/modules/shared.ts';
+import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertNoDeals, copyPipeline, saveStages, stagesOf } from './pipelines.service.ts';
-import { PipelineInput } from './schemas.ts';
+import { Label, Pipeline, PipelineInput, Stage } from './schemas.ts';
 import { pipelineFor, visiblePipelines } from './visibility.ts';
 
 const columns = columnsOf(pipelines);
@@ -16,6 +16,7 @@ const manage = permission('pipeline.manage');
 
 const list = reads(permission('deal.view'))
   .input(z.object({ boardId: Id, archived: z.boolean().default(false) }))
+  .output(z.array(Pipeline))
   .handler(({ input, context: { tx, member } }) =>
     tx
       .select(columns)
@@ -33,8 +34,9 @@ const list = reads(permission('deal.view'))
 /** A pipeline with its stages and labels. */
 const get = reads(permission('deal.view'))
   .input(z.object({ id: Id }))
+  .output(Pipeline.extend({ stages: z.array(Stage), labels: z.array(Label) }))
   .handler(async ({ input, context: { tx, member } }) => {
-    const { orgId: _orgId, ...pipeline } = await pipelineFor(tx, member, input.id);
+    const pipeline = await pipelineFor(tx, member, input.id);
 
     return {
       ...pipeline,
@@ -49,6 +51,7 @@ const get = reads(permission('deal.view'))
 
 const create = writes(manage)
   .input(PipelineInput.extend({ boardId: Id }))
+  .output(Pipeline)
   .handler(async ({ input: { stages: wanted, ...fields }, context: { tx, member } }) => {
     found('board')(
       await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
@@ -85,6 +88,7 @@ const create = writes(manage)
 /** Changes the pipeline and makes its stages match `stages`. */
 const update = writes(manage)
   .input(PipelineInput.extend({ id: Id }))
+  .output(Pipeline)
   .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
     await assertTeamRefs(tx, fields, ...wanted);
 
@@ -105,11 +109,13 @@ const update = writes(manage)
 
 const reorder = writes(manage)
   .input(Reorder)
+  .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, pipelines, input.ids));
 
 /** Watchers hear when deals in the pipeline move. */
 const watch = writes(permission('deal.view'))
   .input(z.object({ id: Id, watching: z.boolean() }))
+  .output(Pipeline.pick({ id: true, watcherIds: true }))
   .handler(async ({ input, context: { tx, member } }) => {
     await pipelineFor(tx, member, input.id);
 
@@ -129,6 +135,7 @@ const watch = writes(permission('deal.view'))
 const setArchived = (archived: boolean) =>
   writes(manage)
     .input(z.object({ id: Id }))
+    .output(Pipeline)
     .handler(async ({ input, context: { tx, member } }) => {
       const pipeline = one(
         await tx
@@ -151,6 +158,7 @@ const setArchived = (archived: boolean) =>
 /** Deletes a pipeline with its stages and labels; one with deals is archived instead. */
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     const ids = await tx
       .select({ id: stages.id })
@@ -182,6 +190,7 @@ const remove = writes(manage)
 
 const copy = writes(manage)
   .input(z.object({ id: Id, boardId: Id }))
+  .output(Pipeline)
   .handler(async ({ input, context: { tx, member } }) => {
     const source = await pipelineFor(tx, member, input.id);
 
@@ -189,9 +198,7 @@ const copy = writes(manage)
       await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, input.boardId)),
     );
 
-    const { orgId: _orgId, ...copied } = await copyPipeline(tx, member, source, input.boardId);
-
-    return copied;
+    return copyPipeline(tx, member, source, input.boardId);
   });
 
 export const pipelineProcedures = {

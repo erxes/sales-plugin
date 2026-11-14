@@ -17,12 +17,12 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
 import { callsCore, reads } from '#/orpc.ts';
-import { columnsOf, escapeLike, found, Id, notFound } from '#/modules/shared.ts';
+import { columnsOf, CursorPage, escapeLike, found, Id, notFound } from '#/modules/shared.ts';
 import { issueDealReceipt } from './deal-receipts.ts';
 import { issuePosReceipt } from './pos-receipts.ts';
 import { findCompany } from './posapi.ts';
 import { returnReceipts } from './return.ts';
-import { ReceiptFilters, TAXPAYER_URL } from './schemas.ts';
+import { ReceiptFilters, ReceiptRow, TAXPAYER_URL } from './schemas.ts';
 
 const view = permission('ebarimt.view');
 const manage = permission('ebarimt.manage');
@@ -60,6 +60,7 @@ const list = reads(view)
   .input(
     ReceiptFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
+  .output(CursorPage(ReceiptRow))
   .handler(async ({ input: { cursor, limit, ...filters }, context: { tx } }) => {
     const after = cursor
       ? sql`(${ebarimtReceipts.createdAt}, ${ebarimtReceipts.id}) < (select created_at, id from ${ebarimtReceipts} where id = ${cursor})`
@@ -78,6 +79,16 @@ const list = reads(view)
 /** Count and amounts of the receipts the filters match, by kind and status. */
 const totals = reads(view)
   .input(ReceiptFilters)
+  .output(
+    z.array(
+      ReceiptRow.pick({ kind: true, status: true }).extend({
+        receipts: z.number(),
+        totalAmount: z.number(),
+        totalVat: z.number(),
+        totalCityTax: z.number(),
+      }),
+    ),
+  )
   .handler(({ input, context: { tx } }) =>
     tx
       .select({
@@ -96,6 +107,7 @@ const totals = reads(view)
 /** A receipt with its returns. */
 const get = reads(view)
   .input(z.object({ id: Id }))
+  .output(ReceiptRow.extend({ returns: z.array(ReceiptRow) }))
   .handler(async ({ input, context: { tx } }) => {
     const receipt = one(
       await tx.select(columns).from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
@@ -112,6 +124,7 @@ const get = reads(view)
 /** Sends a failed receipt again, rebuilt from the deal or POS order as it is now. */
 const resend = callsCore(manage)
   .input(z.object({ id: Id }))
+  .output(ReceiptRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const receipt = one(
       await inOrg((tx) =>
@@ -142,14 +155,13 @@ const resend = callsCore(manage)
       throw new ORPCError('BAD_REQUEST', { message: 'eBarimt is off for this sale' });
     }
 
-    const { orgId: _orgId, ...result } = sent;
-
-    return result;
+    return sent;
   });
 
 /** Returns (cancels) an issued receipt at PosAPI. */
 const returnOne = callsCore(manage)
   .input(z.object({ id: Id }))
+  .output(ReceiptRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const receipt = one(
       await inOrg((tx) =>
@@ -173,14 +185,13 @@ const returnOne = callsCore(manage)
 
     if (!returned) throw notFound('receipt to return');
 
-    const { orgId: _orgId, ...result } = returned;
-
-    return result;
+    return returned;
   });
 
 /** A company's tax number and name from its registration or tax number. */
 const lookupCompany = callsCore(view)
   .input(z.object({ no: z.string().trim().min(7).max(20) }))
+  .output(z.object({ tin: z.string(), name: z.string().nullable() }))
   .handler(async ({ input, context: { inOrg } }) => {
     const [settings] = await inOrg((tx) =>
       tx.select({ url: ebarimtSettings.checkTaxpayerUrl }).from(ebarimtSettings),

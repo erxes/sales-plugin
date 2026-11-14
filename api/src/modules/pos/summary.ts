@@ -1,4 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { config } from '#/config.ts';
 import type { Tx } from '#/db/client.ts';
 import { pos, posOrders } from '#/db/schema/pos.ts';
@@ -12,6 +13,25 @@ const totals = sql`count(*)::int as "count",
   coalesce(sum(${posOrders.mobileAmount}), 0)::bigint as "mobileAmount"`;
 
 const paidByType = sql`cross join lateral jsonb_to_recordset(${posOrders.paidAmounts}) as paid(type text, amount bigint)`;
+
+const Amounts = {
+  count: z.number(),
+  totalAmount: z.number(),
+  cashAmount: z.number(),
+  mobileAmount: z.number(),
+};
+
+export const OrderSummary = z.object({
+  ...Amounts,
+  paidAmounts: z.array(z.object({ type: z.string(), title: z.string(), amount: z.number() })),
+});
+
+export const PeriodSummary = z.object({
+  types: z.record(z.string(), z.string()),
+  periods: z.array(
+    z.object({ period: z.string(), ...Amounts, paidAmounts: z.record(z.string(), z.number()) }),
+  ),
+});
 
 type Totals = {
   count: number;

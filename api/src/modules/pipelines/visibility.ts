@@ -5,7 +5,7 @@ import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
-import { notFound } from '#/modules/shared.ts';
+import { columnsOf, notFound } from '#/modules/shared.ts';
 import { colleaguesDeal, inTeams } from '#/modules/teams/teams.service.ts';
 
 const managesPipelines = (member: PluginMember) => member.can(permission('pipeline.manage'));
@@ -67,7 +67,7 @@ export const visibleDeals = (member: PluginMember) =>
 /** The pipeline if the member can see it, else NOT_FOUND. */
 export const pipelineFor = async (tx: Tx, member: PluginMember, id: string) => {
   const [pipeline] = await tx
-    .select()
+    .select(columnsOf(pipelines))
     .from(pipelines)
     .where(and(eq(pipelines.id, id), visiblePipelines(member)));
 

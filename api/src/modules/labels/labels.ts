@@ -5,9 +5,10 @@ import { permission } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { LABEL_NAME_INDEX, labels } from '#/db/schema/pipelines.ts';
+import { Label } from '#/modules/pipelines/schemas.ts';
 import { reads, writes } from '#/orpc.ts';
 import { pipelineFor } from '#/modules/pipelines/visibility.ts';
-import { columnsOf, Color, found, Id, Name } from '#/modules/shared.ts';
+import { columnsOf, Color, found, Id, Name, Removed } from '#/modules/shared.ts';
 
 const columns = columnsOf(labels);
 const one = found('label');
@@ -27,6 +28,7 @@ const taken =
 
 const list = reads(permission('deal.view'))
   .input(z.object({ pipelineId: Id }))
+  .output(z.array(Label))
   .handler(async ({ input, context: { tx, member } }) => {
     await pipelineFor(tx, member, input.pipelineId);
 
@@ -41,6 +43,7 @@ const list = reads(permission('deal.view'))
 const create = writes(permission('deal.manage'), manage)
   .errors(labelErrors)
   .input(z.object({ pipelineId: Id, name: Name, color: Color }))
+  .output(Label)
   .handler(async ({ input, context: { tx, member }, errors }) => {
     await pipelineFor(tx, member, input.pipelineId);
 
@@ -56,6 +59,7 @@ const create = writes(permission('deal.manage'), manage)
 const update = writes(manage)
   .errors(labelErrors)
   .input(z.object({ id: Id, name: Name, color: Color }))
+  .output(Label)
   .handler(async ({ input: { id, ...fields }, context: { tx }, errors }) =>
     one(
       await tx
@@ -70,6 +74,7 @@ const update = writes(manage)
 /** Deletes the label and takes it off every deal. */
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx } }) => {
     const label = one(
       await tx.delete(labels).where(eq(labels.id, input.id)).returning({ id: labels.id }),

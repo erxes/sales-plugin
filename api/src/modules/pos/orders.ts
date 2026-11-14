@@ -5,15 +5,16 @@ import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { reads, readsCore, writes } from '#/orpc.ts';
-import { columnsOf, found, Id } from '#/modules/shared.ts';
+import { columnsOf, CountedPage, CursorPage, found, Id } from '#/modules/shared.ts';
 import { orderConditions } from './filters.ts';
-import { productSales } from './products.ts';
-import { OrderFilters, paidTotal, Payments } from './schemas.ts';
-import { orderSummary, PERIODS, summaryByPeriod } from './summary.ts';
+import { ProductSale, productSales } from './products.ts';
+import { OrderFilters, paidTotal, Payments, PosOrder, PosOrderLine } from './schemas.ts';
+import { OrderSummary, orderSummary, PERIODS, PeriodSummary, summaryByPeriod } from './summary.ts';
 
 const view = permission('pos_order.view');
 const one = found('order');
 const orderColumns = columnsOf(posOrders);
+const ShownOrder = PosOrder.extend({ posName: z.string() });
 const Page = z.object({
   limit: z.int().min(1).max(100).default(30),
   offset: z.int().min(0).default(0),
@@ -22,6 +23,7 @@ const Page = z.object({
 /** Newest first; `nextCursor` is the id to pass for the next page. */
 const list = reads(view)
   .input(OrderFilters.extend({ cursor: Id.optional(), limit: Page.shape.limit }))
+  .output(CursorPage(ShownOrder))
   .handler(async ({ input: { cursor, limit, ...filters }, context: { tx, member } }) => {
     const after = cursor
       ? sql`(${posOrders.createdAt}, ${posOrders.id}) < (select created_at, id from ${posOrders} where id = ${cursor})`
@@ -41,12 +43,14 @@ const list = reads(view)
 /** Count, amounts and each payment type's total of the matching orders. */
 const summary = reads(view)
   .input(OrderFilters)
+  .output(OrderSummary)
   .handler(({ input, context: { tx, member } }) =>
     orderSummary(tx, orderConditions(member, input)),
   );
 
 const summaryByPeriodProcedure = reads(view)
   .input(OrderFilters.extend({ period: z.enum(PERIODS) }))
+  .output(PeriodSummary)
   .handler(({ input: { period, ...filters }, context: { tx, member } }) =>
     summaryByPeriod(tx, orderConditions(member, filters), period),
   );
@@ -54,6 +58,7 @@ const summaryByPeriodProcedure = reads(view)
 /** An order with its lines. */
 const get = reads(view)
   .input(z.object({ id: Id }))
+  .output(ShownOrder.extend({ lines: z.array(PosOrderLine) }))
   .handler(async ({ input, context: { tx } }) => {
     const order = one(
       await tx
@@ -76,6 +81,15 @@ const get = reads(view)
 /** Orders per buyer: how many and for how much, latest buyers first. */
 const byBuyer = reads(view)
   .input(OrderFilters.extend(Page.shape))
+  .output(
+    CountedPage(
+      PosOrder.pick({ buyerType: true, buyerId: true }).extend({
+        orders: z.number(),
+        totalAmount: z.number(),
+        lastOrderAt: z.date().nullable(),
+      }),
+    ),
+  )
   .handler(async ({ input: { limit, offset, ...filters }, context: { tx, member } }) => {
     const where = and(orderConditions(member, filters), isNotNull(posOrders.buyerId));
     const items = await tx
@@ -105,6 +119,24 @@ const byBuyer = reads(view)
 /** Every line of the matching orders with its order's facts, newest first. */
 const lines = reads(view)
   .input(OrderFilters.extend(Page.shape))
+  .output(
+    CountedPage(
+      PosOrderLine.extend({
+        ...PosOrder.pick({
+          number: true,
+          status: true,
+          type: true,
+          posId: true,
+          userId: true,
+          buyerType: true,
+          buyerId: true,
+          paidAt: true,
+        }).shape,
+        posName: z.string(),
+        orderedAt: z.date(),
+      }),
+    ),
+  )
   .handler(async ({ input: { limit, offset, ...filters }, context: { tx, member } }) => {
     const where = orderConditions(member, filters);
     const items = await tx
@@ -146,11 +178,13 @@ const products = readsCore(view)
       ...Page.shape,
     }),
   )
+  .output(CountedPage(ProductSale))
   .handler(({ input, context: { member, inOrg } }) => productSales(member, inOrg, input));
 
 /** Records how a paid order was really paid; the parts must add up to its total. */
 const changePayments = writes(permission('pos_order.change_payments'))
   .input(Payments.extend({ id: Id }))
+  .output(PosOrder)
   .handler(async ({ input: { id, ...payments }, context: { tx, member } }) => {
     const order = one(
       await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),

@@ -1,7 +1,25 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { BUYER_TYPES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
+import {
+  BUYER_TYPES,
+  ORDER_STATUSES,
+  ORDER_TYPES,
+  pos,
+  posCovers,
+  posOrderLines,
+  posOrders,
+  posSlots,
+  productGroups,
+} from '#/db/schema/pos.ts';
 import { PaymentType } from '#/modules/pipelines/schemas.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
+
+export const Pos = createSelectSchema(pos).omit({ orgId: true });
+export const PosProductGroup = createSelectSchema(productGroups).omit({ orgId: true });
+export const PosSlot = createSelectSchema(posSlots).omit({ orgId: true });
+export const PosOrder = createSelectSchema(posOrders).omit({ orgId: true });
+export const PosOrderLine = createSelectSchema(posOrderLines).omit({ orgId: true });
+export const PosCover = createSelectSchema(posCovers).omit({ orgId: true });
 
 const Text = z.string().trim().max(2000);
 const Settings = z.record(z.string(), z.unknown());

@@ -11,6 +11,17 @@ export const columnsOf = <T extends Table>(table: T) => {
   return columns;
 };
 
+/** What a delete answers: the id it removed. */
+export const Removed = z.object({ id: z.string() });
+
+/** A cursor page: `nextCursor` is the id to pass for the next one. */
+export const CursorPage = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), nextCursor: z.string().nullable() });
+
+/** An offset page with the count of every match. */
+export const CountedPage = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), totalCount: z.number() });
+
 export const notFound = (what: string) =>
   new ORPCError('NOT_FOUND', { message: `No such ${what}` });
 
@@ -34,6 +45,8 @@ export const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** New positions for rows the member dragged: the list's ids in their new order. */
 export const Reorder = z.object({ ids: z.array(Id).min(1).max(500) });
+
+export const Reordered = z.object({ updated: z.number() });
 
 /** Sets `order` to each id's position in `ids`; returns how many rows it moved. */
 export const applyOrder = async (

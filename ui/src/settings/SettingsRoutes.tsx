@@ -39,27 +39,23 @@ const SettingsSidebar = () => {
           <Sidebar.GroupContent>
             <Sidebar.Menu>
               <NavigationMenuLinkItem
-                pathPrefix="sales/settings"
-                path="boards"
+                to="/sales/settings/boards"
                 name={t('boards-pipelines', 'Boards and pipelines')}
                 icon={IconLayoutKanban}
               />
               <NavigationMenuLinkItem
-                pathPrefix="sales/settings"
-                path="pos"
+                to="/sales/settings/pos"
                 name={t('point-of-sale', 'Point of sale')}
                 icon={IconBuildingStore}
               />
               <NavigationMenuLinkItem
-                pathPrefix="sales/settings"
-                path="teams"
+                to="/sales/settings/teams"
                 name={t('departments-branches', 'Departments and branches')}
                 icon={IconSitemap}
               />
               {me.sees('ebarimt.view') && (
                 <NavigationMenuLinkItem
-                  pathPrefix="sales/settings"
-                  path="ebarimt"
+                  to="/sales/settings/ebarimt"
                   name={t('ebarimt', 'eBarimt')}
                   icon={IconReceiptTax}
                 />

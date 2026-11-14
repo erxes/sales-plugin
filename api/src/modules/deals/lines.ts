@@ -5,13 +5,13 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { dealLines } from '#/db/schema/deals.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
-import { applyOrder, columnsOf, found, Id, Reorder } from '#/modules/shared.ts';
+import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
 import { refreshTotals } from './lines.service.ts';
 import { prepareLines } from './prepare.ts';
-import { LineInput } from './schemas.ts';
+import { DealLine, LineInput } from './schemas.ts';
 
 const columns = columnsOf(dealLines);
 const one = found('line');
@@ -27,6 +27,7 @@ const linesOf = (tx: Tx, dealId: string) =>
 /** Adds products or typed-in lines to a deal; returns the deal's lines. */
 const add = callsCore(manage)
   .input(z.object({ dealId: Id, lines: z.array(LineInput).min(1).max(200) }))
+  .output(z.array(DealLine))
   .handler(async ({ input, context: { member, inOrg } }) => {
     const { deal, pipeline } = await withOrg(member.orgId, (tx) =>
       dealFor(tx, member, input.dealId),
@@ -66,6 +67,7 @@ const add = callsCore(manage)
 /** Replaces a line with `line`, re-reading its product from core. */
 const update = callsCore(manage)
   .input(z.object({ id: Id, line: LineInput }))
+  .output(DealLine)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const { dealId } = await withOrg(member.orgId, async (tx) =>
       one(
@@ -100,6 +102,7 @@ const update = callsCore(manage)
 
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     const { dealId } = one(
       await tx
@@ -118,6 +121,7 @@ const remove = writes(manage)
 
 const reorder = writes(manage)
   .input(Reorder)
+  .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, dealLines, input.ids));
 
 export const lineProcedures = { add, update, remove, reorder };

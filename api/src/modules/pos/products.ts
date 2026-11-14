@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { config } from '#/config.ts';
 import type { Tx } from '#/db/client.ts';
@@ -6,6 +7,18 @@ import { posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { lookupProducts, withSubcategories } from '#/modules/deals/catalog.ts';
 import { orderConditions } from './filters.ts';
 import type { OrderFilters } from './schemas.ts';
+
+export const ProductSale = z.object({
+  productId: z.string(),
+  name: z.string(),
+  quantity: z.number(),
+  amount: z.number(),
+  /** Quantity sold by hour of the day. */
+  byHour: z.record(z.number(), z.number()),
+  code: z.string().nullable(),
+  unit: z.string().nullable(),
+  categoryId: z.string().nullable(),
+});
 
 interface SalesQuery extends OrderFilters {
   categoryId?: string;

@@ -13,6 +13,7 @@ import {
   lastOrder,
   publishStageEntry,
 } from './deals.service.ts';
+import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
 
 /**
@@ -51,9 +52,7 @@ export const moveDeal = async (
     await queueDealReceipt(tx, member, moved, afterCommit);
   }
 
-  const [result] = await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id));
-
-  return result;
+  return found('deal')(await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id)));
 };
 
 /** A copy in the same stage with its lines and checklists, numbered anew. */

@@ -6,8 +6,15 @@ import type { Tx } from '#/db/client.ts';
 import { checklistItems, checklists } from '#/db/schema/deals.ts';
 import { reads, writes } from '#/orpc.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
-import { applyOrder, found, Id, Reorder } from '#/modules/shared.ts';
-import { insertChecklist, insertItems, itemColumns, listColumns } from './checklists.service.ts';
+import { applyOrder, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
+import {
+  Checklist,
+  ChecklistItem,
+  insertChecklist,
+  insertItems,
+  itemColumns,
+  listColumns,
+} from './checklists.service.ts';
 
 const manage = permission('deal.manage');
 const Title = z.string().trim().min(1).max(500);
@@ -36,6 +43,7 @@ const itemFor = async (tx: Tx, member: PluginMember, id: string) => {
 /** A deal's checklists with their items and how many are checked. */
 const list = reads(permission('deal.view'))
   .input(z.object({ dealId: Id }))
+  .output(z.array(Checklist.extend({ items: z.array(ChecklistItem), checked: z.number() })))
   .handler(async ({ input, context: { tx, member } }) => {
     await dealFor(tx, member, input.dealId);
 
@@ -70,6 +78,7 @@ const list = reads(permission('deal.view'))
 
 const create = writes(manage)
   .input(z.object({ dealId: Id, title: Title }))
+  .output(Checklist)
   .handler(async ({ input, context: { tx, member } }) => {
     await dealFor(tx, member, input.dealId);
 
@@ -78,6 +87,7 @@ const create = writes(manage)
 
 const rename = writes(manage)
   .input(z.object({ id: Id, title: Title }))
+  .output(Checklist)
   .handler(async ({ input, context: { tx, member } }) => {
     await checklistFor(tx, member, input.id);
 
@@ -92,6 +102,7 @@ const rename = writes(manage)
 
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     await checklistFor(tx, member, input.id);
     await tx.delete(checklists).where(eq(checklists.id, input.id));
@@ -102,6 +113,7 @@ const remove = writes(manage)
 /** Adds one item per line of `content`, as pasting a list does. */
 const addItems = writes(manage)
   .input(z.object({ checklistId: Id, content: z.string().trim().min(1).max(10_000) }))
+  .output(z.array(ChecklistItem))
   .handler(async ({ input, context: { tx, member } }) => {
     await checklistFor(tx, member, input.checklistId);
 
@@ -116,6 +128,7 @@ const updateItem = writes(manage)
       checked: z.boolean().optional(),
     }),
   )
+  .output(ChecklistItem)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     await itemFor(tx, member, id);
 
@@ -130,6 +143,7 @@ const updateItem = writes(manage)
 
 const removeItem = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     await itemFor(tx, member, input.id);
     await tx.delete(checklistItems).where(eq(checklistItems.id, input.id));
@@ -139,6 +153,7 @@ const removeItem = writes(manage)
 
 const reorderItems = writes(manage)
   .input(Reorder)
+  .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, checklistItems, input.ids));
 
 export const checklistProcedures = {

@@ -1,10 +1,14 @@
 import { eq, type SQL, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
 import type { Tx } from '#/db/client.ts';
 import { checklistItems, checklists } from '#/db/schema/deals.ts';
 import { columnsOf, found } from '#/modules/shared.ts';
 
 export const listColumns = columnsOf(checklists);
 export const itemColumns = columnsOf(checklistItems);
+
+export const Checklist = createSelectSchema(checklists).omit({ orgId: true });
+export const ChecklistItem = createSelectSchema(checklistItems).omit({ orgId: true });
 
 type Author = { orgId: string; userId: string };
 

@@ -1,14 +1,26 @@
 import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { boards, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
+import { Pipeline } from '#/modules/pipelines/schemas.ts';
 import { visiblePipelines } from '#/modules/pipelines/visibility.ts';
-import { applyOrder, columnsOf, found, Id, Name, Reorder } from '#/modules/shared.ts';
+import {
+  applyOrder,
+  columnsOf,
+  found,
+  Id,
+  Name,
+  Removed,
+  Reorder,
+  Reordered,
+} from '#/modules/shared.ts';
 
 const columns = columnsOf(boards);
+const Board = createSelectSchema(boards).omit({ orgId: true });
 const one = found('board');
 
 const boardErrors = {
@@ -18,6 +30,11 @@ const boardErrors = {
 /** Boards in their order, each with the pipelines the member can see. */
 const list = reads(permission('deal.view'))
   .input(z.object({ archived: z.boolean().default(false) }))
+  .output(
+    z.array(
+      Board.extend({ pipelines: z.array(Pipeline.pick({ id: true, boardId: true, name: true })) }),
+    ),
+  )
   .handler(async ({ input, context: { tx, member } }) => {
     const rows = await tx
       .select(columns)
@@ -37,18 +54,21 @@ const list = reads(permission('deal.view'))
   });
 
 /** Open deals per board, for the board switcher. */
-const counts = reads(permission('deal.view')).handler(async ({ context: { tx, member } }) =>
-  tx
-    .select({ boardId: pipelines.boardId, deals: count(deals.id) })
-    .from(deals)
-    .innerJoin(stages, eq(stages.id, deals.stageId))
-    .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
-    .where(and(isNull(deals.archivedAt), visiblePipelines(member)))
-    .groupBy(pipelines.boardId),
-);
+const counts = reads(permission('deal.view'))
+  .output(z.array(z.object({ boardId: z.string(), deals: z.number() })))
+  .handler(async ({ context: { tx, member } }) =>
+    tx
+      .select({ boardId: pipelines.boardId, deals: count(deals.id) })
+      .from(deals)
+      .innerJoin(stages, eq(stages.id, deals.stageId))
+      .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
+      .where(and(isNull(deals.archivedAt), visiblePipelines(member)))
+      .groupBy(pipelines.boardId),
+  );
 
 const create = writes(permission('board.manage'))
   .input(z.object({ name: Name }))
+  .output(Board)
   .handler(async ({ input, context: { tx, member } }) => {
     const [last] = await tx
       .select({ order: sql<number>`coalesce(max(${boards.order}), -1)` })
@@ -77,6 +97,7 @@ const create = writes(permission('board.manage'))
 
 const update = writes(permission('board.manage'))
   .input(z.object({ id: Id, name: Name }))
+  .output(Board)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) =>
     one(await tx.update(boards).set(fields).where(eq(boards.id, id)).returning(columns)),
   );
@@ -84,6 +105,7 @@ const update = writes(permission('board.manage'))
 const setArchived = (archived: boolean) =>
   writes(permission('board.manage'))
     .input(z.object({ id: Id }))
+    .output(Board)
     .handler(async ({ input, context: { tx, member } }) => {
       const board = one(
         await tx
@@ -107,6 +129,7 @@ const setArchived = (archived: boolean) =>
 const remove = writes(permission('board.manage'))
   .errors(boardErrors)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member }, errors }) => {
     const [withDeals] = await tx
       .select({ id: deals.id })
@@ -137,6 +160,7 @@ const remove = writes(permission('board.manage'))
 
 const reorder = writes(permission('board.manage'))
   .input(Reorder)
+  .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, boards, input.ids));
 
 export const boardProcedures = {

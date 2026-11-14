@@ -35,8 +35,8 @@ type Priced = Extract<ReturnType<typeof priced>, { total: number }>;
 
 const subjectOf = (order: ClientOrder) =>
   order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
-    ? { type: order.buyerType, id: order.buyerId }
-    : null;
+    ? { subjectType: order.buyerType, subjectId: order.buyerId }
+    : { subjectType: null, subjectId: null };
 
 /** A receipt when the order is first paid and the POS issues them; a return when first returned. */
 const receiptAction = async (
@@ -99,7 +99,7 @@ const upsertOrder = async (
   }
 
   const payload = { orderId: saved.id, posId, number: saved.number, totalAmount: total, currency };
-  const event = { payload, subject: subjectOf(order), entity: { type: 'pos_order', id: saved.id } };
+  const event = { payload, ...subjectOf(order), entityType: 'pos_order', entityId: saved.id };
 
   if (!before) {
     await publishEvent(tx, {

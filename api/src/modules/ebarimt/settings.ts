@@ -5,8 +5,8 @@ import { audit } from '#/db/core-functions.ts';
 import { ebarimtSettings, ebarimtStageConfigs } from '#/db/schema/ebarimt.ts';
 import { stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
-import { columnsOf, found, Id, notFound } from '#/modules/shared.ts';
-import { Settings, StageConfig } from './schemas.ts';
+import { columnsOf, found, Id, notFound, Removed } from '#/modules/shared.ts';
+import { Settings, SettingsRow, StageConfig, StageConfigRow } from './schemas.ts';
 
 const view = permission('ebarimt.view');
 const manage = permission('ebarimt.manage');
@@ -14,14 +14,17 @@ const settingsColumns = columnsOf(ebarimtSettings);
 const stageColumns = columnsOf(ebarimtStageConfigs);
 
 /** The organisation's eBarimt settings; null until saved, and eBarimt is off till then. */
-const get = reads(view).handler(async ({ context: { tx } }) => {
-  const [row] = await tx.select(settingsColumns).from(ebarimtSettings);
+const get = reads(view)
+  .output(SettingsRow.nullable())
+  .handler(async ({ context: { tx } }) => {
+    const [row] = await tx.select(settingsColumns).from(ebarimtSettings);
 
-  return row ?? null;
-});
+    return row ?? null;
+  });
 
 const save = writes(manage)
   .input(Settings)
+  .output(SettingsRow)
   .handler(async ({ input, context: { tx, member } }) => {
     const row = found('settings')(
       await tx
@@ -46,17 +49,20 @@ const save = writes(manage)
   });
 
 /** The stages that issue or return receipts, with where they sit. */
-const stageConfigs = reads(view).handler(({ context: { tx } }) =>
-  tx
-    .select({ ...stageColumns, stageName: stages.name, pipelineId: stages.pipelineId })
-    .from(ebarimtStageConfigs)
-    .innerJoin(stages, eq(stages.id, ebarimtStageConfigs.stageId))
-    .orderBy(asc(ebarimtStageConfigs.createdAt)),
-);
+const stageConfigs = reads(view)
+  .output(z.array(StageConfigRow.extend({ stageName: z.string(), pipelineId: z.string() })))
+  .handler(({ context: { tx } }) =>
+    tx
+      .select({ ...stageColumns, stageName: stages.name, pipelineId: stages.pipelineId })
+      .from(ebarimtStageConfigs)
+      .innerJoin(stages, eq(stages.id, ebarimtStageConfigs.stageId))
+      .orderBy(asc(ebarimtStageConfigs.createdAt)),
+  );
 
 /** Sets what entering the stage does; one setting per stage. */
 const saveStageConfig = writes(manage)
   .input(StageConfig)
+  .output(StageConfigRow)
   .handler(async ({ input, context: { tx, member } }) => {
     const [stage] = await tx
       .select({ id: stages.id })
@@ -79,6 +85,7 @@ const saveStageConfig = writes(manage)
 
 const removeStageConfig = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
     found('stage setting')(
       await tx

@@ -10,14 +10,17 @@ export interface EventInput {
   type: string;
   payload: Record<string, unknown>;
   /** The customer or company it is about: it then shows on that record's timeline. */
-  subject?: { type: 'customer' | 'company'; id: string } | null;
+  subjectType?: 'customer' | 'company' | null;
+  subjectId?: string | null;
   summary?: string;
   link?: string;
   /** Team members to notify; the event type is the notification kind. */
   notify?: { userIds: string[]; title: string; body?: string; link?: string };
   dedupeKey?: string;
   actorUserId?: string;
-  entity?: { type: string; id: string };
+  /** The record it is about: `deal` and its id. */
+  entityType?: string;
+  entityId?: string;
 }
 
 export const publishEvent = async (tx: Tx, event: EventInput) => {
@@ -29,15 +32,15 @@ export const publishEvent = async (tx: Tx, event: EventInput) => {
       p_source => ${PLUGIN},
       p_type => ${event.type},
       p_payload => ${JSON.stringify(event.payload)}::jsonb,
-      p_subject_type => ${event.subject?.type ?? null},
-      p_subject_id => ${event.subject?.id ?? null},
+      p_subject_type => ${event.subjectType ?? null},
+      p_subject_id => ${event.subjectId ?? null},
       p_summary => ${event.summary ?? null},
       p_link => ${event.link ?? null},
       p_notify => ${notify}::jsonb,
       p_dedupe_key => ${event.dedupeKey ?? null},
       p_actor_user_id => ${event.actorUserId ?? null},
-      p_entity_type => ${event.entity?.type ?? null},
-      p_entity_id => ${event.entity?.id ?? null}
+      p_entity_type => ${event.entityType ?? null},
+      p_entity_id => ${event.entityId ?? null}
     )
   `);
 };
@@ -59,10 +62,10 @@ export const audit = async (tx: Tx, userId: string, entry: AuditEntry) => {
     ${entry.changes ? JSON.stringify(entry.changes) : null}::jsonb)`);
 };
 
-/** The subject of a record that may belong to a customer or company. */
+/** The event subject of a record that may belong to a customer or company, to spread into an event. */
 export const subjectOf = (record: { customerId: string | null; companyId: string | null }) => {
-  if (record.customerId) return { type: 'customer' as const, id: record.customerId };
-  if (record.companyId) return { type: 'company' as const, id: record.companyId };
+  if (record.customerId) return { subjectType: 'customer' as const, subjectId: record.customerId };
+  if (record.companyId) return { subjectType: 'company' as const, subjectId: record.companyId };
 
-  return null;
+  return { subjectType: null, subjectId: null };
 };

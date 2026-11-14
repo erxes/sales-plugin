@@ -60,9 +60,10 @@ export const publishStageEntry = async (
   };
   const common = {
     payload,
-    subject: subjectOf(deal),
+    ...subjectOf(deal),
     actorUserId: member.userId,
-    entity: { type: 'deal', id: deal.id },
+    entityType: 'deal',
+    entityId: deal.id,
     link: `/sales/deals?deal=${deal.id}`,
   };
   const watchers = deal.watcherIds.filter((id) => id !== member.userId);
@@ -98,7 +99,7 @@ export const applyDefaultTick = async (tx: Tx, dealId: string, stage: Stage) => 
 export const notifyAssigned = async (
   tx: Tx,
   member: PluginMember,
-  deal: Deal,
+  deal: Pick<Deal, 'id' | 'name' | 'assignedUserIds'>,
   before: string[],
 ) => {
   const added = deal.assignedUserIds.filter((id) => !before.includes(id) && id !== member.userId);
@@ -109,7 +110,8 @@ export const notifyAssigned = async (
     type: EVENTS.dealAssigned,
     payload: { dealId: deal.id, name: deal.name, userIds: added },
     actorUserId: member.userId,
-    entity: { type: 'deal', id: deal.id },
+    entityType: 'deal',
+    entityId: deal.id,
     notify: {
       userIds: added,
       title: `You were assigned ${deal.name}`,

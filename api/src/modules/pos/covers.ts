@@ -4,7 +4,8 @@ import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posCovers } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
-import { columnsOf, found, Id } from '#/modules/shared.ts';
+import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { PosCover } from './schemas.ts';
 
 const columns = columnsOf(posCovers);
 const one = found('cover');
@@ -23,6 +24,7 @@ const list = reads(view)
       limit: z.int().min(1).max(100).default(30),
     }),
   )
+  .output(CursorPage(PosCover.extend({ posName: z.string() })))
   .handler(async ({ input, context: { tx } }) => {
     const rows = await tx
       .select({ ...columns, posName: pos.name })
@@ -48,6 +50,7 @@ const list = reads(view)
 
 const get = reads(view)
   .input(z.object({ id: Id }))
+  .output(PosCover.extend({ posName: z.string() }))
   .handler(async ({ input, context: { tx } }) =>
     one(
       await tx
@@ -61,6 +64,7 @@ const get = reads(view)
 /** The office's note on a cover; the POS client never overwrites it. */
 const update = writes(manage)
   .input(z.object({ id: Id, note: z.string().trim().max(2000).nullable() }))
+  .output(PosCover)
   .handler(async ({ input, context: { tx, member } }) =>
     one(
       await tx
@@ -74,6 +78,7 @@ const update = writes(manage)
 /** Removes a cover; the POS client may send it again after the cashier corrects it. */
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     const cover = one(
       await tx.delete(posCovers).where(eq(posCovers.id, input.id)).returning(columns),

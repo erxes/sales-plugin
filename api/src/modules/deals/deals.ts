@@ -7,14 +7,14 @@ import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
-import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
-import { columnsOf, found, Id } from '#/modules/shared.ts';
+import { assertStageAllows, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
+import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { assertContacts } from './catalog.ts';
 import { createDeal } from './create.ts';
 import { dealColumns, dealFor, notifyAssigned } from './deals.service.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
-import { CreateDeal, DealFilters, UpdateDeal } from './schemas.ts';
+import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
 
 const one = found('deal');
 const view = permission('deal.view');
@@ -27,6 +27,7 @@ const list = reads(view)
       limit: z.int().min(1).max(100).default(30),
     }),
   )
+  .output(CursorPage(Deal.extend({ pipelineId: z.string() })))
   .handler(({ input: { cursor, limit, ...filters }, context: { tx, member } }) =>
     listDeals(tx, member, filters, { cursor, limit }),
   );
@@ -34,6 +35,16 @@ const list = reads(view)
 /** Count and amount by currency of the deals the filters match. */
 const totals = reads(view)
   .input(DealFilters)
+  .output(
+    z.array(
+      z.object({
+        currency: z.string(),
+        deals: z.number(),
+        amount: z.number(),
+        unusedAmount: z.number(),
+      }),
+    ),
+  )
   .handler(({ input, context: { tx, member } }) =>
     tx
       .select({
@@ -52,15 +63,31 @@ const totals = reads(view)
 /** A deal with its lines and where it sits. */
 const get = reads(view)
   .input(z.object({ id: Id }))
+  .output(
+    Deal.extend({
+      pipelineId: z.string(),
+      boardId: z.string(),
+      stageName: z.string(),
+      lines: z.array(DealLine),
+    }),
+  )
   .handler(async ({ input, context: { tx, member } }) => {
-    const { deal, stage, pipeline } = await dealFor(tx, member, input.id);
-    const { orgId: _orgId, ...fields } = deal;
+    const deal = one(
+      await tx
+        .select({
+          ...dealColumns,
+          pipelineId: pipelines.id,
+          boardId: pipelines.boardId,
+          stageName: stages.name,
+        })
+        .from(deals)
+        .innerJoin(stages, eq(stages.id, deals.stageId))
+        .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
+        .where(and(eq(deals.id, input.id), visibleDeals(member))),
+    );
 
     return {
-      ...fields,
-      pipelineId: pipeline.id,
-      boardId: pipeline.boardId,
-      stageName: stage.name,
+      ...deal,
       lines: await tx
         .select(columnsOf(dealLines))
         .from(dealLines)
@@ -71,10 +98,12 @@ const get = reads(view)
 
 const create = callsCore(manage)
   .input(CreateDeal)
+  .output(Deal)
   .handler(({ input, context: { member, inOrg } }) => createDeal(member, inOrg, input));
 
 const update = callsCore(manage)
   .input(UpdateDeal)
+  .output(Deal)
   .handler(async ({ input: { id, ...fields }, context: { member, inOrg } }) => {
     await assertContacts(member.orgId, fields);
 
@@ -95,29 +124,30 @@ const update = callsCore(manage)
             updatedBy: member.userId,
           })
           .where(eq(deals.id, id))
-          .returning(),
+          .returning(dealColumns),
       );
 
       await notifyAssigned(tx, member, updated, deal.assignedUserIds);
 
-      const { orgId: _orgId, ...result } = updated;
-
-      return result;
+      return updated;
     });
   });
 
 const move = writes(manage)
   .input(z.object({ id: Id, stageId: Id, order: z.number().optional() }))
+  .output(Deal)
   .handler(({ input, context: { tx, member, afterCommit } }) =>
     moveDeal(tx, member, input, afterCommit),
   );
 
 const copy = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Deal)
   .handler(({ input, context: { tx, member } }) => copyDeal(tx, member, input.id));
 
 const watch = writes(view)
   .input(z.object({ id: Id, watching: z.boolean() }))
+  .output(Deal.pick({ id: true, watcherIds: true }))
   .handler(async ({ input, context: { tx, member } }) => {
     await dealFor(tx, member, input.id);
 
@@ -137,6 +167,7 @@ const watch = writes(view)
 const setArchived = (archived: boolean) =>
   writes(permission('deal.archive'))
     .input(z.object({ id: Id }))
+    .output(Deal)
     .handler(async ({ input, context: { tx, member } }) => {
       await dealFor(tx, member, input.id);
 
@@ -152,6 +183,7 @@ const setArchived = (archived: boolean) =>
 /** Archives every open deal in the stage. */
 const archiveStage = writes(permission('deal.archive'))
   .input(z.object({ stageId: Id }))
+  .output(z.object({ archived: z.number() }))
   .handler(async ({ input, context: { tx, member } }) => {
     await stageFor(tx, member, input.stageId);
 
@@ -166,6 +198,7 @@ const archiveStage = writes(permission('deal.archive'))
 
 const remove = writes(permission('deal.remove'))
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     const { deal } = await dealFor(tx, member, input.id);
 

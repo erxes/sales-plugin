@@ -1,11 +1,12 @@
 import { ORPCError } from '@orpc/server';
 import { asc, eq, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { TEAM_KINDS, type TeamKind, teamMembers, teams } from '#/db/schema/teams.ts';
 import { reads, writes } from '#/orpc.ts';
-import { columnsOf, found, Id, Ids, Name } from '#/modules/shared.ts';
+import { columnsOf, found, Id, Ids, Name, Removed } from '#/modules/shared.ts';
 import { forgetTeam } from './forget.ts';
 import { assertTeams, subteams } from './teams.service.ts';
 
@@ -16,6 +17,9 @@ const columns = {
     from ${teamMembers} where ${teamMembers.teamId} = ${teams.id}
   ), '{}')`.as('member_ids'),
 };
+const Team = createSelectSchema(teams)
+  .omit({ orgId: true })
+  .extend({ memberIds: z.array(z.string()) });
 const one = found('team');
 const manage = permission('team.manage');
 
@@ -57,6 +61,7 @@ const assertParent = async (tx: Tx, kind: TeamKind, parentId: string, teamId?: s
 /** Every department or branch, with who is in it. Any member may read them, as pickers need. */
 const list = reads()
   .input(z.object({ kind: z.enum(TEAM_KINDS).optional() }))
+  .output(z.array(Team))
   .handler(({ input, context: { tx } }) =>
     tx
       .select(columns)
@@ -67,6 +72,7 @@ const list = reads()
 
 const create = writes(manage)
   .input(z.object({ kind: z.enum(TEAM_KINDS), ...teamFields, memberIds: Ids.default([]) }))
+  .output(Team)
   .handler(async ({ input: { memberIds, ...fields }, context: { tx, member } }) => {
     if (fields.parentId) await assertParent(tx, fields.kind, fields.parentId);
 
@@ -85,6 +91,7 @@ const create = writes(manage)
 /** Only the fields sent change; `memberIds` replaces who is in the team. */
 const update = writes(manage)
   .input(z.object(teamFields).partial().extend({ id: Id, memberIds: Ids.optional() }))
+  .output(Team)
   .handler(async ({ input: { id, memberIds, ...fields }, context: { tx, member } }) => {
     const team = await byId(tx, id);
 
@@ -98,6 +105,7 @@ const update = writes(manage)
 /** The teams under it move up to its parent; records that named it drop it. */
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx } }) => {
     const team = await byId(tx, input.id);
 

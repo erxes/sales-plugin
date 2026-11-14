@@ -20,7 +20,7 @@ const MainRoutes = () => {
       sidebar={<SalesSidebar />}
       footer={
         <AppLayoutFooterLink
-          path={paths.settingsBoards}
+          to={paths.settingsBoards}
           name={t('settings', 'Settings')}
           icon={IconSettings}
         />

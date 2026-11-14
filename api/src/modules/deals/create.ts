@@ -71,11 +71,12 @@ export const insertDeal = async (
   await publishEvent(tx, {
     type: EVENTS.dealCreated,
     payload: { dealId: deal.id, name: deal.name, stageId: stage.id, pipelineId: pipeline.id },
-    subject: subjectOf(deal),
+    ...subjectOf(deal),
     summary: `Deal ${deal.name} created`,
     link: `/sales/deals?deal=${deal.id}`,
     actorUserId: member.userId,
-    entity: { type: 'deal', id: deal.id },
+    entityType: 'deal',
+    entityId: deal.id,
   });
   await notifyAssigned(tx, member, deal, []);
 

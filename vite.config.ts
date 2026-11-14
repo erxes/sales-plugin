@@ -57,6 +57,8 @@ export default defineConfig({
   },
   lint: {
     ...lintBase,
+    // erxes's own rules from @erxes/lint: no-dto-mapper keeps API output flat rows.
+    jsPlugins: [...lintBase.jsPlugins, { name: 'erxes', specifier: '@erxes/lint/erxes' }],
     ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**', 'e2e/test-results/**'],
     rules: { ...rules, 'no-restricted-imports': ['error', restrictedImports] },
     overrides: [
@@ -69,6 +71,7 @@ export default defineConfig({
       {
         files: ['api/**'],
         env: { node: true },
+        rules: { 'erxes/no-dto-mapper': 'error' },
       },
       {
         files: ['ui/**'],

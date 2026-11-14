@@ -1,6 +1,10 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { BROKER_TYPES, PRIORITIES } from '#/db/schema/deals.ts';
+import { BROKER_TYPES, dealLines, deals, PRIORITIES } from '#/db/schema/deals.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
+
+export const Deal = createSelectSchema(deals).omit({ orgId: true });
+export const DealLine = createSelectSchema(dealLines).omit({ orgId: true });
 
 const Money = z.int().min(0).max(1_000_000_000_000);
 const Percent = z.number().min(0).max(100);

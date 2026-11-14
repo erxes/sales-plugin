@@ -6,10 +6,10 @@ import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
-import { columnsOf, escapeLike, found, Id } from '#/modules/shared.ts';
+import { columnsOf, escapeLike, found, Id, Removed } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
-import { GroupInput, PosFields, SlotInput } from './schemas.ts';
+import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
 import { issueToken } from './tokens.ts';
 
 const columns = columnsOf(pos);
@@ -24,6 +24,7 @@ const list = reads(view)
       isOnline: z.boolean().optional(),
     }),
   )
+  .output(z.array(Pos.extend({ tokenIssuedAt: z.date().nullable() })))
   .handler(({ input, context: { tx } }) =>
     tx
       .select({ ...columns, tokenIssuedAt: posTokens.createdAt })
@@ -41,6 +42,7 @@ const list = reads(view)
 /** A POS with its menu groups and tables. */
 const get = reads(view)
   .input(z.object({ id: Id }))
+  .output(Pos.extend({ productGroups: z.array(PosProductGroup), slots: z.array(PosSlot) }))
   .handler(async ({ input, context: { tx } }) => {
     const current = await posFor(tx, input.id);
 
@@ -67,6 +69,7 @@ const assertPosTeams = (
 /** Creates a POS and its client token; the token is shown this once. */
 const create = writes(manage)
   .input(PosFields)
+  .output(Pos.extend({ token: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
     await assertPosTeams(tx, input);
 
@@ -91,6 +94,7 @@ const create = writes(manage)
 /** Replaces the POS's settings with the form's. */
 const update = writes(manage)
   .input(PosFields.extend({ id: Id }))
+  .output(Pos)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const before = await posFor(tx, id);
 
@@ -115,6 +119,7 @@ const update = writes(manage)
 /** A new client token; the POS client signed in with the old one must be set up again. */
 const issueClientToken = writes(manage)
   .input(z.object({ id: Id }))
+  .output(z.object({ token: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
     await posFor(tx, input.id);
 
@@ -124,6 +129,7 @@ const issueClientToken = writes(manage)
 /** Removes a POS that has taken no orders, with its menu, tables, covers and token. */
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
     const current = await posFor(tx, input.id);
     const [order] = await tx
@@ -150,6 +156,7 @@ const remove = writes(manage)
 /** Replaces the POS's menu groups with `groups`, in that order. */
 const setProductGroups = writes(manage)
   .input(z.object({ posId: Id, groups: z.array(GroupInput).max(200) }))
+  .output(z.array(PosProductGroup))
   .handler(async ({ input, context: { tx, member } }) => {
     await posFor(tx, input.posId);
 
@@ -159,6 +166,7 @@ const setProductGroups = writes(manage)
 /** Replaces the POS's tables with `slots`. */
 const setSlots = writes(manage)
   .input(z.object({ posId: Id, slots: z.array(SlotInput).max(1000) }))
+  .output(z.array(PosSlot))
   .handler(async ({ input, context: { tx, member } }) => {
     await posFor(tx, input.posId);
 

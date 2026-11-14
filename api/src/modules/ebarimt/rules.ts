@@ -5,8 +5,8 @@ import { permission } from '#/core.ts';
 import { uniqueViolation } from '#/db/client.ts';
 import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
 import { reads, writes } from '#/orpc.ts';
-import { columnsOf, found, Id } from '#/modules/shared.ts';
-import { ProductGroup, ProductRule } from './schemas.ts';
+import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
+import { GroupRow, ProductGroup, ProductRule, RuleRow } from './schemas.ts';
 
 const view = permission('ebarimt.view');
 const manage = permission('ebarimt.manage');
@@ -21,12 +21,15 @@ const ruleFields = (rule: z.infer<typeof ProductRule>) =>
     ? { ...rule, taxPercent: null, taxCode: rule.taxCode ?? null }
     : { ...rule, taxType: null, taxCode: null };
 
-const listRules = reads(view).handler(({ context: { tx } }) =>
-  tx.select(ruleColumns).from(ebarimtProductRules).orderBy(asc(ebarimtProductRules.createdAt)),
-);
+const listRules = reads(view)
+  .output(z.array(RuleRow))
+  .handler(({ context: { tx } }) =>
+    tx.select(ruleColumns).from(ebarimtProductRules).orderBy(asc(ebarimtProductRules.createdAt)),
+  );
 
 const createRule = writes(manage)
   .input(ProductRule)
+  .output(RuleRow)
   .handler(async ({ input, context: { tx, member } }) =>
     oneRule(
       await tx
@@ -38,6 +41,7 @@ const createRule = writes(manage)
 
 const updateRule = writes(manage)
   .input(z.object({ id: Id, rule: ProductRule }))
+  .output(RuleRow)
   .handler(async ({ input, context: { tx } }) =>
     oneRule(
       await tx
@@ -50,6 +54,7 @@ const updateRule = writes(manage)
 
 const removeRule = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
     oneRule(
       await tx
@@ -67,12 +72,15 @@ const mainTaken = (error: unknown): never => {
   throw error;
 };
 
-const listGroups = reads(view).handler(({ context: { tx } }) =>
-  tx.select(groupColumns).from(ebarimtProductGroups).orderBy(asc(ebarimtProductGroups.order)),
-);
+const listGroups = reads(view)
+  .output(z.array(GroupRow))
+  .handler(({ context: { tx } }) =>
+    tx.select(groupColumns).from(ebarimtProductGroups).orderBy(asc(ebarimtProductGroups.order)),
+  );
 
 const createGroup = writes(manage)
   .input(ProductGroup)
+  .output(GroupRow)
   .handler(async ({ input, context: { tx, member } }) =>
     oneGroup(
       await tx
@@ -85,6 +93,7 @@ const createGroup = writes(manage)
 
 const updateGroup = writes(manage)
   .input(z.object({ id: Id, group: ProductGroup }))
+  .output(GroupRow)
   .handler(async ({ input, context: { tx } }) =>
     oneGroup(
       await tx
@@ -98,6 +107,7 @@ const updateGroup = writes(manage)
 
 const removeGroup = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
     oneGroup(
       await tx

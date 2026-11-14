@@ -5,14 +5,14 @@ import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertNoDeals, stageColumns } from '#/modules/pipelines/pipelines.service.ts';
-import { StageChanges } from '#/modules/pipelines/schemas.ts';
+import { Stage, StageChanges } from '#/modules/pipelines/schemas.ts';
 import {
   pipelineFor,
   stageFor,
   visibleDeals,
   visibleStages,
 } from '#/modules/pipelines/visibility.ts';
-import { applyOrder, found, Id, Reorder } from '#/modules/shared.ts';
+import { applyOrder, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 
 const one = found('stage');
@@ -21,6 +21,14 @@ const manage = permission('pipeline.manage');
 /** A pipeline's stages in order, each with its open deals' count and total by currency. */
 const list = reads(permission('deal.view'))
   .input(z.object({ pipelineId: Id, archived: z.boolean().default(false) }))
+  .output(
+    z.array(
+      Stage.extend({
+        dealCount: z.number(),
+        amounts: z.array(z.object({ currency: z.string(), amount: z.number() })),
+      }),
+    ),
+  )
   .handler(async ({ input, context: { tx, member } }) => {
     await pipelineFor(tx, member, input.pipelineId);
 
@@ -67,6 +75,7 @@ const list = reads(permission('deal.view'))
 
 const update = writes(manage)
   .input(StageChanges)
+  .output(Stage)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
     await assertTeamRefs(tx, fields);
 
@@ -77,11 +86,13 @@ const update = writes(manage)
 
 const reorder = writes(manage)
   .input(Reorder)
+  .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, stages, input.ids));
 
 const setArchived = (archived: boolean) =>
   writes(manage)
     .input(z.object({ id: Id }))
+    .output(Stage)
     .handler(async ({ input, context: { tx } }) =>
       one(
         await tx
@@ -94,6 +105,7 @@ const setArchived = (archived: boolean) =>
 
 const remove = writes(manage)
   .input(z.object({ id: Id }))
+  .output(Removed)
   .handler(async ({ input, context: { tx } }) => {
     await assertNoDeals(tx, [input.id], 'stage');
 
@@ -124,6 +136,7 @@ const sortDeals = writes(permission('deal.manage'))
       ]),
     }),
   )
+  .output(Reordered)
   .handler(async ({ input, context: { tx, member } }) => {
     await stageFor(tx, member, input.stageId);
 

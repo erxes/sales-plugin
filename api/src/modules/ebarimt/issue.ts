@@ -193,9 +193,10 @@ const send = async (
         totalAmount: receipt.sent.totals.totalAmount,
         sendEmail: config.sendEmail,
       },
-      subject: subjectOf(request.content),
+      ...subjectOf(request.content),
       summary: `eBarimt receipt ${bill.billId ?? ''} issued`,
-      entity: { type: request.contentType, id: request.contentId },
+      entityType: request.contentType,
+      entityId: request.contentId,
       ...(request.userId && { actorUserId: request.userId }),
     });
 

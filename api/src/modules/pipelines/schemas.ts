@@ -1,6 +1,11 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { PROBABILITIES, VISIBILITIES } from '#/db/schema/pipelines.ts';
+import { labels, pipelines, PROBABILITIES, stages, VISIBILITIES } from '#/db/schema/pipelines.ts';
 import { Color, Id, Ids, Name } from '#/modules/shared.ts';
+
+export const Pipeline = createSelectSchema(pipelines).omit({ orgId: true });
+export const Stage = createSelectSchema(stages).omit({ orgId: true });
+export const Label = createSelectSchema(labels).omit({ orgId: true });
 
 /** A stage's own fields. No defaults here: an update changes only what it sends. */
 const stageFields = {

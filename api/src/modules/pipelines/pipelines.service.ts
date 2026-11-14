@@ -91,14 +91,20 @@ export const saveStages = async (
 export const copyPipeline = async (
   tx: Tx,
   member: PluginMember,
-  source: typeof pipelines.$inferSelect,
+  source: Omit<typeof pipelines.$inferSelect, 'orgId'>,
   boardId: string,
 ) => {
   const { id: _id, createdAt: _c, updatedAt: _u, lastNumber: _n, ...fields } = source;
   const [copy] = await tx
     .insert(pipelines)
-    .values({ ...fields, boardId, name: `${source.name} copy`, createdBy: member.userId })
-    .returning();
+    .values({
+      ...fields,
+      orgId: member.orgId,
+      boardId,
+      name: `${source.name} copy`,
+      createdBy: member.userId,
+    })
+    .returning(columnsOf(pipelines));
 
   if (!copy) throw new ORPCError('INTERNAL_SERVER_ERROR');
 
