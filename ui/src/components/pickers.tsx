@@ -1,0 +1,184 @@
+import { DatePicker } from 'erxes-ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  nameOf,
+  useCompanies,
+  useCompanySearch,
+  useCustomerSearch,
+  useCustomers,
+  useMemberSearch,
+  useMembers,
+} from '../lib/people.ts';
+import { type Label, PRIORITIES, type Priority } from '../lib/types.ts';
+import { MemberAvatars } from './MemberAvatar.tsx';
+import { MultiPicker, Picker } from './Picker.tsx';
+
+type Variant = { variant?: 'ghost' | 'outline'; disabled?: boolean; className?: string };
+
+export const MembersPicker = ({
+  value,
+  onChange,
+  label,
+  ...rest
+}: Variant & { value: string[]; onChange: (ids: string[]) => void; label?: string }) => {
+  const { t } = useTranslation('sales');
+  const [search, setSearch] = useState('');
+  const picked = useMembers(value);
+  const found = useMemberSearch(search);
+  const options = [
+    ...value.flatMap((id) => picked.get(id) ?? []),
+    ...(found.data?.data ?? []).filter((member) => !value.includes(member.id)),
+  ];
+  const current = value.flatMap((id) => picked.get(id) ?? []);
+
+  return (
+    <MultiPicker
+      {...rest}
+      label={label ?? t('assignees', 'Assignees')}
+      placeholder={t('nobody', 'Nobody')}
+      values={value}
+      onChange={onChange}
+      onSearch={setSearch}
+      loading={found.isFetching}
+      display={current.length ? <MemberAvatars members={current} /> : undefined}
+      options={options.map((member) => ({ value: member.id, label: nameOf(member) }))}
+    />
+  );
+};
+
+export const CustomerPicker = ({
+  value,
+  onChange,
+  ...rest
+}: Variant & { value: string | null; onChange: (id: string | null) => void }) => {
+  const { t } = useTranslation('sales');
+  const [search, setSearch] = useState('');
+  const known = useCustomers([value]);
+  const found = useCustomerSearch(search);
+  const current = value ? known.get(value) : undefined;
+  const rows = [...(current ? [current] : []), ...(found.data?.data ?? [])];
+
+  return (
+    <Picker
+      {...rest}
+      label={t('customer', 'Customer')}
+      none={t('no-customer', 'No customer')}
+      value={value}
+      onChange={onChange}
+      onSearch={setSearch}
+      loading={found.isFetching}
+      options={[...new Map(rows.map((row) => [row.id, row])).values()].map((row) => ({
+        value: row.id,
+        label: nameOf(row) || row.id,
+      }))}
+    />
+  );
+};
+
+export const CompanyPicker = ({
+  value,
+  onChange,
+  ...rest
+}: Variant & { value: string | null; onChange: (id: string | null) => void }) => {
+  const { t } = useTranslation('sales');
+  const [search, setSearch] = useState('');
+  const known = useCompanies([value]);
+  const found = useCompanySearch(search);
+  const current = value ? known.get(value) : undefined;
+  const rows = [...(current ? [current] : []), ...(found.data?.data ?? [])];
+
+  return (
+    <Picker
+      {...rest}
+      label={t('company', 'Company')}
+      none={t('no-company', 'No company')}
+      value={value}
+      onChange={onChange}
+      onSearch={setSearch}
+      loading={found.isFetching}
+      options={[...new Map(rows.map((row) => [row.id, row])).values()].map((row) => ({
+        value: row.id,
+        label: nameOf(row) || row.id,
+      }))}
+    />
+  );
+};
+
+export const LabelsPicker = ({
+  labels,
+  value,
+  onChange,
+  ...rest
+}: Variant & { labels: Label[]; value: string[]; onChange: (ids: string[]) => void }) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <MultiPicker
+      {...rest}
+      label={t('labels', 'Labels')}
+      placeholder={t('no-labels', 'No labels')}
+      values={value}
+      onChange={onChange}
+      options={labels.map((label) => ({
+        value: label.id,
+        label: label.name,
+        icon: <span className="size-2.5 rounded-full" style={{ background: label.color }} />,
+      }))}
+    />
+  );
+};
+
+export const usePriorityLabels = () => {
+  const { t } = useTranslation('sales');
+
+  return {
+    critical: t('critical', 'Critical'),
+    high: t('high', 'High'),
+    normal: t('normal', 'Normal'),
+    low: t('low', 'Low'),
+  } satisfies Record<Priority, string>;
+};
+
+const isPriority = (value: string | null): value is Priority =>
+  PRIORITIES.some((priority) => priority === value);
+
+export const PriorityPicker = ({
+  value,
+  onChange,
+  ...rest
+}: Variant & { value: Priority | null; onChange: (priority: Priority | null) => void }) => {
+  const { t } = useTranslation('sales');
+  const names = usePriorityLabels();
+
+  return (
+    <Picker
+      {...rest}
+      label={t('priority', 'Priority')}
+      none={t('no-priority', 'No priority')}
+      value={value}
+      onChange={(next) => onChange(isPriority(next) ? next : null)}
+      options={PRIORITIES.map((priority) => ({ value: priority, label: names[priority] }))}
+    />
+  );
+};
+
+export const DateField = ({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: Date | string | null;
+  onChange: (date: Date | null) => void;
+  placeholder: string;
+}) => (
+  <DatePicker
+    value={value ? new Date(value) : undefined}
+    onChange={(date) => onChange(date instanceof Date ? date : null)}
+    placeholder={placeholder}
+    variant="ghost"
+    clearable
+    allowNull
+    className="h-8 justify-start font-normal"
+  />
+);

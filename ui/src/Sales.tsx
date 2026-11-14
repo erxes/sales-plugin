@@ -1,4 +1,40 @@
-import { Routes } from 'react-router-dom';
+import { IconSettings } from '@tabler/icons-react';
+import { AppLayout, AppLayoutFooterLink } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { DealsPage } from './deals/DealsPage.tsx';
+import { paths } from './layout/paths.ts';
+import { SalesSidebar } from './layout/SalesSidebar.tsx';
+import { SettingsRoutes } from './settings/SettingsRoutes.tsx';
+
+const MainRoutes = () => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <AppLayout
+      id="sales"
+      title={t('sales', 'Sales')}
+      sidebar={<SalesSidebar />}
+      footer={
+        <AppLayoutFooterLink
+          path={paths.settingsBoards}
+          name={t('settings', 'Settings')}
+          icon={IconSettings}
+        />
+      }
+    >
+      <Routes>
+        <Route path="deals/:pipelineId?" element={<DealsPage />} />
+        <Route path="*" element={<Navigate to={paths.deals} replace />} />
+      </Routes>
+    </AppLayout>
+  );
+};
 
 /** The page module web renders under `/sales/*` (loaded as `sales_ui/sales`). */
-export const Sales = () => <Routes />;
+export const Sales = () => (
+  <Routes>
+    <Route path="settings/*" element={<SettingsRoutes />} />
+    <Route path="*" element={<MainRoutes />} />
+  </Routes>
+);

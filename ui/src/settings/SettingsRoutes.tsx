@@ -1,0 +1,59 @@
+import { IconChevronLeft, IconLayoutKanban } from '@tabler/icons-react';
+import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { paths } from '../layout/paths.ts';
+import { BoardsPage } from './BoardsPage.tsx';
+import { PipelinePage } from './PipelinePage.tsx';
+
+/** As core's own apps keep settings: their own sidebar, with the way back on top. */
+const SettingsSidebar = () => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <>
+      <Sidebar.Header className="px-2 pt-0 pb-1">
+        <Sidebar.Menu>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton render={<Link to={paths.deals} />}>
+              <IconChevronLeft />
+              <span>{t('exit-settings', 'Exit settings')}</span>
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.Menu>
+      </Sidebar.Header>
+      <Sidebar.Content className="styled-scroll gap-1">
+        <Sidebar.Group>
+          <Sidebar.GroupContent>
+            <Sidebar.Menu>
+              <NavigationMenuLinkItem
+                pathPrefix="sales/settings"
+                path="boards"
+                name={t('boards-pipelines', 'Boards and pipelines')}
+                icon={IconLayoutKanban}
+              />
+            </Sidebar.Menu>
+          </Sidebar.GroupContent>
+        </Sidebar.Group>
+      </Sidebar.Content>
+    </>
+  );
+};
+
+export const SettingsRoutes = () => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <AppLayout
+      id="sales-settings"
+      title={t('sales-settings', 'Sales settings')}
+      sidebar={<SettingsSidebar />}
+    >
+      <Routes>
+        <Route path="boards" element={<BoardsPage />} />
+        <Route path="pipelines/:pipelineId" element={<PipelinePage />} />
+        <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />
+      </Routes>
+    </AppLayout>
+  );
+};

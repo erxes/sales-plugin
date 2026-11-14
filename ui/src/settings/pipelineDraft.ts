@@ -1,0 +1,37 @@
+import type { Client } from '@sales/api';
+import type { PipelineDetail } from '../lib/types.ts';
+
+/** What `pipelines.update` takes: the whole form, stages included. */
+export type PipelineDraft = Parameters<Client['pipelines']['update']>[0];
+
+export type StageDraft = NonNullable<PipelineDraft['stages']>[number];
+
+/** The form for a saved pipeline, every field as it is now. */
+export const draftOf = (pipeline: PipelineDetail): PipelineDraft => ({
+  id: pipeline.id,
+  name: pipeline.name,
+  visibility: pipeline.visibility,
+  memberIds: pipeline.memberIds,
+  bgColor: pipeline.bgColor,
+  onlyOwnDeals: pipeline.onlyOwnDeals,
+  seeAllUserIds: pipeline.seeAllUserIds,
+  numberFormat: pipeline.numberFormat,
+  numberSize: pipeline.numberSize,
+  productCategoryIds: pipeline.productCategoryIds,
+  excludeCategoryIds: pipeline.excludeCategoryIds,
+  productIds: pipeline.productIds,
+  excludeProductIds: pipeline.excludeProductIds,
+  paymentTypes: pipeline.paymentTypes,
+  stages: pipeline.stages.map((stage) => ({
+    id: stage.id,
+    name: stage.name,
+    probability: stage.probability,
+    visibility: stage.visibility,
+    memberIds: stage.memberIds,
+    canMoveMemberIds: stage.canMoveMemberIds,
+    canEditMemberIds: stage.canEditMemberIds,
+    code: stage.code,
+    age: stage.age,
+    defaultTick: stage.defaultTick,
+  })),
+});

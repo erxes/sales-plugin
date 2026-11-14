@@ -1,0 +1,96 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { core } from '../core.ts';
+
+const STALE = 5 * 60_000;
+
+const idsOf = (ids: (string | null | undefined)[]) =>
+  [...new Set(ids.filter((id): id is string => Boolean(id)))].toSorted();
+
+const byId = <T extends { id: string }>(rows: T[] | undefined) =>
+  new Map((rows ?? []).map((row) => [row.id, row]));
+
+type Named = {
+  fullName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  primaryName?: string | null;
+  primaryEmail?: string | null;
+  email?: string | null;
+};
+
+/** What a member, customer or company is called. */
+export const nameOf = (record: Named | undefined) =>
+  record?.primaryName?.trim() ||
+  record?.fullName?.trim() ||
+  [record?.firstName, record?.lastName].filter(Boolean).join(' ').trim() ||
+  record?.primaryEmail ||
+  record?.email ||
+  '';
+
+/** Team members with these ids, by id. */
+export const useMembers = (ids: (string | null | undefined)[]) => {
+  const wanted = idsOf(ids);
+  const { data } = useQuery({
+    ...core.users.list.queryOptions({ input: { ids: wanted.join(','), limit: 100 } }),
+    enabled: wanted.length > 0,
+    staleTime: STALE,
+  });
+
+  return byId(data?.data);
+};
+
+/** Active team members matching `search`, for pickers. */
+export const useMemberSearch = (search: string) =>
+  useQuery({
+    ...core.users.list.queryOptions({
+      input: { isActive: true, limit: 30, ...(search ? { search } : {}) },
+    }),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+export const useCustomers = (ids: (string | null | undefined)[]) => {
+  const wanted = idsOf(ids);
+  const { data } = useQuery({
+    ...core.customers.list.queryOptions({ input: { ids: wanted.join(','), limit: 100 } }),
+    enabled: wanted.length > 0,
+    staleTime: STALE,
+  });
+
+  return byId(data?.data);
+};
+
+export const useCustomerSearch = (search: string) =>
+  useQuery({
+    ...core.customers.list.queryOptions({ input: { limit: 30, ...(search ? { search } : {}) } }),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+export const useCompanies = (ids: (string | null | undefined)[]) => {
+  const wanted = idsOf(ids);
+  const { data } = useQuery({
+    ...core.companies.list.queryOptions({ input: { ids: wanted.join(','), limit: 100 } }),
+    enabled: wanted.length > 0,
+    staleTime: STALE,
+  });
+
+  return byId(data?.data);
+};
+
+export const useCompanySearch = (search: string) =>
+  useQuery({
+    ...core.companies.list.queryOptions({ input: { limit: 30, ...(search ? { search } : {}) } }),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+/** Active products of the shared catalog matching `search`. */
+export const useProductSearch = (search: string) =>
+  useQuery({
+    ...core.products.list.queryOptions({
+      input: { all: true, limit: 30, ...(search ? { search } : {}) },
+    }),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
