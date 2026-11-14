@@ -7,7 +7,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 type FollowUp = () => Promise<unknown>;
 
 /** server.ts has verified the session token: `context.member` is the signed-in member. */
-const base = os.$context<{ member: PluginMember }>();
+export const base = os.$context<{ member: PluginMember }>();
 
 const inOrg = (actions: Permission[], change: boolean) =>
   base.middleware(async ({ context: { member }, next }) => {

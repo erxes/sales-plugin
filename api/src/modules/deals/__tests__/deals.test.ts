@@ -263,6 +263,39 @@ describe('deals', () => {
     await expect(ours.deals.remove({ id: deal.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('changes only the fields an update sends', async () => {
+    const client = clientAs('org-d13');
+    const { pipeline, stages } = await pipelineWith(client, ['Open']);
+    const label = await client.labels.create({
+      pipelineId: pipeline.id,
+      name: 'Hot',
+      color: '#ff0000',
+    });
+    const deal = await client.deals.create({
+      stageId: stages[0]?.id ?? '',
+      name: 'Before',
+      description: 'Keep me',
+      assignedUserIds: ['ann'],
+      labelIds: [label.id],
+    });
+
+    await client.deals.update({ id: deal.id, name: 'After' });
+    await expect(client.deals.get({ id: deal.id })).resolves.toMatchObject({
+      name: 'After',
+      description: 'Keep me',
+      assignedUserIds: ['ann'],
+      labelIds: [label.id],
+    });
+
+    const [stage] = stages;
+
+    await client.stages.update({ id: stage?.id ?? '', name: 'Renamed', probability: 'won' });
+    await client.stages.update({ id: stage?.id ?? '', name: 'Again' });
+    await expect(client.stages.list({ pipelineId: pipeline.id })).resolves.toMatchObject([
+      { name: 'Again', probability: 'won' },
+    ]);
+  });
+
   it('refuses members without the permission', async () => {
     const owner = clientAs('org-d12');
     const { stages } = await pipelineWith(owner, ['Open']);

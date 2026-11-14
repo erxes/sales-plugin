@@ -32,33 +32,42 @@ const ContactFields = {
   companyId: Id.nullish(),
 };
 
-export const DealFields = z.object({
+/** A deal's own fields. No defaults here: an update changes only what it sends. */
+const dealFields = {
   name: Name,
-  description: z.string().max(20_000).default(''),
+  description: z.string().max(20_000),
   priority: z.enum(PRIORITIES).nullish(),
   startDate: When.nullish(),
   closeDate: When.nullish(),
   reminderMinutes: z.int().min(0).max(525_600).nullish(),
-  assignedUserIds: Ids.default([]),
-  labelIds: Ids.default([]),
+  assignedUserIds: Ids,
+  labelIds: Ids,
   ...ContactFields,
-  fileIds: Ids.default([]),
+  fileIds: Ids,
   brokerType: z.enum(BROKER_TYPES).nullish(),
   brokerId: Id.nullish(),
   score: z.number().min(-1_000_000).max(1_000_000).nullish(),
-  properties: z.record(z.string().max(100), z.unknown()).default({}),
-  payments: z.record(z.string().max(50), Money).default({}),
-  isComplete: z.boolean().default(false),
-});
+  properties: z.record(z.string().max(100), z.unknown()),
+  payments: z.record(z.string().max(50), Money),
+  isComplete: z.boolean(),
+};
 
-export const CreateDeal = DealFields.extend({
+export const CreateDeal = z.object({
+  ...dealFields,
+  description: dealFields.description.default(''),
+  assignedUserIds: dealFields.assignedUserIds.default([]),
+  labelIds: dealFields.labelIds.default([]),
+  fileIds: dealFields.fileIds.default([]),
+  properties: dealFields.properties.default({}),
+  payments: dealFields.payments.default({}),
+  isComplete: dealFields.isComplete.default(false),
   stageId: Id,
   parentId: Id.nullish(),
   lines: z.array(LineInput).max(200).default([]),
 });
 
 /** Only the fields sent change. */
-export const UpdateDeal = DealFields.partial().extend({ id: Id });
+export const UpdateDeal = z.object(dealFields).partial().extend({ id: Id });
 
 export const DealFilters = z.object({
   pipelineId: Id.optional(),

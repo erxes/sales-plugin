@@ -186,8 +186,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1(@rsbuild/core@2.3.2(@module-federation/runtime-tools@2.9.3))(@rspack/core@2.3.2(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24))
       '@sales/api':
-        specifier: workspace:*
-        version: file:api(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(ws@8.21.3)
+        specifier: link:../api
+        version: link:../api
       '@types/react':
         specifier: 19.3.0
         version: 19.3.0
@@ -2092,9 +2092,6 @@ packages:
     peerDependenciesMeta:
       '@rspack/core':
         optional: true
-
-  '@sales/api@file:api':
-    resolution: {directory: api, type: directory}
 
   '@shikijs/types@4.6.0':
     resolution: {integrity: sha512-+ENG1adsKt/X7cRYw1Nl7BEpBmPOjmQ7bR/eGmHuMlT8gtOFf3KEi5l31DJYyAWhW6Y6bjP1plU7FmaxWGENFw==}
@@ -5821,25 +5818,6 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)':
-    dependencies:
-      '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/interop': 1.16.2
-      '@orpc/shared': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-aws-lambda': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fastify': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-fetch': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-node': 1.16.2(@opentelemetry/api@1.10.0)
-      '@orpc/standard-server-peer': 1.16.2(@opentelemetry/api@1.10.0)
-      cookie: 1.1.1
-    optionalDependencies:
-      ws: 8.21.3
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-      - fastify
-
   '@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)':
     dependencies:
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
@@ -6339,61 +6317,6 @@ snapshots:
       react-refresh: 0.19.0
     optionalDependencies:
       '@rspack/core': 2.3.2(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24)
-
-  '@sales/api@file:api(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(ws@8.21.3)':
-    dependencies:
-      '@erxes/core-contract': 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      '@erxes/plugin-sdk': 0.1.0-v2.1(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      '@opentelemetry/instrumentation': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-express': 0.73.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-http': 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-pg': 0.78.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-pino': 0.71.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-node': 0.301.2(@opentelemetry/api@1.10.0)
-      '@orpc/server': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
-      cors: 2.8.6
-      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      express: 5.3.0
-      import-in-the-middle: 3.6.0
-      pg: 8.23.1
-      pino: 10.4.0
-      pino-http: 11.0.0
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@aws-sdk/client-rds-data'
-      - '@cloudflare/workers-types'
-      - '@electric-sql/pglite'
-      - '@libsql/client'
-      - '@libsql/client-wasm'
-      - '@neondatabase/serverless'
-      - '@netlify/db'
-      - '@op-engineering/op-sqlite'
-      - '@opentelemetry/api'
-      - '@planetscale/database'
-      - '@prisma/client'
-      - '@tidbcloud/serverless'
-      - '@types/better-sqlite3'
-      - '@types/pg'
-      - '@types/sql.js'
-      - '@upstash/redis'
-      - '@vercel/postgres'
-      - '@xata.io/client'
-      - better-sqlite3
-      - bun-types
-      - crossws
-      - expo-sqlite
-      - fastify
-      - gel
-      - knex
-      - kysely
-      - mysql2
-      - pg-native
-      - postgres
-      - prisma
-      - sql.js
-      - sqlite3
-      - supports-color
-      - ws
 
   '@shikijs/types@4.6.0':
     dependencies:

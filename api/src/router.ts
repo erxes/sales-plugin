@@ -4,11 +4,13 @@ import { checklistProcedures } from '#/modules/checklists/checklists.ts';
 import { dealProcedures } from '#/modules/deals/deals.ts';
 import { lineProcedures } from '#/modules/deals/lines.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
+import { me } from '#/modules/me.ts';
 import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
 import { stageProcedures } from '#/modules/stages/stages.ts';
 
 /** Every procedure, served at `/api/rpc/<group>/<name>`. */
 export const router = {
+  me,
   boards: boardProcedures,
   pipelines: pipelineProcedures,
   stages: stageProcedures,

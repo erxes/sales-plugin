@@ -5,7 +5,7 @@ import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertNoDeals, stageColumns } from '#/modules/pipelines/pipelines.service.ts';
-import { StageInput } from '#/modules/pipelines/schemas.ts';
+import { StageChanges } from '#/modules/pipelines/schemas.ts';
 import { pipelineFor, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
 import { applyOrder, found, Id, Reorder } from '#/modules/shared.ts';
 
@@ -59,7 +59,7 @@ const list = reads(permission('deal.view'))
   });
 
 const update = writes(manage)
-  .input(StageInput.omit({ id: true }).partial().extend({ id: Id }))
+  .input(StageChanges)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) =>
     one(await tx.update(stages).set(fields).where(eq(stages.id, id)).returning(stageColumns)),
   );

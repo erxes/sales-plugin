@@ -142,6 +142,16 @@ describe('boards, pipelines and stages', () => {
     await expect(client.deals.get({ id: deal.id })).resolves.toMatchObject({ labelIds: [] });
   });
 
+  it('tells the UI which sales permissions the member holds', async () => {
+    await expect(
+      clientAs('org-p10', [permission('deal.view'), 'contacts.view']).me(),
+    ).resolves.toEqual({
+      userId: 'user-org-p10',
+      permissions: [permission('deal.view')],
+      canChange: true,
+    });
+  });
+
   it('shows another organisation nothing and refuses members without the permission', async () => {
     const { board, pipeline } = await pipelineWith(clientAs('org-p7'));
     const other = clientAs('org-p8');

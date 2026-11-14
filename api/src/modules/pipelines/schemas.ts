@@ -2,19 +2,33 @@ import { z } from 'zod';
 import { PROBABILITIES, VISIBILITIES } from '#/db/schema/pipelines.ts';
 import { Color, Id, Ids, Name } from '#/modules/shared.ts';
 
+/** A stage's own fields. No defaults here: an update changes only what it sends. */
+const stageFields = {
+  name: Name,
+  probability: z.enum(PROBABILITIES),
+  visibility: z.enum(VISIBILITIES),
+  memberIds: Ids,
+  canMoveMemberIds: Ids,
+  canEditMemberIds: Ids,
+  code: z.string().trim().min(1).max(50).nullish(),
+  age: z.int().min(0).max(3650).nullish(),
+  defaultTick: z.boolean(),
+};
+
 export const StageInput = z.object({
+  ...stageFields,
   /** An existing stage keeps its id; a new one has none. */
   id: Id.optional(),
-  name: Name,
-  probability: z.enum(PROBABILITIES).default('10'),
-  visibility: z.enum(VISIBILITIES).default('public'),
+  probability: stageFields.probability.default('10'),
+  visibility: stageFields.visibility.default('public'),
   memberIds: Ids.default([]),
   canMoveMemberIds: Ids.default([]),
   canEditMemberIds: Ids.default([]),
-  code: z.string().trim().min(1).max(50).nullish(),
-  age: z.int().min(0).max(3650).nullish(),
-  defaultTick: z.boolean().default(false),
+  defaultTick: stageFields.defaultTick.default(false),
 });
+
+/** Only the fields sent change. */
+export const StageChanges = z.object(stageFields).partial().extend({ id: Id });
 
 export type StageInput = z.infer<typeof StageInput>;
 
