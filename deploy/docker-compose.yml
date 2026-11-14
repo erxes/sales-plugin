@@ -1,0 +1,134 @@
+# The sales plugin next to erxes core on one host: core's Postgres, migration,
+# API and web, then the plugin's role and the plugin itself. CI runs this stack
+# for the smoke test and the browser flows; it is also a starting point for a
+# single-server install.
+#
+#   deploy/make-secrets.sh                 # core's signing key and secrets
+#   cp deploy/.env.example deploy/.env     # then fill it in
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+#
+# Core installs the plugin itself (PLUGINS_AUTO_INSTALL follows CORE_SETUP).
+name: erxes-sales
+
+x-core-env: &core-env
+  NODE_ENV: production
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  DATA_URL: postgres://erxes_app:${DATA_APP_PASSWORD:?set DATA_APP_PASSWORD}@postgres:5432/erxes
+  DATA_MIGRATION_URL: postgres://erxes:${DATA_OWNER_PASSWORD:?set DATA_OWNER_PASSWORD}@postgres:5432/erxes
+  DATA_RUNTIME_ROLE: erxes_app
+  DATA_SSL: ${DATA_SSL:-false}
+  CORE_JWT_SECRET_FILE: /run/secrets/core_jwt_secret
+  CORE_ENCRYPTION_KEY_FILE: /run/secrets/core_encryption_key
+  CORE_SIGNING_KEY_FILE: /run/secrets/core_signing_key
+  CORE_SETUP: ${CORE_SETUP:-true}
+  CORE_PLUGIN_KEYS: sales:${SALES_PLUGIN_SECRET:?set SALES_PLUGIN_SECRET}
+  FILES_STORAGE: ${FILES_STORAGE:-local}
+  FILES_LOCAL_DIR: /app/data/files
+  EMAIL_DRIVER: ${EMAIL_DRIVER:-log}
+
+x-core-secrets: &core-secrets
+  - core_jwt_secret
+  - core_encryption_key
+  - core_signing_key
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erxes
+      POSTGRES_PASSWORD: ${DATA_OWNER_PASSWORD:?set DATA_OWNER_PASSWORD}
+      POSTGRES_DB: erxes
+      DATA_APP_PASSWORD: ${DATA_APP_PASSWORD:?set DATA_APP_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U erxes -d erxes']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: ${CORE_API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    command: ['node', 'dist/migrate.js']
+    environment: *core-env
+    secrets: *core-secrets
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+
+  # Core's own script makes erxes_plugin_sales: it owns sales_* tables and
+  # reaches core only through core's plugin functions. It prints a random
+  # password, which the next step replaces with SALES_DATA_PASSWORD.
+  plugin-role:
+    image: ${CORE_API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    command: ['node', 'dist/plugin-role.js', 'sales']
+    environment: *core-env
+    secrets: *core-secrets
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
+  plugin-password:
+    image: postgres:18
+    environment:
+      PGPASSWORD: ${DATA_OWNER_PASSWORD:?set DATA_OWNER_PASSWORD}
+      SALES_DATA_PASSWORD: ${SALES_DATA_PASSWORD:?set SALES_DATA_PASSWORD}
+    command:
+      - sh
+      - -c
+      - >-
+        psql -h postgres -U erxes -d erxes -v ON_ERROR_STOP=1 -v pw="$$SALES_DATA_PASSWORD"
+        -c "ALTER ROLE erxes_plugin_sales PASSWORD :'pw'"
+    depends_on:
+      plugin-role: { condition: service_completed_successfully }
+    restart: 'no'
+
+  api:
+    image: ${CORE_API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    restart: unless-stopped
+    environment: *core-env
+    secrets: *core-secrets
+    volumes:
+      - files:/app/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    image: ${CORE_WEB_IMAGE:-ghcr.io/erxes/erxes-web:postgre}
+    restart: unless-stopped
+    environment:
+      CORE_API_URL: http://api:3400
+    ports:
+      - '${UI_PORT:-8080}:8080'
+    depends_on:
+      api: { condition: service_healthy }
+
+  sales:
+    image: ${SALES_IMAGE:-ghcr.io/erxes/sales-plugin:main}
+    restart: unless-stopped
+    environment:
+      DATA_URL: postgres://erxes_plugin_sales:${SALES_DATA_PASSWORD:?set SALES_DATA_PASSWORD}@postgres:5432/erxes
+      CORE_URL: http://api:3400
+      PLUGIN_SECRET: ${SALES_PLUGIN_SECRET:?set SALES_PLUGIN_SECRET}
+      # Core calls the API here; browsers load the UI and call the API at SALES_PUBLIC_URL.
+      PUBLIC_URL: ${SALES_PUBLIC_URL:-http://localhost:3399}
+      CORE_UI_URL: ${APP_URL:-http://localhost:8080}
+    ports:
+      - '${SALES_PORT:-3399}:3399'
+    depends_on:
+      plugin-password: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+
+secrets:
+  core_jwt_secret:
+    file: ./secrets/core_jwt_secret
+  core_encryption_key:
+    file: ./secrets/core_encryption_key
+  core_signing_key:
+    file: ./secrets/core_signing_key.pem
+
+volumes:
+  postgres:
+  files:

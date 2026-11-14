@@ -1,0 +1,20 @@
+# Weekly grouped updates; core's packages come from .packs/ until npm's v2-next catches up.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '@erxes/*'
+      - dependency-name: erxes-ui
+    groups:
+      dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

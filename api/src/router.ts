@@ -1,9 +1,21 @@
 import type { RouterClient } from '@orpc/server';
-import { itemProcedures } from '#/modules/items/items.ts';
+import { boardProcedures } from '#/modules/boards/boards.ts';
+import { checklistProcedures } from '#/modules/checklists/checklists.ts';
+import { dealProcedures } from '#/modules/deals/deals.ts';
+import { lineProcedures } from '#/modules/deals/lines.ts';
+import { labelProcedures } from '#/modules/labels/labels.ts';
+import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
+import { stageProcedures } from '#/modules/stages/stages.ts';
 
 /** Every procedure, served at `/api/rpc/<group>/<name>`. */
 export const router = {
-  items: itemProcedures,
+  boards: boardProcedures,
+  pipelines: pipelineProcedures,
+  stages: stageProcedures,
+  labels: labelProcedures,
+  deals: dealProcedures,
+  dealLines: lineProcedures,
+  checklists: checklistProcedures,
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */

@@ -1,0 +1,305 @@
+import { randomUUID } from 'node:crypto';
+import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
+
+/**
+ * Core's catalog and customers in memory, per organisation: what the plugin
+ * calls through `core.forOrg(orgId)`. Tests swap it in with
+ * `vi.mock('#/core.ts', ...)` (see `mockCore`).
+ */
+interface OrgData {
+  products: Map<string, Product>;
+  categories: Map<string, ProductCategory>;
+  customers: Map<string, Customer>;
+  companies: Map<string, { id: string; primaryName: string }>;
+}
+
+const orgs = new Map<string, OrgData>();
+
+const dataOf = (orgId: string) => {
+  let data = orgs.get(orgId);
+
+  if (!data) {
+    data = {
+      products: new Map(),
+      categories: new Map(),
+      customers: new Map(),
+      companies: new Map(),
+    };
+    orgs.set(orgId, data);
+  }
+
+  return data;
+};
+
+const now = () => new Date().toISOString();
+
+type ProductFields = Partial<Omit<Product, 'id' | 'createdAt' | 'updatedAt'>>;
+
+const assertCodeFree = (data: OrgData, code: string | null | undefined, id?: string) => {
+  const taken = [...data.products.values()].find(
+    (product) => code && product.code?.toLowerCase() === code.toLowerCase() && product.id !== id,
+  );
+
+  if (taken) {
+    throw new ORPCError('PRODUCT_CODE_EXISTS', { status: 409, data: { productId: taken.id } });
+  }
+};
+
+const assertCategory = (data: OrgData, categoryId: string | null | undefined) => {
+  if (categoryId && !data.categories.has(categoryId)) {
+    throw new ORPCError('INVALID_CATEGORY', { status: 400 });
+  }
+};
+
+const products = (data: OrgData) => ({
+  create: async (input: ProductFields & { name: string }) => {
+    assertCodeFree(data, input.code);
+    assertCategory(data, input.categoryId);
+
+    const product: Product = {
+      id: randomUUID(),
+      kind: 'goods',
+      status: 'active',
+      code: null,
+      barcode: null,
+      categoryId: null,
+      description: null,
+      unit: 'pcs',
+      price: 0,
+      currency: 'MNT',
+      imageIds: [],
+      weightGrams: null,
+      lengthMm: null,
+      widthMm: null,
+      heightMm: null,
+      plugins: ['ecommerce'],
+      customFields: {},
+      archivedAt: null,
+      ...input,
+      createdAt: now(),
+      updatedAt: now(),
+    };
+
+    data.products.set(product.id, product);
+
+    return product;
+  },
+  update: async ({ id, ...input }: ProductFields & { id: string }) => {
+    const product = data.products.get(id);
+
+    if (!product) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    assertCodeFree(data, input.code, id);
+    assertCategory(data, input.categoryId);
+
+    const updated = { ...product, ...input, updatedAt: now() };
+
+    data.products.set(id, updated);
+
+    return updated;
+  },
+  get: async ({ id }: { id: string }) => {
+    const product = data.products.get(id);
+
+    if (!product) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    return product;
+  },
+  lookup: async ({ ids }: { ids: string }) => ({
+    data: ids.split(',').flatMap((id) => {
+      const product = data.products.get(id);
+
+      return product ? [product] : [];
+    }),
+  }),
+  list: async ({ search }: { search?: string }) => {
+    const found = [...data.products.values()].filter(
+      (product) => !search || product.name.toLowerCase().includes(search.toLowerCase()),
+    );
+
+    return {
+      data: found,
+      pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+      totalCount: found.length,
+    };
+  },
+  use: async ({ ids }: { ids: string[]; used: boolean }) => ({
+    data: ids.flatMap((id) => {
+      const product = data.products.get(id);
+
+      return product ? [product] : [];
+    }),
+  }),
+});
+
+const productCategories = (data: OrgData) => ({
+  list: async () => ({ data: [...data.categories.values()] }),
+  create: async (input: { name: string; parentId?: string }) => {
+    const category: ProductCategory = {
+      id: randomUUID(),
+      name: input.name,
+      parentId: input.parentId ?? null,
+      createdAt: now(),
+    };
+
+    data.categories.set(category.id, category);
+
+    return category;
+  },
+  update: async ({ id, ...input }: { id: string; name?: string; parentId?: string }) => {
+    const category = data.categories.get(id);
+
+    if (!category) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    const updated = { ...category, ...input };
+
+    data.categories.set(id, updated);
+
+    return updated;
+  },
+  remove: async ({ id }: { id: string }) => {
+    if ([...data.categories.values()].some((category) => category.parentId === id)) {
+      throw new ORPCError('CATEGORY_HAS_CHILDREN', { status: 409 });
+    }
+
+    data.categories.delete(id);
+
+    for (const product of data.products.values()) {
+      if (product.categoryId === id)
+        data.products.set(product.id, { ...product, categoryId: null });
+    }
+
+    return { ok: true as const };
+  },
+});
+
+/** A customer as core would return it; tests add them with `addCustomer`. */
+const blankCustomer = (fields: Partial<Customer>): Customer => ({
+  id: randomUUID(),
+  firstName: null,
+  middleName: null,
+  lastName: null,
+  avatarUrl: null,
+  primaryEmail: null,
+  emails: [],
+  primaryPhone: null,
+  phones: [],
+  sex: null,
+  birthDate: null,
+  position: null,
+  department: null,
+  code: null,
+  description: null,
+  ownerId: null,
+  state: 'customer',
+  leadStageId: null,
+  leadStageChangedAt: null,
+  disqualifyReason: null,
+  source: 'manual',
+  sourceDetails: {},
+  convertedAt: null,
+  lastActivityAt: now(),
+  tagIds: [],
+  customFields: {},
+  createdAt: now(),
+  updatedAt: now(),
+  ...fields,
+});
+
+const customers = (data: OrgData) => ({
+  get: async ({ id }: { id: string }) => {
+    const customer = data.customers.get(id);
+
+    if (!customer) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    return customer;
+  },
+  findOrCreate: async (input: {
+    primaryPhone?: string;
+    primaryEmail?: string;
+    firstName?: string;
+    lastName?: string;
+  }) => {
+    const found = [...data.customers.values()].find(
+      (customer) =>
+        (input.primaryPhone && customer.primaryPhone === input.primaryPhone) ||
+        (input.primaryEmail && customer.primaryEmail === input.primaryEmail),
+    );
+
+    if (found) return { customer: found, created: false };
+
+    const customer = blankCustomer({
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
+      primaryPhone: input.primaryPhone ?? null,
+      primaryEmail: input.primaryEmail ?? null,
+    });
+
+    data.customers.set(customer.id, customer);
+
+    return { customer, created: true };
+  },
+});
+
+export const fakeCore = {
+  forOrg: (orgId: string) => {
+    const data = dataOf(orgId);
+
+    return {
+      products: products(data),
+      productCategories: productCategories(data),
+      customers: customers(data),
+      companies: {
+        get: async ({ id }: { id: string }) => {
+          const company = data.companies.get(id);
+
+          if (!company) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+          return company;
+        },
+      },
+      organizations: {
+        current: async () => ({ id: orgId, name: orgId, country: 'MN', currency: 'MNT' }),
+      },
+    };
+  },
+  registerManifest: async () => ({ ok: true as const }),
+  signal: async () => ({ ok: true as const }),
+};
+
+/** Puts a customer in core, as if someone had added it there. */
+export const addCustomer = (orgId: string, fields: Partial<Customer>) => {
+  const customer = blankCustomer(fields);
+
+  dataOf(orgId).customers.set(customer.id, customer);
+
+  return customer;
+};
+
+/** Changes a customer in core, as a member editing it there would. */
+export const editCustomer = (orgId: string, id: string, fields: Partial<Customer>) => {
+  const data = dataOf(orgId);
+  const customer = data.customers.get(id);
+
+  if (!customer) throw new Error(`no customer ${id}`);
+
+  const updated = { ...customer, ...fields, updatedAt: new Date(Date.now() + 1000).toISOString() };
+
+  data.customers.set(id, updated);
+
+  return updated;
+};
+
+/** Puts a company in core. */
+export const addCompany = (orgId: string, primaryName: string) => {
+  const company = { id: randomUUID(), primaryName };
+
+  dataOf(orgId).companies.set(company.id, company);
+
+  return company;
+};
+
+/** Puts a product in core's catalog. */
+export const addProduct = (orgId: string, fields: ProductFields & { name: string }) =>
+  products(dataOf(orgId)).create(fields);

@@ -1,0 +1,50 @@
+import { ORPCError } from '@orpc/server';
+import { getTableColumns, sql, type Table } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import type { Tx } from '#/db/client.ts';
+import { z } from 'zod';
+
+/** A table's columns without `org_id`, which the caller already knows. */
+export const columnsOf = <T extends Table>(table: T) => {
+  const { orgId: _orgId, ...columns } = getTableColumns(table);
+
+  return columns;
+};
+
+export const notFound = (what: string) =>
+  new ORPCError('NOT_FOUND', { message: `No such ${what}` });
+
+/** The first row, or NOT_FOUND. */
+export const found =
+  (what: string) =>
+  <T>(rows: T[]): T => {
+    const [row] = rows;
+
+    if (!row) throw notFound(what);
+
+    return row;
+  };
+
+export const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, '\\$&');
+
+export const Id = z.string().trim().min(1).max(64);
+export const Ids = z.array(Id).max(500);
+export const Name = z.string().trim().min(1).max(200);
+export const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+/** New positions for rows the member dragged: the list's ids in their new order. */
+export const Reorder = z.object({ ids: z.array(Id).min(1).max(500) });
+
+/** Sets `order` to each id's position in `ids`; returns how many rows it moved. */
+export const applyOrder = async (
+  tx: Tx,
+  target: PgTable & { id: PgColumn; order: PgColumn },
+  ids: string[],
+) => {
+  const result = await tx.execute(sql`
+    update ${target} set "order" = moved.position - 1
+    from unnest(${sql.param(ids)}::text[]) with ordinality as moved(id, position)
+    where ${target.id} = moved.id`);
+
+  return { updated: result.rowCount ?? 0 };
+};

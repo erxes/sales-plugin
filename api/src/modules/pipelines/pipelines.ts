@@ -1,0 +1,204 @@
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import { audit } from '#/db/core-functions.ts';
+import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
+import { reads, writes } from '#/orpc.ts';
+import { applyOrder, columnsOf, found, Id, Reorder } from '#/modules/shared.ts';
+import { assertNoDeals, copyPipeline, saveStages, stagesOf } from './pipelines.service.ts';
+import { PipelineInput } from './schemas.ts';
+import { pipelineFor, visiblePipelines } from './visibility.ts';
+
+const columns = columnsOf(pipelines);
+const one = found('pipeline');
+const manage = permission('pipeline.manage');
+
+const list = reads(permission('deal.view'))
+  .input(z.object({ boardId: Id, archived: z.boolean().default(false) }))
+  .handler(({ input, context: { tx, member } }) =>
+    tx
+      .select(columns)
+      .from(pipelines)
+      .where(
+        and(
+          eq(pipelines.boardId, input.boardId),
+          input.archived ? isNotNull(pipelines.archivedAt) : isNull(pipelines.archivedAt),
+          visiblePipelines(member),
+        ),
+      )
+      .orderBy(asc(pipelines.order), asc(pipelines.createdAt)),
+  );
+
+/** A pipeline with its stages and labels. */
+const get = reads(permission('deal.view'))
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const { orgId: _orgId, ...pipeline } = await pipelineFor(tx, member, input.id);
+
+    return {
+      ...pipeline,
+      stages: await stagesOf(tx, pipeline.id),
+      labels: await tx
+        .select(columnsOf(labels))
+        .from(labels)
+        .where(eq(labels.pipelineId, pipeline.id))
+        .orderBy(asc(labels.name)),
+    };
+  });
+
+const create = writes(manage)
+  .input(PipelineInput.extend({ boardId: Id }))
+  .handler(async ({ input: { stages: wanted, ...fields }, context: { tx, member } }) => {
+    found('board')(
+      await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
+    );
+
+    const [last] = await tx
+      .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
+      .from(pipelines)
+      .where(eq(pipelines.boardId, fields.boardId));
+    const pipeline = one(
+      await tx
+        .insert(pipelines)
+        .values({
+          ...fields,
+          orgId: member.orgId,
+          order: (last?.order ?? -1) + 1,
+          createdBy: member.userId,
+        })
+        .returning(columns),
+    );
+
+    await saveStages(tx, member, pipeline.id, wanted);
+    await audit(tx, member.userId, {
+      action: 'pipeline.created',
+      targetType: 'pipeline',
+      targetId: pipeline.id,
+      label: pipeline.name,
+    });
+
+    return pipeline;
+  });
+
+/** Changes the pipeline and makes its stages match `stages`. */
+const update = writes(manage)
+  .input(PipelineInput.extend({ id: Id }))
+  .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
+    const pipeline = one(
+      await tx.update(pipelines).set(fields).where(eq(pipelines.id, id)).returning(columns),
+    );
+
+    await saveStages(tx, member, pipeline.id, wanted);
+    await audit(tx, member.userId, {
+      action: 'pipeline.updated',
+      targetType: 'pipeline',
+      targetId: pipeline.id,
+      label: pipeline.name,
+    });
+
+    return pipeline;
+  });
+
+const reorder = writes(manage)
+  .input(Reorder)
+  .handler(({ input, context: { tx } }) => applyOrder(tx, pipelines, input.ids));
+
+/** Watchers hear when deals in the pipeline move. */
+const watch = writes(permission('deal.view'))
+  .input(z.object({ id: Id, watching: z.boolean() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    await pipelineFor(tx, member, input.id);
+
+    const change = input.watching
+      ? sql`array(select distinct unnest(array_append(${pipelines.watcherIds}, ${member.userId})))`
+      : sql`array_remove(${pipelines.watcherIds}, ${member.userId})`;
+
+    return one(
+      await tx
+        .update(pipelines)
+        .set({ watcherIds: change })
+        .where(eq(pipelines.id, input.id))
+        .returning({ id: pipelines.id, watcherIds: pipelines.watcherIds }),
+    );
+  });
+
+const setArchived = (archived: boolean) =>
+  writes(manage)
+    .input(z.object({ id: Id }))
+    .handler(async ({ input, context: { tx, member } }) => {
+      const pipeline = one(
+        await tx
+          .update(pipelines)
+          .set({ archivedAt: archived ? new Date() : null })
+          .where(eq(pipelines.id, input.id))
+          .returning(columns),
+      );
+
+      await audit(tx, member.userId, {
+        action: archived ? 'pipeline.archived' : 'pipeline.restored',
+        targetType: 'pipeline',
+        targetId: pipeline.id,
+        label: pipeline.name,
+      });
+
+      return pipeline;
+    });
+
+/** Deletes a pipeline with its stages and labels; one with deals is archived instead. */
+const remove = writes(manage)
+  .input(z.object({ id: Id }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const ids = await tx
+      .select({ id: stages.id })
+      .from(stages)
+      .where(eq(stages.pipelineId, input.id));
+
+    await assertNoDeals(
+      tx,
+      ids.map((stage) => stage.id),
+      'pipeline',
+    );
+
+    const pipeline = one(
+      await tx
+        .delete(pipelines)
+        .where(eq(pipelines.id, input.id))
+        .returning({ id: pipelines.id, name: pipelines.name }),
+    );
+
+    await audit(tx, member.userId, {
+      action: 'pipeline.removed',
+      targetType: 'pipeline',
+      targetId: pipeline.id,
+      label: pipeline.name,
+    });
+
+    return { id: pipeline.id };
+  });
+
+const copy = writes(manage)
+  .input(z.object({ id: Id, boardId: Id }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const source = await pipelineFor(tx, member, input.id);
+
+    found('board')(
+      await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, input.boardId)),
+    );
+
+    const { orgId: _orgId, ...copied } = await copyPipeline(tx, member, source, input.boardId);
+
+    return copied;
+  });
+
+export const pipelineProcedures = {
+  list,
+  get,
+  create,
+  update,
+  reorder,
+  watch,
+  archive: setArchived(true),
+  restore: setArchived(false),
+  remove,
+  copy,
+};

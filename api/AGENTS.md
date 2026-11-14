@@ -11,12 +11,24 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - `src/server.ts` verifies the session token on `/api/rpc/*` and hands
   procedures `context.member` (`PluginMember`: `orgId`, `userId`, `can()`,
   `canChange()`).
-- `src/orpc.ts`: build every procedure on `reads(action)` or `writes(action)`.
+- `src/orpc.ts`: build every procedure on `reads(...)`, `writes(...)` or
+  `callsCore(...)` with `permission('<record>.<verb>')` from `src/core.ts`.
+  `callsCore` opens no transaction: call core first, then write in
+  `context.inOrg((tx, afterCommit) => ...)`. `writes` gives `context.afterCommit`.
   Both check the permission and run the handler in `withOrg(member.orgId)`, so
   row-level security shows `context.tx` one organisation's rows. Queries carry
   no org filter; only an insert sets `orgId`, from `context.member`.
 - Call core (`core.forOrg(orgId)...`) outside `context.tx`; a failed core call
   must not roll back the plugin's own change.
-- Tests: `vite-plus/test`, run with `call(procedure, input, { context: { member } })`.
+- Tables live in `src/db/schema/<area>.ts` with the helpers in `src/db/columns.ts`.
+  Foreign keys are composite `(org_id, x_id)` → `(org_id, id)`, so a row can never
+  point at another organisation's (FK checks skip RLS); put the referenced
+  table's `<table>_org_id_key` unique index before the FK in the migration.
+- Events, notifications and audit go through `src/db/core-functions.ts`
+  (`publishEvent`, `audit`) inside the transaction.
+- Money is an integer in the currency's smallest unit (`money()`), like core.
+- Tests: `vite-plus/test` with `clientAs(orgId, permissions?, userId?)` from
+  `src/test/client.ts`. Core is faked in memory (`src/test/fake-core.ts`:
+  `addProduct`, `addCustomer`, `addCompany`); `eventsOf(orgId)` reads what was published.
   `src/test/setup.ts` gives each file its own database, owned by a role without
   BYPASSRLS, so row-level security is real in tests.

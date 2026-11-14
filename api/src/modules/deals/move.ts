@@ -1,0 +1,116 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { ORPCError } from '@orpc/server';
+import { eq, sql } from 'drizzle-orm';
+import type { Tx } from '#/db/client.ts';
+import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.ts';
+import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
+import {
+  applyDefaultTick,
+  dealColumns,
+  dealFor,
+  lastOrder,
+  publishStageEntry,
+} from './deals.service.ts';
+import { nextNumber } from './numbering.ts';
+
+/**
+ * Moves a deal to `stageId` at `order` (the UI sends the midpoint of its new
+ * neighbours; none: last). Entering another stage publishes moved, won or lost.
+ */
+export const moveDeal = async (
+  tx: Tx,
+  member: PluginMember,
+  input: { id: string; stageId: string; order?: number },
+) => {
+  const { deal, stage: from } = await dealFor(tx, member, input.id);
+  const { stage: to } = await stageFor(tx, member, input.stageId);
+  const changesStage = from.id !== to.id;
+
+  if (changesStage) assertStageAllows(member, to.canMoveMemberIds, 'move deals into');
+
+  const [moved] = await tx
+    .update(deals)
+    .set({
+      stageId: to.id,
+      order: input.order ?? (changesStage ? await lastOrder(tx, to.id) : deal.order),
+      ...(changesStage && { stageChangedAt: sql`clock_timestamp()` }),
+      updatedBy: member.userId,
+    })
+    .where(eq(deals.id, deal.id))
+    .returning();
+
+  if (!moved) throw new ORPCError('INTERNAL_SERVER_ERROR');
+
+  if (changesStage) {
+    await applyDefaultTick(tx, moved.id, to);
+    await publishStageEntry(tx, member, moved, from, to);
+  }
+
+  const [result] = await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id));
+
+  return result;
+};
+
+/** A copy in the same stage with its lines and checklists, numbered anew. */
+export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
+  const { deal, pipeline } = await dealFor(tx, member, id);
+  const {
+    id: _id,
+    number: _number,
+    createdAt: _createdAt,
+    updatedAt: _updatedAt,
+    stageChangedAt: _stageChangedAt,
+    archivedAt: _archivedAt,
+    ...fields
+  } = deal;
+  const [copy] = await tx
+    .insert(deals)
+    .values({
+      ...fields,
+      name: `${deal.name} copy`,
+      number: await nextNumber(tx, pipeline.id),
+      order: await lastOrder(tx, deal.stageId),
+      createdBy: member.userId,
+      updatedBy: null,
+      watcherIds: [member.userId],
+    })
+    .returning(dealColumns);
+
+  if (!copy) throw new ORPCError('INTERNAL_SERVER_ERROR');
+
+  const lines = await tx.select().from(dealLines).where(eq(dealLines.dealId, deal.id));
+
+  if (lines.length) {
+    await tx.insert(dealLines).values(
+      lines.map(({ id: _lineId, createdAt: _c, updatedAt: _u, ...line }) => ({
+        ...line,
+        dealId: copy.id,
+      })),
+    );
+  }
+
+  const lists = await tx.select().from(checklists).where(eq(checklists.dealId, deal.id));
+
+  for (const { id: listId, createdAt: _c, ...list } of lists) {
+    const [newList] = await tx
+      .insert(checklists)
+      .values({ ...list, dealId: copy.id, createdBy: member.userId })
+      .returning({ id: checklists.id });
+    const items = await tx
+      .select()
+      .from(checklistItems)
+      .where(eq(checklistItems.checklistId, listId));
+
+    if (newList && items.length) {
+      await tx.insert(checklistItems).values(
+        items.map(({ id: _itemId, createdAt: _ic, ...item }) => ({
+          ...item,
+          checklistId: newList.id,
+          createdBy: member.userId,
+        })),
+      );
+    }
+  }
+
+  return copy;
+};
