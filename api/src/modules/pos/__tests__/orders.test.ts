@@ -94,6 +94,17 @@ describe('pos orders', () => {
     await expect(client.posOrders.list({ search: '2' })).resolves.toMatchObject({
       items: [{ number: '2' }],
     });
+
+    // The filter bar's day range: Nov 10 to Nov 10 from local midnight to the day's end, in UTC+8.
+    const day = {
+      createdFrom: new Date('2026-11-09T16:00:00.000Z'),
+      createdTo: new Date('2026-11-10T15:59:59.999Z'),
+    };
+
+    expect((await client.posOrders.list({ posId, ...day })).items).toHaveLength(3);
+    await expect(
+      client.posOrders.list({ posId, createdFrom: new Date('2026-11-10T16:00:00.000Z') }),
+    ).resolves.toMatchObject({ items: [] });
     // A customer's orders, as their panel in core lists them.
     const ann = await client.posOrders.list({ buyerType: 'customer', buyerId: 'ann' });
 
