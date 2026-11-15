@@ -3,6 +3,7 @@ import { Badge, type RecordTableColumnDef } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosOrder } from '~/lib/types.ts';
@@ -34,32 +35,38 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosOrder
   const types = useOrderTypeLabels();
 
   return [
-    column<PosOrder>('name', t('number', 'Number'), 160, (order) => (
+    column<PosOrder>('name', t('number', 'Number'), FIELD_ICONS.number, 160, (order) => (
       <NameCell onOpen={() => onOpen(order.id)}>{order.number}</NameCell>
     )),
-    column<PosOrder>('taken', t('taken', 'Taken'), 170, (order) => <When date={order.createdAt} />),
-    column<PosOrder>('paid', t('paid', 'Paid'), 170, (order) => <When date={order.paidAt} />),
-    column<PosOrder>('status', t('status', 'Status'), 120, (order) => (
+    column<PosOrder>('taken', t('taken', 'Taken'), FIELD_ICONS.date, 170, (order) => (
+      <When date={order.createdAt} />
+    )),
+    column<PosOrder>('paid', t('paid', 'Paid'), FIELD_ICONS.paid, 170, (order) => (
+      <When date={order.paidAt} />
+    )),
+    column<PosOrder>('status', t('status', 'Status'), FIELD_ICONS.status, 120, (order) => (
       <span className="flex h-8 items-center px-2">
         <Badge variant="secondary">{statuses[order.status]}</Badge>
       </span>
     )),
-    column<PosOrder>('type', t('order-type', 'Order type'), 120, (order) => (
+    column<PosOrder>('type', t('order-type', 'Order type'), FIELD_ICONS.orderType, 120, (order) => (
       <TextCell>{types[order.type]}</TextCell>
     )),
-    column<PosOrder>('cashier', t('cashier', 'Cashier'), 160, (order) => <Cashier order={order} />),
-    column<PosOrder>('buyer', t('buyer', 'Buyer'), 160, (order) => (
+    column<PosOrder>('cashier', t('cashier', 'Cashier'), FIELD_ICONS.cashier, 160, (order) => (
+      <Cashier order={order} />
+    )),
+    column<PosOrder>('buyer', t('buyer', 'Buyer'), FIELD_ICONS.customer, 160, (order) => (
       <TextCell>
         <BuyerName order={order} />
       </TextCell>
     )),
-    column<PosOrder>('cash', t('cash', 'Cash'), 120, (order) => (
+    column<PosOrder>('cash', t('cash', 'Cash'), FIELD_ICONS.amount, 120, (order) => (
       <Money order={order} amount={order.cashAmount} />
     )),
-    column<PosOrder>('card', t('card', 'Card'), 120, (order) => (
+    column<PosOrder>('card', t('card', 'Card'), FIELD_ICONS.amount, 120, (order) => (
       <Money order={order} amount={order.mobileAmount} />
     )),
-    column<PosOrder>('total', t('total', 'Total'), 130, (order) => (
+    column<PosOrder>('total', t('total', 'Total'), FIELD_ICONS.amount, 130, (order) => (
       <Money order={order} amount={order.totalAmount} />
     )),
   ];

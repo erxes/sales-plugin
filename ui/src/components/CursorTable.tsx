@@ -1,3 +1,4 @@
+import type { Icon } from '@tabler/icons-react';
 import { Button, Empty, RecordTable, type RecordTableColumnDef } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -89,10 +90,16 @@ export const TextCell = ({ children, align }: { children: ReactNode; align?: 'en
   </span>
 );
 
-/** A column: its id, header, width, and the cell a row shows. */
+/** A column: its id, its header with the field's icon, its width, and the cell a row shows. */
 export const column = <T extends object>(
   id: string,
-  header: string,
+  label: string,
+  icon: Icon,
   size: number,
   cell: (row: T) => ReactNode,
-): RecordTableColumnDef<T> => ({ id, header, size, cell: ({ row }) => cell(row.original) });
+): RecordTableColumnDef<T> => ({
+  id,
+  header: () => <RecordTable.InlineHead icon={icon} label={label} />,
+  size,
+  cell: ({ row }) => cell(row.original),
+});

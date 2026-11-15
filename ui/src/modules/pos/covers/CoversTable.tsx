@@ -3,6 +3,7 @@ import { Badge, type RecordTableColumnDef, useFormat } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosCover } from '~/lib/types.ts';
@@ -43,20 +44,26 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosCover
   const statuses = useCoverStatusLabels();
 
   return [
-    column<PosCover>('name', t('shift-end', 'Shift end'), 180, (cover) => (
+    column<PosCover>('name', t('shift-end', 'Shift end'), FIELD_ICONS.closeDate, 180, (cover) => (
       <ShiftEnd cover={cover} onOpen={onOpen} />
     )),
-    column<PosCover>('start', t('shift-start', 'Shift start'), 170, (cover) => (
+    column<PosCover>('start', t('shift-start', 'Shift start'), FIELD_ICONS.date, 170, (cover) => (
       <ShiftStart cover={cover} />
     )),
-    column<PosCover>('cashier', t('cashier', 'Cashier'), 160, (cover) => <Cashier cover={cover} />),
-    column<PosCover>('status', t('status', 'Status'), 120, (cover) => (
+    column<PosCover>('cashier', t('cashier', 'Cashier'), FIELD_ICONS.cashier, 160, (cover) => (
+      <Cashier cover={cover} />
+    )),
+    column<PosCover>('status', t('status', 'Status'), FIELD_ICONS.status, 120, (cover) => (
       <span className="flex h-8 items-center px-2">
         <Badge variant="secondary">{statuses[cover.status]}</Badge>
       </span>
     )),
-    column<PosCover>('counted', t('counted', 'Counted'), 130, (cover) => <Counted cover={cover} />),
-    column<PosCover>('note', t('note', 'Note'), 260, (cover) => <TextCell>{cover.note}</TextCell>),
+    column<PosCover>('counted', t('counted', 'Counted'), FIELD_ICONS.amount, 130, (cover) => (
+      <Counted cover={cover} />
+    )),
+    column<PosCover>('note', t('note', 'Note'), FIELD_ICONS.description, 260, (cover) => (
+      <TextCell>{cover.note}</TextCell>
+    )),
   ];
 };
 

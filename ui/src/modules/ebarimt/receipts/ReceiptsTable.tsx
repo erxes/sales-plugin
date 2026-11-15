@@ -3,6 +3,7 @@ import type { RecordTableColumnDef } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
 import type { Receipt } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
@@ -27,29 +28,31 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Receipt>
   const labels = useEbarimtLabels();
 
   return [
-    column<Receipt>('name', t('bill-id', 'Bill id'), 240, (receipt) => (
+    column<Receipt>('name', t('bill-id', 'Bill id'), FIELD_ICONS.number, 240, (receipt) => (
       <NameCell onOpen={() => onOpen(receipt.id)}>
         {receipt.billId ?? receipt.number ?? t('no-bill-id', 'No bill id')}
       </NameCell>
     )),
-    column<Receipt>('date', t('date', 'Date'), 170, (receipt) => <Created receipt={receipt} />),
-    column<Receipt>('source', t('source', 'Source'), 120, (receipt) => (
+    column<Receipt>('date', t('date', 'Date'), FIELD_ICONS.date, 170, (receipt) => (
+      <Created receipt={receipt} />
+    )),
+    column<Receipt>('source', t('source', 'Source'), FIELD_ICONS.source, 120, (receipt) => (
       <TextCell>
         {receipt.kind === 'return'
           ? t('return', 'Return')
           : labels.contentType[receipt.contentType]}
       </TextCell>
     )),
-    column<Receipt>('buyer', t('buyer', 'Buyer'), 180, (receipt) => (
+    column<Receipt>('buyer', t('buyer', 'Buyer'), FIELD_ICONS.customer, 180, (receipt) => (
       <TextCell>{receipt.customerName ?? receipt.customerTin ?? ''}</TextCell>
     )),
-    column<Receipt>('amount', t('amount', 'Amount'), 140, (receipt) => (
+    column<Receipt>('amount', t('amount', 'Amount'), FIELD_ICONS.amount, 140, (receipt) => (
       <Money receipt={receipt} amount={receipt.totalAmount} />
     )),
-    column<Receipt>('vat', t('vat', 'VAT'), 120, (receipt) => (
+    column<Receipt>('vat', t('vat', 'VAT'), FIELD_ICONS.tax, 120, (receipt) => (
       <Money receipt={receipt} amount={receipt.totalVat} />
     )),
-    column<Receipt>('status', t('status', 'Status'), 120, (receipt) => (
+    column<Receipt>('status', t('status', 'Status'), FIELD_ICONS.status, 120, (receipt) => (
       <span className="flex h-8 items-center px-2">
         <StatusBadge receipt={receipt} />
       </span>

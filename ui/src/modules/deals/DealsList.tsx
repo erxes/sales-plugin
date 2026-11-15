@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
 import { useMembers } from '~/lib/people.ts';
 import type { Deal, Stage } from '~/lib/types.ts';
@@ -41,23 +42,25 @@ const useColumns = (
   const stageName = new Map(stages.map((stage) => [stage.id, stage.name]));
 
   return [
-    column<Deal>('name', t('deal', 'Deal'), 280, (deal) => (
+    column<Deal>('name', t('deal', 'Deal'), FIELD_ICONS.name, 280, (deal) => (
       <NameCell onOpen={() => onOpen(deal.id)}>
         {deal.number && <span className="text-muted-foreground">{deal.number}</span>}
         {deal.name}
       </NameCell>
     )),
-    column<Deal>('stage', t('stage', 'Stage'), 160, (deal) => (
+    column<Deal>('stage', t('stage', 'Stage'), FIELD_ICONS.stage, 160, (deal) => (
       <TextCell>{stageName.get(deal.stageId)}</TextCell>
     )),
-    column<Deal>('amount', t('amount', 'Amount'), 140, (deal) => <Amount deal={deal} />),
-    column<Deal>('assignees', t('assignees', 'Assignees'), 140, (deal) => (
+    column<Deal>('amount', t('amount', 'Amount'), FIELD_ICONS.amount, 140, (deal) => (
+      <Amount deal={deal} />
+    )),
+    column<Deal>('assignees', t('assignees', 'Assignees'), FIELD_ICONS.assignees, 140, (deal) => (
       <Assignees deal={deal} />
     )),
-    column<Deal>('priority', t('priority', 'Priority'), 120, (deal) => (
+    column<Deal>('priority', t('priority', 'Priority'), FIELD_ICONS.priority, 120, (deal) => (
       <TextCell>{deal.priority ? priorities[deal.priority] : ''}</TextCell>
     )),
-    column<Deal>('closeDate', t('close-date', 'Close date'), 140, (deal) => (
+    column<Deal>('closeDate', t('close-date', 'Close date'), FIELD_ICONS.closeDate, 140, (deal) => (
       <CloseDate deal={deal} />
     )),
   ];
