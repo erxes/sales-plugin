@@ -59,7 +59,8 @@ without line-by-line review.
   with `verifyPluginSession`. There is no public route yet, because core can't
   tell a public request's organisation.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
-  table or column, `verify` before calling a change done.
+  table or column, `ui-patterns` for any page, list, filter or form in `ui/`,
+  `verify` before calling a change done.
 - This repo ports the old erxes `sales` plugin. Work through
   `MIGRATION.md` with the `plugin-migrate` skill.
 - What core promises plugins, and what counts as a breaking change, is core's
