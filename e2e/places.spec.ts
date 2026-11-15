@@ -31,6 +31,8 @@ test('a stage places lines in a branch and prints its slip', async ({
   await dialog.getByRole('button', { name: /^Pipeline:/ }).click();
   await page.getByPlaceholder('Search').fill(board);
   await page.getByRole('option', { name: `${board} / Orders` }).click();
+  // The pipeline picker's search is gone before the branch picker opens its own.
+  await expect(page.getByPlaceholder('Search')).toHaveCount(0);
   await dialog.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Cooking' }).click();
   await dialog.getByRole('button', { name: 'Add rule' }).click();
