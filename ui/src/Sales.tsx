@@ -1,17 +1,24 @@
 import { IconSettings } from '@tabler/icons-react';
-import { AppLayout, AppLayoutFooterLink } from 'erxes-ui';
+import { AppLayout, AppLayoutFooterLink, RecordPage } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { DealsPage } from '@/deals/DealsPage.tsx';
+import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { ReceiptsPage } from '@/ebarimt/receipts/ReceiptsPage.tsx';
 import { paths } from '~/layout/paths.ts';
 import { SalesSidebar } from '~/layout/SalesSidebar.tsx';
 import { CoversPage } from '@/pos/covers/CoversPage.tsx';
 import { OrdersPage } from '@/pos/orders/OrdersPage.tsx';
+import { POS_COVER_TYPE, POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
 import { addSalesStyles } from '~/pluginStyles.ts';
 
 addSalesStyles();
+
+/** A record on its own page, where its panel's expand button leads: core draws it full size. */
+const RecordRoute = ({ contentType }: { contentType: string }) => (
+  <RecordPage contentType={contentType} contentId={useParams().id ?? ''} />
+);
 
 const MainRoutes = () => {
   const { t } = useTranslation('sales');
@@ -31,6 +38,9 @@ const MainRoutes = () => {
     >
       <Routes>
         <Route path="deals/:pipelineId?" element={<DealsPage />} />
+        <Route path="deal/:id" element={<RecordRoute contentType={DEAL_TYPE} />} />
+        <Route path="pos/order/:id" element={<RecordRoute contentType={POS_ORDER_TYPE} />} />
+        <Route path="pos/cover/:id" element={<RecordRoute contentType={POS_COVER_TYPE} />} />
         <Route path="pos/:posId/orders" element={<OrdersPage />} />
         <Route path="pos/:posId/covers" element={<CoversPage />} />
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />

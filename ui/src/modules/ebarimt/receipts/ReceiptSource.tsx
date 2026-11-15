@@ -1,14 +1,16 @@
+import { Button, useOpenRecord } from 'erxes-ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { paths } from '~/layout/paths.ts';
 import type { ReceiptDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
+import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { useEbarimtLabels } from '@/ebarimt/labels.ts';
+import { POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 
-/** The deal a receipt came from, linked to its board. */
+/** The deal a receipt came from: its number and name; a click opens it in core's panel. */
 const DealLink = ({ dealId }: { dealId: string }) => {
   const { t } = useTranslation('sales');
+  const { open } = useOpenRecord();
   const deal = useQuery(orpc.deals.get.queryOptions({ input: { id: dealId } }));
 
   if (!deal.data) {
@@ -20,26 +22,31 @@ const DealLink = ({ dealId }: { dealId: string }) => {
   }
 
   return (
-    <Link
-      className="font-medium underline underline-offset-2"
-      to={paths.deal(deal.data.pipelineId, dealId)}
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => open({ contentType: DEAL_TYPE, contentId: dealId })}
     >
       {deal.data.number && <span className="mr-1">{deal.data.number}</span>}
       {deal.data.name}
-    </Link>
+    </Button>
   );
 };
 
-/** What the receipt was issued for: a deal (linked) or a POS order. */
+/** What the receipt was issued for: a deal or a POS order, each opening in core's panel. */
 export const ReceiptSource = ({ receipt }: { receipt: ReceiptDetail }) => {
   const labels = useEbarimtLabels();
+  const { open } = useOpenRecord();
 
   if (receipt.contentType === 'deal') return <DealLink dealId={receipt.contentId} />;
 
   return (
-    <span>
-      {labels.contentType[receipt.contentType]}{' '}
-      <span className="font-mono text-xs">{receipt.contentId}</span>
-    </span>
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => open({ contentType: POS_ORDER_TYPE, contentId: receipt.contentId })}
+    >
+      {labels.contentType[receipt.contentType]}
+    </Button>
   );
 };

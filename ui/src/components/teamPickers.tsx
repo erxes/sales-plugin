@@ -95,3 +95,10 @@ export const TeamSelect = ({
     />
   );
 };
+
+/** The departments or branches as a filter field's options, named with the teams above them. */
+export const useTeamOptions = (kind: TeamKind) => {
+  const all = useTeams(kind).data ?? [];
+
+  return all.map((team) => ({ value: team.id, label: pathOf(team, all) }));
+};

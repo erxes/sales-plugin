@@ -1,114 +1,138 @@
-import { IconLayoutKanban, IconList } from '@tabler/icons-react';
-import { ToggleGroup } from 'erxes-ui';
-import { useQueryState } from 'nuqs';
+import { useQuery } from '@tanstack/react-query';
+import { DisplayMenu, ListFilter, type TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import {
-  MembersMenu,
-  MembersValue,
-  OptionsMenu,
-  OptionsValue,
-  TeamsMenu,
-  TeamsValue,
-} from '~/components/filterMenus.tsx';
-import { ListFilter, type ListFilterField } from '~/components/ListFilter.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
+import { useTeamOptions } from '~/components/teamPickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { type Label, PRIORITIES } from '~/lib/types.ts';
+import { type PipelineDetail, PRIORITIES } from '~/lib/types.ts';
+import { orpc } from '~/orpc.ts';
 
-/** `?view=list` shows the deals as a table; the board is the default. */
-export const useDealView = () => {
-  const [view, setView] = useQueryState('view');
+/** The deals' Display menu and `useListDisplay`: a board or a table. */
+export const DEALS_DISPLAY = 'sales-deals';
 
-  return {
-    view: view === 'list' ? ('list' as const) : ('board' as const),
-    setView: (next: string | undefined) => void setView(next === 'list' ? 'list' : null),
-  };
-};
+const option = ({ id, name }: { id: string; name: string }) => ({ value: id, label: name });
 
-const ViewToggle = () => {
+/** Who works on the deals and when they were made. */
+const usePeopleFields = (): TListFilterField[] => {
   const { t } = useTranslation('sales');
-  const { view, setView } = useDealView();
 
-  return (
-    <ToggleGroup
-      variant="outline"
-      size="sm"
-      value={[view]}
-      onValueChange={([next]) => setView(next)}
-    >
-      <ToggleGroup.Item value="board" aria-label={t('board-view', 'Board')}>
-        <IconLayoutKanban className="size-4" />
-      </ToggleGroup.Item>
-      <ToggleGroup.Item value="list" aria-label={t('list-view', 'List')}>
-        <IconList className="size-4" />
-      </ToggleGroup.Item>
-    </ToggleGroup>
-  );
+  return [
+    {
+      path: 'subject.assignedUserIds',
+      label: t('assignees', 'Assignees'),
+      type: 'member',
+      icon: FIELD_ICONS.assignees,
+    },
+    { path: 'subject.createdBy', label: t('created-by', 'Created by'), type: 'member' },
+    {
+      path: 'subject.watcherIds',
+      label: t('watchers', 'Watchers'),
+      type: 'member',
+      icon: FIELD_ICONS.members,
+    },
+    { path: 'subject.createdAt', label: t('created', 'Created'), type: 'date' },
+  ];
 };
 
-/** Search, mine, assignees, priority, departments, branches and labels; board or list at the end. */
-export const DealsFilter = ({ labels }: { labels: Label[] }) => {
+/** Every field a pipeline's deals narrow by; the API applies them (`api/src/modules/deals/list.ts`). */
+const useDealFields = (pipeline: PipelineDetail): TListFilterField[] => {
   const { t } = useTranslation('sales');
   const priorities = usePriorityLabels();
+  const departments = useTeamOptions('department');
+  const branches = useTeamOptions('branch');
 
-  const priorityOptions = PRIORITIES.map((priority) => ({
-    value: priority,
-    label: priorities[priority],
-  }));
-
-  const labelOptions = labels.map((label) => ({
-    value: label.id,
-    label: label.name,
-    icon: (
-      <span
-        className="size-2.5 shrink-0 rounded-full bg-(--label-color)"
-        style={{ '--label-color': label.color }}
-      />
-    ),
-  }));
-
-  const fields: ListFilterField[] = [
-    { key: 'mine', label: t('mine', 'Mine'), icon: FIELD_ICONS.mine },
+  return [
+    { path: 'subject.name', label: t('name', 'Name'), type: 'text', icon: FIELD_ICONS.name },
     {
-      key: 'assignees',
-      label: t('assignees', 'Assignees'),
-      icon: FIELD_ICONS.assignees,
-      menu: <MembersMenu filterKey="assignees" multiple />,
-      value: <MembersValue filterKey="assignees" />,
+      path: 'subject.number',
+      label: t('number', 'Number'),
+      type: 'text',
+      icon: FIELD_ICONS.number,
     },
     {
-      key: 'priority',
+      path: 'subject.stageId',
+      label: t('stage', 'Stage'),
+      type: 'select',
+      icon: FIELD_ICONS.stage,
+      options: pipeline.stages.map(option),
+    },
+    ...usePeopleFields(),
+    {
+      path: 'subject.priority',
       label: t('priority', 'Priority'),
+      type: 'select',
       icon: FIELD_ICONS.priority,
-      menu: <OptionsMenu filterKey="priority" options={priorityOptions} />,
-      value: <OptionsValue filterKey="priority" options={priorityOptions} />,
+      options: PRIORITIES.map((value) => ({ value, label: priorities[value] })),
     },
-    {
-      key: 'departments',
-      label: t('departments', 'Departments'),
-      icon: FIELD_ICONS.department,
-      menu: <TeamsMenu filterKey="departments" kind="department" multiple />,
-      value: <TeamsValue filterKey="departments" kind="department" />,
-    },
-    {
-      key: 'branches',
-      label: t('branches', 'Branches'),
-      icon: FIELD_ICONS.branch,
-      menu: <TeamsMenu filterKey="branches" kind="branch" multiple />,
-      value: <TeamsValue filterKey="branches" kind="branch" />,
-    },
-    ...(labels.length
+    ...(pipeline.labels.length
       ? [
           {
-            key: 'labels',
+            path: 'subject.labelIds',
             label: t('labels', 'Labels'),
+            type: 'select',
             icon: FIELD_ICONS.labels,
-            menu: <OptionsMenu filterKey="labels" options={labelOptions} multiple />,
-            value: <OptionsValue filterKey="labels" options={labelOptions} />,
-          },
+            options: pipeline.labels.map(option),
+          } satisfies TListFilterField,
         ]
       : []),
+    {
+      path: 'subject.departmentIds',
+      label: t('departments', 'Departments'),
+      type: 'select',
+      icon: FIELD_ICONS.department,
+      options: departments,
+    },
+    {
+      path: 'subject.branchIds',
+      label: t('branches', 'Branches'),
+      type: 'select',
+      icon: FIELD_ICONS.branch,
+      options: branches,
+    },
+    {
+      path: 'subject.totalAmount',
+      label: t('amount', 'Amount'),
+      type: 'number',
+      icon: FIELD_ICONS.amount,
+    },
+    {
+      path: 'subject.startDate',
+      label: t('start-date', 'Start date'),
+      type: 'date',
+      icon: FIELD_ICONS.date,
+    },
+    {
+      path: 'subject.closeDate',
+      label: t('close-date', 'Close date'),
+      type: 'date',
+      icon: FIELD_ICONS.closeDate,
+    },
+    { path: 'subject.isComplete', label: t('complete', 'Complete'), type: 'boolean' },
   ];
+};
 
-  return <ListFilter id="sales-deals-filter" fields={fields} end={<ViewToggle />} />;
+/**
+ * Core's filter bar on the pipeline's deals, the count of those that match, and the Display
+ * menu (board or table).
+ */
+export const DealsFilter = ({
+  pipeline,
+  filters,
+}: {
+  pipeline: PipelineDetail;
+  filters: { filter?: string; search?: string };
+}) => {
+  const totals = useQuery(
+    orpc.deals.totals.queryOptions({ input: { pipelineId: pipeline.id, ...filters } }),
+  );
+
+  return (
+    <ListFilter
+      id="sales-deals"
+      fields={useDealFields(pipeline)}
+      totalCount={totals.data?.reduce((all, total) => all + total.deals, 0)}
+    >
+      <DisplayMenu list={DEALS_DISPLAY} />
+    </ListFilter>
+  );
 };

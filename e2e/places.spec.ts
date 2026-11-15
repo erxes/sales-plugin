@@ -61,10 +61,11 @@ test('a stage places lines in a branch and prints its slip', async ({
     lines: [{ branchId: branch.id }],
   });
 
-  await page.goto(`/sales/deals/${pipeline.id}?deal=${deal.id}`);
-  await page.getByRole('button', { name: 'Print slips' }).click();
+  // The deal on its own page, where its panel expands to: the slips are under Products.
+  await page.goto(`/sales/deal/${deal.id}`);
+  await page.getByRole('tab', { name: 'Products' }).click();
 
-  const slips = page.getByRole('dialog', { name: 'Slips' });
+  const slips = page.getByRole('region', { name: 'Slips' });
 
   await expect(slips.getByText('Kitchen order')).toBeVisible();
   await expect(slips.getByText(branch.name)).toBeVisible();

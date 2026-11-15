@@ -1,43 +1,27 @@
 import { IconLayoutKanban, IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, buttonVariants, PageContainer, PageHeader } from 'erxes-ui';
-import { parseAsString, useQueryStates } from 'nuqs';
+import {
+  Button,
+  buttonVariants,
+  PageContainer,
+  PageHeader,
+  useListDisplay,
+  useListFilterParams,
+  useOpenRecord,
+  ViewBar,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { PageBreadcrumb } from '~/components/PageBreadcrumb.tsx';
 import { EmptyState, ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 import type { PipelineDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { DealSheet } from '@/deals/sheet/DealSheet.tsx';
 import { DealsBoard } from './DealsBoard.tsx';
-import { DealsFilter, useDealView } from './DealsFilter.tsx';
+import { DEALS_DISPLAY, DealsFilter } from './DealsFilter.tsx';
 import { DealsList } from './DealsList.tsx';
-import { NewDealSheet } from './NewDealSheet.tsx';
-import { useDealFilters } from './useDealFilters.ts';
-
-/**
- * `?deal=<id>` opens a deal in the side panel; `?deal=new&stage=<id>` a new one in that stage,
- * and `&customer=<id>` or `&company=<id>` (from a contact's panel in core) a new one for them.
- */
-const useDealPanel = () => {
-  const [{ deal, stage, customer, company }, setPanel] = useQueryStates(
-    { deal: parseAsString, stage: parseAsString, customer: parseAsString, company: parseAsString },
-    { history: 'push' },
-  );
-
-  const cleared = { stage: null, customer: null, company: null };
-
-  return {
-    openId: deal,
-    stageId: stage,
-    contact: { customerId: customer, companyId: company },
-    open: (id: string) => void setPanel({ ...cleared, deal: id }),
-    add: (stageId: string) => void setPanel({ ...cleared, deal: 'new', stage: stageId }),
-    close: () => void setPanel({ ...cleared, deal: null }),
-  };
-};
+import { DEAL_TYPE } from './record/dealRecord.ts';
 
 /** Sales › board › pipeline, as core's breadcrumbs read. */
 const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: () => void }) => {
@@ -73,9 +57,9 @@ const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: ()
 const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
   const { t } = useTranslation('sales');
   const me = useMe();
-  const { filters, filtered } = useDealFilters();
-  const { view } = useDealView();
-  const panel = useDealPanel();
+  const { open, openNew } = useOpenRecord();
+  const params = useListFilterParams();
+  const [display] = useListDisplay(DEALS_DISPLAY);
   const pipeline = useQuery(orpc.pipelines.get.queryOptions({ input: { id: pipelineId } }));
 
   if (pipeline.error) {
@@ -87,19 +71,24 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
   const { stages, labels } = pipeline.data;
   const firstStage = stages.find((stage) => !stage.archivedAt)?.id;
   const canAdd = me.can('deal.manage') && Boolean(firstStage);
-  const addFirst = canAdd && firstStage ? () => panel.add(firstStage) : undefined;
+  const filters = params;
+  const openDeal = (id: string) => open({ contentType: DEAL_TYPE, contentId: id });
+  const addIn = (stageId: string) => openNew(DEAL_TYPE, { pipelineId, stageId });
+  const addFirst = canAdd && firstStage ? () => addIn(firstStage) : undefined;
 
   return (
     <PageContainer>
       <DealsHeader pipeline={pipeline.data} onAdd={addFirst} />
-      <DealsFilter labels={labels} />
-      {view === 'list' ? (
+      <ViewBar allLabel={t('all-deals', 'All deals')}>
+        <DealsFilter pipeline={pipeline.data} filters={filters} />
+      </ViewBar>
+      {display === 'table' ? (
         <DealsList
           pipelineId={pipelineId}
           stages={stages}
           filters={filters}
-          filtered={filtered}
-          onOpen={panel.open}
+          filtered={Boolean(params.filter || params.search)}
+          onOpen={openDeal}
           empty={
             <EmptyState
               icon={<IconLayoutKanban />}
@@ -121,26 +110,8 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
           pipelineId={pipelineId}
           labels={labels}
           filters={filters}
-          onOpen={panel.open}
-          onAdd={canAdd ? panel.add : undefined}
-        />
-      )}
-      {panel.openId === 'new' && canAdd && (
-        <NewDealSheet
-          stages={stages}
-          stageId={panel.stageId ?? firstStage ?? ''}
-          contact={panel.contact}
-          onClose={panel.close}
-          onCreated={panel.open}
-        />
-      )}
-      {panel.openId && panel.openId !== 'new' && (
-        <DealSheet
-          key={panel.openId}
-          id={panel.openId}
-          pipeline={pipeline.data}
-          onOpen={panel.open}
-          onClose={panel.close}
+          onOpen={openDeal}
+          onAdd={canAdd ? addIn : undefined}
         />
       )}
     </PageContainer>
@@ -151,7 +122,6 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
 export const DealsPage = () => {
   const { t } = useTranslation('sales');
   const { pipelineId } = useParams();
-  const { search } = useLocation();
   const me = useMe();
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
@@ -163,8 +133,7 @@ export const DealsPage = () => {
 
   const first = boards.data.flatMap((board) => board.pipelines)[0];
 
-  // The query goes along: `?deal=new&customer=…` opens the new deal there.
-  if (first) return <Navigate to={{ pathname: paths.pipeline(first.id), search }} replace />;
+  if (first) return <Navigate to={paths.pipeline(first.id)} replace />;
 
   return (
     <EmptyState

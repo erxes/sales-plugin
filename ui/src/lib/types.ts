@@ -98,3 +98,12 @@ export type PlaceRule = StagePlaces['places'][number];
 export type PrintRule = NonNullable<StagePlaces['print']>;
 
 export type Slip = Output<Client['places']['slips']>[number];
+
+/** What a deal list asks for, without its page. */
+export type DealListInput = Omit<Parameters<Client['deals']['list']>[0], 'limit' | 'cursor'>;
+
+/** What an order list asks for, without its page. */
+export type OrderListInput = Omit<Parameters<Client['posOrders']['list']>[0], 'limit' | 'cursor'>;
+
+/** What a list's filter bar holds for its query (erxes-ui's `useListFilterParams()`). */
+export type ListParams = { filter?: string; search?: string };

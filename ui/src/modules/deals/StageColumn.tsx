@@ -5,16 +5,12 @@ import { Button, cn, Skeleton } from 'erxes-ui';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMoney } from '~/lib/format.ts';
-import type { Label, Stage } from '~/lib/types.ts';
+import type { DealListInput, Label, Stage } from '~/lib/types.ts';
 import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { DealCard } from './DealCard.tsx';
-import type { useDealFilters } from './useDealFilters.ts';
 
 const PAGE = 30;
-
-/** The first page has no cursor; later ones start after the last deal shown. */
-type Filters = ReturnType<typeof useDealFilters>['filters'];
 
 export const StageColumn = memo(function StageColumn({
   stage,
@@ -25,7 +21,7 @@ export const StageColumn = memo(function StageColumn({
 }: {
   stage: Stage;
   labels: Label[];
-  filters: Filters;
+  filters: DealListInput;
   onOpen: (id: string) => void;
   onAdd?: (stageId: string) => void;
 }) {

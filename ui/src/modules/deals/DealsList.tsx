@@ -9,10 +9,9 @@ import { usePriorityLabels } from '~/components/pickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
 import { useMembers } from '~/lib/people.ts';
-import type { Deal, Stage } from '~/lib/types.ts';
+import type { Deal, DealListInput, Stage } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
-import type { DealFilters } from './useDealFilters.ts';
 
 const PAGE = 50;
 
@@ -91,7 +90,7 @@ export const DealsList = ({
 }: {
   pipelineId: string;
   stages: Pick<Stage, 'id' | 'name'>[];
-  filters: DealFilters;
+  filters: DealListInput;
   filtered: boolean;
   empty: ReactNode;
   onOpen: (id: string) => void;

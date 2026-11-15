@@ -21,9 +21,6 @@ export const ORDER_TYPES = [
   'reject',
 ] satisfies OrderType[];
 
-export const isOrderStatus = (value: string): value is OrderStatus =>
-  ORDER_STATUSES.some((status) => status === value);
-
 export const isOrderType = (value: string): value is OrderType =>
   ORDER_TYPES.some((type) => type === value);
 
@@ -54,6 +51,8 @@ export const useOrderTypeLabels = () => {
     reject: t('type-reject', 'Reject'),
   } satisfies Record<OrderType, string>;
 };
+
+export const COVER_STATUSES = ['new', 'confirm'] satisfies PosCover['status'][];
 
 export const useCoverStatusLabels = () => {
   const { t } = useTranslation('sales');

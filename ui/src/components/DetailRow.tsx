@@ -1,8 +1,8 @@
 import type { Icon } from '@tabler/icons-react';
+import { PanelField } from 'erxes-ui';
 import type { ReactNode } from 'react';
-import { FormRow } from './FormSheet.tsx';
 
-/** A record's field shown in its panel, as core's are: icon and label, then the value. */
+/** A record's read-only field, as core's panel rows are: icon and label, then the value. */
 export const DetailRow = ({
   label,
   icon,
@@ -12,7 +12,7 @@ export const DetailRow = ({
   icon: Icon;
   children: ReactNode;
 }) => (
-  <FormRow label={label} icon={icon}>
-    <span className="flex min-h-8 items-center break-words">{children || '—'}</span>
-  </FormRow>
+  <PanelField label={label} icon={icon} cell={false}>
+    <span className="flex min-h-7 items-center break-words px-2 text-xs">{children || '—'}</span>
+  </PanelField>
 );

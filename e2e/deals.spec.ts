@@ -15,6 +15,13 @@ const drag = async (page: Page, from: Locator, to: Locator) => {
   await page.mouse.up();
 };
 
+/** Picks the deals' view in core's Display menu; the browser remembers it. */
+const showAs = async (page: Page, view: 'Board' | 'Table') => {
+  await page.getByRole('button', { name: 'Display' }).click();
+  await page.getByRole('button', { name: view, exact: true }).click();
+  await page.keyboard.press('Escape');
+};
+
 test('a board and pipeline are set up in settings', async ({ page, errors }) => {
   const board = `Board ${unique()}`;
 
@@ -50,23 +57,25 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   const name = `Deal ${unique()}`;
 
   await page.goto(`/sales/deals/${pipeline.id}`);
+  await showAs(page, 'Board');
   await expect(page.getByRole('region', { name: 'Lead' })).toBeVisible();
   await expectAccessible(page);
 
+  // A new deal is a draft in core's side panel; saved, the deal takes its place.
   await page.getByRole('button', { name: 'Add deal' }).click();
-  await page.getByLabel('Name').fill(name);
-  await page.getByRole('button', { name: 'Create' }).click();
 
-  // The new deal opens in its sheet.
-  const sheet = page.getByRole('dialog');
+  const panel = page.locator('[data-record-side-panel]');
 
-  await expect(sheet.getByLabel('Name')).toHaveValue(name);
-  await sheet.getByLabel('Description').fill('Two pallets');
-  await sheet.getByRole('textbox', { name: 'New checklist' }).fill('Paperwork');
-  await sheet.getByRole('textbox', { name: 'New checklist' }).press('Enter');
-  await expect(sheet.getByText('Paperwork')).toBeVisible();
+  await panel.getByRole('textbox', { name: 'Name' }).fill(name);
+  await panel.getByRole('button', { name: 'Create' }).click();
+  await expect(panel.getByLabel('Name')).toHaveValue(name);
+  await panel.getByLabel('Description').fill('Two pallets');
+  await panel.getByRole('tab', { name: 'Checklists' }).click();
+  await panel.getByRole('textbox', { name: 'New checklist' }).fill('Paperwork');
+  await panel.getByRole('textbox', { name: 'New checklist' }).press('Enter');
+  await expect(panel.getByText('Paperwork')).toBeVisible();
   await expectAccessible(page);
-  await page.keyboard.press('Escape');
+  await panel.getByRole('button', { name: 'Close' }).click();
 
   const card = page.getByRole('region', { name: 'Lead' }).getByRole('button', { name });
 
@@ -98,7 +107,8 @@ test('the list view shows the pipeline deals', async ({ page, sales, errors }) =
   const name = `Listed ${unique()}`;
 
   await sales.deals.create({ stageId: open?.id ?? '', name });
-  await page.goto(`/sales/deals/${pipeline.id}?view=list`);
+  await page.goto(`/sales/deals/${pipeline.id}`);
+  await showAs(page, 'Table');
   await expect(page.getByRole('cell', { name })).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);

@@ -14,12 +14,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { ErrorState } from '~/components/States.tsx';
-import type { Deal, Label } from '~/lib/types.ts';
+import type { Deal, DealListInput, Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { CARD, CardBody, CardContacts } from './DealCard.tsx';
 import { StageColumn } from './StageColumn.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
-import type { useDealFilters } from './useDealFilters.ts';
 
 const useBoardSensors = () =>
   useSensors(
@@ -46,7 +45,7 @@ export const DealsBoard = ({
 }: {
   pipelineId: string;
   labels: Label[];
-  filters: ReturnType<typeof useDealFilters>['filters'];
+  filters: DealListInput;
   onOpen: (id: string) => void;
   onAdd?: (stageId: string) => void;
 }) => {

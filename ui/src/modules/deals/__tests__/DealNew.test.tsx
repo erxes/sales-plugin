@@ -3,7 +3,7 @@ import { setPluginRuntime, toIsoDay } from 'erxes-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { calendarDay, click, render, typeInto } from '~/test/render.ts';
-import { NewDealSheet } from '@/deals/NewDealSheet.tsx';
+import { DealNew } from '@/deals/record/DealNew.tsx';
 
 /** `deals.create`'s body in oRPC's RPC format: the input, and `meta` naming what is a Date. */
 const CreateBody = z.object({
@@ -32,8 +32,13 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (!hrefOf(input).endsWith('/rpc/deals/create'))
-        return Response.json({ json: { data: [] } });
+      const href = hrefOf(input);
+
+      if (href.includes('/rpc/stages/list')) {
+        return Response.json({ json: [{ id: 'stage-1', name: 'Open', archivedAt: null }] });
+      }
+
+      if (!href.endsWith('/rpc/deals/create')) return Response.json({ json: [] });
 
       sent.push(CreateBody.parse(JSON.parse(await new Response(init?.body).text())));
 
@@ -47,16 +52,15 @@ afterEach(() => {
   setPluginRuntime(null);
 });
 
-describe('NewDealSheet', () => {
-  it('sends the close date picked inside the sheet as a Date on that local day', async () => {
+describe('DealNew', () => {
+  it('sends the close date picked in the draft as a Date on that local day', async () => {
     const onCreated = vi.fn<(id: string) => void>();
     const today = new Date();
 
     await render(
-      <NewDealSheet
-        stages={[{ id: 'stage-1', name: 'Open', archivedAt: null }]}
-        stageId="stage-1"
-        onClose={vi.fn<() => void>()}
+      <DealNew
+        defaults={{ pipelineId: 'pipeline-1', stageId: 'stage-1' }}
+        onCancel={vi.fn<() => void>()}
         onCreated={onCreated}
       />,
     );
