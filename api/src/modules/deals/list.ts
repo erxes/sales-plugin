@@ -84,7 +84,12 @@ export const listDeals = async (
     : undefined;
 
   const rows = await tx
-    .select({ ...dealColumns, pipelineId: stages.pipelineId })
+    .select({
+      ...dealColumns,
+      pipelineId: stages.pipelineId,
+      stageName: stages.name,
+      pipelineName: pipelines.name,
+    })
     .from(deals)
     .innerJoin(stages, eq(stages.id, deals.stageId))
     .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))

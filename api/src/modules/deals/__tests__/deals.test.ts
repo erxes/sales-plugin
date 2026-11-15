@@ -231,6 +231,37 @@ describe('deals', () => {
     ]);
   });
 
+  it("lists a customer's or company's deals across pipelines, with their stage", async () => {
+    const client = clientAs('org-d14');
+    const sales = await pipelineWith(client, ['Lead']);
+    const support = await pipelineWith(client, ['Open']);
+    const customer = addCustomer('org-d14', { firstName: 'Bold' });
+    const company = addCompany('org-d14', 'Tenger');
+
+    await client.deals.create({
+      stageId: sales.stages[0]?.id ?? '',
+      name: 'Laptops',
+      customerId: customer.id,
+    });
+    await client.deals.create({
+      stageId: support.stages[0]?.id ?? '',
+      name: 'Repairs',
+      customerId: customer.id,
+      companyId: company.id,
+    });
+    await client.deals.create({ stageId: sales.stages[0]?.id ?? '', name: 'Someone else' });
+
+    const mine = await client.deals.list({ customerId: customer.id });
+
+    expect(mine.items.map((deal) => [deal.name, deal.stageName, deal.pipelineName])).toEqual([
+      ['Repairs', 'Open', support.pipeline.name],
+      ['Laptops', 'Lead', sales.pipeline.name],
+    ]);
+    await expect(client.deals.list({ companyId: company.id })).resolves.toMatchObject({
+      items: [{ name: 'Repairs', companyId: company.id }],
+    });
+  });
+
   it('copies, archives and deletes deals with their checklists', async () => {
     const client = clientAs('org-d9');
     const { stages } = await pipelineWith(client, ['Open']);

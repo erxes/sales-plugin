@@ -27,7 +27,12 @@ const list = reads(view)
       limit: z.int().min(1).max(100).default(30),
     }),
   )
-  .output(CursorPage(Deal.extend({ pipelineId: z.string() })))
+  .output(
+    CursorPage(
+      // Where the deal stands, for lists that cross pipelines (a customer's deals).
+      Deal.extend({ pipelineId: z.string(), stageName: z.string(), pipelineName: z.string() }),
+    ),
+  )
   .handler(({ input: { cursor, limit, ...filters }, context: { tx, member } }) =>
     listDeals(tx, member, filters, { cursor, limit }),
   );

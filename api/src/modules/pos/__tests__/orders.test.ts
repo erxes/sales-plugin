@@ -94,6 +94,13 @@ describe('pos orders', () => {
     await expect(client.posOrders.list({ search: '2' })).resolves.toMatchObject({
       items: [{ number: '2' }],
     });
+    // A customer's orders, as their panel in core lists them.
+    const ann = await client.posOrders.list({ buyerType: 'customer', buyerId: 'ann' });
+
+    expect(ann.items.map((one) => one.number).toSorted()).toEqual(['1', '2']);
+    await expect(
+      client.posOrders.list({ buyerType: 'company', buyerId: 'ann' }),
+    ).resolves.toMatchObject({ items: [] });
   });
 
   it('sums amounts and payment types, overall and per hour', async () => {
