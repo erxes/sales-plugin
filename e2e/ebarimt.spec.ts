@@ -10,7 +10,7 @@ const SETTINGS = {
 };
 
 test('general settings are saved and kept', async ({ page, sales, errors }) => {
-  await page.goto('/sales/settings/ebarimt');
+  await page.goto('/sales/settings/ebarimt/general');
   await page.getByLabel('PosAPI address').fill(SETTINGS.posApiUrl);
   await page.getByLabel('Company name').fill(SETTINGS.companyName);
   await page.getByLabel('Merchant tax number').fill(SETTINGS.merchantTin);
@@ -40,7 +40,7 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
     name: 'Retail',
     stages: [{ name: 'New' }, { name: 'Paid', probability: 'won' }],
   });
-  await page.goto('/sales/settings/ebarimt?tab=stages');
+  await page.goto('/sales/settings/ebarimt/stages');
   await page.getByRole('button', { name: 'Add stage' }).click();
 
   const dialog = page.getByRole('dialog');
@@ -67,7 +67,7 @@ test('a VAT-free rule is added for a category', async ({ page, api, sales, error
   const category = await api.productCategories.create({ name: `Books ${unique()}` });
   const title = `Books VAT-free ${unique()}`;
 
-  await page.goto('/sales/settings/ebarimt?tab=rules');
+  await page.goto('/sales/settings/ebarimt/rules');
   await page.getByRole('button', { name: 'Add rule' }).click();
 
   const dialog = page.getByRole('dialog');

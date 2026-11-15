@@ -1,9 +1,11 @@
 import {
+  IconBoxMultiple,
   IconBuildingStore,
   IconChevronLeft,
   IconLayoutKanban,
   IconMapPin,
   IconPackages,
+  IconPercentage,
   IconReceiptTax,
   IconSitemap,
 } from '@tabler/icons-react';
@@ -11,9 +13,13 @@ import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { paths } from '~/layout/paths.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { BoardsPage } from '@/pipelines/BoardsPage.tsx';
-import { EbarimtSettingsPage } from '@/ebarimt/settings/EbarimtSettingsPage.tsx';
+import { EbarimtGeneralPage } from '@/ebarimt/settings/GeneralSettings.tsx';
+import { GroupsPage } from '@/ebarimt/settings/GroupsPage.tsx';
+import { RulesPage } from '@/ebarimt/settings/RulesPage.tsx';
+import { StageConfigsPage } from '@/ebarimt/settings/StageConfigsPage.tsx';
 import { PipelinePage } from '@/pipelines/PipelinePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
@@ -66,16 +72,38 @@ const SettingsSidebar = () => {
                 name={t('product-places', 'Product places')}
                 icon={IconPackages}
               />
-              {me.sees('ebarimt.view') && (
-                <NavigationMenuLinkItem
-                  to="/sales/settings/ebarimt"
-                  name={t('ebarimt', 'eBarimt')}
-                  icon={IconReceiptTax}
-                />
-              )}
             </Sidebar.Menu>
           </Sidebar.GroupContent>
         </Sidebar.Group>
+        {me.sees('ebarimt.view') && (
+          <Sidebar.Group>
+            <Sidebar.GroupLabel>{t('ebarimt', 'eBarimt')}</Sidebar.GroupLabel>
+            <Sidebar.GroupContent>
+              <Sidebar.Menu>
+                <NavigationMenuLinkItem
+                  to={paths.settingsEbarimt}
+                  name={t('general', 'General')}
+                  icon={IconReceiptTax}
+                />
+                <NavigationMenuLinkItem
+                  to={paths.settingsEbarimtStages}
+                  name={t('stage-configs', 'Stages')}
+                  icon={FIELD_ICONS.stage}
+                />
+                <NavigationMenuLinkItem
+                  to={paths.settingsEbarimtRules}
+                  name={t('tax-rules', 'Tax rules')}
+                  icon={IconPercentage}
+                />
+                <NavigationMenuLinkItem
+                  to={paths.settingsEbarimtGroups}
+                  name={t('product-groups', 'Product groups')}
+                  icon={IconBoxMultiple}
+                />
+              </Sidebar.Menu>
+            </Sidebar.GroupContent>
+          </Sidebar.Group>
+        )}
       </Sidebar.Content>
     </>
   );
@@ -98,7 +126,11 @@ export const SettingsRoutes = () => {
         <Route path="teams/:kind" element={<TeamsPage />} />
         <Route path="teams" element={<Navigate to={paths.settingsTeams('department')} replace />} />
         <Route path="places" element={<PlacesPage />} />
-        <Route path="ebarimt" element={<EbarimtSettingsPage />} />
+        <Route path="ebarimt/general" element={<EbarimtGeneralPage />} />
+        <Route path="ebarimt/stages" element={<StageConfigsPage />} />
+        <Route path="ebarimt/rules" element={<RulesPage />} />
+        <Route path="ebarimt/groups" element={<GroupsPage />} />
+        <Route path="ebarimt" element={<Navigate to={paths.settingsEbarimt} replace />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />
       </Routes>
     </AppLayout>

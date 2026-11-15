@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Input, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow } from '~/components/FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { MultiPicker } from '~/components/Picker.tsx';
 import { isOneOf, TAX_TYPES, useEbarimtLabels } from '@/ebarimt/labels.ts';
 import { orpc } from '~/orpc.ts';
@@ -16,7 +17,7 @@ const VatFields = ({ draft, set }: Props) => {
 
   return (
     <>
-      <Field id="rule-tax-type" label={t('tax-type', 'Tax type')}>
+      <FormRow id="rule-tax-type" label={t('tax-type', 'Tax type')} icon={FIELD_ICONS.tax}>
         <Select
           value={draft.taxType}
           onValueChange={(taxType) => isOneOf(TAX_TYPES, taxType) && set({ taxType })}
@@ -32,15 +33,15 @@ const VatFields = ({ draft, set }: Props) => {
             ))}
           </Select.Content>
         </Select>
-      </Field>
-      <Field id="rule-tax-code" label={t('tax-code', 'Tax code')}>
+      </FormRow>
+      <FormRow id="rule-tax-code" label={t('tax-code', 'Tax code')} icon={FIELD_ICONS.number}>
         <Input
           id="rule-tax-code"
           maxLength={50}
           value={draft.taxCode}
           onChange={(event) => set({ taxCode: event.target.value })}
         />
-      </Field>
+      </FormRow>
     </>
   );
 };
@@ -51,8 +52,8 @@ export const RuleTaxFields = ({ draft, set }: Props) => {
   const configs = useQuery(orpc.ebarimt.stageConfigs.queryOptions());
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field id="rule-kind" label={t('rule-kind', 'Kind')}>
+    <div className="flex flex-col gap-1">
+      <FormRow id="rule-kind" label={t('rule-kind', 'Kind')} icon={FIELD_ICONS.tax}>
         <Select
           value={draft.kind}
           onValueChange={(kind) => set({ kind: kind === 'ctax' ? 'ctax' : 'vat' })}
@@ -65,11 +66,15 @@ export const RuleTaxFields = ({ draft, set }: Props) => {
             <Select.Item value="ctax">{t('rule-ctax', 'City tax')}</Select.Item>
           </Select.Content>
         </Select>
-      </Field>
+      </FormRow>
       {draft.kind === 'vat' ? (
         <VatFields draft={draft} set={set} />
       ) : (
-        <Field id="rule-tax-percent" label={t('city-tax-percent', 'City tax percent')}>
+        <FormRow
+          id="rule-tax-percent"
+          label={t('city-tax-percent', 'City tax percent')}
+          icon={FIELD_ICONS.percent}
+        >
           <Input
             id="rule-tax-percent"
             type="number"
@@ -79,9 +84,9 @@ export const RuleTaxFields = ({ draft, set }: Props) => {
             value={draft.taxPercent}
             onChange={(event) => set({ taxPercent: Number(event.target.value) })}
           />
-        </Field>
+        </FormRow>
       )}
-      <Field label={t('rule-stages', 'Only in these stages')}>
+      <FormRow label={t('rule-stages', 'Only in these stages')} icon={FIELD_ICONS.stage}>
         <MultiPicker
           variant="outline"
           className="w-full"
@@ -94,7 +99,7 @@ export const RuleTaxFields = ({ draft, set }: Props) => {
             label: `${config.title} (${config.stageName})`,
           }))}
         />
-      </Field>
+      </FormRow>
     </div>
   );
 };

@@ -1,6 +1,8 @@
-import { Input, Switch } from 'erxes-ui';
+import { type Icon, IconBuildingStore, IconMail, IconMapPin2, IconSend } from '@tabler/icons-react';
+import { Input } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow, SwitchRow } from '~/components/FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { Overrides } from '~/lib/types.ts';
 
 type TextKey =
@@ -27,14 +29,22 @@ type Props = {
   onChange: (patch: ReceiptFieldValues) => void;
 };
 
-const TEXT: { key: TextKey; pattern?: string; required?: boolean }[] = [
-  { key: 'companyName', required: true },
-  { key: 'merchantTin', pattern: '\\d{11,14}', required: true },
-  { key: 'districtCode', pattern: '\\d{4}', required: true },
-  { key: 'classificationCode', pattern: '\\d{7}', required: true },
-  { key: 'posNo' },
-  { key: 'branchNo' },
+const TEXT: { key: TextKey; icon: Icon; pattern?: string; required?: boolean }[] = [
+  { key: 'companyName', icon: FIELD_ICONS.company, required: true },
+  { key: 'merchantTin', icon: FIELD_ICONS.number, pattern: '\\d{11,14}', required: true },
+  { key: 'districtCode', icon: IconMapPin2, pattern: '\\d{4}', required: true },
+  { key: 'classificationCode', icon: FIELD_ICONS.category, pattern: '\\d{7}', required: true },
+  { key: 'posNo', icon: IconBuildingStore },
+  { key: 'branchNo', icon: FIELD_ICONS.branch },
 ];
+
+/** A yes/no setting's short name, icon and what on means. */
+const FLAGS: Record<FlagKey, Icon> = {
+  hasVat: FIELD_ICONS.tax,
+  hasCityTax: FIELD_ICONS.tax,
+  skip: IconSend,
+  sendEmail: IconMail,
+};
 
 const useFieldLabels = () => {
   const { t } = useTranslation('sales');
@@ -54,21 +64,6 @@ const useFieldLabels = () => {
     sendEmail: t('send-email', 'Email the receipt to the buyer'),
   } satisfies Record<TextKey | PercentKey | FlagKey, string>;
 };
-
-const Flag = ({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) => (
-  <span className="flex items-center gap-2 text-sm">
-    <Switch checked={checked} aria-label={label} onCheckedChange={onChange} />
-    {label}
-  </span>
-);
 
 const patchOf = <K extends keyof ReceiptFieldValues>(key: K, next: ReceiptFieldValues[K]) => {
   const patch: ReceiptFieldValues = {};
@@ -91,9 +86,15 @@ export const ReceiptFields = ({ idPrefix, value, inherited, onChange }: Props) =
   const flag = (key: FlagKey) => value[key] ?? inherited?.[key] ?? false;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {TEXT.map(({ key, pattern, required }) => (
-        <Field key={key} id={`${idPrefix}-${key}`} label={labels[key]}>
+    <div className="flex flex-col gap-1">
+      {TEXT.map(({ key, icon, pattern, required }) => (
+        <FormRow
+          key={key}
+          id={`${idPrefix}-${key}`}
+          label={labels[key]}
+          icon={icon}
+          required={required && !inherited}
+        >
           <Input
             id={`${idPrefix}-${key}`}
             required={required && !inherited}
@@ -103,20 +104,25 @@ export const ReceiptFields = ({ idPrefix, value, inherited, onChange }: Props) =
             value={value[key] ?? ''}
             onChange={(event) => text(key, event.target.value)}
           />
-        </Field>
+        </FormRow>
       ))}
       {(['hasVat', 'hasCityTax'] as const).map((key) => {
         const percentKey = key === 'hasVat' ? 'vatPercent' : 'cityTaxPercent';
 
         return (
-          <span key={key} className="flex flex-col gap-2">
-            <Flag
+          <span key={key} className="flex flex-col gap-1">
+            <SwitchRow
               label={labels[key]}
+              icon={FLAGS[key]}
               checked={flag(key)}
               onChange={(on) => onChange(patchOf(key, on))}
             />
             {flag(key) && (
-              <Field id={`${idPrefix}-${percentKey}`} label={labels[percentKey]}>
+              <FormRow
+                id={`${idPrefix}-${percentKey}`}
+                label={labels[percentKey]}
+                icon={FIELD_ICONS.percent}
+              >
                 <Input
                   id={`${idPrefix}-${percentKey}`}
                   type="number"
@@ -127,15 +133,16 @@ export const ReceiptFields = ({ idPrefix, value, inherited, onChange }: Props) =
                   value={value[percentKey] ?? ''}
                   onChange={(event) => percent(percentKey, event.target.value)}
                 />
-              </Field>
+              </FormRow>
             )}
           </span>
         );
       })}
       {(['skip', 'sendEmail'] as const).map((key) => (
-        <Flag
+        <SwitchRow
           key={key}
           label={labels[key]}
+          icon={FLAGS[key]}
           checked={flag(key)}
           onChange={(on) => onChange(patchOf(key, on))}
         />

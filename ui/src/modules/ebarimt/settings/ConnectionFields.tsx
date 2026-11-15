@@ -1,8 +1,9 @@
-import { IconSearch } from '@tabler/icons-react';
+import { IconPlugConnected, IconSearch } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Spinner, Switch, toast } from 'erxes-ui';
+import { Button, Input, Spinner, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow, SwitchRow } from '~/components/FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { SettingsInput } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import type { ReceiptFieldValues } from './ReceiptFields.tsx';
@@ -56,10 +57,11 @@ const BuyerFields = ({ buyer, onChange }: { buyer: Buyer; onChange: (buyer: Buye
 
   return (
     <>
-      <Field
+      <FormRow
         id="ebarimt-bill-type-field"
         label={t('bill-type-field', 'Deal property: person or company')}
         hint={t('bill-type-field-hint', 'Its value B2B, Company or 3 makes a company receipt.')}
+        icon={FIELD_ICONS.billType}
       >
         <Input
           id="ebarimt-bill-type-field"
@@ -69,10 +71,11 @@ const BuyerFields = ({ buyer, onChange }: { buyer: Buyer; onChange: (buyer: Buye
             onChange({ ...buyer, billTypeField: event.target.value || undefined })
           }
         />
-      </Field>
-      <Field
+      </FormRow>
+      <FormRow
         id="ebarimt-reg-no-field"
         label={t('reg-no-field', 'Deal property: registration number')}
+        icon={FIELD_ICONS.number}
       >
         <Input
           id="ebarimt-reg-no-field"
@@ -80,15 +83,14 @@ const BuyerFields = ({ buyer, onChange }: { buyer: Buyer; onChange: (buyer: Buye
           value={buyer.regNoField ?? ''}
           onChange={(event) => onChange({ ...buyer, regNoField: event.target.value || undefined })}
         />
-      </Field>
-      <span className="flex items-center gap-2 text-sm">
-        <Switch
-          checked={buyer.useDealCompany ?? false}
-          aria-label={t('use-deal-company', "Use the deal's company code as the buyer")}
-          onCheckedChange={(useDealCompany) => onChange({ ...buyer, useDealCompany })}
-        />
-        {t('use-deal-company', "Use the deal's company code as the buyer")}
-      </span>
+      </FormRow>
+      <SwitchRow
+        label={t('deal-company', 'Deal company')}
+        icon={FIELD_ICONS.company}
+        text={t('use-deal-company', "Use the deal's company code as the buyer")}
+        checked={buyer.useDealCompany ?? false}
+        onChange={(useDealCompany) => onChange({ ...buyer, useDealCompany })}
+      />
     </>
   );
 };
@@ -106,16 +108,19 @@ export const ConnectionFields = ({
   const { t } = useTranslation('sales');
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <span className="flex items-center gap-2 text-sm sm:col-span-2">
-        <Switch
-          checked={value.enabled ?? true}
-          aria-label={t('ebarimt-enabled', 'Issue eBarimt receipts')}
-          onCheckedChange={(enabled) => onChange({ enabled })}
-        />
-        {t('ebarimt-enabled', 'Issue eBarimt receipts')}
-      </span>
-      <Field id="ebarimt-posapi" label={t('posapi-url', 'PosAPI address')}>
+    <div className="flex flex-col gap-1">
+      <SwitchRow
+        label={t('enabled', 'Enabled')}
+        icon={FIELD_ICONS.tax}
+        text={t('ebarimt-enabled', 'Issue eBarimt receipts')}
+        checked={value.enabled ?? true}
+        onChange={(enabled) => onChange({ enabled })}
+      />
+      <FormRow
+        id="ebarimt-posapi"
+        label={t('posapi-url', 'PosAPI address')}
+        icon={IconPlugConnected}
+      >
         <Input
           id="ebarimt-posapi"
           type="url"
@@ -124,16 +129,24 @@ export const ConnectionFields = ({
           value={value.posApiUrl}
           onChange={(event) => onChange({ posApiUrl: event.target.value })}
         />
-      </Field>
-      <Field id="ebarimt-taxpayer" label={t('taxpayer-url', 'Taxpayer lookup address')}>
+      </FormRow>
+      <FormRow
+        id="ebarimt-taxpayer"
+        label={t('taxpayer-url', 'Taxpayer lookup address')}
+        icon={IconPlugConnected}
+      >
         <Input
           id="ebarimt-taxpayer"
           type="url"
           value={value.checkTaxpayerUrl ?? ''}
           onChange={(event) => onChange({ checkTaxpayerUrl: event.target.value })}
         />
-      </Field>
-      <Field id="ebarimt-company-rd" label={t('company-rd', 'Company registration number')}>
+      </FormRow>
+      <FormRow
+        id="ebarimt-company-rd"
+        label={t('company-rd', 'Company registration number')}
+        icon={FIELD_ICONS.number}
+      >
         <span className="flex gap-2">
           <Input
             id="ebarimt-company-rd"
@@ -143,7 +156,7 @@ export const ConnectionFields = ({
           />
           <CompanyLookup no={value.companyRd ?? ''} onFound={onCompanyFound} />
         </span>
-      </Field>
+      </FormRow>
       <BuyerFields buyer={value.buyer ?? {}} onChange={(buyer) => onChange({ buyer })} />
     </div>
   );

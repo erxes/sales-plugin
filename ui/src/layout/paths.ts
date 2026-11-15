@@ -12,7 +12,10 @@ export const paths = {
   settingsPipeline: (id: string) => `/sales/settings/pipelines/${id}`,
   settingsPosList: '/sales/settings/pos',
   settingsPos: (id: string) => `/sales/settings/pos/${id}`,
-  settingsEbarimt: '/sales/settings/ebarimt',
+  settingsEbarimt: '/sales/settings/ebarimt/general',
+  settingsEbarimtStages: '/sales/settings/ebarimt/stages',
+  settingsEbarimtRules: '/sales/settings/ebarimt/rules',
+  settingsEbarimtGroups: '/sales/settings/ebarimt/groups',
   settingsTeams: (kind: 'department' | 'branch') => `/sales/settings/teams/${kind}`,
   settingsPlaces: '/sales/settings/places',
 };

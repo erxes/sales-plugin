@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Dialog, Input, Select, Spinner } from 'erxes-ui';
+import { Input, Select } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow, FormSection, FormSheet } from '~/components/FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { Overrides, StageConfig, StageConfigInput } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
@@ -42,17 +43,14 @@ const Overriding = ({
 
   return (
     <>
-      <section className="flex flex-col gap-3" aria-labelledby="stage-config-overrides">
-        <h3 id="stage-config-overrides" className="text-sm font-semibold">
-          {t('stage-overrides', 'Different from the settings')}
-        </h3>
+      <FormSection title={t('stage-overrides', 'Different from the settings')}>
         <ReceiptFields
           idPrefix="stage-config"
           value={overrides}
           inherited={settings.data ?? {}}
           onChange={onChange}
         />
-      </section>
+      </FormSection>
       {pipelineId && <PaymentCodes pipelineId={pipelineId} value={overrides} onChange={onChange} />}
     </>
   );
@@ -69,8 +67,8 @@ const Basics = ({
   const { t } = useTranslation('sales');
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field id="stage-config-title" label={t('title', 'Title')}>
+    <div className="flex flex-col gap-1">
+      <FormRow id="stage-config-title" label={t('title', 'Title')} icon={FIELD_ICONS.name}>
         <Input
           id="stage-config-title"
           required
@@ -78,16 +76,20 @@ const Basics = ({
           value={draft.title}
           onChange={(event) => set({ title: event.target.value })}
         />
-      </Field>
-      <Field id="stage-config-kind" label={t('on-entering', 'On entering the stage')}>
+      </FormRow>
+      <FormRow
+        id="stage-config-kind"
+        label={t('on-entering', 'On entering the stage')}
+        icon={FIELD_ICONS.stage}
+      >
         <KindSelect value={draft.kind} onChange={(kind) => set({ kind })} />
-      </Field>
+      </FormRow>
     </div>
   );
 };
 
-/** Adds or changes what entering a stage does: issue a receipt, or return them. */
-export const StageConfigDialog = ({
+/** Adds or changes what entering a stage does: issue a receipt, or return them (`?stage=new|<id>`). */
+export const StageConfigSheet = ({
   config,
   onClose,
 }: {
@@ -121,54 +123,32 @@ export const StageConfigDialog = ({
     },
   });
 
-  const title = config ? t('edit-stage-config', 'Edit stage') : t('new-stage-config', 'New stage');
-
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Content className="max-h-screen max-w-2xl overflow-y-auto">
-        <Dialog.Header>
-          <Dialog.Title>{title}</Dialog.Title>
-          <Dialog.Description className="sr-only">{title}</Dialog.Description>
-        </Dialog.Header>
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-
-            if (draft.stageId && draft.title.trim()) save.mutate(draft);
-          }}
-        >
-          <Basics draft={draft} set={set} />
-          <StagePicker
-            pipelineId={pipelineId}
-            stageId={draft.stageId}
-            onPipeline={(next) => {
-              setPipelineId(next);
-              set({ stageId: '' });
-            }}
-            onStage={(stageId) => set({ stageId })}
-          />
-          {draft.kind === 'put' && (
-            <Overriding
-              pipelineId={pipelineId}
-              overrides={draft.overrides ?? {}}
-              onChange={(patch) => set({ overrides: { ...draft.overrides, ...patch } })}
-            />
-          )}
-          <Dialog.Footer>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('cancel', 'Cancel')}
-            </Button>
-            <Button
-              type="submit"
-              disabled={save.isPending || !draft.stageId || !draft.title.trim()}
-            >
-              {save.isPending && <Spinner size="sm" />}
-              {t('save', 'Save')}
-            </Button>
-          </Dialog.Footer>
-        </form>
-      </Dialog.Content>
-    </Dialog>
+    <FormSheet
+      size="xl"
+      title={config ? config.title : t('new-stage-config', 'New stage')}
+      saving={save.isPending}
+      canSave={Boolean(draft.stageId && draft.title.trim())}
+      onSave={() => save.mutate(draft)}
+      onClose={onClose}
+    >
+      <Basics draft={draft} set={set} />
+      <StagePicker
+        pipelineId={pipelineId}
+        stageId={draft.stageId}
+        onPipeline={(next) => {
+          setPipelineId(next);
+          set({ stageId: '' });
+        }}
+        onStage={(stageId) => set({ stageId })}
+      />
+      {draft.kind === 'put' && (
+        <Overriding
+          pipelineId={pipelineId}
+          overrides={draft.overrides ?? {}}
+          onChange={(patch) => set({ overrides: { ...draft.overrides, ...patch } })}
+        />
+      )}
+    </FormSheet>
   );
 };
