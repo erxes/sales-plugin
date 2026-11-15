@@ -6,12 +6,11 @@ import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTabl
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
-import type { PosOrder } from '~/lib/types.ts';
+import type { ListParams, PosOrder } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { BuyerName } from '@/pos/BuyerName.tsx';
 import { useOrderStatusLabels, useOrderTypeLabels } from '@/pos/labels.ts';
-import type { OrderFilters } from './useOrderFilters.ts';
 
 const PAGE = 50;
 
@@ -81,7 +80,7 @@ export const OrdersTable = ({
   onOpen,
 }: {
   posId: string;
-  filters: OrderFilters;
+  filters: ListParams;
   filtered: boolean;
   empty: ReactNode;
   onOpen: (id: string) => void;

@@ -6,12 +6,11 @@ import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTabl
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
-import type { PosCover } from '~/lib/types.ts';
+import type { ListParams, PosCover } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { useCoverStatusLabels } from '@/pos/labels.ts';
 import { coverTotal } from './coverTotals.ts';
-import type { CoverFilters } from './useCoverFilters.ts';
 
 const PAGE = 50;
 
@@ -76,7 +75,7 @@ export const CoversTable = ({
   onOpen,
 }: {
   posId: string;
-  filters: CoverFilters;
+  filters: ListParams;
   filtered: boolean;
   empty: ReactNode;
   onOpen: (id: string) => void;

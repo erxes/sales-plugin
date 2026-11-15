@@ -1,65 +1,77 @@
 import { IconCashRegister } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { PageContainer } from 'erxes-ui';
+import {
+  ListFilter,
+  PageContainer,
+  type TListFilterField,
+  useListFilterParams,
+  useOpenRecord,
+  ViewBar,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { DateRangeMenu, DateRangeValue } from '~/components/DateRangeMenu.tsx';
-import { MembersMenu, MembersValue } from '~/components/filterMenus.tsx';
-import { ListFilter } from '~/components/ListFilter.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { usePanel } from '~/lib/panel.ts';
 import { orpc } from '~/orpc.ts';
+import { COVER_STATUSES, useCoverStatusLabels } from '@/pos/labels.ts';
 import { PosHeader } from '@/pos/PosHeader.tsx';
-import { CoverSheet } from './CoverSheet.tsx';
+import { POS_COVER_TYPE } from '@/pos/record/posRecords.ts';
 import { CoversTable } from './CoversTable.tsx';
-import { useCoverFilters } from './useCoverFilters.ts';
 
-/** The shift end and the cashier; covers have no text to search. */
-const CoversFilter = () => {
+/** Every field the covers narrow by; the API applies them (`api/src/modules/pos/covers.ts`). */
+const useCoverFields = (): TListFilterField[] => {
   const { t } = useTranslation('sales');
+  const statuses = useCoverStatusLabels();
 
-  return (
-    <ListFilter
-      id="sales-covers-filter"
-      search={false}
-      fields={[
-        {
-          key: 'date',
-          label: t('shift-end', 'Shift end'),
-          icon: FIELD_ICONS.closeDate,
-          menu: <DateRangeMenu filterKey="date" />,
-          value: <DateRangeValue filterKey="date" />,
-        },
-        {
-          key: 'cashier',
-          label: t('cashier', 'Cashier'),
-          icon: FIELD_ICONS.cashier,
-          menu: <MembersMenu filterKey="cashier" />,
-          value: <MembersValue filterKey="cashier" />,
-        },
-      ]}
-    />
-  );
+  return [
+    {
+      path: 'subject.endAt',
+      label: t('shift-end', 'Shift end'),
+      type: 'date',
+      icon: FIELD_ICONS.closeDate,
+    },
+    {
+      path: 'subject.beginAt',
+      label: t('shift-start', 'Shift start'),
+      type: 'date',
+      icon: FIELD_ICONS.date,
+    },
+    {
+      path: 'subject.userId',
+      label: t('cashier', 'Cashier'),
+      type: 'member',
+      icon: FIELD_ICONS.cashier,
+    },
+    {
+      path: 'subject.status',
+      label: t('status', 'Status'),
+      type: 'select',
+      icon: FIELD_ICONS.status,
+      options: COVER_STATUSES.map((value) => ({ value, label: statuses[value] })),
+    },
+    { path: 'subject.note', label: t('note', 'Note'), type: 'text', icon: FIELD_ICONS.description },
+  ];
 };
 
-/** `/sales/pos/:posId/covers`: the cash-ups a POS sent, by shift end and cashier. */
+/** `/sales/pos/:posId/covers`: the cash-ups a POS sent; each opens in core's panel. */
 export const CoversPage = () => {
   const { t } = useTranslation('sales');
   const { posId = '' } = useParams();
-  const { filters, filtered } = useCoverFilters();
-  const panel = usePanel('cover');
+  const { open } = useOpenRecord();
+  const filters = useListFilterParams();
   const pos = useQuery(orpc.pos.get.queryOptions({ input: { id: posId } }));
 
   return (
     <PageContainer>
       <PosHeader posId={posId} name={pos.data?.name} page={t('covers', 'Covers')} />
-      <CoversFilter />
+      <ViewBar allLabel={t('all-covers', 'All covers')}>
+        <ListFilter id="sales-pos-covers" fields={useCoverFields()} />
+      </ViewBar>
       <CoversTable
         posId={posId}
         filters={filters}
-        filtered={filtered}
-        onOpen={panel.open}
+        filtered={Boolean(filters.filter || filters.search)}
+        onOpen={(id) => open({ contentType: POS_COVER_TYPE, contentId: id })}
         empty={
           <EmptyState
             icon={<IconCashRegister />}
@@ -71,14 +83,6 @@ export const CoversPage = () => {
           />
         }
       />
-      {panel.openId && (
-        <CoverSheet
-          key={panel.openId}
-          id={panel.openId}
-          paymentTypes={pos.data?.paymentTypes ?? []}
-          onClose={panel.close}
-        />
-      )}
     </PageContainer>
   );
 };

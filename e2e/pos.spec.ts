@@ -96,10 +96,12 @@ test('an order the till pushed shows in the orders table and its sheet', async (
 
   await page.getByRole('button', { name: number }).click();
 
-  const sheet = page.getByRole('dialog');
+  // The order opens in core's side panel: lines on Detail, payments on their tab.
+  const panel = page.locator('[data-record-side-panel]');
 
-  await expect(sheet.getByRole('cell', { name: 'Latte' })).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Payments' })).toBeVisible();
+  await expect(panel.getByRole('cell', { name: 'Latte' })).toBeVisible();
+  await panel.getByRole('tab', { name: 'Payments' }).click();
+  await expect(panel.getByRole('heading', { name: 'Payments' })).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });
@@ -130,14 +132,13 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
 
   await page.getByRole('row').nth(1).getByRole('button').click();
 
-  const sheet = page.getByRole('dialog');
+  const panel = page.locator('[data-record-side-panel]');
 
-  await sheet.getByLabel('Note').fill(note);
-  await sheet.getByRole('button', { name: 'Save note' }).click();
-  await expect(sheet.getByRole('button', { name: 'Save note' })).toBeDisabled();
+  await panel.getByLabel('Note').fill(note);
+  await panel.getByRole('button', { name: 'Save note' }).click();
+  await expect(panel.getByRole('button', { name: 'Save note' })).toBeDisabled();
   await expectAccessible(page);
-  // The open sheet hides the table from assistive tech, so close it to read the row.
-  await page.keyboard.press('Escape');
+  await panel.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('cell', { name: note })).toBeVisible();
   expect(errors).toEqual([]);
 });

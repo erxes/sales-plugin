@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useMoney } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
-import type { OrderFilters } from './useOrderFilters.ts';
+import type { ListParams } from '~/lib/types.ts';
 
 /** What the filtered orders add up to: count, total, and each way they were paid. */
-export const useOrdersSummary = (posId: string, filters: OrderFilters) =>
+export const useOrdersSummary = (posId: string, filters: ListParams) =>
   useQuery(orpc.posOrders.summary.queryOptions({ input: { ...filters, posId } }));
 
 type Summary = NonNullable<ReturnType<typeof useOrdersSummary>['data']>;

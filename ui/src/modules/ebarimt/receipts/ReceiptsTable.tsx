@@ -5,12 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
-import type { Receipt } from '~/lib/types.ts';
+import type { ListParams, Receipt } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { MNT, useEbarimtLabels } from '@/ebarimt/labels.ts';
 import { StatusBadge } from '@/ebarimt/StatusBadge.tsx';
-import type { ReceiptFilters } from './useReceiptFilters.ts';
 
 const PAGE = 50;
 
@@ -67,7 +66,7 @@ export const ReceiptsTable = ({
   empty,
   onOpen,
 }: {
-  filters: ReceiptFilters;
+  filters: ListParams;
   filtered: boolean;
   empty: ReactNode;
   onOpen: (id: string) => void;

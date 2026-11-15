@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useMoney } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { MNT } from '@/ebarimt/labels.ts';
-import type { ReceiptFilters } from './useReceiptFilters.ts';
+import type { ListParams } from '~/lib/types.ts';
 
 /** Receipts the filters match, by kind and status, with their amounts. */
-export const useReceiptTotals = (filters: ReceiptFilters) =>
+export const useReceiptTotals = (filters: ListParams) =>
   useQuery(orpc.ebarimt.receiptTotals.queryOptions({ input: filters }));
 
 type Rows = NonNullable<ReturnType<typeof useReceiptTotals>['data']>;
