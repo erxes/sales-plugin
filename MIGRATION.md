@@ -206,6 +206,22 @@ Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
 - [x] `posInEbarimt` per-POS settings and the POS order hook → with POS orders (`issueReceipt` takes `pos_order`) → the POS form's `issueEbarimt`; the organisation's eBarimt settings do the rest
 - [ ] receipt print layout (`headerText`, `footerText`, `withDescription`) → UI
 
+## productPlaces
+
+From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
+`api/src/modules/places`, table in `api/src/db/schema/places.ts`, settings at
+`/sales/settings/places`.
+
+- [x] configs `dealsProductsDataSplit`, `dealsProductsDataPlaces`, `dealsProductsDataPrint` → `sales_stage_places`, one row per stage (`places.list`, `places.save`, `places.remove`)
+- [x] `afterDealStageChanged` → `applyPlaces` in the move's transaction, before eBarimt reads the lines
+- [x] `handleSplit` → whole packages and loose units become two lines; the package size is a product custom field the stage names (core products have no sub-units), and a fixed discount is shared by quantity
+- [x] `handlePlace` / `setPlace` → the last matching rule gives the line its branch and department; rules match categories with their subcategories, excluded products and categories, quantity and unit price bounds, and less than or at least a package
+- [x] the deal's branches and departments → merged with its lines' ones, where the old plugin replaced them
+- [x] `handlePrint` and `productPlacesResponded` → `places.slips` and the deal sheet's "Print slips": the member prints when ready instead of a pop-up on the mover's screen; with no print groups, one slip per branch and department the lines went to
+- [ ] place and split conditions by product tags and segments → **gap**: core products have no tags or segments
+- [ ] `handlePricing` (`checkPricing`) → **gap**: no pricing plugin on the new core
+- [ ] `dealsProductsDefaultFilter` (a member's default product segments) → **gap**: core products have no segments
+
 ## pos
 
 ### Tables

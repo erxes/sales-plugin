@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Field } from '../../components/Field.tsx';
-import { Picker } from '../../components/Picker.tsx';
-import { StageSelect } from '../../components/StageSelect.tsx';
-import { orpc } from '../../orpc.ts';
+import { Field } from './Field.tsx';
+import { Picker } from './Picker.tsx';
+import { StageSelect } from './StageSelect.tsx';
+import { orpc } from '../orpc.ts';
 
 /** A board, then one of its pipelines, then one of that pipeline's stages. */
 export const StagePicker = ({

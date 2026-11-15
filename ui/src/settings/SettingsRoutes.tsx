@@ -2,6 +2,7 @@ import {
   IconBuildingStore,
   IconChevronLeft,
   IconLayoutKanban,
+  IconMapPin,
   IconReceiptTax,
   IconSitemap,
 } from '@tabler/icons-react';
@@ -13,6 +14,7 @@ import { useMe } from '../lib/me.ts';
 import { BoardsPage } from './BoardsPage.tsx';
 import { EbarimtSettingsPage } from './ebarimt/EbarimtSettingsPage.tsx';
 import { PipelinePage } from './PipelinePage.tsx';
+import { PlacesPage } from './places/PlacesPage.tsx';
 import { PosListPage } from './pos/PosListPage.tsx';
 import { PosPage } from './pos/PosPage.tsx';
 import { TeamsPage } from './teams/TeamsPage.tsx';
@@ -53,6 +55,11 @@ const SettingsSidebar = () => {
                 name={t('departments-branches', 'Departments and branches')}
                 icon={IconSitemap}
               />
+              <NavigationMenuLinkItem
+                to="/sales/settings/places"
+                name={t('product-places', 'Product places')}
+                icon={IconMapPin}
+              />
               {me.sees('ebarimt.view') && (
                 <NavigationMenuLinkItem
                   to="/sales/settings/ebarimt"
@@ -83,6 +90,7 @@ export const SettingsRoutes = () => {
         <Route path="pos" element={<PosListPage />} />
         <Route path="pos/:posId" element={<PosPage />} />
         <Route path="teams" element={<TeamsPage />} />
+        <Route path="places" element={<PlacesPage />} />
         <Route path="ebarimt" element={<EbarimtSettingsPage />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />
       </Routes>

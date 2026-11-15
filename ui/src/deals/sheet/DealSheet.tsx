@@ -18,6 +18,7 @@ import { Checklists } from './Checklists.tsx';
 import { DealLines } from './DealLines.tsx';
 import { DealProperties } from './DealProperties.tsx';
 import { DealReceipts } from './DealReceipts.tsx';
+import { PrintSlips } from './Slips.tsx';
 import { useDealMutations } from './useDealMutations.ts';
 
 const Actions = ({
@@ -134,6 +135,7 @@ const Body = ({
           </span>
         </Sheet.Title>
         <Sheet.Description className="sr-only">{deal.stageName}</Sheet.Description>
+        <PrintSlips deal={deal} />
         <Actions deal={deal} mutations={mutations} onCopied={onOpen} />
         <Sheet.Close />
       </Sheet.Header>

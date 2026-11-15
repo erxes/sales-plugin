@@ -8,7 +8,7 @@ import type { Overrides, StageConfig, StageConfigInput } from '../../lib/types.t
 import { client, orpc } from '../../orpc.ts';
 import { PaymentCodes } from './PaymentCodes.tsx';
 import { ReceiptFields } from './ReceiptFields.tsx';
-import { StagePicker } from './StagePicker.tsx';
+import { StagePicker } from '../../components/StagePicker.tsx';
 
 type Kind = StageConfigInput['kind'];
 

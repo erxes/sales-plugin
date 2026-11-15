@@ -90,3 +90,11 @@ export const PROBABILITIES = [
   'won',
   'lost',
 ] satisfies Probability[];
+
+export type StagePlaces = Output<Client['places']['list']>[number];
+
+export type PlaceRule = StagePlaces['places'][number];
+
+export type PrintRule = NonNullable<StagePlaces['print']>;
+
+export type Slip = Output<Client['places']['slips']>[number];

@@ -35,9 +35,19 @@ const customerName = async (orgId: string, customerId: string | null) => {
 const inGroup = (group: PrintGroup) => (line: Line) =>
   line.branchId === group.branchId && line.departmentId === group.departmentId;
 
+/** Each branch and department the lines went to, once, in line order. */
+const placedGroups = (lines: Line[]): PrintGroup[] => [
+  ...new Map(
+    lines.map(({ branchId, departmentId }) => [
+      `${branchId}:${departmentId}`,
+      { branchId, departmentId },
+    ]),
+  ).values(),
+];
+
 /**
- * The slips a deal prints in a stage: one per print group with lines, or one
- * with every used line when the stage names no groups.
+ * The slips a deal prints in a stage: one per print group with lines, or, when
+ * the stage names no groups, one per branch and department the lines went to.
  */
 export const slipsFor = async (
   tx: Tx,
@@ -51,9 +61,9 @@ export const slipsFor = async (
     .orderBy(asc(dealLines.order));
 
   const used = lines.filter((line) => line.used);
-  const groups = print.groups.length ? print.groups : [null];
+  const groups = print.groups.length ? print.groups : placedGroups(used);
 
-  const teamIds = print.groups.flatMap((group) =>
+  const teamIds = groups.flatMap((group) =>
     [group.branchId, group.departmentId].filter((id): id is string => Boolean(id)),
   );
 
@@ -67,16 +77,16 @@ export const slipsFor = async (
   const nameOf = (id: string | null) => names.find((team) => team.id === id)?.name ?? null;
 
   return groups.flatMap((group) => {
-    const own = group ? used.filter(inGroup(group)) : used;
+    const own = used.filter(inGroup(group));
 
     if (!own.length) return [];
 
     return [
       {
-        branchId: group?.branchId ?? null,
-        branchName: nameOf(group?.branchId ?? null),
-        departmentId: group?.departmentId ?? null,
-        departmentName: nameOf(group?.departmentId ?? null),
+        branchId: group.branchId,
+        branchName: nameOf(group.branchId),
+        departmentId: group.departmentId,
+        departmentName: nameOf(group.departmentId),
         dealName: deal.name,
         dealNumber: deal.number,
         customerName: customer,

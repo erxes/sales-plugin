@@ -33,6 +33,7 @@ describe('product places', () => {
         { branchId: warehouse.id, categoryIds: [drinks.id], packages: 'at_least' },
         { departmentId: bakery.id, excludeCategoryIds: [drinks.id] },
       ],
+      print: {},
     });
 
     const deal = await owner.deals.create({
@@ -65,6 +66,13 @@ describe('product places', () => {
     expect(moved.totalAmount).toBe(66_000);
     expect(moved.branchIds.toSorted()).toEqual([warehouse.id, shop.id].toSorted());
     expect(moved.departmentIds).toEqual([bakery.id]);
+
+    // With no print groups, a slip for each place the lines went to.
+    expect(await owner.places.slips({ dealId: deal.id })).toMatchObject([
+      { branchName: 'Warehouse', departmentName: null, lines: [{ quantity: 24 }] },
+      { branchName: 'Shop', lines: [{ quantity: 6 }] },
+      { branchName: null, departmentName: 'Bakery', lines: [{ name: 'Bread' }] },
+    ]);
   });
 
   it('prints a slip per branch with its lines', async () => {
