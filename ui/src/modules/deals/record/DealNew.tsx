@@ -1,18 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  DatePicker,
-  Editor,
-  Input,
-  PanelFormLayout,
-  PanelFormRow,
-  type TRecordDraftProps,
-} from 'erxes-ui';
+import { Editor, Input, PanelFormLayout, PanelFormRow, type TRecordDraftProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Picker } from '~/components/Picker.tsx';
 import { ContactField } from '~/components/Contact.tsx';
-import { MembersPicker } from '~/components/pickers.tsx';
+import { DateField, MembersPicker } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
@@ -123,11 +116,12 @@ const PeopleRows = ({ draft, set }: { draft: Draft; set: (change: Partial<Draft>
         />
       </PanelFormRow>
       <PanelFormRow label={t('close-date', 'Close date')} icon={FIELD_ICONS.closeDate}>
-        <DatePicker
-          placeholder="YYYY/MM/DD"
-          value={draft.closeDate ?? undefined}
-          defaultMonth={draft.closeDate ?? undefined}
-          onChange={(date) => set({ closeDate: date instanceof Date ? date : null })}
+        <DateField
+          {...picker}
+          label={t('close-date', 'Close date')}
+          placeholder={t('none', 'None')}
+          value={draft.closeDate}
+          onChange={(closeDate) => set({ closeDate })}
         />
       </PanelFormRow>
     </>
