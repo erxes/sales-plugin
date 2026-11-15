@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Icon } from '@tabler/icons-react';
 import { Sheet } from 'erxes-ui';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { FormRow, FormSection } from '~/components/FormSheet.tsx';
+import { DetailRow as Row } from '~/components/DetailRow.tsx';
+import { FormSection } from '~/components/FormSheet.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { paths } from '~/layout/paths.ts';
@@ -15,13 +14,6 @@ import { MNT } from '@/ebarimt/labels.ts';
 import { StatusBadge } from '@/ebarimt/StatusBadge.tsx';
 import { ReceiptActions } from './ReceiptActions.tsx';
 import { ReceiptSource } from './ReceiptSource.tsx';
-
-/** One of the receipt's fields, as core's panel shows a record's: icon and label, then the value. */
-const Row = ({ label, icon, children }: { label: string; icon: Icon; children: ReactNode }) => (
-  <FormRow label={label} icon={icon}>
-    <span className="flex min-h-8 items-center break-words">{children || '—'}</span>
-  </FormRow>
-);
 
 const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
   const { t } = useTranslation('sales');

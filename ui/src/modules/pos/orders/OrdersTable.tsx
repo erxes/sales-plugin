@@ -1,68 +1,84 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Skeleton, Table } from 'erxes-ui';
+import { Badge, type RecordTableColumnDef } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorState } from '~/components/States.tsx';
-import { useMoney, useDates } from '~/lib/format.ts';
+import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { useDates, useMoney } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosOrder } from '~/lib/types.ts';
-import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
+import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { BuyerName } from '@/pos/BuyerName.tsx';
 import { useOrderStatusLabels, useOrderTypeLabels } from '@/pos/labels.ts';
-import type { OrderFilterState } from './useOrderFilters.ts';
+import type { OrderFilters } from './useOrderFilters.ts';
 
 const PAGE = 50;
 
-const Row = ({ order, onOpen }: { order: PosOrder; onOpen: (id: string) => void }) => {
-  const inCurrency = useMoney();
-  const dates = useDates();
+const Money = ({ order, amount }: { order: PosOrder; amount: number }) => (
+  <TextCell align="end">{useMoney()(amount, order.currency)}</TextCell>
+);
+
+const When = ({ date }: { date: Date | string | null }) => (
+  <TextCell>{useDates().dateTime(date)}</TextCell>
+);
+
+const Cashier = ({ order }: { order: PosOrder }) => {
+  const cashiers = useMembers([order.userId]);
+
+  return <TextCell>{nameOf(order.userId ? cashiers.get(order.userId) : undefined)}</TextCell>;
+};
+
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosOrder>[] => {
+  const { t } = useTranslation('sales');
   const statuses = useOrderStatusLabels();
   const types = useOrderTypeLabels();
-  const cashiers = useMembers([order.userId]);
-  const money = (amount: number) => inCurrency(amount, order.currency);
 
-  return (
-    <Table.Row className="cursor-pointer" onClick={() => onOpen(order.id)}>
-      <Table.Cell>
-        <button type="button" className="font-medium" onClick={() => onOpen(order.id)}>
-          {order.number}
-        </button>
-      </Table.Cell>
-      <Table.Cell>{dates.dateTime(order.createdAt)}</Table.Cell>
-      <Table.Cell>{dates.dateTime(order.paidAt)}</Table.Cell>
-      <Table.Cell>
+  return [
+    column<PosOrder>('name', t('number', 'Number'), 160, (order) => (
+      <NameCell onOpen={() => onOpen(order.id)}>{order.number}</NameCell>
+    )),
+    column<PosOrder>('taken', t('taken', 'Taken'), 170, (order) => <When date={order.createdAt} />),
+    column<PosOrder>('paid', t('paid', 'Paid'), 170, (order) => <When date={order.paidAt} />),
+    column<PosOrder>('status', t('status', 'Status'), 120, (order) => (
+      <span className="flex h-8 items-center px-2">
         <Badge variant="secondary">{statuses[order.status]}</Badge>
-      </Table.Cell>
-      <Table.Cell>{types[order.type]}</Table.Cell>
-      <Table.Cell>{nameOf(order.userId ? cashiers.get(order.userId) : undefined)}</Table.Cell>
-      <Table.Cell>
+      </span>
+    )),
+    column<PosOrder>('type', t('order-type', 'Order type'), 120, (order) => (
+      <TextCell>{types[order.type]}</TextCell>
+    )),
+    column<PosOrder>('cashier', t('cashier', 'Cashier'), 160, (order) => <Cashier order={order} />),
+    column<PosOrder>('buyer', t('buyer', 'Buyer'), 160, (order) => (
+      <TextCell>
         <BuyerName order={order} />
-      </Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="tabular-nums">{money(order.cashAmount)}</span>
-      </Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="tabular-nums">{money(order.mobileAmount)}</span>
-      </Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="font-medium tabular-nums">{money(order.totalAmount)}</span>
-      </Table.Cell>
-    </Table.Row>
-  );
+      </TextCell>
+    )),
+    column<PosOrder>('cash', t('cash', 'Cash'), 120, (order) => (
+      <Money order={order} amount={order.cashAmount} />
+    )),
+    column<PosOrder>('card', t('card', 'Card'), 120, (order) => (
+      <Money order={order} amount={order.mobileAmount} />
+    )),
+    column<PosOrder>('total', t('total', 'Total'), 130, (order) => (
+      <Money order={order} amount={order.totalAmount} />
+    )),
+  ];
 };
 
 /** The POS's orders, newest first, a page at a time as the list scrolls. */
 export const OrdersTable = ({
   posId,
   filters,
+  filtered,
+  empty,
   onOpen,
 }: {
   posId: string;
-  filters: OrderFilterState['filters'];
+  filters: OrderFilters;
+  filtered: boolean;
+  empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
-  const { t } = useTranslation('sales');
-
   const query = useInfiniteQuery(
     orpc.posOrders.list.infiniteOptions({
       input: (cursor) => ({ ...filters, posId, limit: PAGE, cursor }),
@@ -71,42 +87,18 @@ export const OrdersTable = ({
     }),
   );
 
-  const sentinel = useLoadMore(query);
-
-  if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
-
   return (
-    <div className="styled-scroll min-h-0 flex-1 overflow-auto p-3">
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>{t('number', 'Number')}</Table.Head>
-            <Table.Head>{t('taken', 'Taken')}</Table.Head>
-            <Table.Head>{t('paid', 'Paid')}</Table.Head>
-            <Table.Head>{t('status', 'Status')}</Table.Head>
-            <Table.Head>{t('order-type', 'Order type')}</Table.Head>
-            <Table.Head>{t('cashier', 'Cashier')}</Table.Head>
-            <Table.Head>{t('buyer', 'Buyer')}</Table.Head>
-            <Table.Head className="text-right">{t('cash', 'Cash')}</Table.Head>
-            <Table.Head className="text-right">{t('card', 'Card')}</Table.Head>
-            <Table.Head className="text-right">{t('total', 'Total')}</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {query.data?.pages
-            .flatMap((page) => page.items)
-            .map((order) => (
-              <Row key={order.id} order={order} onOpen={onOpen} />
-            ))}
-        </Table.Body>
-      </Table>
-      {(query.isPending || query.isFetchingNextPage) && <Skeleton className="mt-2 h-8" />}
-      {query.data?.pages[0]?.items.length === 0 && (
-        <p className="p-6 text-center text-sm text-muted-foreground">
-          {t('no-orders', 'No orders')}
-        </p>
-      )}
-      <div ref={sentinel} className="h-px" />
-    </div>
+    <CursorTable
+      tableId="sales_pos_orders"
+      columns={useColumns(onOpen)}
+      rows={query.data?.pages.flatMap((page) => page.items) ?? []}
+      loading={query.isPending}
+      error={query.error}
+      retry={() => void query.refetch()}
+      hasNextPage={query.hasNextPage}
+      fetchNextPage={() => void query.fetchNextPage()}
+      filtered={filtered}
+      empty={empty}
+    />
   );
 };

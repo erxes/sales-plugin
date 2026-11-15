@@ -1,60 +1,79 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Skeleton, Table, useFormat } from 'erxes-ui';
+import { Badge, type RecordTableColumnDef, useFormat } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorState } from '~/components/States.tsx';
+import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { useDates } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosCover } from '~/lib/types.ts';
-import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
+import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { useCoverStatusLabels } from '@/pos/labels.ts';
 import { coverTotal } from './coverTotals.ts';
-import type { CoverFilterState } from './useCoverFilters.ts';
+import type { CoverFilters } from './useCoverFilters.ts';
 
 const PAGE = 50;
 
-const Row = ({ cover, onOpen }: { cover: PosCover; onOpen: (id: string) => void }) => {
-  const dates = useDates();
-  const format = useFormat();
+const ShiftEnd = ({ cover, onOpen }: { cover: PosCover; onOpen: (id: string) => void }) => {
   const { t } = useTranslation('sales');
-  const statuses = useCoverStatusLabels();
-  const cashiers = useMembers([cover.userId]);
-  const label = dates.dateTime(cover.endAt) || t('open-shift', 'Open shift');
 
   return (
-    <Table.Row className="cursor-pointer" onClick={() => onOpen(cover.id)}>
-      <Table.Cell>
-        <button type="button" className="font-medium" onClick={() => onOpen(cover.id)}>
-          {label}
-        </button>
-      </Table.Cell>
-      <Table.Cell>{dates.dateTime(cover.beginAt)}</Table.Cell>
-      <Table.Cell>{nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}</Table.Cell>
-      <Table.Cell>
-        <Badge variant="secondary">{statuses[cover.status]}</Badge>
-      </Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="tabular-nums">{format.number(coverTotal(cover))}</span>
-      </Table.Cell>
-      <Table.Cell className="max-w-64">
-        <span className="block truncate text-muted-foreground">{cover.note}</span>
-      </Table.Cell>
-    </Table.Row>
+    <NameCell onOpen={() => onOpen(cover.id)}>
+      {useDates().dateTime(cover.endAt) || t('open-shift', 'Open shift')}
+    </NameCell>
   );
+};
+
+const ShiftStart = ({ cover }: { cover: PosCover }) => (
+  <TextCell>{useDates().dateTime(cover.beginAt)}</TextCell>
+);
+
+const Cashier = ({ cover }: { cover: PosCover }) => {
+  const cashiers = useMembers([cover.userId]);
+
+  return <TextCell>{nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}</TextCell>;
+};
+
+const Counted = ({ cover }: { cover: PosCover }) => (
+  <TextCell align="end">{useFormat().number(coverTotal(cover))}</TextCell>
+);
+
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosCover>[] => {
+  const { t } = useTranslation('sales');
+  const statuses = useCoverStatusLabels();
+
+  return [
+    column<PosCover>('name', t('shift-end', 'Shift end'), 180, (cover) => (
+      <ShiftEnd cover={cover} onOpen={onOpen} />
+    )),
+    column<PosCover>('start', t('shift-start', 'Shift start'), 170, (cover) => (
+      <ShiftStart cover={cover} />
+    )),
+    column<PosCover>('cashier', t('cashier', 'Cashier'), 160, (cover) => <Cashier cover={cover} />),
+    column<PosCover>('status', t('status', 'Status'), 120, (cover) => (
+      <span className="flex h-8 items-center px-2">
+        <Badge variant="secondary">{statuses[cover.status]}</Badge>
+      </span>
+    )),
+    column<PosCover>('counted', t('counted', 'Counted'), 130, (cover) => <Counted cover={cover} />),
+    column<PosCover>('note', t('note', 'Note'), 260, (cover) => <TextCell>{cover.note}</TextCell>),
+  ];
 };
 
 /** The POS's cash-ups, newest first, a page at a time as the list scrolls. */
 export const CoversTable = ({
   posId,
   filters,
+  filtered,
+  empty,
   onOpen,
 }: {
   posId: string;
-  filters: CoverFilterState['filters'];
+  filters: CoverFilters;
+  filtered: boolean;
+  empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
-  const { t } = useTranslation('sales');
-
   const query = useInfiniteQuery(
     orpc.posCovers.list.infiniteOptions({
       input: (cursor) => ({ ...filters, posId, limit: PAGE, cursor }),
@@ -63,38 +82,18 @@ export const CoversTable = ({
     }),
   );
 
-  const sentinel = useLoadMore(query);
-
-  if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
-
   return (
-    <div className="styled-scroll min-h-0 flex-1 overflow-auto p-3">
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>{t('shift-end', 'Shift end')}</Table.Head>
-            <Table.Head>{t('shift-start', 'Shift start')}</Table.Head>
-            <Table.Head>{t('cashier', 'Cashier')}</Table.Head>
-            <Table.Head>{t('status', 'Status')}</Table.Head>
-            <Table.Head className="text-right">{t('counted', 'Counted')}</Table.Head>
-            <Table.Head>{t('note', 'Note')}</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {query.data?.pages
-            .flatMap((page) => page.items)
-            .map((cover) => (
-              <Row key={cover.id} cover={cover} onOpen={onOpen} />
-            ))}
-        </Table.Body>
-      </Table>
-      {(query.isPending || query.isFetchingNextPage) && <Skeleton className="mt-2 h-8" />}
-      {query.data?.pages[0]?.items.length === 0 && (
-        <p className="p-6 text-center text-sm text-muted-foreground">
-          {t('no-covers', 'No covers')}
-        </p>
-      )}
-      <div ref={sentinel} className="h-px" />
-    </div>
+    <CursorTable
+      tableId="sales_pos_covers"
+      columns={useColumns(onOpen)}
+      rows={query.data?.pages.flatMap((page) => page.items) ?? []}
+      loading={query.isPending}
+      error={query.error}
+      retry={() => void query.refetch()}
+      hasNextPage={query.hasNextPage}
+      fetchNextPage={() => void query.fetchNextPage()}
+      filtered={filtered}
+      empty={empty}
+    />
   );
 };

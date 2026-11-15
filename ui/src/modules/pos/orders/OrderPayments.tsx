@@ -3,6 +3,7 @@ import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow } from '~/components/DetailRow.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates, useMoney } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import type { PaymentType, PosOrderDetail } from '~/lib/types.ts';
@@ -20,7 +21,7 @@ const Amount = ({
   const money = useMoney();
 
   return (
-    <DetailRow label={label}>
+    <DetailRow label={label} icon={FIELD_ICONS.payment}>
       <span className="tabular-nums">{money(amount, currency)}</span>
     </DetailRow>
   );

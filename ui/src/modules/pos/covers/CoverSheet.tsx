@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
@@ -109,16 +110,22 @@ const Body = ({
       </Sheet.Header>
       <Sheet.Content className="min-h-0 overflow-y-auto">
         <div className="flex flex-col gap-6">
-          <dl className="flex flex-col gap-1.5">
-            <Row label={t('shift-start', 'Shift start')}>{dates.dateTime(cover.beginAt)}</Row>
-            <Row label={t('shift-end', 'Shift end')}>{dates.dateTime(cover.endAt)}</Row>
-            <Row label={t('cashier', 'Cashier')}>
+          <div className="flex flex-col gap-1">
+            <Row icon={FIELD_ICONS.date} label={t('shift-start', 'Shift start')}>
+              {dates.dateTime(cover.beginAt)}
+            </Row>
+            <Row icon={FIELD_ICONS.closeDate} label={t('shift-end', 'Shift end')}>
+              {dates.dateTime(cover.endAt)}
+            </Row>
+            <Row icon={FIELD_ICONS.cashier} label={t('cashier', 'Cashier')}>
               {nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}
             </Row>
             {cover.description && (
-              <Row label={t('description', 'Description')}>{cover.description}</Row>
+              <Row icon={FIELD_ICONS.description} label={t('description', 'Description')}>
+                {cover.description}
+              </Row>
             )}
-          </dl>
+          </div>
           <CoverDetails cover={cover} paymentTypes={paymentTypes} />
           <Note key={cover.updatedAt.toString()} cover={cover} disabled={!canManage} />
         </div>

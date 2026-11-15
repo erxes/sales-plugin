@@ -3,6 +3,7 @@ import { Badge, Sheet } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PaymentType, PosOrderDetail } from '~/lib/types.ts';
@@ -19,22 +20,38 @@ const Properties = ({ order }: { order: PosOrderDetail }) => {
   const dates = useDates();
 
   return (
-    <dl className="flex flex-col gap-1.5">
-      <Row label={t('order-type', 'Order type')}>{types[order.type]}</Row>
-      <Row label={t('taken', 'Taken')}>{dates.dateTime(order.createdAt)}</Row>
-      <Row label={t('paid', 'Paid')}>
+    <div className="flex flex-col gap-1">
+      <Row icon={FIELD_ICONS.orderType} label={t('order-type', 'Order type')}>
+        {types[order.type]}
+      </Row>
+      <Row icon={FIELD_ICONS.date} label={t('taken', 'Taken')}>
+        {dates.dateTime(order.createdAt)}
+      </Row>
+      <Row icon={FIELD_ICONS.paid} label={t('paid', 'Paid')}>
         {order.paidAt ? dates.dateTime(order.paidAt) : t('unpaid', 'Unpaid')}
       </Row>
-      <Row label={t('cashier', 'Cashier')}>
+      <Row icon={FIELD_ICONS.cashier} label={t('cashier', 'Cashier')}>
         {nameOf(order.userId ? cashiers.get(order.userId) : undefined)}
       </Row>
-      <Row label={t('buyer', 'Buyer')}>
+      <Row icon={FIELD_ICONS.customer} label={t('buyer', 'Buyer')}>
         <BuyerName order={order} />
       </Row>
-      {order.slotCode && <Row label={t('table', 'Table')}>{order.slotCode}</Row>}
-      {order.origin && <Row label={t('origin', 'Origin')}>{order.origin}</Row>}
-      {order.description && <Row label={t('description', 'Description')}>{order.description}</Row>}
-    </dl>
+      {order.slotCode && (
+        <Row icon={FIELD_ICONS.table} label={t('table', 'Table')}>
+          {order.slotCode}
+        </Row>
+      )}
+      {order.origin && (
+        <Row icon={FIELD_ICONS.origin} label={t('origin', 'Origin')}>
+          {order.origin}
+        </Row>
+      )}
+      {order.description && (
+        <Row icon={FIELD_ICONS.description} label={t('description', 'Description')}>
+          {order.description}
+        </Row>
+      )}
+    </div>
   );
 };
 

@@ -1,9 +1,18 @@
+import type { Icon } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { FormRow } from './FormSheet.tsx';
 
-/** One term and its value in a `<dl>`, the term in a fixed column. */
-export const DetailRow = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex gap-2 text-sm">
-    <dt className="w-32 shrink-0 text-muted-foreground">{label}</dt>
-    <dd className="min-w-0 flex-1">{children}</dd>
-  </div>
+/** A record's field shown in its panel, as core's are: icon and label, then the value. */
+export const DetailRow = ({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon: Icon;
+  children: ReactNode;
+}) => (
+  <FormRow label={label} icon={icon}>
+    <span className="flex min-h-8 items-center break-words">{children || '—'}</span>
+  </FormRow>
 );
