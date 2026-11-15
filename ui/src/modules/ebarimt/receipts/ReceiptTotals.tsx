@@ -1,52 +1,53 @@
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useMoney } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { MNT } from '@/ebarimt/labels.ts';
-import type { ReceiptFilterState } from './useReceiptFilters.ts';
+import type { ReceiptFilters } from './useReceiptFilters.ts';
 
-const Tile = ({ label, value, detail }: { label: string; value: string; detail?: string }) => (
-  <div className="flex min-w-36 flex-col gap-0.5 rounded-lg border px-3 py-2">
-    <span className="text-xs text-muted-foreground">{label}</span>
-    <span className="text-base font-semibold tabular-nums">{value}</span>
-    {detail && <span className="text-xs text-muted-foreground tabular-nums">{detail}</span>}
-  </div>
-);
+/** Receipts the filters match, by kind and status, with their amounts. */
+export const useReceiptTotals = (filters: ReceiptFilters) =>
+  useQuery(orpc.ebarimt.receiptTotals.queryOptions({ input: filters }));
 
-/** Issued, returned and failed receipts the filters match, with their amounts. */
-export const ReceiptTotals = ({ filters }: { filters: ReceiptFilterState['filters'] }) => {
+type Rows = NonNullable<ReturnType<typeof useReceiptTotals>['data']>;
+
+/** How many receipts the filters match, for the filter bar. */
+export const receiptCount = (rows: Rows) => rows.reduce((total, row) => total + row.receipts, 0);
+
+/**
+ * Issued, returned and failed receipts with their amounts, in one line under
+ * the list: nothing but the filter bar sits above a list.
+ */
+export const ReceiptTotals = ({ rows }: { rows: Rows }) => {
   const money = useMoney();
   const { t } = useTranslation('sales');
-  const totals = useQuery(orpc.ebarimt.receiptTotals.queryOptions({ input: filters }));
-
-  if (totals.isPending) return <Skeleton className="mx-3 mt-3 h-16" />;
-
-  if (!totals.data) return null;
-
-  const rows = totals.data;
   const issued = rows.filter((row) => row.kind === 'put' && row.status === 'success');
   const returned = rows.filter((row) => row.kind === 'return' && row.status === 'success');
   const failed = rows.filter((row) => row.status === 'failed');
 
-  const sum = (group: typeof rows, key: 'receipts' | 'totalAmount' | 'totalVat' | 'totalCityTax') =>
+  const sum = (group: Rows, key: 'receipts' | 'totalAmount' | 'totalVat' | 'totalCityTax') =>
     group.reduce((total, row) => total + row[key], 0);
 
+  const parts = [
+    t('issued-total', 'Issued {{count}}: {{amount}}, VAT {{vat}}, city tax {{cityTax}}', {
+      count: sum(issued, 'receipts'),
+      amount: money(sum(issued, 'totalAmount'), MNT),
+      vat: money(sum(issued, 'totalVat'), MNT),
+      cityTax: money(sum(issued, 'totalCityTax'), MNT),
+    }),
+    t('returned-total', 'Returned {{count}}: {{amount}}', {
+      count: sum(returned, 'receipts'),
+      amount: money(sum(returned, 'totalAmount'), MNT),
+    }),
+    t('failed-total', 'Failed {{count}}', { count: sum(failed, 'receipts') }),
+  ];
+
   return (
-    <section className="flex flex-wrap gap-2 px-3 pt-3" aria-label={t('totals', 'Totals')}>
-      <Tile
-        label={t('issued-receipts', 'Issued: {{count}}', { count: sum(issued, 'receipts') })}
-        value={money(sum(issued, 'totalAmount'), MNT)}
-        detail={t('vat-and-city-tax', 'VAT {{vat}}, city tax {{cityTax}}', {
-          vat: money(sum(issued, 'totalVat'), MNT),
-          cityTax: money(sum(issued, 'totalCityTax'), MNT),
-        })}
-      />
-      <Tile
-        label={t('returned-receipts', 'Returned: {{count}}', { count: sum(returned, 'receipts') })}
-        value={money(sum(returned, 'totalAmount'), MNT)}
-      />
-      <Tile label={t('failed-receipts', 'Failed')} value={String(sum(failed, 'receipts'))} />
-    </section>
+    <p
+      aria-label={t('totals', 'Totals')}
+      className="shrink-0 border-t px-3 py-2 text-xs text-muted-foreground tabular-nums"
+    >
+      {parts.join(' · ')}
+    </p>
   );
 };

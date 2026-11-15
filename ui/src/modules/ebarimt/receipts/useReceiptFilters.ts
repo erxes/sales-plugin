@@ -1,42 +1,27 @@
-import { useSearchParams } from 'react-router-dom';
+import { useDateRange } from '~/components/DateRangeMenu.tsx';
+import { useFilterValue } from '~/components/ListFilter.tsx';
 import { dayEnd, dayStart } from '~/lib/dates.ts';
 import { CONTENT_TYPES, isOneOf, RECEIPT_STATUSES } from '@/ebarimt/labels.ts';
 
 /**
- * The receipts' filters, kept in the address:
- * `?q=&status=&type=&from=YYYY-MM-DD&to=YYYY-MM-DD&receipt=<id>`.
+ * The receipts' filters from the address, as the filter bar keeps them:
+ * `?searchValue=&status=&type=&date=YYYY-MM-DD,YYYY-MM-DD`.
  */
 export const useReceiptFilters = () => {
-  const [params, setParams] = useSearchParams();
-  const status = params.get('status');
-  const contentType = params.get('type');
-  const from = params.get('from');
-  const to = params.get('to');
+  const search = useFilterValue('searchValue');
+  const status = useFilterValue('status');
+  const contentType = useFilterValue('type');
+  const { from, to } = useDateRange('date');
 
   const filters = {
-    ...(params.get('q') ? { search: params.get('q') ?? '' } : {}),
+    ...(search ? { search } : {}),
     ...(isOneOf(RECEIPT_STATUSES, status) ? { status } : {}),
     ...(isOneOf(CONTENT_TYPES, contentType) ? { contentType } : {}),
     ...(from ? { createdFrom: dayStart(from) } : {}),
     ...(to ? { createdTo: dayEnd(to) } : {}),
   };
 
-  const set = (changes: Record<string, string | null>) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value);
-          else next.delete(key);
-        }
-
-        return next;
-      },
-      { replace: !('receipt' in changes) },
-    );
-
-  return { filters, from, to, openReceiptId: params.get('receipt'), set };
+  return { filters, filtered: Object.keys(filters).length > 0 };
 };
 
-export type ReceiptFilterState = ReturnType<typeof useReceiptFilters>;
+export type ReceiptFilters = ReturnType<typeof useReceiptFilters>['filters'];

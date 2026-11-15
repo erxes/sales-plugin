@@ -1,61 +1,74 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Skeleton, Table } from 'erxes-ui';
+import type { RecordTableColumnDef } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorState } from '~/components/States.tsx';
-import { useMoney, useDates } from '~/lib/format.ts';
+import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { useDates, useMoney } from '~/lib/format.ts';
 import type { Receipt } from '~/lib/types.ts';
-import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
+import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { MNT, useEbarimtLabels } from '@/ebarimt/labels.ts';
 import { StatusBadge } from '@/ebarimt/StatusBadge.tsx';
-import type { ReceiptFilterState } from './useReceiptFilters.ts';
+import type { ReceiptFilters } from './useReceiptFilters.ts';
 
 const PAGE = 50;
 
-const Row = ({ receipt, onOpen }: { receipt: Receipt; onOpen: (id: string) => void }) => {
-  const money = useMoney();
-  const dates = useDates();
+/** A return counts against the totals, so its amounts read negative. */
+const Money = ({ receipt, amount }: { receipt: Receipt; amount: number }) => (
+  <TextCell align="end">{useMoney()((receipt.kind === 'return' ? -1 : 1) * amount, MNT)}</TextCell>
+);
+
+const Created = ({ receipt }: { receipt: Receipt }) => (
+  <TextCell>{useDates().dateTime(receipt.createdAt)}</TextCell>
+);
+
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Receipt>[] => {
   const { t } = useTranslation('sales');
   const labels = useEbarimtLabels();
-  const sign = receipt.kind === 'return' ? -1 : 1;
 
-  return (
-    <Table.Row className="cursor-pointer" onClick={() => onOpen(receipt.id)}>
-      <Table.Cell>
-        <button type="button" className="text-left font-medium" onClick={() => onOpen(receipt.id)}>
-          {receipt.billId ?? receipt.number ?? t('no-bill-id', 'No bill id')}
-        </button>
-      </Table.Cell>
-      <Table.Cell>{dates.dateTime(receipt.createdAt)}</Table.Cell>
-      <Table.Cell>
+  return [
+    column<Receipt>('name', t('bill-id', 'Bill id'), 240, (receipt) => (
+      <NameCell onOpen={() => onOpen(receipt.id)}>
+        {receipt.billId ?? receipt.number ?? t('no-bill-id', 'No bill id')}
+      </NameCell>
+    )),
+    column<Receipt>('date', t('date', 'Date'), 170, (receipt) => <Created receipt={receipt} />),
+    column<Receipt>('source', t('source', 'Source'), 120, (receipt) => (
+      <TextCell>
         {receipt.kind === 'return'
           ? t('return', 'Return')
           : labels.contentType[receipt.contentType]}
-      </Table.Cell>
-      <Table.Cell>{receipt.customerName ?? receipt.customerTin ?? ''}</Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="tabular-nums">{money(sign * receipt.totalAmount, MNT)}</span>
-      </Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="tabular-nums">{money(sign * receipt.totalVat, MNT)}</span>
-      </Table.Cell>
-      <Table.Cell>
+      </TextCell>
+    )),
+    column<Receipt>('buyer', t('buyer', 'Buyer'), 180, (receipt) => (
+      <TextCell>{receipt.customerName ?? receipt.customerTin ?? ''}</TextCell>
+    )),
+    column<Receipt>('amount', t('amount', 'Amount'), 140, (receipt) => (
+      <Money receipt={receipt} amount={receipt.totalAmount} />
+    )),
+    column<Receipt>('vat', t('vat', 'VAT'), 120, (receipt) => (
+      <Money receipt={receipt} amount={receipt.totalVat} />
+    )),
+    column<Receipt>('status', t('status', 'Status'), 120, (receipt) => (
+      <span className="flex h-8 items-center px-2">
         <StatusBadge receipt={receipt} />
-      </Table.Cell>
-    </Table.Row>
-  );
+      </span>
+    )),
+  ];
 };
 
 /** Receipts matching the filters, newest first, loading more on scroll. */
 export const ReceiptsTable = ({
   filters,
+  filtered,
+  empty,
   onOpen,
 }: {
-  filters: ReceiptFilterState['filters'];
+  filters: ReceiptFilters;
+  filtered: boolean;
+  empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
-  const { t } = useTranslation('sales');
-
   const query = useInfiniteQuery(
     orpc.ebarimt.receipts.infiniteOptions({
       input: (cursor) => ({ ...filters, limit: PAGE, cursor }),
@@ -64,39 +77,18 @@ export const ReceiptsTable = ({
     }),
   );
 
-  const sentinel = useLoadMore(query);
-
-  if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
-
   return (
-    <div className="styled-scroll min-h-0 flex-1 overflow-auto p-3">
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>{t('bill-id', 'Bill id')}</Table.Head>
-            <Table.Head>{t('date', 'Date')}</Table.Head>
-            <Table.Head>{t('source', 'Source')}</Table.Head>
-            <Table.Head>{t('buyer', 'Buyer')}</Table.Head>
-            <Table.Head className="text-right">{t('amount', 'Amount')}</Table.Head>
-            <Table.Head className="text-right">{t('vat', 'VAT')}</Table.Head>
-            <Table.Head>{t('status', 'Status')}</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {query.data?.pages
-            .flatMap((page) => page.items)
-            .map((receipt) => (
-              <Row key={receipt.id} receipt={receipt} onOpen={onOpen} />
-            ))}
-        </Table.Body>
-      </Table>
-      {(query.isPending || query.isFetchingNextPage) && <Skeleton className="mt-2 h-8" />}
-      {query.data?.pages[0]?.items.length === 0 && (
-        <p className="p-6 text-center text-sm text-muted-foreground">
-          {t('no-receipts', 'No receipts')}
-        </p>
-      )}
-      <div ref={sentinel} className="h-px" />
-    </div>
+    <CursorTable
+      tableId="sales_ebarimt_receipts"
+      columns={useColumns(onOpen)}
+      rows={query.data?.pages.flatMap((page) => page.items) ?? []}
+      loading={query.isPending}
+      error={query.error}
+      retry={() => void query.refetch()}
+      hasNextPage={query.hasNextPage}
+      fetchNextPage={() => void query.fetchNextPage()}
+      filtered={filtered}
+      empty={empty}
+    />
   );
 };
