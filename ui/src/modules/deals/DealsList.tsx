@@ -1,67 +1,84 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Skeleton, Table } from 'erxes-ui';
+import type { RecordTableColumnDef } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
-import { ErrorState } from '~/components/States.tsx';
 import { useDates, useMoney } from '~/lib/format.ts';
 import { useMembers } from '~/lib/people.ts';
 import type { Deal, Stage } from '~/lib/types.ts';
-import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
+import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
-import type { useDealFilters } from './useDealFilters.ts';
+import type { DealFilters } from './useDealFilters.ts';
 
 const PAGE = 50;
 
-const Row = ({
-  deal,
-  stageName,
-  onOpen,
-}: {
-  deal: Deal;
-  stageName: string;
-  onOpen: (id: string) => void;
-}) => {
-  const priorities = usePriorityLabels();
+const Assignees = ({ deal }: { deal: Deal }) => {
   const members = useMembers(deal.assignedUserIds);
-  const money = useMoney();
-  const dates = useDates();
 
   return (
-    <Table.Row className="cursor-pointer" onClick={() => onOpen(deal.id)}>
-      <Table.Cell>
-        <button type="button" className="text-left font-medium" onClick={() => onOpen(deal.id)}>
-          {deal.number && <span className="mr-1.5 text-muted-foreground">{deal.number}</span>}
-          {deal.name}
-        </button>
-      </Table.Cell>
-      <Table.Cell>{stageName}</Table.Cell>
-      <Table.Cell className="text-right">
-        <span className="tabular-nums">{money(deal.totalAmount, deal.currency)}</span>
-      </Table.Cell>
-      <Table.Cell>
-        <MemberAvatars members={deal.assignedUserIds.flatMap((id) => members.get(id) ?? [])} />
-      </Table.Cell>
-      <Table.Cell>{deal.priority ? priorities[deal.priority] : ''}</Table.Cell>
-      <Table.Cell>{dates.date(deal.closeDate)}</Table.Cell>
-    </Table.Row>
+    <span className="flex h-8 items-center px-2">
+      <MemberAvatars members={deal.assignedUserIds.flatMap((id) => members.get(id) ?? [])} />
+    </span>
   );
 };
 
-/** A pipeline's deals as a table, newest first. */
+const Amount = ({ deal }: { deal: Deal }) => (
+  <TextCell align="end">{useMoney()(deal.totalAmount, deal.currency)}</TextCell>
+);
+
+const CloseDate = ({ deal }: { deal: Deal }) => (
+  <TextCell>{useDates().date(deal.closeDate)}</TextCell>
+);
+
+const useColumns = (
+  stages: Pick<Stage, 'id' | 'name'>[],
+  onOpen: (id: string) => void,
+): RecordTableColumnDef<Deal>[] => {
+  const { t } = useTranslation('sales');
+  const priorities = usePriorityLabels();
+  const stageName = new Map(stages.map((stage) => [stage.id, stage.name]));
+
+  return [
+    column<Deal>('name', t('deal', 'Deal'), 280, (deal) => (
+      <NameCell onOpen={() => onOpen(deal.id)}>
+        {deal.number && <span className="text-muted-foreground">{deal.number}</span>}
+        {deal.name}
+      </NameCell>
+    )),
+    column<Deal>('stage', t('stage', 'Stage'), 160, (deal) => (
+      <TextCell>{stageName.get(deal.stageId)}</TextCell>
+    )),
+    column<Deal>('amount', t('amount', 'Amount'), 140, (deal) => <Amount deal={deal} />),
+    column<Deal>('assignees', t('assignees', 'Assignees'), 140, (deal) => (
+      <Assignees deal={deal} />
+    )),
+    column<Deal>('priority', t('priority', 'Priority'), 120, (deal) => (
+      <TextCell>{deal.priority ? priorities[deal.priority] : ''}</TextCell>
+    )),
+    column<Deal>('closeDate', t('close-date', 'Close date'), 140, (deal) => (
+      <CloseDate deal={deal} />
+    )),
+  ];
+};
+
+/** A pipeline's deals as a table, newest first, a page at a time as it scrolls. */
 export const DealsList = ({
   pipelineId,
   stages,
   filters,
+  filtered,
+  empty,
   onOpen,
 }: {
   pipelineId: string;
   stages: Pick<Stage, 'id' | 'name'>[];
-  filters: ReturnType<typeof useDealFilters>['filters'];
+  filters: DealFilters;
+  filtered: boolean;
+  empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
-  const { t } = useTranslation('sales');
-
   const query = useInfiniteQuery(
     orpc.deals.list.infiniteOptions({
       input: (cursor) => ({ ...filters, pipelineId, limit: PAGE, cursor }),
@@ -70,42 +87,18 @@ export const DealsList = ({
     }),
   );
 
-  const sentinel = useLoadMore(query);
-  const stageName = new Map(stages.map((stage) => [stage.id, stage.name]));
-
-  if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
-
   return (
-    <div className="styled-scroll min-h-0 flex-1 overflow-auto p-3">
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>{t('deal', 'Deal')}</Table.Head>
-            <Table.Head>{t('stage', 'Stage')}</Table.Head>
-            <Table.Head className="text-right">{t('amount', 'Amount')}</Table.Head>
-            <Table.Head>{t('assignees', 'Assignees')}</Table.Head>
-            <Table.Head>{t('priority', 'Priority')}</Table.Head>
-            <Table.Head>{t('close-date', 'Close date')}</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {query.data?.pages
-            .flatMap((page) => page.items)
-            .map((deal) => (
-              <Row
-                key={deal.id}
-                deal={deal}
-                stageName={stageName.get(deal.stageId) ?? ''}
-                onOpen={onOpen}
-              />
-            ))}
-        </Table.Body>
-      </Table>
-      {(query.isPending || query.isFetchingNextPage) && <Skeleton className="mt-2 h-8" />}
-      {query.data?.pages[0]?.items.length === 0 && (
-        <p className="p-6 text-center text-sm text-muted-foreground">{t('no-deals', 'No deals')}</p>
-      )}
-      <div ref={sentinel} className="h-px" />
-    </div>
+    <CursorTable
+      tableId="sales_deals"
+      columns={useColumns(stages, onOpen)}
+      rows={query.data?.pages.flatMap((page) => page.items) ?? []}
+      loading={query.isPending}
+      error={query.error}
+      retry={() => void query.refetch()}
+      hasNextPage={query.hasNextPage}
+      fetchNextPage={() => void query.fetchNextPage()}
+      filtered={filtered}
+      empty={empty}
+    />
   );
 };

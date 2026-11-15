@@ -1,6 +1,5 @@
-import { Label } from 'erxes-ui';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormRow } from '~/components/FormSheet.tsx';
 import {
   CompanyPicker,
   CustomerPicker,
@@ -11,17 +10,9 @@ import {
 } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { DealDetail, PipelineDetail } from '~/lib/types.ts';
 import type { useDealMutations } from './useDealMutations.ts';
-
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <span className="flex items-center gap-2">
-    <Label variant="muted" className="w-32 shrink-0">
-      {label}
-    </Label>
-    <span className="min-w-0 flex-1">{children}</span>
-  </span>
-);
 
 type Change = Omit<Parameters<ReturnType<typeof useDealMutations>['update']['mutate']>[0], 'id'>;
 
@@ -39,7 +30,7 @@ const TeamRows = ({
 
   return (
     <>
-      <Row label={t('departments', 'Departments')}>
+      <FormRow icon={FIELD_ICONS.department} label={t('departments', 'Departments')}>
         <TeamsPicker
           kind="department"
           variant="ghost"
@@ -48,8 +39,8 @@ const TeamRows = ({
           value={deal.departmentIds}
           onChange={(departmentIds) => update({ departmentIds })}
         />
-      </Row>
-      <Row label={t('branches', 'Branches')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.branch} label={t('branches', 'Branches')}>
         <TeamsPicker
           kind="branch"
           variant="ghost"
@@ -58,7 +49,7 @@ const TeamRows = ({
           value={deal.branchIds}
           onChange={(branchIds) => update({ branchIds })}
         />
-      </Row>
+      </FormRow>
     </>
   );
 };
@@ -81,7 +72,7 @@ export const DealProperties = ({
 
   return (
     <div className="flex flex-col gap-1">
-      <Row label={t('stage', 'Stage')}>
+      <FormRow icon={FIELD_ICONS.stage} label={t('stage', 'Stage')}>
         <StageSelect
           flush
           stages={pipeline.stages}
@@ -89,58 +80,58 @@ export const DealProperties = ({
           disabled={disabled}
           onChange={(stageId) => mutations.move.mutate({ id: deal.id, stageId })}
         />
-      </Row>
-      <Row label={t('assignees', 'Assignees')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.assignees} label={t('assignees', 'Assignees')}>
         <MembersPicker
           {...common}
           value={deal.assignedUserIds}
           onChange={(assignedUserIds) => update({ assignedUserIds })}
         />
-      </Row>
-      <Row label={t('customer', 'Customer')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.customer} label={t('customer', 'Customer')}>
         <CustomerPicker
           {...common}
           value={deal.customerId}
           onChange={(customerId) => update({ customerId })}
         />
-      </Row>
-      <Row label={t('company', 'Company')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.company} label={t('company', 'Company')}>
         <CompanyPicker
           {...common}
           value={deal.companyId}
           onChange={(companyId) => update({ companyId })}
         />
-      </Row>
+      </FormRow>
       <TeamRows deal={deal} update={update} disabled={disabled} />
-      <Row label={t('labels', 'Labels')}>
+      <FormRow icon={FIELD_ICONS.labels} label={t('labels', 'Labels')}>
         <LabelsPicker
           {...common}
           labels={pipeline.labels}
           value={deal.labelIds}
           onChange={(labelIds) => update({ labelIds })}
         />
-      </Row>
-      <Row label={t('priority', 'Priority')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.priority} label={t('priority', 'Priority')}>
         <PriorityPicker
           {...common}
           value={deal.priority}
           onChange={(priority) => update({ priority })}
         />
-      </Row>
-      <Row label={t('start-date', 'Start date')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.date} label={t('start-date', 'Start date')}>
         <DateField
           value={deal.startDate}
           onChange={(startDate) => update({ startDate })}
           placeholder={t('none', 'None')}
         />
-      </Row>
-      <Row label={t('close-date', 'Close date')}>
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.closeDate} label={t('close-date', 'Close date')}>
         <DateField
           value={deal.closeDate}
           onChange={(closeDate) => update({ closeDate })}
           placeholder={t('none', 'None')}
         />
-      </Row>
+      </FormRow>
     </div>
   );
 };

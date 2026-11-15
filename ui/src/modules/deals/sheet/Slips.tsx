@@ -1,8 +1,9 @@
 import { IconPrinter } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Dialog } from 'erxes-ui';
-import { useRef, useState } from 'react';
+import { Button } from 'erxes-ui';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormSection } from '~/components/FormSheet.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { useMoney } from '~/lib/format.ts';
 import { printElement } from '~/lib/print.ts';
@@ -54,65 +55,52 @@ const SlipView = ({ slip }: { slip: Slip }) => {
   );
 };
 
-const SlipsDialog = ({ dealId, onClose }: { dealId: string; onClose: () => void }) => {
+/**
+ * The deal's slips, one per branch and department, with Print; shown only when
+ * its stage prints slips. A section of the deal's panel, as its other lists are.
+ */
+export const DealSlips = ({ deal }: { deal: DealDetail }) => {
   const { t } = useTranslation('sales');
-  const slips = useQuery(orpc.places.slips.queryOptions({ input: { dealId } }));
-  const sheet = useRef<HTMLDivElement>(null);
-  const title = t('slips', 'Slips');
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Content className="max-h-screen max-w-lg overflow-y-auto">
-        <Dialog.Header>
-          <Dialog.Title>{title}</Dialog.Title>
-          <Dialog.Description className="sr-only">{title}</Dialog.Description>
-        </Dialog.Header>
-        {slips.error && <ErrorState error={slips.error} retry={() => void slips.refetch()} />}
-        {slips.isPending && <Loading />}
-        {slips.data?.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t('no-slips', 'No lines are placed for a slip yet.')}
-          </p>
-        )}
-        <div ref={sheet}>
-          {slips.data?.map((slip) => (
-            <SlipView key={`${slip.branchId}-${slip.departmentId}`} slip={slip} />
-          ))}
-        </div>
-        <Dialog.Footer>
-          <Button
-            disabled={!slips.data?.length}
-            onClick={() => sheet.current && printElement(sheet.current)}
-          >
-            <IconPrinter className="size-4" />
-            {t('print', 'Print')}
-          </Button>
-        </Dialog.Footer>
-      </Dialog.Content>
-    </Dialog>
-  );
-};
-
-/** Prints the deal's slips when its stage prints them; hidden in other stages. */
-export const PrintSlips = ({ deal }: { deal: DealDetail }) => {
-  const { t } = useTranslation('sales');
-  const [open, setOpen] = useState(false);
   const configs = useQuery({ ...orpc.places.list.queryOptions(), staleTime: 60_000 });
   const prints = configs.data?.some((config) => config.stageId === deal.stageId && config.print);
+
+  const slips = useQuery({
+    ...orpc.places.slips.queryOptions({ input: { dealId: deal.id } }),
+    enabled: Boolean(prints),
+  });
+
+  const sheet = useRef<HTMLDivElement>(null);
 
   if (!prints) return null;
 
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('print-slips', 'Print slips')}
-        onClick={() => setOpen(true)}
-      >
-        <IconPrinter className="size-4" />
-      </Button>
-      {open && <SlipsDialog dealId={deal.id} onClose={() => setOpen(false)} />}
-    </>
+    <FormSection
+      title={t('slips', 'Slips')}
+      action={
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={!slips.data?.length}
+          onClick={() => sheet.current && printElement(sheet.current)}
+        >
+          <IconPrinter className="size-4" />
+          {t('print', 'Print')}
+        </Button>
+      }
+    >
+      {slips.error && <ErrorState error={slips.error} retry={() => void slips.refetch()} />}
+      {slips.isPending && <Loading />}
+      {slips.data?.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('no-slips', 'No lines are placed for a slip yet.')}
+        </p>
+      )}
+      <div ref={sheet}>
+        {slips.data?.map((slip) => (
+          <SlipView key={`${slip.branchId}-${slip.departmentId}`} slip={slip} />
+        ))}
+      </div>
+    </FormSection>
   );
 };

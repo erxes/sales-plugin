@@ -1,25 +1,76 @@
-import { IconLayoutKanban } from '@tabler/icons-react';
+import { IconLayoutKanban, IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { buttonVariants, PageHeader } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, buttonVariants, PageContainer, PageHeader } from 'erxes-ui';
+import { parseAsString, useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { PageBreadcrumb } from '~/components/PageBreadcrumb.tsx';
 import { EmptyState, ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
+import type { PipelineDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { AddDealDialog } from './AddDealDialog.tsx';
 import { DealSheet } from '@/deals/sheet/DealSheet.tsx';
 import { DealsBoard } from './DealsBoard.tsx';
+import { DealsFilter, useDealView } from './DealsFilter.tsx';
 import { DealsList } from './DealsList.tsx';
-import { DealsToolbar } from './DealsToolbar.tsx';
+import { NewDealSheet } from './NewDealSheet.tsx';
 import { useDealFilters } from './useDealFilters.ts';
 
+/** `?deal=<id>` opens a deal in the side panel; `?deal=new&stage=<id>` a new one in that stage. */
+const useDealPanel = () => {
+  const [{ deal, stage }, setPanel] = useQueryStates(
+    { deal: parseAsString, stage: parseAsString },
+    { history: 'push' },
+  );
+
+  return {
+    openId: deal,
+    stageId: stage,
+    open: (id: string) => void setPanel({ deal: id, stage: null }),
+    add: (stageId: string) => void setPanel({ deal: 'new', stage: stageId }),
+    close: () => void setPanel({ deal: null, stage: null }),
+  };
+};
+
+/** Sales › board › pipeline, as core's breadcrumbs read. */
+const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: () => void }) => {
+  const { t } = useTranslation('sales');
+  const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
+
+  const board = boards.data?.find((each) =>
+    each.pipelines.some((candidate) => candidate.id === pipeline.id),
+  );
+
+  return (
+    <PageHeader>
+      <PageHeader.Start>
+        <PageBreadcrumb
+          items={[
+            ...(board ? [{ label: board.name, icon: IconLayoutKanban }] : []),
+            { label: pipeline.name },
+          ]}
+        />
+      </PageHeader.Start>
+      {onAdd && (
+        <PageHeader.End>
+          <Button onClick={onAdd}>
+            <IconPlus />
+            {t('add-deal', 'Add deal')}
+          </Button>
+        </PageHeader.End>
+      )}
+    </PageHeader>
+  );
+};
+
 const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
+  const { t } = useTranslation('sales');
   const me = useMe();
-  const state = useDealFilters();
+  const { filters, filtered } = useDealFilters();
+  const { view } = useDealView();
+  const panel = useDealPanel();
   const pipeline = useQuery(orpc.pipelines.get.queryOptions({ input: { id: pipelineId } }));
-  const [addTo, setAddTo] = useState<string | null>(null);
 
   if (pipeline.error) {
     return <ErrorState error={pipeline.error} retry={() => void pipeline.refetch()} />;
@@ -28,53 +79,64 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
   if (pipeline.isPending) return <Loading />;
 
   const { stages, labels } = pipeline.data;
-  const open = (id: string) => state.set('deal', id);
-  const canAdd = me.can('deal.manage') && stages.length > 0;
+  const firstStage = stages.find((stage) => !stage.archivedAt)?.id;
+  const canAdd = me.can('deal.manage') && Boolean(firstStage);
+  const addFirst = canAdd && firstStage ? () => panel.add(firstStage) : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader>
-        <PageHeader.Start>
-          <h1 className="truncate text-sm font-semibold">{pipeline.data.name}</h1>
-        </PageHeader.Start>
-      </PageHeader>
-      <DealsToolbar
-        state={state}
-        labels={labels}
-        onAdd={canAdd ? () => setAddTo(stages[0]?.id ?? null) : undefined}
-      />
-      {state.view === 'list' ? (
-        <DealsList pipelineId={pipelineId} stages={stages} filters={state.filters} onOpen={open} />
+    <PageContainer>
+      <DealsHeader pipeline={pipeline.data} onAdd={addFirst} />
+      <DealsFilter labels={labels} />
+      {view === 'list' ? (
+        <DealsList
+          pipelineId={pipelineId}
+          stages={stages}
+          filters={filters}
+          filtered={filtered}
+          onOpen={panel.open}
+          empty={
+            <EmptyState
+              icon={<IconLayoutKanban />}
+              title={t('no-deals', 'No deals yet')}
+              description={t('no-deals-hint', 'Deals move through this pipeline’s stages.')}
+              action={
+                addFirst && (
+                  <Button onClick={addFirst}>
+                    <IconPlus />
+                    {t('add-deal', 'Add deal')}
+                  </Button>
+                )
+              }
+            />
+          }
+        />
       ) : (
         <DealsBoard
           pipelineId={pipelineId}
           labels={labels}
-          filters={state.filters}
-          onOpen={open}
-          onAdd={canAdd ? setAddTo : undefined}
+          filters={filters}
+          onOpen={panel.open}
+          onAdd={canAdd ? panel.add : undefined}
         />
       )}
-      {addTo && (
-        <AddDealDialog
+      {panel.openId === 'new' && canAdd && (
+        <NewDealSheet
           stages={stages}
-          stageId={addTo}
-          onClose={() => setAddTo(null)}
-          onCreated={(id) => {
-            setAddTo(null);
-            open(id);
-          }}
+          stageId={panel.stageId ?? firstStage ?? ''}
+          onClose={panel.close}
+          onCreated={panel.open}
         />
       )}
-      {state.openDealId && (
+      {panel.openId && panel.openId !== 'new' && (
         <DealSheet
-          key={state.openDealId}
-          id={state.openDealId}
+          key={panel.openId}
+          id={panel.openId}
           pipeline={pipeline.data}
-          onOpen={open}
-          onClose={() => state.set('deal', null)}
+          onOpen={panel.open}
+          onClose={panel.close}
         />
       )}
-    </div>
+    </PageContainer>
   );
 };
 
