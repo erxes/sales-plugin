@@ -35,7 +35,7 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
 
   return (
     <form
-      className="flex max-w-3xl flex-col gap-8"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate(draft);
@@ -46,7 +46,7 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
       <TillFields draft={draft} set={set} />
       <PaymentTypesEditor payments={payments} onChange={(paymentTypes) => set({ paymentTypes })} />
       <RuleFields draft={draft} set={set} />
-      <span className="flex gap-2">
+      <span className="flex gap-2 pt-2">
         <Button type="submit" disabled={!valid || save.isPending}>
           {save.isPending && <Spinner size="sm" />}
           {t('save', 'Save')}

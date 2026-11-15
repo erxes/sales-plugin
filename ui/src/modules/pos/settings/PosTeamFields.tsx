@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow, FormSection } from '~/components/FormSheet.tsx';
 import { TeamSelect, TeamsPicker } from '~/components/teamPickers.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { PosDraft } from './posDraft.ts';
 
 /** The branch and department the till sells for, and the branches whose stock it may sell. */
@@ -14,10 +15,11 @@ export const PosTeamFields = ({
   const { t } = useTranslation('sales');
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2">
-      <Field
+    <FormSection title={t('pos-teams', 'Branch and department')}>
+      <FormRow
         label={t('branch', 'Branch')}
         hint={t('pos-branch-hint', 'Orders taken here belong to it.')}
+        icon={FIELD_ICONS.branch}
       >
         <TeamSelect
           kind="branch"
@@ -26,8 +28,8 @@ export const PosTeamFields = ({
           value={draft.branchId}
           onChange={(branchId) => set({ branchId })}
         />
-      </Field>
-      <Field label={t('department', 'Department')}>
+      </FormRow>
+      <FormRow label={t('department', 'Department')} icon={FIELD_ICONS.department}>
         <TeamSelect
           kind="department"
           variant="outline"
@@ -35,8 +37,8 @@ export const PosTeamFields = ({
           value={draft.departmentId}
           onChange={(departmentId) => set({ departmentId })}
         />
-      </Field>
-      <Field label={t('pos-allow-branches', 'May sell stock of')}>
+      </FormRow>
+      <FormRow label={t('pos-allow-branches', 'May sell stock of')} icon={FIELD_ICONS.branch}>
         <TeamsPicker
           kind="branch"
           variant="outline"
@@ -46,7 +48,7 @@ export const PosTeamFields = ({
           value={draft.allowBranchIds ?? []}
           onChange={(allowBranchIds) => set({ allowBranchIds })}
         />
-      </Field>
-    </section>
+      </FormRow>
+    </FormSection>
   );
 };

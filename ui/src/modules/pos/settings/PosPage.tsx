@@ -1,8 +1,9 @@
-import { IconChevronLeft } from '@tabler/icons-react';
+import { IconBuildingStore } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { PageContainer, PageHeader, Tabs } from 'erxes-ui';
+import { PageContainer, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { SettingsHeader } from '~/components/SettingsTable.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import type { PosDetail } from '~/lib/types.ts';
@@ -12,13 +13,18 @@ import { PosForm } from './PosForm.tsx';
 import { ProductGroupsEditor } from './ProductGroupsEditor.tsx';
 import { SlotsEditor } from './SlotsEditor.tsx';
 
+/**
+ * The POS is a record big enough for its own page: its settings, menu, tables
+ * and token are tabs, as a record's related lists are, and each saves on its own,
+ * so each tab keeps its Save rather than one in the header.
+ */
 const Sections = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
 
   return (
-    <div className="p-6">
+    <div className="max-w-2xl p-6">
       <Tabs defaultValue="settings">
-        <Tabs.List className="mb-6">
+        <Tabs.List className="mb-4">
           <Tabs.Trigger value="settings">{t('settings', 'Settings')}</Tabs.Trigger>
           <Tabs.Trigger value="menu">{t('menu', 'Menu')}</Tabs.Trigger>
           <Tabs.Trigger value="tables">{t('tables', 'Tables')}</Tabs.Trigger>
@@ -49,18 +55,14 @@ export const PosPage = () => {
 
   return (
     <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <Link
-            to={paths.settingsPosList}
-            aria-label={t('back', 'Back')}
-            className="text-muted-foreground"
-          >
-            <IconChevronLeft className="size-4" />
-          </Link>
-          <h1 className="text-sm font-semibold">{pos.data?.name ?? t('pos', 'POS')}</h1>
-        </PageHeader.Start>
-      </PageHeader>
+      <SettingsHeader
+        parent={{
+          label: t('point-of-sale', 'Point of sale'),
+          to: paths.settingsPosList,
+          icon: IconBuildingStore,
+        }}
+        title={pos.data?.name ?? t('pos', 'POS')}
+      />
       <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
         {pos.isPending && <Loading />}
         {pos.error && <ErrorState error={pos.error} retry={() => void pos.refetch()} />}

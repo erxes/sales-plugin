@@ -4,7 +4,8 @@ import { Button, Input, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CategoriesPicker, ProductsPicker } from '~/components/catalogPickers.tsx';
-import { Field } from '~/components/Field.tsx';
+import { FormRow } from '~/components/FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { moved, patched, without } from '~/lib/list.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
@@ -22,39 +23,39 @@ const Pickers = ({
   const none = t('none', 'None');
 
   return (
-    <span className="grid gap-3 sm:grid-cols-2">
-      <Field label={t('categories', 'Categories')}>
+    <span className="flex flex-col gap-1">
+      <FormRow label={t('categories', 'Categories')} icon={FIELD_ICONS.category}>
         <CategoriesPicker
           label={t('categories', 'Categories')}
           empty={none}
           value={group.categoryIds ?? []}
           onChange={(categoryIds) => onChange({ categoryIds })}
         />
-      </Field>
-      <Field label={t('excluded-categories', 'Except categories')}>
+      </FormRow>
+      <FormRow label={t('excluded-categories', 'Except categories')} icon={FIELD_ICONS.category}>
         <CategoriesPicker
           label={t('excluded-categories', 'Except categories')}
           empty={none}
           value={group.excludedCategoryIds ?? []}
           onChange={(excludedCategoryIds) => onChange({ excludedCategoryIds })}
         />
-      </Field>
-      <Field label={t('products', 'Products')}>
+      </FormRow>
+      <FormRow label={t('products', 'Products')} icon={FIELD_ICONS.product}>
         <ProductsPicker
           label={t('products', 'Products')}
           empty={none}
           value={group.productIds ?? []}
           onChange={(productIds) => onChange({ productIds })}
         />
-      </Field>
-      <Field label={t('excluded-products', 'Except products')}>
+      </FormRow>
+      <FormRow label={t('excluded-products', 'Except products')} icon={FIELD_ICONS.product}>
         <ProductsPicker
           label={t('excluded-products', 'Except products')}
           empty={none}
           value={group.excludedProductIds ?? []}
           onChange={(excludedProductIds) => onChange({ excludedProductIds })}
         />
-      </Field>
+      </FormRow>
     </span>
   );
 };

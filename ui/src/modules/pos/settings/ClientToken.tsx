@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDates } from '~/lib/format.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { orpc } from '~/orpc.ts';
-import { TokenDialog } from './TokenDialog.tsx';
+import { TokenSheet } from './TokenSheet.tsx';
 
 /** When the POS app's token was issued, and a new one that replaces it. */
 export const ClientToken = ({ posId }: { posId: string }) => {
@@ -23,7 +23,7 @@ export const ClientToken = ({ posId }: { posId: string }) => {
 
   return (
     <section className="flex max-w-2xl flex-col items-start gap-3">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {issuedAt
           ? t('token-issued', 'The POS app signs in with a token issued on {{date}}.', {
               date: dates.date(issuedAt),
@@ -47,7 +47,7 @@ export const ClientToken = ({ posId }: { posId: string }) => {
         {issue.isPending ? <Spinner size="sm" /> : <IconKey className="size-4" />}
         {t('issue-token', 'Issue new token')}
       </Button>
-      {token && <TokenDialog token={token} onClose={() => setToken(null)} />}
+      {token && <TokenSheet token={token} onClose={() => setToken(null)} />}
     </section>
   );
 };
