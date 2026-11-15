@@ -1,6 +1,6 @@
 import type { Icon } from '@tabler/icons-react';
-import { Button, Label, Sheet, Spinner } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { Button, Label, Sheet, Spinner, Switch } from 'erxes-ui';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -101,6 +101,37 @@ export const FormRow = ({
     </div>
   </div>
 );
+
+/** A yes/no field: the switch as the row's control, its meaning beside it. */
+export const SwitchRow = ({
+  label,
+  icon,
+  text,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  icon: Icon;
+  /** What on means, beside the switch; the label when omitted. */
+  text?: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) => {
+  const id = useId();
+
+  return (
+    <FormRow id={id} label={label} icon={icon} hint={hint}>
+      <span className="flex min-h-8 items-center gap-2">
+        <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+        {text && <span className="text-xs text-muted-foreground">{text}</span>}
+      </span>
+    </FormRow>
+  );
+};
 
 /** A small heading over a group of rows, as core's panel groups a record's fields. */
 export const FormSection = ({

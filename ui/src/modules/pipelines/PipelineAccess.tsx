@@ -1,8 +1,9 @@
-import { Switch } from 'erxes-ui';
+import { IconEyeOff, IconUserShield, IconUsersGroup } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { Field, SwitchField } from '~/components/Field.tsx';
+import { FormRow, FormSection, SwitchRow } from '~/components/FormSheet.tsx';
 import { MembersPicker } from '~/components/pickers.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { PipelineDraft } from './pipelineDraft.ts';
 
 /** Who sees the pipeline, and whose deals they see in it. */
@@ -17,29 +18,28 @@ export const PipelineAccess = ({
   const isPrivate = draft.visibility === 'private';
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2">
-      <Field
+    <FormSection title={t('access', 'Access')}>
+      <SwitchRow
         label={t('private', 'Private')}
+        icon={IconEyeOff}
         hint={t('private-hint', 'Only its members and the departments and branches below see it.')}
-      >
-        <span className="flex h-9 items-center gap-2">
-          <Switch
-            checked={isPrivate}
-            aria-label={t('private', 'Private')}
-            onCheckedChange={(checked) => set({ visibility: checked ? 'private' : 'public' })}
+        checked={isPrivate}
+        onChange={(checked) => set({ visibility: checked ? 'private' : 'public' })}
+      />
+      {isPrivate && (
+        <FormRow label={t('members', 'Members')} icon={FIELD_ICONS.members}>
+          <MembersPicker
+            variant="outline"
+            className="w-full"
+            label={t('members', 'Members')}
+            value={draft.memberIds ?? []}
+            onChange={(memberIds) => set({ memberIds })}
           />
-          {isPrivate && (
-            <MembersPicker
-              variant="outline"
-              label={t('members', 'Members')}
-              value={draft.memberIds ?? []}
-              onChange={(memberIds) => set({ memberIds })}
-            />
-          )}
-        </span>
-      </Field>
-      <Field
+        </FormRow>
+      )}
+      <FormRow
         label={t('departments', 'Departments')}
+        icon={FIELD_ICONS.department}
         hint={t('pipeline-departments-hint', 'Their supervisors see their members’ deals.')}
       >
         <TeamsPicker
@@ -49,8 +49,8 @@ export const PipelineAccess = ({
           value={draft.departmentIds ?? []}
           onChange={(departmentIds) => set({ departmentIds })}
         />
-      </Field>
-      <Field label={t('branches', 'Branches')}>
+      </FormRow>
+      <FormRow label={t('branches', 'Branches')} icon={FIELD_ICONS.branch}>
         <TeamsPicker
           kind="branch"
           variant="outline"
@@ -58,19 +58,21 @@ export const PipelineAccess = ({
           value={draft.branchIds ?? []}
           onChange={(branchIds) => set({ branchIds })}
         />
-      </Field>
-      <span className="flex flex-col gap-3">
-        <SwitchField
-          label={t('only-own-deals', 'Members see only their own deals')}
-          checked={draft.onlyOwnDeals ?? false}
-          onChange={(onlyOwnDeals) => set({ onlyOwnDeals })}
-        />
-        <SwitchField
-          label={t('only-team-deals', 'Members see only their departments’ deals')}
-          checked={draft.onlyTeamDeals ?? false}
-          onChange={(onlyTeamDeals) => set({ onlyTeamDeals })}
-        />
-      </span>
-    </section>
+      </FormRow>
+      <SwitchRow
+        label={t('own-deals', 'Own deals')}
+        icon={IconUserShield}
+        text={t('only-own-deals', 'Members see only their own deals')}
+        checked={draft.onlyOwnDeals ?? false}
+        onChange={(onlyOwnDeals) => set({ onlyOwnDeals })}
+      />
+      <SwitchRow
+        label={t('team-deals', 'Team deals')}
+        icon={IconUsersGroup}
+        text={t('only-team-deals', 'Members see only their departments’ deals')}
+        checked={draft.onlyTeamDeals ?? false}
+        onChange={(onlyTeamDeals) => set({ onlyTeamDeals })}
+      />
+    </FormSection>
   );
 };

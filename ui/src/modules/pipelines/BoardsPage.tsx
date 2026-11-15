@@ -8,15 +8,16 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, DropdownMenu, PageContainer, PageHeader, useConfirm } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, DropdownMenu, PageContainer, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { NameDialog } from '~/components/NameDialog.tsx';
+import { NameSheet } from '~/components/NameSheet.tsx';
+import { SettingsHeader } from '~/components/SettingsTable.tsx';
 import { EmptyState, ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
+import { usePanel } from '~/lib/panel.ts';
 import type { Board } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -111,56 +112,61 @@ const BoardSection = ({ board, onEdit }: { board: Board; onEdit: (editing: Editi
   );
 };
 
+/** The open side panel: `?board=new|<id>` for a board, `?pipelineIn=<boardId>` for a new pipeline. */
+const useBoardPanels = () => {
+  const board = usePanel('board');
+  const pipeline = usePanel('pipelineIn');
+
+  return {
+    board,
+    pipeline,
+    edit: (editing: Editing) =>
+      editing.kind === 'pipeline'
+        ? pipeline.open(editing.boardId)
+        : board.open(editing.board?.id ?? 'new'),
+    close: () => {
+      board.close();
+      pipeline.close();
+    },
+  };
+};
+
 /** Boards with their pipelines: add, rename and remove boards; add a pipeline to edit. */
 export const BoardsPage = () => {
   const { t } = useTranslation('sales');
   const me = useMe();
   const navigate = useNavigate();
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const close = () => setEditing(null);
-  const handlers = useMutationHandlers([orpc.boards.key()], close);
+  const panels = useBoardPanels();
+  const handlers = useMutationHandlers([orpc.boards.key()], panels.close);
   const createBoard = useMutation(orpc.boards.create.mutationOptions(handlers));
   const renameBoard = useMutation(orpc.boards.update.mutationOptions(handlers));
   const createPipeline = useMutation(orpc.pipelines.create.mutationOptions(handlers));
-  const saving = createBoard.isPending || renameBoard.isPending || createPipeline.isPending;
+  const renaming = boards.data?.find((board) => board.id === panels.board.openId);
 
-  const save = (name: string) => {
-    if (editing?.kind === 'pipeline') {
-      createPipeline.mutate(
-        {
-          boardId: editing.boardId,
-          name,
-          stages: [
-            { name: t('stage-new', 'New') },
-            { name: t('stage-won', 'Won'), probability: 'won' },
-          ],
-        },
-        { onSuccess: (pipeline) => void navigate(paths.settingsPipeline(pipeline.id)) },
-      );
-    } else if (editing?.board) {
-      renameBoard.mutate({ id: editing.board.id, name });
-    } else {
-      createBoard.mutate({ name });
-    }
-  };
+  const addPipeline = (boardId: string, name: string) =>
+    createPipeline.mutate(
+      {
+        boardId,
+        name,
+        stages: [
+          { name: t('stage-new', 'New') },
+          { name: t('stage-won', 'Won'), probability: 'won' },
+        ],
+      },
+      { onSuccess: (pipeline) => void navigate(paths.settingsPipeline(pipeline.id)) },
+    );
 
   return (
     <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <h1 className="text-sm font-semibold">{t('boards-pipelines', 'Boards and pipelines')}</h1>
-        </PageHeader.Start>
-        {me.can('board.manage') && (
-          <PageHeader.End>
-            <Button size="sm" onClick={() => setEditing({ kind: 'board' })}>
-              <IconPlus className="size-4" />
-              {t('add-board', 'Add board')}
-            </Button>
-          </PageHeader.End>
-        )}
-      </PageHeader>
-      <div className="styled-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+      <SettingsHeader
+        title={t('boards-pipelines', 'Boards and pipelines')}
+        icon={IconLayoutKanban}
+        addLabel={t('add-board', 'Add board')}
+        onAdd={me.can('board.manage') ? () => panels.board.open('new') : undefined}
+      />
+      {/* Boards group pipelines, so each is a section with its pipelines; a flat table would lose empty boards. */}
+      <div className="styled-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
         {boards.isPending && <Loading />}
         {boards.error && <ErrorState error={boards.error} retry={() => void boards.refetch()} />}
         {boards.data?.length === 0 && (
@@ -171,22 +177,33 @@ export const BoardsPage = () => {
           />
         )}
         {boards.data?.map((board) => (
-          <BoardSection key={board.id} board={board} onEdit={setEditing} />
+          <BoardSection key={board.id} board={board} onEdit={panels.edit} />
         ))}
       </div>
-      {editing && (
-        <NameDialog
-          title={
-            editing.kind === 'pipeline'
-              ? t('new-pipeline', 'New pipeline')
-              : editing.board
-                ? t('rename-board', 'Rename board')
-                : t('new-board', 'New board')
-          }
-          initial={editing.kind === 'board' ? editing.board?.name : ''}
-          saving={saving}
-          onSave={save}
-          onClose={close}
+      {panels.board.isNew && (
+        <NameSheet
+          title={t('new-board', 'New board')}
+          saving={createBoard.isPending}
+          onSave={(name) => createBoard.mutate({ name })}
+          onClose={panels.close}
+        />
+      )}
+      {renaming && (
+        <NameSheet
+          key={renaming.id}
+          title={t('rename-board', 'Rename board')}
+          initial={renaming.name}
+          saving={renameBoard.isPending}
+          onSave={(name) => renameBoard.mutate({ id: renaming.id, name })}
+          onClose={panels.close}
+        />
+      )}
+      {panels.pipeline.openId && (
+        <NameSheet
+          title={t('new-pipeline', 'New pipeline')}
+          saving={createPipeline.isPending}
+          onSave={(name) => panels.pipeline.openId && addPipeline(panels.pipeline.openId, name)}
+          onClose={panels.close}
         />
       )}
     </PageContainer>

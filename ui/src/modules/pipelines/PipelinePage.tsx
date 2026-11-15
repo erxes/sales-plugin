@@ -1,11 +1,13 @@
-import { IconChevronLeft } from '@tabler/icons-react';
+import { IconLayoutKanban, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Input, PageContainer, PageHeader, Spinner, useConfirm } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, Input, PageContainer, Spinner, useConfirm } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Field } from '~/components/Field.tsx';
+import { useNavigate, useParams } from 'react-router-dom';
+import { FormRow, FormSection } from '~/components/FormSheet.tsx';
+import { SettingsHeader } from '~/components/SettingsTable.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { paths } from '~/layout/paths.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PipelineDetail } from '~/lib/types.ts';
@@ -25,8 +27,8 @@ const General = ({
   const { t } = useTranslation('sales');
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2">
-      <Field id="pipeline-name" label={t('name', 'Name')}>
+    <FormSection title={t('general', 'General')}>
+      <FormRow id="pipeline-name" label={t('name', 'Name')} icon={FIELD_ICONS.name} required>
         <Input
           id="pipeline-name"
           required
@@ -34,16 +36,25 @@ const General = ({
           value={draft.name}
           onChange={(event) => set({ name: event.target.value })}
         />
-      </Field>
-      <Field id="pipeline-number" label={t('number-format', 'Deal numbers, e.g. D-{year}-')}>
+      </FormRow>
+      <FormRow
+        id="pipeline-number"
+        label={t('number-format', 'Deal numbers')}
+        icon={FIELD_ICONS.number}
+        hint={t('number-format-hint', 'A prefix such as D-{year}-')}
+      >
         <Input
           id="pipeline-number"
           maxLength={60}
           value={draft.numberFormat ?? ''}
           onChange={(event) => set({ numberFormat: event.target.value || null })}
         />
-      </Field>
-      <Field id="pipeline-number-size" label={t('number-size', 'Digits in the number')}>
+      </FormRow>
+      <FormRow
+        id="pipeline-number-size"
+        label={t('number-size', 'Digits in the number')}
+        icon={FIELD_ICONS.number}
+      >
         <Input
           id="pipeline-number-size"
           type="number"
@@ -52,8 +63,8 @@ const General = ({
           value={draft.numberSize ?? 0}
           onChange={(event) => set({ numberSize: Number(event.target.value) })}
         />
-      </Field>
-    </section>
+      </FormRow>
+    </FormSection>
   );
 };
 
@@ -78,70 +89,86 @@ const Editor = ({ pipeline }: { pipeline: PipelineDetail }) => {
   const valid = draft.name.trim() && (draft.stages ?? []).every((stage) => stage.name.trim());
 
   return (
-    <form
-      className="flex max-w-3xl flex-col gap-8 p-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate(draft);
-      }}
-    >
-      <General draft={draft} set={set} />
-      <PipelineAccess draft={draft} set={set} />
-      <StagesEditor stages={draft.stages ?? []} onChange={(stages) => set({ stages })} />
-      <LabelsEditor pipelineId={pipeline.id} labels={pipeline.labels} />
-      <span className="flex gap-2">
-        <Button type="submit" disabled={!valid || save.isPending}>
+    <>
+      <PipelineHeader name={pipeline.name}>
+        <Button type="submit" form="pipeline-form" disabled={!valid || save.isPending}>
           {save.isPending && <Spinner size="sm" />}
           {t('save', 'Save')}
         </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          className="ml-auto"
-          onClick={() =>
-            void confirm({
-              message: t('remove-pipeline-confirm', 'Delete {{name}}?', { name: pipeline.name }),
-            }).then(() => remove.mutate({ id: pipeline.id }))
-          }
+      </PipelineHeader>
+      <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
+        <form
+          id="pipeline-form"
+          className="flex max-w-2xl flex-col gap-4 p-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate(draft);
+          }}
         >
-          {t('delete-pipeline', 'Delete pipeline')}
-        </Button>
-      </span>
-    </form>
+          <General draft={draft} set={set} />
+          <PipelineAccess draft={draft} set={set} />
+          <StagesEditor stages={draft.stages ?? []} onChange={(stages) => set({ stages })} />
+          <LabelsEditor pipelineId={pipeline.id} labels={pipeline.labels} />
+          <FormSection title={t('danger-zone', 'Delete')}>
+            <span>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() =>
+                  void confirm({
+                    message: t('remove-pipeline-confirm', 'Delete {{name}}?', {
+                      name: pipeline.name,
+                    }),
+                  }).then(() => remove.mutate({ id: pipeline.id }))
+                }
+              >
+                <IconTrash />
+                {t('delete-pipeline', 'Delete pipeline')}
+              </Button>
+            </span>
+          </FormSection>
+        </form>
+      </div>
+    </>
   );
 };
 
-/** One pipeline's settings, stages and labels. */
-export const PipelinePage = () => {
+/** Sales › Settings › Boards and pipelines › the pipeline, with Save at the end. */
+const PipelineHeader = ({ name, children }: { name?: string; children?: ReactNode }) => {
   const { t } = useTranslation('sales');
+
+  return (
+    <SettingsHeader
+      parent={{
+        label: t('boards-pipelines', 'Boards and pipelines'),
+        to: paths.settingsBoards,
+        icon: IconLayoutKanban,
+      }}
+      title={name ?? t('pipeline', 'Pipeline')}
+    >
+      {children}
+    </SettingsHeader>
+  );
+};
+
+/** `/sales/settings/pipelines/:id`: one pipeline's settings, access, stages and labels. */
+export const PipelinePage = () => {
   const { pipelineId = '' } = useParams();
   const pipeline = useQuery(orpc.pipelines.get.queryOptions({ input: { id: pipelineId } }));
 
   return (
     <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <Link
-            to={paths.settingsBoards}
-            aria-label={t('back', 'Back')}
-            className="text-muted-foreground"
-          >
-            <IconChevronLeft className="size-4" />
-          </Link>
-          <h1 className="text-sm font-semibold">
-            {pipeline.data?.name ?? t('pipeline', 'Pipeline')}
-          </h1>
-        </PageHeader.Start>
-      </PageHeader>
-      <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
-        {pipeline.isPending && <Loading />}
-        {pipeline.error && (
-          <ErrorState error={pipeline.error} retry={() => void pipeline.refetch()} />
-        )}
-        {pipeline.data && (
-          <Editor key={pipeline.data.updatedAt.toString()} pipeline={pipeline.data} />
-        )}
-      </div>
+      {pipeline.data ? (
+        <Editor key={pipeline.data.updatedAt.toString()} pipeline={pipeline.data} />
+      ) : (
+        <>
+          <PipelineHeader />
+          {pipeline.isPending && <Loading />}
+          {pipeline.error && (
+            <ErrorState error={pipeline.error} retry={() => void pipeline.refetch()} />
+          )}
+        </>
+      )}
     </PageContainer>
   );
 };
