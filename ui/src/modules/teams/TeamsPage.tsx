@@ -1,33 +1,57 @@
 import { useMutation } from '@tanstack/react-query';
-import { PageContainer, PageHeader, Tabs } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, PageContainer } from 'erxes-ui';
+import { IconPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
-import { SettingsList, SettingsRow } from '~/components/SettingsList.tsx';
+import { useParams } from 'react-router-dom';
+import { SettingsHeader, SettingsTable } from '~/components/SettingsTable.tsx';
+import { EmptyState } from '~/components/States.tsx';
 import { pathOf, useTeams } from '~/components/teamPickers.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
+import { usePanel } from '~/lib/panel.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { Team, TeamKind } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { TeamDialog } from './TeamDialog.tsx';
+import { TeamSheet } from './TeamSheet.tsx';
 
-/** One kind's teams, each named with the teams above it, so the tree reads top down. */
-const Teams = ({ kind }: { kind: TeamKind }) => {
+const useWords = (kind: TeamKind) => {
   const { t } = useTranslation('sales');
+
+  return kind === 'department'
+    ? {
+        title: t('departments', 'Departments'),
+        add: t('add-department', 'Add department'),
+        count: (count: number) => t('department-count', '{{count}} departments', { count }),
+        empty: t('no-departments', 'No departments yet'),
+        hint: t('departments-hint', 'Pipelines, stages and deals can be kept to departments.'),
+      }
+    : {
+        title: t('branches', 'Branches'),
+        add: t('add-branch', 'Add branch'),
+        count: (count: number) => t('branch-count', '{{count}} branches', { count }),
+        empty: t('no-branches', 'No branches yet'),
+        hint: t('branches-hint', 'Pipelines, deals and points of sale can belong to branches.'),
+      };
+};
+
+/**
+ * `/sales/settings/teams/:kind`: the departments or the branches sales keeps,
+ * each named with the teams above it, so the tree reads top down.
+ */
+export const TeamsPage = () => {
+  const { t } = useTranslation('sales');
+  const kind: TeamKind = useParams().kind === 'branch' ? 'branch' : 'department';
+  const words = useWords(kind);
   const canChange = useMe().can('team.manage');
   const teams = useTeams(kind);
   const all = teams.data ?? [];
   const supervisors = useMembers(all.map((team) => team.supervisorId));
-  const [editing, setEditing] = useState<{ team?: Team } | null>(null);
+  const panel = usePanel('team');
 
   const remove = useMutation(
     orpc.teams.remove.mutationOptions(useMutationHandlers([orpc.teams.key()])),
   );
-
-  const rows = all
-    .map((team) => ({ team, path: pathOf(team, all) }))
-    .toSorted((a, b) => a.path.localeCompare(b.path));
 
   const detailOf = (team: Team) =>
     [
@@ -41,83 +65,52 @@ const Teams = ({ kind }: { kind: TeamKind }) => {
       .filter(Boolean)
       .join(' · ');
 
-  const isDepartment = kind === 'department';
+  const rows = all
+    .map((team) => ({ id: team.id, title: pathOf(team, all), detail: detailOf(team) }))
+    .toSorted((a, b) => a.title.localeCompare(b.title));
+
+  const add = canChange ? () => panel.open('new') : undefined;
+  const editing = all.find((team) => team.id === panel.openId);
 
   return (
-    <>
-      <SettingsList
+    <PageContainer>
+      <SettingsHeader
+        title={words.title}
+        icon={kind === 'department' ? FIELD_ICONS.department : FIELD_ICONS.branch}
+        addLabel={words.add}
+        onAdd={add}
+      />
+      <SettingsTable
+        tableId={`sales_teams_${kind}`}
+        rows={rows}
+        count={words.count(rows.length)}
         canChange={canChange}
-        hint={
-          isDepartment
-            ? t('departments-hint', 'Pipelines, stages and deals can be kept to departments.')
-            : t('branches-hint', 'Pipelines, deals and points of sale can belong to branches.')
-        }
-        addLabel={
-          isDepartment ? t('add-department', 'Add department') : t('add-branch', 'Add branch')
-        }
-        onAdd={() => setEditing({})}
+        nameLabel={t('name', 'Name')}
+        detailLabel={t('details', 'Details')}
+        onOpen={panel.open}
+        onRemove={(id) => remove.mutate({ id })}
         loading={teams.isPending}
         error={teams.error}
         retry={() => void teams.refetch()}
         empty={
-          all.length || teams.isPending
-            ? null
-            : isDepartment
-              ? t('no-departments', 'No departments yet.')
-              : t('no-branches', 'No branches yet.')
-        }
-      >
-        {rows.map(({ team, path }) => (
-          <SettingsRow
-            key={team.id}
-            canChange={canChange}
-            title={path}
-            detail={detailOf(team)}
-            onEdit={() => setEditing({ team })}
-            onRemove={() => remove.mutate({ id: team.id })}
+          <EmptyState
+            icon={<FIELD_ICONS.department />}
+            title={words.empty}
+            description={words.hint}
+            action={
+              add && (
+                <Button onClick={add}>
+                  <IconPlus />
+                  {words.add}
+                </Button>
+              )
+            }
           />
-        ))}
-      </SettingsList>
-      {editing && <TeamDialog kind={kind} team={editing.team} onClose={() => setEditing(null)} />}
-    </>
-  );
-};
-
-/** `/sales/settings/teams?tab=`: the departments and branches sales keeps. */
-export const TeamsPage = () => {
-  const { t } = useTranslation('sales');
-  const [params, setParams] = useSearchParams();
-  const tab: TeamKind = params.get('tab') === 'branch' ? 'branch' : 'department';
-
-  return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <h1 className="text-sm font-semibold">
-            {t('departments-branches', 'Departments and branches')}
-          </h1>
-        </PageHeader.Start>
-      </PageHeader>
-      <Tabs
-        value={tab}
-        onValueChange={(next: TeamKind) => setParams({ tab: next }, { replace: true })}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <span className="px-6">
-          <Tabs.List variant="underline">
-            <Tabs.Trigger value="department">{t('departments', 'Departments')}</Tabs.Trigger>
-            <Tabs.Trigger value="branch">{t('branches', 'Branches')}</Tabs.Trigger>
-          </Tabs.List>
-        </span>
-        <div className="styled-scroll min-h-0 flex-1 overflow-y-auto p-6">
-          <Tabs.Content value="department">
-            <Teams kind="department" />
-          </Tabs.Content>
-          <Tabs.Content value="branch">
-            <Teams kind="branch" />
-          </Tabs.Content>
-        </div>
-      </Tabs>
+        }
+      />
+      {canChange && (panel.isNew || editing) && (
+        <TeamSheet key={panel.openId} kind={kind} team={editing} onClose={panel.close} />
+      )}
     </PageContainer>
   );
 };
