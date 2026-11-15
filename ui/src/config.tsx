@@ -9,12 +9,14 @@ import {
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { lazy } from 'react';
-import { DEAL_TYPE, dealContacts, dealPath } from '@/deals/record/dealRecord.ts';
+import { DEAL_TIMELINE, DEAL_TYPE, dealContacts, dealPath } from '@/deals/record/dealRecord.ts';
 import {
   coverPath,
   orderContacts,
   orderPath,
+  POS_COVER_TIMELINE,
   POS_COVER_TYPE,
+  POS_ORDER_TIMELINE,
   POS_ORDER_TYPE,
 } from '@/pos/record/posRecords.ts';
 import { PLUGIN } from './orpc.ts';
@@ -77,6 +79,7 @@ export const CONFIG: IUIConfig = {
         { value: 'ebarimt', label: 'eBarimt', icon: IconReceiptTax, component: DealReceiptsTab },
       ],
       contacts: dealContacts,
+      activity: DEAL_TIMELINE,
     },
     {
       contentType: POS_ORDER_TYPE,
@@ -94,6 +97,7 @@ export const CONFIG: IUIConfig = {
         },
       ],
       contacts: orderContacts,
+      activity: POS_ORDER_TIMELINE,
     },
     {
       contentType: POS_COVER_TYPE,
@@ -103,6 +107,7 @@ export const CONFIG: IUIConfig = {
       Title: CoverTitle,
       Actions: CoverActions,
       Detail: CoverDetail,
+      activity: POS_COVER_TIMELINE,
     },
   ],
   relationTabs: [

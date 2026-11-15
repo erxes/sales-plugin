@@ -8,6 +8,11 @@ export const POS_ORDER_TYPE = `${PLUGIN}:pos_order`;
 /** A POS cover (a shift's cash-up) in core's side panel. */
 export const POS_COVER_TYPE = `${PLUGIN}:pos_cover`;
 
+/** Their timelines in core: the manifest's `timelines` types, for the Activity tab. */
+export const POS_ORDER_TIMELINE = `${PLUGIN}.pos_order`;
+
+export const POS_COVER_TIMELINE = `${PLUGIN}.pos_cover`;
+
 /** Each on its own page, where its panel's expand button leads. */
 export const orderPath = (id: string) => `/${PLUGIN}/pos/order/${encodeURIComponent(id)}`;
 

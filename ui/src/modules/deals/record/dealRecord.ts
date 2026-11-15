@@ -5,6 +5,9 @@ import { client, orpc, PLUGIN } from '~/orpc.ts';
 /** A deal in core's side panel: `useOpenRecord().open({ contentType: DEAL_TYPE, contentId })`. */
 export const DEAL_TYPE = `${PLUGIN}:deal`;
 
+/** The deal's timeline in core: the manifest's `timelines` type, for the Activity tab. */
+export const DEAL_TIMELINE = `${PLUGIN}.deal`;
+
 /** The deal on its own page, where its panel's expand button leads. */
 export const dealPath = (id: string) => `/${PLUGIN}/deal/${encodeURIComponent(id)}`;
 
