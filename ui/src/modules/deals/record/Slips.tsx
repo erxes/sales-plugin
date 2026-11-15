@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormSection } from '~/components/FormSheet.tsx';
+import { FormSection } from '~/components/FormSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { useMoney } from '~/lib/format.ts';
 import { printElement } from '~/lib/print.ts';

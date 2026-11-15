@@ -3,7 +3,7 @@ import { Sheet } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
-import { FormSection } from '~/components/FormSheet.tsx';
+import { FormSection } from '~/components/FormSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { paths } from '~/layout/paths.ts';
