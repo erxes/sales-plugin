@@ -1,9 +1,8 @@
 import { IconPrinter } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { Button, PanelSection } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormSection } from '~/components/FormSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { useMoney } from '~/lib/format.ts';
 import { printElement } from '~/lib/print.ts';
@@ -74,21 +73,7 @@ export const DealSlips = ({ deal }: { deal: DealDetail }) => {
   if (!prints) return null;
 
   return (
-    <FormSection
-      title={t('slips', 'Slips')}
-      action={
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!slips.data?.length}
-          onClick={() => sheet.current && printElement(sheet.current)}
-        >
-          <IconPrinter className="size-4" />
-          {t('print', 'Print')}
-        </Button>
-      }
-    >
+    <PanelSection title={t('slips', 'Slips')}>
       {slips.error && <ErrorState error={slips.error} retry={() => void slips.refetch()} />}
       {slips.isPending && <Loading />}
       {slips.data?.length === 0 && (
@@ -101,6 +86,18 @@ export const DealSlips = ({ deal }: { deal: DealDetail }) => {
           <SlipView key={`${slip.branchId}-${slip.departmentId}`} slip={slip} />
         ))}
       </div>
-    </FormSection>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        tone="muted"
+        className="self-start"
+        disabled={!slips.data?.length}
+        onClick={() => sheet.current && printElement(sheet.current)}
+      >
+        <IconPrinter />
+        {t('print', 'Print')}
+      </Button>
+    </PanelSection>
   );
 };

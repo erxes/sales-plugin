@@ -23,8 +23,12 @@ export const ProductPicker = ({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Popover.Trigger disabled={disabled} render={<Button variant="outline" size="sm" />}>
-        <IconPlus className="size-4" />
+      {/* Muted, as core's "+ Add tags" under a record's fields. */}
+      <Popover.Trigger
+        disabled={disabled}
+        render={<Button variant="ghost" size="xs" tone="muted" className="self-start" />}
+      >
+        <IconPlus />
         {t('add-product', 'Add product')}
       </Popover.Trigger>
       <Combobox.Content className="w-80">

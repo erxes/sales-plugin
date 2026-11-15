@@ -25,9 +25,9 @@ const WithDeal = ({
 
   if (!deal.data) return <Spinner area="lg" />;
 
-  return (
-    <div className="flex flex-col gap-4 p-3">{children(deal.data, !me.can('deal.manage'))}</div>
-  );
+  // Sections run edge to edge with their own padding, as a customer's tabs do; a block (not a
+  // flex column) keeps the wide lines table from widening the tab past the panel.
+  return <div>{children(deal.data, !me.can('deal.manage'))}</div>;
 };
 
 /** Products: the deal's lines and totals, then the slips its stage prints. */

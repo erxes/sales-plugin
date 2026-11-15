@@ -1,6 +1,6 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Checkbox, Input } from 'erxes-ui';
+import { Button, Checkbox, Input, PanelSection } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutationHandlers } from '~/lib/mutations.ts';
@@ -118,10 +118,7 @@ export const Checklists = ({ dealId, disabled }: { dealId: string; disabled: boo
   );
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="deal-checklists">
-      <h3 id="deal-checklists" className="text-sm font-semibold">
-        {t('checklists', 'Checklists')}
-      </h3>
+    <PanelSection title={t('checklists', 'Checklists')}>
       {lists.data?.map((checklist) => (
         <ChecklistBlock key={checklist.id} checklist={checklist} disabled={disabled} />
       ))}
@@ -130,6 +127,6 @@ export const Checklists = ({ dealId, disabled }: { dealId: string; disabled: boo
         disabled={disabled}
         onAdd={(title) => create.mutate({ dealId, title })}
       />
-    </section>
+    </PanelSection>
   );
 };

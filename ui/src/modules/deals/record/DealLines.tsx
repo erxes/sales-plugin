@@ -1,6 +1,6 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Table } from 'erxes-ui';
+import { Button, Input, PanelSection, Table } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ProductPicker } from '~/components/ProductPicker.tsx';
 import { TeamSelect } from '~/components/teamPickers.tsx';
@@ -154,11 +154,40 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
     update.mutate({ id: line.id, line: lineInput(line, change) });
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="deal-lines">
-      <span className="flex items-center justify-between">
-        <h3 id="deal-lines" className="text-sm font-semibold">
-          {t('products', 'Products')}
-        </h3>
+    <PanelSection title={t('products', 'Products')}>
+      {deal.lines.length > 0 && (
+        // A narrow panel scrolls the lines sideways instead of squeezing their inputs together.
+        <div className="overflow-x-auto">
+          <Table className="min-w-160">
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>{t('product', 'Product')}</Table.Head>
+                <Table.Head className="text-right">{t('quantity', 'Qty')}</Table.Head>
+                <Table.Head className="text-right">{t('unit-price', 'Price')}</Table.Head>
+                <Table.Head className="text-right">
+                  {t('discount-percent', 'Discount %')}
+                </Table.Head>
+                <Table.Head>{t('branch', 'Branch')}</Table.Head>
+                <Table.Head className="text-right">{t('amount', 'Amount')}</Table.Head>
+                <Table.Head />
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {deal.lines.map((line) => (
+                <LineRow
+                  key={line.id}
+                  line={line}
+                  currency={currency}
+                  disabled={disabled}
+                  onSave={(change) => save(line, change)}
+                  onRemove={() => remove.mutate({ id: line.id })}
+                />
+              ))}
+            </Table.Body>
+          </Table>
+        </div>
+      )}
+      <span className="flex items-center gap-4 text-xs">
         <ProductPicker
           currency={currency}
           disabled={disabled}
@@ -166,44 +195,16 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
             add.mutate({ dealId: deal.id, lines: [{ productId, quantity: 1 }] })
           }
         />
-      </span>
-      {deal.lines.length > 0 && (
-        <Table>
-          <Table.Header>
-            <Table.Row>
-              <Table.Head>{t('product', 'Product')}</Table.Head>
-              <Table.Head className="text-right">{t('quantity', 'Qty')}</Table.Head>
-              <Table.Head className="text-right">{t('unit-price', 'Price')}</Table.Head>
-              <Table.Head className="text-right">{t('discount-percent', 'Discount %')}</Table.Head>
-              <Table.Head>{t('branch', 'Branch')}</Table.Head>
-              <Table.Head className="text-right">{t('amount', 'Amount')}</Table.Head>
-              <Table.Head />
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {deal.lines.map((line) => (
-              <LineRow
-                key={line.id}
-                line={line}
-                currency={currency}
-                disabled={disabled}
-                onSave={(change) => save(line, change)}
-                onRemove={() => remove.mutate({ id: line.id })}
-              />
-            ))}
-          </Table.Body>
-        </Table>
-      )}
-      <span className="flex justify-end gap-4 text-sm">
+        <span className="flex-1" />
         {deal.unusedAmount > 0 && (
           <span className="text-muted-foreground">
             {t('unused', 'Unused')} {money(deal.unusedAmount, currency)}
           </span>
         )}
-        <span className="font-semibold tabular-nums">
+        <span className="font-medium tabular-nums">
           {t('total', 'Total')} {money(deal.totalAmount, currency)}
         </span>
       </span>
-    </section>
+    </PanelSection>
   );
 };
