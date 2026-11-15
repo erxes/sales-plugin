@@ -1,6 +1,6 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input } from 'erxes-ui';
+import { Button, ColorPicker, Input, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
@@ -16,7 +16,7 @@ import { orpc } from '~/orpc.ts';
 export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; labels: Label[] }) => {
   const { t } = useTranslation('sales');
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#3b82f6');
+  const [color, setColor] = useState('#2563eb');
   const handlers = useMutationHandlers([orpc.pipelines.key()]);
   const create = useMutation(orpc.labels.create.mutationOptions(handlers));
   const remove = useMutation(orpc.labels.remove.mutationOptions(handlers));
@@ -50,17 +50,16 @@ export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; label
           create.mutate({ pipelineId, name: name.trim(), color }, { onSuccess: () => setName('') });
         }}
       >
-        <Input
-          type="color"
+        <ColorPicker
           aria-label={t('label-color', 'Label colour')}
-          className="h-8 w-10"
+          className="w-14 shrink-0"
           value={color}
-          onChange={(event) => setColor(event.target.value)}
+          onValueChange={setColor}
         />
         <Input
           aria-label={t('label-name', 'Label name')}
           placeholder={t('new-label', 'New label')}
-          className="h-8 flex-1"
+          className="flex-1"
           maxLength={100}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -71,6 +70,7 @@ export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; label
           variant="outline"
           disabled={!name.trim() || create.isPending}
         >
+          {create.isPending && <Spinner size="sm" />}
           {t('add', 'Add')}
         </Button>
       </form>

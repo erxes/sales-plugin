@@ -1,5 +1,5 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Button, Select } from 'erxes-ui';
+import { Button, Label, Select } from 'erxes-ui';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { SettingField, TextSetting } from '~/components/SettingsFields.tsx';
@@ -36,7 +36,7 @@ const ProbabilityField = ({ index }: { index: number }) => {
           value={field.value ?? '10'}
           onValueChange={(next) => isProbability(next) && field.onChange(next)}
         >
-          <Select.Trigger className="h-8">
+          <Select.Trigger>
             <Select.Value />
           </Select.Trigger>
           <Select.Content>
@@ -114,35 +114,51 @@ const StageRow = ({
       />
       <ProbabilityField index={index} />
       <DepartmentsField index={index} />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        disabled={first}
-        aria-label={t('move-up', 'Move {{name}} up', { name })}
-        onClick={() => onMove(-1)}
-      >
-        <IconArrowUp className="size-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        disabled={last}
-        aria-label={t('move-down', 'Move {{name}} down', { name })}
-        onClick={() => onMove(1)}
-      >
-        <IconArrowDown className="size-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={t('remove-stage', 'Remove {{name}}', { name })}
-        onClick={onRemove}
-      >
-        <IconTrash className="size-4" />
-      </Button>
+      <div className="flex w-24 shrink-0 gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={first}
+          aria-label={t('move-up', 'Move {{name}} up', { name })}
+          onClick={() => onMove(-1)}
+        >
+          <IconArrowUp className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={last}
+          aria-label={t('move-down', 'Move {{name}} down', { name })}
+          onClick={() => onMove(1)}
+        >
+          <IconArrowDown className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('remove-stage', 'Remove {{name}}', { name })}
+          onClick={onRemove}
+        >
+          <IconTrash className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+/** What each column of the stage rows holds, since the rows' boxes carry no labels. */
+const StageColumns = () => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <div aria-hidden="true" className="flex gap-2">
+      <Label className="flex-1">{t('stage-name', 'Stage name')}</Label>
+      <Label className="w-28">{t('probability', 'Probability')}</Label>
+      <Label className="w-44">{t('seen-by', 'Seen by')}</Label>
+      <span className="w-24 shrink-0" />
     </div>
   );
 };
@@ -172,6 +188,7 @@ export const StagesEditor = () => {
         </Button>
       }
     >
+      {stages.fields.length > 0 && <StageColumns />}
       {stages.fields.map((stage, index) => (
         <StageRow
           key={stage.id}
