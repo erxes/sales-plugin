@@ -6,7 +6,7 @@ description: Make a plugin page look and behave like core's own pages (contacts,
 A member moves between core and plugins without noticing the seam. Core's
 web app (erxes repo, branch `postgre`, `apps/web/src/modules`) is the
 reference: `contacts/customers` and `products` for lists and records,
-`settings/tags` for settings. This repo's deals (`ui/src/modules/deals`) are the same shape,
+`settings/profile` for settings. This repo's deals (`ui/src/modules/deals`) are the same shape,
 built only from what plugins can import. When a page has to differ, say why in
 a comment.
 
@@ -96,12 +96,46 @@ fields, as `api/src/modules/deals/list.ts` does).
   and Save at the bottom. Nothing saves until Save; a field's error shows
   under that field. Call `onCreated(id)` after Save, and the record takes the
   draft's place.
-- A form gets its own page only when it has several sections or a live
-  preview (a product editor, a page builder). That page keeps the same
+- A record's form gets its own page only when it has several sections or a
+  live preview (a product editor, a page builder). That page keeps the same
   header and breadcrumb, puts sections in one column of the same rows, and
-  has Save in `PageHeader.End`.
+  has Save in `PageHeader.End`. A settings form is not a record's: it follows
+  Settings below.
 - `Dialog` is for confirming (`useConfirm`) and nothing else. Never a form in
   a dialog.
+
+## Settings
+
+Settings are not records, so they don't use the side panel's rows. A settings
+page looks like core's Settings › Profile (`apps/web/src/modules/settings/profile`):
+
+- `PageContainer`, `PageHeader` with the breadcrumb, then a `ScrollArea` with
+  one centered column, `mx-auto w-full max-w-3xl flex flex-col gap-4 p-6`.
+- The fields come in cards, one per topic: `section` with
+  `rounded-lg border bg-background p-5 space-y-4`, a title
+  (`text-base font-semibold`) and one line under it saying what the card is
+  for (`text-sm text-muted-foreground`).
+- Inside a card, each field is erxes-ui's `Form.Item` with `Form.Label` above
+  the control and `Form.Message` under it, laid in `grid grid-cols-1 gap-4
+  sm:grid-cols-2` (or `sm:grid-cols-3` for short fields). On/off settings are a
+  `Switch` with its label and a hint beside it.
+- One form for the page (react-hook-form with a zod schema), saved by a
+  sticky bar at the bottom: `sticky bottom-0 flex justify-end gap-2 border-t
+  bg-background/95 py-3 backdrop-blur` with Discard (ghost, off until
+  something changed) and Save. Not a Save per card, and not Save in the header.
+- A settings list (stores, pipelines, payment methods) is still a list:
+  `RecordTable`, and each entry opens in core's side panel like a record.
+- Several settings pages are separate routes in the plugin's settings
+  sidebar, not tabs.
+
+In this repo `ui/src/components/SettingsPage.tsx` draws it: `SettingsPage`
+(header, column, loading), `SettingsSection` (the card) and `SettingsForm`
+(the form and its bar); `SettingsFields.tsx` has the fields (`TextSetting`,
+`NumberSetting`, `SwitchSetting`, `SettingField`) and `~/lib/formCheck.ts`
+checks the form with a zod schema. Sales' list entries (a tax rule, a
+place, a POS) are settings, not records with fields to read, so instead of
+the side panel each opens its own settings page, `/<list>/:id`, `new` for a
+blank one; Save goes back to the list.
 
 ## Record detail
 
