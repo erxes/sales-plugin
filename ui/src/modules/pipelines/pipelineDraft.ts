@@ -1,10 +1,8 @@
 import type { Client } from '@sales/api';
 import type { PipelineDetail } from '~/lib/types.ts';
 
-/** What `pipelines.update` takes: the whole form, stages included. */
+/** What `pipelines.update` takes, and the form: every setting, stages included. */
 export type PipelineDraft = Parameters<Client['pipelines']['update']>[0];
-
-export type StageDraft = NonNullable<PipelineDraft['stages']>[number];
 
 /** The form for a saved pipeline, every field as it is now. */
 export const draftOf = (pipeline: PipelineDetail): PipelineDraft => ({

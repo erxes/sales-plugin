@@ -3,11 +3,16 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, Input } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 
-/** The pipeline's labels: add with a colour, remove (it comes off every deal). */
+/**
+ * The pipeline's labels: add with a colour, remove (it comes off every deal).
+ * Each label is its own record, so adding and removing act at once, outside
+ * the pipeline's form.
+ */
 export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; labels: Label[] }) => {
   const { t } = useTranslation('sales');
   const [name, setName] = useState('');
@@ -17,10 +22,10 @@ export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; label
   const remove = useMutation(orpc.labels.remove.mutationOptions(handlers));
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="labels-heading">
-      <h2 id="labels-heading" className="text-sm font-semibold">
-        {t('labels', 'Labels')}
-      </h2>
+    <SettingsSection
+      title={t('labels', 'Labels')}
+      description={t('labels-hint', 'Labels mark deals in this pipeline; they save at once.')}
+    >
       {labels.map((label) => (
         <span key={label.id} className="flex items-center gap-2 text-sm">
           <span
@@ -69,6 +74,6 @@ export const LabelsEditor = ({ pipelineId, labels }: { pipelineId: string; label
           {t('add', 'Add')}
         </Button>
       </form>
-    </section>
+    </SettingsSection>
   );
 };

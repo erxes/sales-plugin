@@ -1,23 +1,20 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Button, Input, Select } from 'erxes-ui';
+import { Button, Select } from 'erxes-ui';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { SettingField, TextSetting } from '~/components/SettingsFields.tsx';
+import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
-import { moved, patched, without } from '~/lib/list.ts';
 import { PROBABILITIES, type Probability } from '~/lib/types.ts';
-import type { StageDraft } from './pipelineDraft.ts';
+import type { PipelineDraft } from './pipelineDraft.ts';
 
 const isProbability = (value: string | null): value is Probability =>
   PROBABILITIES.some((probability) => probability === value);
 
 /** How likely a deal in the stage is won: a percent, or won or lost outright. */
-const ProbabilitySelect = ({
-  value,
-  onChange,
-}: {
-  value: Probability | undefined;
-  onChange: (probability: Probability) => void;
-}) => {
+const ProbabilityField = ({ index }: { index: number }) => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PipelineDraft>();
 
   const labelOf = (probability: Probability) =>
     probability === 'won'
@@ -27,132 +24,164 @@ const ProbabilitySelect = ({
         : `${probability}%`;
 
   return (
-    <Select value={value ?? '10'} onValueChange={(next) => isProbability(next) && onChange(next)}>
-      <Select.Trigger className="h-8 w-28" aria-label={t('probability', 'Probability')}>
-        <Select.Value />
-      </Select.Trigger>
-      <Select.Content>
-        {PROBABILITIES.map((probability) => (
-          <Select.Item key={probability} value={probability}>
-            {labelOf(probability)}
-          </Select.Item>
-        ))}
-      </Select.Content>
-    </Select>
+    <SettingField
+      control={control}
+      name={`stages.${index}.probability`}
+      hideLabel
+      label={t('probability', 'Probability')}
+      className="w-28"
+    >
+      {(field) => (
+        <Select
+          value={field.value ?? '10'}
+          onValueChange={(next) => isProbability(next) && field.onChange(next)}
+        >
+          <Select.Trigger className="h-8">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            {PROBABILITIES.map((probability) => (
+              <Select.Item key={probability} value={probability}>
+                {labelOf(probability)}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      )}
+    </SettingField>
   );
 };
 
-/** A stage kept to departments is private; with none and no members it is open again. */
-const withDepartments = (stage: StageDraft, departmentIds: string[]): Partial<StageDraft> => ({
-  departmentIds,
-  visibility: departmentIds.length || stage.memberIds?.length ? 'private' : 'public',
-});
+/** The departments that see the stage; with none and no members it is open to everyone. */
+const DepartmentsField = ({ index }: { index: number }) => {
+  const { t } = useTranslation('sales');
+  const { control, setValue } = useFormContext<PipelineDraft>();
+
+  const [name, memberIds] = useWatch({
+    control,
+    name: [`stages.${index}.name`, `stages.${index}.memberIds`],
+  });
+
+  return (
+    <SettingField control={control} name={`stages.${index}.departmentIds`} className="w-44">
+      {(field) => (
+        <TeamsPicker
+          kind="department"
+          variant="outline"
+          className="w-full"
+          label={t('stage-departments', 'Departments that see {{name}}', { name })}
+          empty={t('everyone', 'Everyone')}
+          value={field.value ?? []}
+          onChange={(departmentIds) => {
+            field.onChange(departmentIds);
+            setValue(
+              `stages.${index}.visibility`,
+              departmentIds.length || memberIds?.length ? 'private' : 'public',
+              { shouldDirty: true },
+            );
+          }}
+        />
+      )}
+    </SettingField>
+  );
+};
 
 const StageRow = ({
-  stage,
+  index,
   first,
   last,
-  onChange,
   onMove,
   onRemove,
 }: {
-  stage: StageDraft;
+  index: number;
   first: boolean;
   last: boolean;
-  onChange: (patch: Partial<StageDraft>) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }) => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PipelineDraft>();
+  const name = useWatch({ control, name: `stages.${index}.name` });
 
   return (
-    <span className="flex items-center gap-2">
-      <Input
-        aria-label={t('stage-name', 'Stage name')}
-        className="h-8 flex-1"
-        required
-        maxLength={200}
-        value={stage.name}
-        onChange={(event) => onChange({ name: event.target.value })}
+    <div className="flex items-start gap-2">
+      <TextSetting
+        control={control}
+        name={`stages.${index}.name`}
+        hideLabel
+        label={t('stage-name', 'Stage name')}
+        className="flex-1"
       />
-      <ProbabilitySelect
-        value={stage.probability}
-        onChange={(probability) => onChange({ probability })}
-      />
-      <TeamsPicker
-        kind="department"
-        variant="outline"
-        className="w-44"
-        label={t('stage-departments', 'Departments that see {{name}}', { name: stage.name })}
-        empty={t('everyone', 'Everyone')}
-        value={stage.departmentIds ?? []}
-        onChange={(departmentIds) => onChange(withDepartments(stage, departmentIds))}
-      />
+      <ProbabilityField index={index} />
+      <DepartmentsField index={index} />
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         disabled={first}
-        aria-label={t('move-up', 'Move {{name}} up', { name: stage.name })}
+        aria-label={t('move-up', 'Move {{name}} up', { name })}
         onClick={() => onMove(-1)}
       >
         <IconArrowUp className="size-4" />
       </Button>
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         disabled={last}
-        aria-label={t('move-down', 'Move {{name}} down', { name: stage.name })}
+        aria-label={t('move-down', 'Move {{name}} down', { name })}
         onClick={() => onMove(1)}
       >
         <IconArrowDown className="size-4" />
       </Button>
       <Button
+        type="button"
         variant="ghost"
         size="icon"
-        aria-label={t('remove-stage', 'Remove {{name}}', { name: stage.name })}
+        aria-label={t('remove-stage', 'Remove {{name}}', { name })}
         onClick={onRemove}
       >
         <IconTrash className="size-4" />
       </Button>
-    </span>
+    </div>
   );
 };
 
 /** The pipeline's stages in order: rename, set the win probability, reorder, add and remove. */
-export const StagesEditor = ({
-  stages,
-  onChange,
-}: {
-  stages: StageDraft[];
-  onChange: (stages: StageDraft[]) => void;
-}) => {
+export const StagesEditor = () => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PipelineDraft>();
+  const stages = useFieldArray({ control, name: 'stages' });
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="stages-heading">
-      <h2 id="stages-heading" className="text-sm font-semibold">
-        {t('stages', 'Stages')}
-      </h2>
-      {stages.map((stage, index) => (
+    <SettingsSection
+      title={t('stages', 'Stages')}
+      description={t(
+        'stages-hint',
+        'The steps a deal moves through, in order, and how likely each wins.',
+      )}
+      action={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => stages.append({ name: '', probability: '10' })}
+        >
+          <IconPlus className="size-4" />
+          {t('add-stage', 'Add stage')}
+        </Button>
+      }
+    >
+      {stages.fields.map((stage, index) => (
         <StageRow
-          key={stage.id ?? `new-${index}`}
-          stage={stage}
+          key={stage.id}
+          index={index}
           first={index === 0}
-          last={index === stages.length - 1}
-          onChange={(patch) => onChange(patched(stages, index, patch))}
-          onMove={(by) => onChange(moved(stages, index, by))}
-          onRemove={() => onChange(without(stages, index))}
+          last={index === stages.fields.length - 1}
+          onMove={(by) => stages.swap(index, index + by)}
+          onRemove={() => stages.remove(index)}
         />
       ))}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        onClick={() => onChange([...stages, { name: '', probability: '10' }])}
-      >
-        <IconPlus className="size-4" />
-        {t('add-stage', 'Add stage')}
-      </Button>
-    </section>
+    </SettingsSection>
   );
 };
