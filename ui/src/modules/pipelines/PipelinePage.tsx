@@ -99,7 +99,7 @@ const Editor = ({ pipeline }: { pipeline: PipelineDetail }) => {
       <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
         <form
           id="pipeline-form"
-          className="flex max-w-2xl flex-col gap-4 p-6"
+          className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-6"
           onSubmit={(event) => {
             event.preventDefault();
             save.mutate(draft);

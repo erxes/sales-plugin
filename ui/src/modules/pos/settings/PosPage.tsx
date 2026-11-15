@@ -22,7 +22,7 @@ const Sections = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
 
   return (
-    <div className="max-w-2xl p-6">
+    <div className="mx-auto w-full max-w-2xl p-6">
       <Tabs defaultValue="settings">
         <Tabs.List className="mb-4">
           <Tabs.Trigger value="settings">{t('settings', 'Settings')}</Tabs.Trigger>

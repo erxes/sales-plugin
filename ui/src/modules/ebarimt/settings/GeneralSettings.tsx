@@ -74,7 +74,7 @@ const Editor = ({ saved }: { saved: EbarimtSettings | null }) => {
       <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
         <form
           id="ebarimt-settings"
-          className="max-w-2xl p-6"
+          className="mx-auto w-full max-w-2xl p-6"
           onSubmit={(event) => {
             event.preventDefault();
             save.mutate({
