@@ -50,6 +50,13 @@
       "when": 1794686242535,
       "tag": "0006_stage_places",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794714039125,
+      "tag": "0007_erkhet",
+      "breakpoints": true
     }
   ]
 }
