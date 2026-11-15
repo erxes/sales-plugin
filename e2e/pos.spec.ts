@@ -35,7 +35,7 @@ test('a POS is set up in settings, given a token and listed in the sidebar', asy
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page).toHaveURL(/\/sales\/settings\/pos\/[^/]+$/);
-  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.locator('[aria-current="page"]', { hasText: name })).toBeVisible();
 
   await page.getByLabel('Issue an eBarimt receipt for each paid order').click();
   await page.getByRole('button', { name: 'Add payment' }).click();
@@ -122,7 +122,9 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
   });
 
   await page.goto(`/sales/pos/${pos.id}/covers`);
-  await expect(page.getByRole('heading', { name: pos.name })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'breadcrumb' }).getByText(pos.name),
+  ).toBeVisible();
   await expect(page.getByRole('cell', { name: '60,000' })).toBeVisible();
   await expectAccessible(page);
 

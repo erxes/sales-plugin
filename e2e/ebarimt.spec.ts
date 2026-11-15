@@ -95,7 +95,7 @@ test('a VAT-free rule is added for a category', async ({ page, api, sales, error
 
 test('the receipts page lists receipts with their totals', async ({ page, errors }) => {
   await page.goto('/sales/ebarimt/receipts');
-  await expect(page.getByRole('heading', { name: 'eBarimt receipts' })).toBeVisible();
+  await expect(page.locator('[aria-current="page"]', { hasText: 'Receipts' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Totals' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Bill id' })).toBeVisible();
   await expectAccessible(page);
