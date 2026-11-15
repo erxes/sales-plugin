@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { clientAs, eventsOf } from '#/test/client.ts';
+import { clientAs, eventsOf, listFilter } from '#/test/client.ts';
 import { startApp } from '#/test/app.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 
@@ -179,6 +179,21 @@ describe('pos client', () => {
     await expect(client.posCovers.list({ posId })).resolves.toMatchObject({
       items: [{ id: coverId }],
     });
+
+    // The filter bar's conditions: the status, and a note it doesn't have.
+
+    await expect(
+      client.posCovers.list({
+        posId,
+        filter: listFilter([{ path: 'subject.status', op: 'in', value: ['confirm'] }]),
+      }),
+    ).resolves.toMatchObject({ items: [{ id: coverId }] });
+    await expect(
+      client.posCovers.list({
+        posId,
+        filter: listFilter([{ path: 'subject.note', op: 'contains', value: 'once' }]),
+      }),
+    ).resolves.toMatchObject({ items: [] });
     await expect(client.posCovers.remove({ id: coverId })).resolves.toEqual({
       id: coverId,
     });

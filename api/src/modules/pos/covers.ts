@@ -1,9 +1,10 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posCovers } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
+import { type FilterFields, filterSql, ListFilterParam } from '#/modules/listFilter.ts';
 import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { PosCover } from './schemas.ts';
 
@@ -12,20 +13,27 @@ const one = found('cover');
 const view = permission('pos_cover.view');
 const manage = permission('pos_cover.manage');
 
-/** Newest first, filtered by the shift's end. */
+/** What the covers' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
+const coverFilterFields: FilterFields = {
+  'subject.status': { column: posCovers.status, type: 'select' },
+  'subject.userId': { column: posCovers.userId, type: 'member' },
+  'subject.beginAt': { column: posCovers.beginAt, type: 'date' },
+  'subject.endAt': { column: posCovers.endAt, type: 'date' },
+  'subject.note': { column: posCovers.note, type: 'text' },
+};
+
+/** Newest first, narrowed by the filter bar's conditions. */
 const list = reads(view)
   .input(
     z.object({
       posId: Id.optional(),
-      userId: Id.optional(),
-      endFrom: z.coerce.date().optional(),
-      endTo: z.coerce.date().optional(),
+      filter: ListFilterParam.optional(),
       cursor: Id.optional(),
       limit: z.int().min(1).max(100).default(30),
     }),
   )
   .output(CursorPage(PosCover.extend({ posName: z.string() })))
-  .handler(async ({ input, context: { tx } }) => {
+  .handler(async ({ input, context: { tx, member } }) => {
     const rows = await tx
       .select({ ...columns, posName: pos.name })
       .from(posCovers)
@@ -33,9 +41,7 @@ const list = reads(view)
       .where(
         and(
           input.posId ? eq(posCovers.posId, input.posId) : undefined,
-          input.userId ? eq(posCovers.userId, input.userId) : undefined,
-          input.endFrom ? gte(posCovers.endAt, input.endFrom) : undefined,
-          input.endTo ? lte(posCovers.endAt, input.endTo) : undefined,
+          input.filter ? filterSql(input.filter, coverFilterFields, member.userId) : undefined,
           input.cursor
             ? sql`(${posCovers.createdAt}, ${posCovers.id}) < (select created_at, id from ${posCovers} where id = ${input.cursor})`
             : undefined,

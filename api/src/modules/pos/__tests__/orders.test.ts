@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
-import { auditOf, clientAs } from '#/test/client.ts';
+import { auditOf, clientAs, listFilter } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 import { saveOrders } from '../client/sync.ts';
 
@@ -73,6 +73,9 @@ beforeAll(async () => {
   if (!results.every((result) => 'id' in result)) throw new Error('an order was refused');
 });
 
+const numbers = (page: { items: { number: string }[] }) =>
+  page.items.map((one) => one.number).toSorted();
+
 describe('pos orders', () => {
   it('filters and pages the order list', async () => {
     const page = await client.posOrders.list({ posId, limit: 2 });
@@ -106,12 +109,48 @@ describe('pos orders', () => {
       client.posOrders.list({ posId, createdFrom: new Date('2026-11-10T16:00:00.000Z') }),
     ).resolves.toMatchObject({ items: [] });
     // A customer's orders, as their panel in core lists them.
-    const ann = await client.posOrders.list({ buyerType: 'customer', buyerId: 'ann' });
+    const ann = await client.posOrders.list({ customerIds: ['ann'], companyIds: ['acme'] });
 
     expect(ann.items.map((one) => one.number).toSorted()).toEqual(['1', '2']);
+    await expect(client.posOrders.list({ companyIds: ['ann'] })).resolves.toMatchObject({
+      items: [],
+    });
+  });
+
+  it("narrows by the filter bar's conditions, with `me` the member asking", async () => {
+    expect(
+      numbers(
+        await client.posOrders.list({
+          posId,
+          filter: listFilter([{ path: 'subject.paidAt', op: 'not_exists' }]),
+        }),
+      ),
+    ).toEqual(['3']);
+    expect(
+      numbers(
+        await client.posOrders.list({
+          filter: listFilter([
+            { path: 'subject.status', op: 'in', value: ['new'] },
+            { path: 'subject.totalAmount', op: 'gte', value: 100_000 },
+          ]),
+        }),
+      ),
+    ).toEqual(['3']);
     await expect(
-      client.posOrders.list({ buyerType: 'company', buyerId: 'ann' }),
-    ).resolves.toMatchObject({ items: [] });
+      clientAs(ORG, undefined, 'cashier-1').posOrders.list({
+        filter: listFilter([{ path: 'subject.userId', op: 'eq', value: 'me' }]),
+      }),
+    ).resolves.toMatchObject({ items: [{ number: '1' }] });
+    await expect(
+      client.posOrders.summary({
+        filter: listFilter([{ path: 'subject.paidAt', op: 'exists' }]),
+      }),
+    ).resolves.toMatchObject({ count: 2, totalAmount: 1_300_000 });
+    await expect(
+      client.posOrders.list({
+        filter: listFilter([{ path: 'subject.buyerId', op: 'eq', value: 'x' }]),
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('sums amounts and payment types, overall and per hour', async () => {

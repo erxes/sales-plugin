@@ -1,6 +1,7 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { BROKER_TYPES, dealLines, deals, PRIORITIES } from '#/db/schema/deals.ts';
+import { ListFilterParam } from '#/modules/listFilter.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 export const Deal = createSelectSchema(deals).omit({ orgId: true });
@@ -82,27 +83,17 @@ export const UpdateDeal = z.object(dealFields).partial().extend({ id: Id });
 export const DealFilters = z.object({
   pipelineId: Id.optional(),
   stageId: Id.optional(),
+  /** Name or number. */
   search: z.string().trim().max(200).optional(),
-  assignedUserIds: Ids.optional(),
-  /** Only deals assigned to nobody. */
-  unassigned: z.boolean().optional(),
-  customerId: Id.optional(),
-  companyId: Id.optional(),
-  labelIds: Ids.optional(),
-  /** Deals of these departments or branches, or of teams under them. */
-  departmentIds: Ids.optional(),
-  branchIds: Ids.optional(),
-  priority: z.enum(PRIORITIES).optional(),
-  productId: Id.optional(),
-  closeFrom: When.optional(),
-  closeTo: When.optional(),
-  createdFrom: When.optional(),
-  createdTo: When.optional(),
-  /** Close date before now and not complete. */
-  overdue: z.boolean().optional(),
+  /** The filter bar's conditions on the fields in `dealFilterFields`. */
+  filter: ListFilterParam.optional(),
+  /**
+   * Deals of these customers or companies: one whose customer is in `customerIds` or whose
+   * company is in `companyIds` (a relation tab's contacts).
+   */
+  customerIds: Ids.optional(),
+  companyIds: Ids.optional(),
   archived: z.boolean().default(false),
-  /** Only deals the member created, is assigned to or watches. */
-  mine: z.boolean().optional(),
 });
 
 export type DealFilters = z.infer<typeof DealFilters>;

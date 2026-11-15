@@ -67,3 +67,7 @@ export const pipelineWith = async (
 
   return { board, pipeline: detail, stages: detail.stages };
 };
+
+/** The filter bar's conditions as a list gets them: core's condition group as JSON. */
+export const listFilter = (rules: unknown[], match: 'all' | 'any' = 'all') =>
+  JSON.stringify({ match, rules });

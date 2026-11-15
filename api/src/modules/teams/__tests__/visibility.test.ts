@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { startApp } from '#/test/app.ts';
-import { clientAs } from '#/test/client.ts';
+import { clientAs, listFilter } from '#/test/client.ts';
 
 const seller = [permission('deal.view'), permission('deal.manage')];
 const names = (items: { name: string }[]) => items.map((item) => item.name).toSorted();
@@ -84,13 +84,14 @@ describe('team visibility', () => {
     await owner.deals.create({ stageId, name: 'Team deal', departmentIds: [team.id] });
     await owner.deals.create({ stageId, name: 'Parent deal', departmentIds: [parent.id] });
 
-    expect(names((await owner.deals.list({ departmentIds: [parent.id] })).items)).toEqual([
-      'Parent deal',
-      'Team deal',
-    ]);
-    expect(names((await owner.deals.list({ departmentIds: [team.id] })).items)).toEqual([
-      'Team deal',
-    ]);
+    // The filter bar's department rule.
+    const inDepartment = (id: string) =>
+      owner.deals.list({
+        filter: listFilter([{ path: 'subject.departmentIds', op: 'in', value: [id] }]),
+      });
+
+    expect(names((await inDepartment(parent.id)).items)).toEqual(['Parent deal', 'Team deal']);
+    expect(names((await inDepartment(team.id)).items)).toEqual(['Team deal']);
   });
 
   it('a POS order keeps the branch its POS had when it came in', async () => {

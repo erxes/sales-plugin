@@ -1,27 +1,47 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import {
-  and,
-  arrayOverlaps,
-  asc,
-  desc,
-  eq,
-  gte,
-  ilike,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { dealLines, deals } from '#/db/schema/deals.ts';
+import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { visibleDeals } from '#/modules/pipelines/visibility.ts';
+import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
 import { escapeLike } from '#/modules/shared.ts';
 import { subteams } from '#/modules/teams/teams.service.ts';
 import { dealColumns } from './deals.service.ts';
 import type { DealFilters } from './schemas.ts';
+
+/** What the deals' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
+const dealFilterFields: FilterFields = {
+  'subject.name': { column: deals.name, type: 'text' },
+  'subject.number': { column: deals.number, type: 'text' },
+  'subject.stageId': { column: deals.stageId, type: 'select' },
+  'subject.priority': { column: deals.priority, type: 'select' },
+  'subject.labelIds': { column: deals.labelIds, type: 'select', array: true },
+  'subject.assignedUserIds': { column: deals.assignedUserIds, type: 'member', array: true },
+  'subject.watcherIds': { column: deals.watcherIds, type: 'member', array: true },
+  'subject.createdBy': { column: deals.createdBy, type: 'member' },
+  'subject.departmentIds': {
+    column: deals.departmentIds,
+    type: 'select',
+    array: true,
+    widen: subteams,
+  },
+  'subject.branchIds': { column: deals.branchIds, type: 'select', array: true, widen: subteams },
+  'subject.totalAmount': { column: deals.totalAmount, type: 'number' },
+  'subject.startDate': { column: deals.startDate, type: 'date' },
+  'subject.closeDate': { column: deals.closeDate, type: 'date' },
+  'subject.createdAt': { column: deals.createdAt, type: 'date' },
+  'subject.isComplete': { column: deals.isComplete, type: 'boolean' },
+};
+
+/** Deals of the customers or of the companies. */
+const ofContacts = ({ customerIds, companyIds }: DealFilters) =>
+  customerIds?.length || companyIds?.length
+    ? or(
+        customerIds?.length ? inArray(deals.customerId, customerIds) : undefined,
+        companyIds?.length ? inArray(deals.companyId, companyIds) : undefined,
+      )
+    : undefined;
 
 /** The filters as one condition; join `stages` and `pipelines` to use it. */
 export const dealConditions = (member: PluginMember, filters: DealFilters) => {
@@ -33,35 +53,8 @@ export const dealConditions = (member: PluginMember, filters: DealFilters) => {
     filters.pipelineId ? eq(stages.pipelineId, filters.pipelineId) : undefined,
     filters.stageId ? eq(deals.stageId, filters.stageId) : undefined,
     search ? or(ilike(deals.name, search), ilike(deals.number, search)) : undefined,
-    filters.assignedUserIds?.length
-      ? arrayOverlaps(deals.assignedUserIds, filters.assignedUserIds)
-      : undefined,
-    filters.unassigned ? sql`cardinality(${deals.assignedUserIds}) = 0` : undefined,
-    filters.customerId ? eq(deals.customerId, filters.customerId) : undefined,
-    filters.companyId ? eq(deals.companyId, filters.companyId) : undefined,
-    filters.labelIds?.length ? arrayOverlaps(deals.labelIds, filters.labelIds) : undefined,
-    filters.departmentIds?.length
-      ? sql`${deals.departmentIds} && array${subteams(filters.departmentIds)}`
-      : undefined,
-    filters.branchIds?.length
-      ? sql`${deals.branchIds} && array${subteams(filters.branchIds)}`
-      : undefined,
-    filters.priority ? eq(deals.priority, filters.priority) : undefined,
-    filters.productId
-      ? sql`exists (select 1 from ${dealLines} where ${dealLines.dealId} = ${deals.id} and ${dealLines.productId} = ${filters.productId})`
-      : undefined,
-    filters.closeFrom ? gte(deals.closeDate, filters.closeFrom) : undefined,
-    filters.closeTo ? lte(deals.closeDate, filters.closeTo) : undefined,
-    filters.createdFrom ? gte(deals.createdAt, filters.createdFrom) : undefined,
-    filters.createdTo ? lte(deals.createdAt, filters.createdTo) : undefined,
-    filters.overdue ? and(lt(deals.closeDate, new Date()), eq(deals.isComplete, false)) : undefined,
-    filters.mine
-      ? or(
-          eq(deals.createdBy, member.userId),
-          sql`${member.userId} = any(${deals.assignedUserIds})`,
-          sql`${member.userId} = any(${deals.watcherIds})`,
-        )
-      : undefined,
+    ofContacts(filters),
+    filters.filter ? filterSql(filters.filter, dealFilterFields, member.userId) : undefined,
   );
 };
 

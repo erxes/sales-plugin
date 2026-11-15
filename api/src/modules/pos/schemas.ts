@@ -1,7 +1,6 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
-  BUYER_TYPES,
   ORDER_STATUSES,
   ORDER_TYPES,
   pos,
@@ -12,6 +11,7 @@ import {
   productGroups,
 } from '#/db/schema/pos.ts';
 import { PaymentType } from '#/modules/pipelines/schemas.ts';
+import { ListFilterParam } from '#/modules/listFilter.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 export const Pos = createSelectSchema(pos).omit({ orgId: true });
@@ -106,8 +106,11 @@ export const OrderFilters = z.object({
   paid: z.boolean().optional(),
   /** A cashier; `me` is the member, `none` orders without one. */
   userId: z.union([z.literal('me'), z.literal('none'), Id]).optional(),
-  buyerType: z.enum(BUYER_TYPES).optional(),
-  buyerId: Id.optional(),
+  /** The filter bar's conditions on the fields in `orderFilterFields`. */
+  filter: ListFilterParam.optional(),
+  /** Orders these customers or companies bought (a relation tab's contacts). */
+  customerIds: Ids.optional(),
+  companyIds: Ids.optional(),
   types: z.array(z.enum(ORDER_TYPES)).max(ORDER_TYPES.length).optional(),
   statuses: z.array(z.enum(ORDER_STATUSES)).max(ORDER_STATUSES.length).optional(),
   excludeStatuses: z.array(z.enum(ORDER_STATUSES)).max(ORDER_STATUSES.length).optional(),

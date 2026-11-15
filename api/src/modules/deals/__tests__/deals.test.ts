@@ -220,9 +220,6 @@ describe('deals', () => {
       'Deal 2',
       'Deal 3',
     ]);
-    await expect(
-      client.deals.list({ pipelineId: pipeline.id, priority: 'high' }),
-    ).resolves.toMatchObject({ items: [{ name: 'Deal 2' }] });
     await expect(client.deals.totals({ pipelineId: pipeline.id })).resolves.toEqual([
       { currency: 'MNT', deals: 3, amount: 600, unusedAmount: 0 },
     ]);
@@ -251,13 +248,13 @@ describe('deals', () => {
     });
     await client.deals.create({ stageId: sales.stages[0]?.id ?? '', name: 'Someone else' });
 
-    const mine = await client.deals.list({ customerId: customer.id });
+    const mine = await client.deals.list({ customerIds: [customer.id] });
 
     expect(mine.items.map((deal) => [deal.name, deal.stageName, deal.pipelineName])).toEqual([
       ['Repairs', 'Open', support.pipeline.name],
       ['Laptops', 'Lead', sales.pipeline.name],
     ]);
-    await expect(client.deals.list({ companyId: company.id })).resolves.toMatchObject({
+    await expect(client.deals.list({ companyIds: [company.id] })).resolves.toMatchObject({
       items: [{ name: 'Repairs', companyId: company.id }],
     });
   });
