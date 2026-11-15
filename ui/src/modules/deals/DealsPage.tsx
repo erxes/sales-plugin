@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, buttonVariants, PageContainer, PageHeader } from 'erxes-ui';
 import { parseAsString, useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { PageBreadcrumb } from '~/components/PageBreadcrumb.tsx';
 import { EmptyState, ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
@@ -17,19 +17,25 @@ import { DealsList } from './DealsList.tsx';
 import { NewDealSheet } from './NewDealSheet.tsx';
 import { useDealFilters } from './useDealFilters.ts';
 
-/** `?deal=<id>` opens a deal in the side panel; `?deal=new&stage=<id>` a new one in that stage. */
+/**
+ * `?deal=<id>` opens a deal in the side panel; `?deal=new&stage=<id>` a new one in that stage,
+ * and `&customer=<id>` or `&company=<id>` (from a contact's panel in core) a new one for them.
+ */
 const useDealPanel = () => {
-  const [{ deal, stage }, setPanel] = useQueryStates(
-    { deal: parseAsString, stage: parseAsString },
+  const [{ deal, stage, customer, company }, setPanel] = useQueryStates(
+    { deal: parseAsString, stage: parseAsString, customer: parseAsString, company: parseAsString },
     { history: 'push' },
   );
+
+  const cleared = { stage: null, customer: null, company: null };
 
   return {
     openId: deal,
     stageId: stage,
-    open: (id: string) => void setPanel({ deal: id, stage: null }),
-    add: (stageId: string) => void setPanel({ deal: 'new', stage: stageId }),
-    close: () => void setPanel({ deal: null, stage: null }),
+    contact: { customerId: customer, companyId: company },
+    open: (id: string) => void setPanel({ ...cleared, deal: id }),
+    add: (stageId: string) => void setPanel({ ...cleared, deal: 'new', stage: stageId }),
+    close: () => void setPanel({ ...cleared, deal: null }),
   };
 };
 
@@ -123,6 +129,7 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
         <NewDealSheet
           stages={stages}
           stageId={panel.stageId ?? firstStage ?? ''}
+          contact={panel.contact}
           onClose={panel.close}
           onCreated={panel.open}
         />
@@ -144,6 +151,7 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
 export const DealsPage = () => {
   const { t } = useTranslation('sales');
   const { pipelineId } = useParams();
+  const { search } = useLocation();
   const me = useMe();
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
@@ -155,7 +163,8 @@ export const DealsPage = () => {
 
   const first = boards.data.flatMap((board) => board.pipelines)[0];
 
-  if (first) return <Navigate to={paths.pipeline(first.id)} replace />;
+  // The query goes along: `?deal=new&customer=…` opens the new deal there.
+  if (first) return <Navigate to={{ pathname: paths.pipeline(first.id), search }} replace />;
 
   return (
     <EmptyState

@@ -19,28 +19,35 @@ type Draft = {
   closeDate: Date | null;
 };
 
+type Contact = { customerId: string | null; companyId: string | null };
+
+const blankDraft = (stageId: string, contact: Contact | undefined): Draft => ({
+  name: '',
+  stageId,
+  customerId: contact?.customerId ?? null,
+  companyId: contact?.companyId ?? null,
+  assignedUserIds: [],
+  closeDate: null,
+});
+
 /** A new deal (`?deal=new`, in `?stage=` when a column's add opened it); it opens once made. */
 export const NewDealSheet = ({
   stages,
   stageId,
+  contact,
   onClose,
   onCreated,
 }: {
   stages: Pick<Stage, 'id' | 'name' | 'archivedAt'>[];
   stageId: string;
+  /** Filled in when the form opened from a customer's or company's panel. */
+  contact?: Contact;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) => {
   const { t } = useTranslation('sales');
 
-  const [draft, setDraft] = useState<Draft>({
-    name: '',
-    stageId,
-    customerId: null,
-    companyId: null,
-    assignedUserIds: [],
-    closeDate: null,
-  });
+  const [draft, setDraft] = useState(() => blankDraft(stageId, contact));
 
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
 

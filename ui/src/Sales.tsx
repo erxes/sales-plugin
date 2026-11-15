@@ -1,5 +1,5 @@
 import { IconSettings } from '@tabler/icons-react';
-import { addPluginStyles, AppLayout, AppLayoutFooterLink } from 'erxes-ui';
+import { AppLayout, AppLayoutFooterLink } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DealsPage } from '@/deals/DealsPage.tsx';
@@ -8,11 +8,10 @@ import { paths } from '~/layout/paths.ts';
 import { SalesSidebar } from '~/layout/SalesSidebar.tsx';
 import { CoversPage } from '@/pos/covers/CoversPage.tsx';
 import { OrdersPage } from '@/pos/orders/OrdersPage.tsx';
-import { PLUGIN } from './orpc.ts';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
-import css from './styles.css?inline';
+import { addSalesStyles } from '~/pluginStyles.ts';
 
-addPluginStyles(PLUGIN, css);
+addSalesStyles();
 
 const MainRoutes = () => {
   const { t } = useTranslation('sales');

@@ -20,12 +20,14 @@ type Action =
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {
-  const { data } = useQuery({ ...orpc.me.queryOptions(), staleTime: 5 * 60_000 });
+  const { data, isPending } = useQuery({ ...orpc.me.queryOptions(), staleTime: 5 * 60_000 });
 
   const has = (action: Action) => Boolean(data?.permissions.includes(`sales.${action}`));
 
   return {
     userId: data?.userId,
+    /** Not known yet: `can` and `sees` say no until it is. */
+    loading: isPending,
     /** May change: a read-only member may still see. */
     can: (action: Action) => Boolean(data?.canChange) && has(action),
     /** May see what `action` covers, in a read-only organisation too. */
