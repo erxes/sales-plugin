@@ -28,6 +28,7 @@ import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
+import { TeamPage } from '@/teams/TeamPage.tsx';
 import { TeamsPage } from '@/teams/TeamsPage.tsx';
 
 /** As core's own apps keep settings: their own sidebar, with the way back on top. */
@@ -128,6 +129,7 @@ export const SettingsRoutes = () => {
         <Route path="pos" element={<PosListPage />} />
         <Route path="pos/:posId" element={<PosPage />} />
         <Route path="teams/:kind" element={<TeamsPage />} />
+        <Route path="teams/:kind/:id" element={<TeamPage />} />
         <Route path="teams" element={<Navigate to={paths.settingsTeams('department')} replace />} />
         <Route path="places" element={<PlacesPage />} />
         <Route path="places/:id" element={<PlacePage />} />

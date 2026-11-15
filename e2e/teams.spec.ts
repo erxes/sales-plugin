@@ -11,14 +11,14 @@ test('a department is added under another, and moves up when that one goes', asy
   await page.goto('/sales/settings/teams');
   await page.getByRole('button', { name: 'Add department' }).click();
 
-  const dialog = page.getByRole('dialog');
+  await expect(page).toHaveURL(/\/new$/);
 
-  await dialog.getByLabel('Name').fill(child);
-  await dialog.getByRole('button', { name: /^Under:/ }).click();
+  await page.getByLabel('Name').fill(child);
+  await page.getByRole('button', { name: /^Under:/ }).click();
   await page.getByPlaceholder('Search', { exact: true }).fill(parent.name);
   await page.getByRole('option', { name: parent.name }).click();
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText(`${parent.name} › ${child}`)).toBeVisible();
   await expect(sales.teams.list({ kind: 'department' })).resolves.toContainEqual(
