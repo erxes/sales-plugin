@@ -1,16 +1,23 @@
+import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { PanelField, PanelSection, Spinner, Textarea, type TRecordSlotProps } from 'erxes-ui';
+import {
+  Badge,
+  PanelDescriptionField,
+  PanelField,
+  PanelSection,
+  Spinner,
+  type TRecordSlotProps,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ContactField } from '~/components/Contact.tsx';
 import { DateField, LabelsPicker, MembersPicker, PriorityPicker } from '~/components/pickers.tsx';
+import { Picker } from '~/components/Picker.tsx';
 import { ErrorState } from '~/components/States.tsx';
-import { StageSelect } from '~/components/StageSelect.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMoney } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail as Deal, PipelineDetail } from '~/lib/types.ts';
-import { useDebounced } from '~/lib/useDebounced.ts';
 import { orpc } from '~/orpc.ts';
 import { useDeal } from './dealRecord.ts';
 import { useDealMutations } from './useDealMutations.ts';
@@ -23,59 +30,19 @@ type RowsProps = {
   disabled: boolean;
 };
 
-const ghost = (disabled: boolean) => ({ variant: 'ghost' as const, disabled, className: 'w-full' });
+// Laid out as core lays out a customer's Detail tab (CustomerPanelDetail): small headed groups
+// of label/value rows in one block, the description under them, then Labels as its own section
+// the way a customer's Tags are. Values edit in place, each saved as it changes.
 
-/** Who the deal is for and who works on it. */
-const PeopleRows = ({ deal, update, disabled }: RowsProps) => {
-  const { t } = useTranslation('sales');
+const field = (disabled: boolean) => ({ variant: 'field' as const, disabled });
 
-  return (
-    <>
-      <PanelField icon={FIELD_ICONS.assignees} label={t('assignees', 'Assignees')}>
-        <MembersPicker
-          {...ghost(disabled)}
-          value={deal.assignedUserIds}
-          onChange={(assignedUserIds) => update({ assignedUserIds })}
-        />
-      </PanelField>
-      <PanelField icon={FIELD_ICONS.customer} label={t('customer', 'Customer')}>
-        <ContactField
-          type="customer"
-          disabled={disabled}
-          value={deal.customerId}
-          onChange={(customerId) => update({ customerId })}
-        />
-      </PanelField>
-      <PanelField icon={FIELD_ICONS.company} label={t('company', 'Company')}>
-        <ContactField
-          type="company"
-          disabled={disabled}
-          value={deal.companyId}
-          onChange={(companyId) => update({ companyId })}
-        />
-      </PanelField>
-      <PanelField icon={FIELD_ICONS.department} label={t('departments', 'Departments')}>
-        <TeamsPicker
-          {...ghost(disabled)}
-          kind="department"
-          value={deal.departmentIds}
-          onChange={(departmentIds) => update({ departmentIds })}
-        />
-      </PanelField>
-      <PanelField icon={FIELD_ICONS.branch} label={t('branches', 'Branches')}>
-        <TeamsPicker
-          {...ghost(disabled)}
-          kind="branch"
-          value={deal.branchIds}
-          onChange={(branchIds) => update({ branchIds })}
-        />
-      </PanelField>
-    </>
-  );
-};
+/** A value that isn't edited here, in a row's value column. */
+const ReadOnly = ({ children }: { children: React.ReactNode }) => (
+  <span className="block truncate px-2 tabular-nums">{children}</span>
+);
 
-/** Where the deal stands: stage, labels, priority, dates and amount. */
-const StatusRows = ({
+/** Who works on the deal, its number, where it stands and what it is worth. */
+const GeneralRows = ({
   deal,
   pipeline,
   update,
@@ -84,75 +51,189 @@ const StatusRows = ({
   const { t } = useTranslation('sales');
   const money = useMoney();
   const { move } = useDealMutations();
+  const assignees = t('assignees', 'Assignees');
+  const priority = t('priority', 'Priority');
 
   return (
-    <>
+    <PanelSection title={t('general', 'General')} nested>
+      <PanelField
+        icon={FIELD_ICONS.assignees}
+        label={assignees}
+        placeholder={deal.assignedUserIds.length ? undefined : assignees}
+      >
+        <MembersPicker
+          {...field(disabled)}
+          value={deal.assignedUserIds}
+          onChange={(assignedUserIds) => update({ assignedUserIds })}
+        />
+      </PanelField>
+      {deal.number && (
+        <PanelField icon={FIELD_ICONS.number} label={t('number', 'Number')} cell={false}>
+          <span className="block truncate px-2 text-xs">{deal.number}</span>
+        </PanelField>
+      )}
       <PanelField icon={FIELD_ICONS.stage} label={t('stage', 'Stage')}>
-        <StageSelect
-          flush
-          stages={pipeline.stages}
+        <Picker
+          {...field(disabled)}
+          label={t('stage', 'Stage')}
           value={deal.stageId}
-          disabled={disabled}
-          onChange={(stageId) => move.mutate({ id: deal.id, stageId })}
+          onChange={(stageId) => stageId && move.mutate({ id: deal.id, stageId })}
+          options={pipeline.stages
+            .filter((stage) => !stage.archivedAt || stage.id === deal.stageId)
+            .map((stage) => ({ value: stage.id, label: stage.name }))}
         />
       </PanelField>
-      <PanelField icon={FIELD_ICONS.labels} label={t('labels', 'Labels')}>
-        <LabelsPicker
-          {...ghost(disabled)}
-          labels={pipeline.labels}
-          value={deal.labelIds}
-          onChange={(labelIds) => update({ labelIds })}
-        />
-      </PanelField>
-      <PanelField icon={FIELD_ICONS.priority} label={t('priority', 'Priority')}>
+      <PanelField
+        icon={FIELD_ICONS.priority}
+        label={priority}
+        placeholder={deal.priority ? undefined : priority}
+      >
         <PriorityPicker
-          {...ghost(disabled)}
-          value={deal.priority}
-          onChange={(priority) => update({ priority })}
+          {...field(disabled)}
+          value={deal.priority ?? null}
+          onChange={(next) => update({ priority: next })}
         />
       </PanelField>
+      <PanelField icon={FIELD_ICONS.amount} label={t('amount', 'Amount')}>
+        <ReadOnly>{money(deal.totalAmount, deal.currency)}</ReadOnly>
+      </PanelField>
+    </PanelSection>
+  );
+};
+
+/** The customer and company the deal is for, each opening in core's panel. */
+const ContactRows = ({ deal, update, disabled }: RowsProps) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <PanelSection title={t('contacts', 'Contacts')} nested>
+      <PanelField icon={FIELD_ICONS.customer} label={t('customer', 'Customer')} cell={false}>
+        <ContactField
+          type="customer"
+          disabled={disabled}
+          value={deal.customerId}
+          onChange={(customerId) => update({ customerId })}
+        />
+      </PanelField>
+      <PanelField icon={FIELD_ICONS.company} label={t('company', 'Company')} cell={false}>
+        <ContactField
+          type="company"
+          disabled={disabled}
+          value={deal.companyId}
+          onChange={(companyId) => update({ companyId })}
+        />
+      </PanelField>
+    </PanelSection>
+  );
+};
+
+/** When the deal starts and should close. */
+const DateRows = ({ deal, update, disabled }: RowsProps) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <PanelSection title={t('dates', 'Dates')} nested>
       <PanelField icon={FIELD_ICONS.date} label={t('start-date', 'Start date')}>
         <DateField
-          {...ghost(disabled)}
+          {...field(disabled)}
           label={t('start-date', 'Start date')}
           value={deal.startDate}
           onChange={(startDate) => update({ startDate })}
-          placeholder={t('none', 'None')}
+          placeholder={t('start-date', 'Start date')}
         />
       </PanelField>
       <PanelField icon={FIELD_ICONS.closeDate} label={t('close-date', 'Close date')}>
         <DateField
-          {...ghost(disabled)}
+          {...field(disabled)}
           label={t('close-date', 'Close date')}
           value={deal.closeDate}
           onChange={(closeDate) => update({ closeDate })}
-          placeholder={t('none', 'None')}
+          placeholder={t('close-date', 'Close date')}
         />
       </PanelField>
-      <PanelField icon={FIELD_ICONS.amount} label={t('amount', 'Amount')} cell={false}>
-        <span className="px-2 text-xs tabular-nums">{money(deal.totalAmount, deal.currency)}</span>
-      </PanelField>
-    </>
+    </PanelSection>
   );
 };
 
-const Description = ({ deal, update, disabled }: RowsProps) => {
+/** The departments and branches the deal belongs to. */
+const TeamRows = ({ deal, update, disabled }: RowsProps) => {
   const { t } = useTranslation('sales');
-  const save = useDebounced((description: string) => update({ description }));
+  const departments = t('departments', 'Departments');
+  const branches = t('branches', 'Branches');
 
   return (
-    <Textarea
-      aria-label={t('description', 'Description')}
-      placeholder={t('add-description', 'Add a description')}
-      defaultValue={deal.description}
-      disabled={disabled}
-      rows={4}
-      onChange={(event) => save(event.target.value)}
-    />
+    <PanelSection title={t('team', 'Team')} nested>
+      <PanelField
+        icon={FIELD_ICONS.department}
+        label={departments}
+        placeholder={deal.departmentIds.length ? undefined : departments}
+      >
+        <TeamsPicker
+          {...field(disabled)}
+          kind="department"
+          value={deal.departmentIds}
+          onChange={(departmentIds) => update({ departmentIds })}
+        />
+      </PanelField>
+      <PanelField
+        icon={FIELD_ICONS.branch}
+        label={branches}
+        placeholder={deal.branchIds.length ? undefined : branches}
+      >
+        <TeamsPicker
+          {...field(disabled)}
+          kind="branch"
+          value={deal.branchIds}
+          onChange={(branchIds) => update({ branchIds })}
+        />
+      </PanelField>
+    </PanelSection>
   );
 };
 
-/** The Detail tab: the deal's fields as core's rows, each saved as it changes. */
+/** The pipeline's labels on the deal, as a section like a customer's Tags. */
+const LabelsSection = ({
+  deal,
+  pipeline,
+  update,
+  disabled,
+}: RowsProps & { pipeline: PipelineDetail }) => {
+  const { t } = useTranslation('sales');
+  const picked = pipeline.labels.filter((label) => deal.labelIds.includes(label.id));
+
+  return (
+    <PanelSection title={t('labels', 'Labels')}>
+      <LabelsPicker
+        {...field(disabled)}
+        labels={pipeline.labels}
+        value={deal.labelIds}
+        onChange={(labelIds) => update({ labelIds })}
+        display={
+          picked.length ? (
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+              {picked.map((label) => (
+                <Badge key={label.id} variant="secondary" className="shrink-0">
+                  <span
+                    className="size-2 rounded-full bg-(--label-color)"
+                    style={{ '--label-color': label.color }}
+                  />
+                  {label.name}
+                </Badge>
+              ))}
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <IconPlus className="size-3.5" aria-hidden="true" />
+              {t('add-labels', 'Add labels')}
+            </span>
+          )
+        }
+      />
+    </PanelSection>
+  );
+};
+
+/** The Detail tab: the deal's fields as core draws a customer's. */
 export const DealDetail = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const me = useMe();
@@ -172,23 +253,34 @@ export const DealDetail = ({ contentId }: TRecordSlotProps) => {
 
   if (!deal.data || !pipeline.data) return <Spinner area="lg" />;
 
+  const disabled = !me.can('deal.manage');
+
   const rows = {
     deal: deal.data,
-    disabled: !me.can('deal.manage'),
+    disabled,
     update: (change: Change) => update.mutate({ id: contentId, ...change }),
   };
 
   return (
     <>
-      <PanelSection title={t('deal', 'Deal')}>
-        <StatusRows {...rows} pipeline={pipeline.data} />
-      </PanelSection>
-      <PanelSection title={t('people', 'People')}>
-        <PeopleRows {...rows} />
-      </PanelSection>
-      <PanelSection title={t('description', 'Description')}>
-        <Description {...rows} />
-      </PanelSection>
+      <div className="border-b px-3 pb-2">
+        <GeneralRows {...rows} pipeline={pipeline.data} />
+        <ContactRows {...rows} />
+        <DateRows {...rows} />
+        <TeamRows {...rows} />
+        {/* Core moves a customer's description to its own tab on the full page; a plugin's
+            tabs show in the panel too, so the deal keeps it here on both. */}
+        <PanelDescriptionField
+          key={deal.data.id}
+          label={t('description', 'Description')}
+          value={deal.data.description}
+          scope={`sales-deal.${deal.data.id}.description`}
+          readonly={disabled}
+          isHTML
+          onSave={(description) => rows.update({ description })}
+        />
+      </div>
+      <LabelsSection {...rows} pipeline={pipeline.data} />
     </>
   );
 };
