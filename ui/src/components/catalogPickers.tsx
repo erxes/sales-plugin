@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useProductCategories, useProductSearch, useProducts } from '../lib/people.ts';
+import { useProductCategories, useProductSearch, useProducts } from '~/lib/people.ts';
 import { MultiPicker, Picker } from './Picker.tsx';
 
 type Common = {

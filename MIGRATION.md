@@ -122,8 +122,8 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 ### Pages
 
 - [x] `/sales/` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:15` → redirects to the first pipeline's board
-- [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16` → deals board and list (`ui/src/deals`)
-- [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41` → deals board and list (`ui/src/deals`)
+- [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16` → deals board and list (`ui/src/modules/deals`)
+- [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41` → deals board and list (`ui/src/modules/deals`)
 - [ ] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42`
 - [x] `/sales/deals` (DealsSettings) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:47` → `/sales/settings/boards` and `/sales/settings/pipelines/:id`
 
@@ -480,7 +480,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 
 ### Pages
 
-- [x] `/sales/settings/*` (SalesSettingsLayout) `sales_ui/src/modules/Main.tsx:59` → `ui/src/settings/SettingsRoutes.tsx`
+- [x] `/sales/settings/*` (SalesSettingsLayout) `sales_ui/src/modules/Main.tsx:59` → `ui/src/modules/settings/SettingsRoutes.tsx`
 - [x] `/sales/*` (SalesAppRoutes) `sales_ui/src/modules/Main.tsx:71` → `ui/src/Sales.tsx`
 
 ### Core calls

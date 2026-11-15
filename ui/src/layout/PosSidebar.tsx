@@ -4,9 +4,9 @@ import { cn, Sidebar } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { useMe } from '../lib/me.ts';
-import type { Pos } from '../lib/types.ts';
-import { orpc } from '../orpc.ts';
+import { useMe } from '~/lib/me.ts';
+import type { Pos } from '~/lib/types.ts';
+import { orpc } from '~/orpc.ts';
 import { paths } from './paths.ts';
 
 const PosGroup = ({ pos }: { pos: Pos }) => {

@@ -31,8 +31,8 @@ data only. The inventory reads code, never a database.
    `core.forOrg(orgId).<procedure>` in the API with that scope in
    `manifest.scopes`; `contract` is a call from the UI with the member's own
    session; `plugin-owned` lives in this plugin's tables or code.
-5. Pages. One per UI route, under `ui/src/<module>/`, built from `erxes-ui`
-   the way `ui/src/settings/teams/` is. The old `ui-modules` components don't exist
+5. Pages. One per UI route, under `ui/src/modules/<module>/`, built from
+   `erxes-ui` the way `ui/src/modules/teams/` is. The old `ui-modules` components don't exist
    here: erxes-ui's old-to-new component table, `packages/ui/MIGRATION.md` in
    the erxes repo (branch `postgre`), says what replaces each one.
 6. Check parity in the browser, following the `verify` skill: open the old

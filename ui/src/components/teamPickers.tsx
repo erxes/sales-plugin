@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { Team, TeamKind } from '../lib/types.ts';
-import { orpc } from '../orpc.ts';
+import type { Team, TeamKind } from '~/lib/types.ts';
+import { orpc } from '~/orpc.ts';
 import { MultiPicker, Picker } from './Picker.tsx';
 
 type Common = {

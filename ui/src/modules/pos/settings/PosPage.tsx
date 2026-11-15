@@ -1,0 +1,71 @@
+import { IconChevronLeft } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
+import { PageContainer, PageHeader, Tabs } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router-dom';
+import { ErrorState, Loading } from '~/components/States.tsx';
+import { paths } from '~/layout/paths.ts';
+import type { PosDetail } from '~/lib/types.ts';
+import { orpc } from '~/orpc.ts';
+import { ClientToken } from './ClientToken.tsx';
+import { PosForm } from './PosForm.tsx';
+import { ProductGroupsEditor } from './ProductGroupsEditor.tsx';
+import { SlotsEditor } from './SlotsEditor.tsx';
+
+const Sections = ({ pos }: { pos: PosDetail }) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <div className="p-6">
+      <Tabs defaultValue="settings">
+        <Tabs.List className="mb-6">
+          <Tabs.Trigger value="settings">{t('settings', 'Settings')}</Tabs.Trigger>
+          <Tabs.Trigger value="menu">{t('menu', 'Menu')}</Tabs.Trigger>
+          <Tabs.Trigger value="tables">{t('tables', 'Tables')}</Tabs.Trigger>
+          <Tabs.Trigger value="token">{t('client-token', 'Client token')}</Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="settings" keepMounted>
+          <PosForm key={pos.updatedAt.toString()} pos={pos} />
+        </Tabs.Content>
+        <Tabs.Content value="menu" keepMounted>
+          <ProductGroupsEditor pos={pos} />
+        </Tabs.Content>
+        <Tabs.Content value="tables" keepMounted>
+          <SlotsEditor pos={pos} />
+        </Tabs.Content>
+        <Tabs.Content value="token">
+          <ClientToken posId={pos.id} />
+        </Tabs.Content>
+      </Tabs>
+    </div>
+  );
+};
+
+/** One POS: its settings and payments, menu, tables and client token. */
+export const PosPage = () => {
+  const { t } = useTranslation('sales');
+  const { posId = '' } = useParams();
+  const pos = useQuery(orpc.pos.get.queryOptions({ input: { id: posId } }));
+
+  return (
+    <PageContainer>
+      <PageHeader>
+        <PageHeader.Start>
+          <Link
+            to={paths.settingsPosList}
+            aria-label={t('back', 'Back')}
+            className="text-muted-foreground"
+          >
+            <IconChevronLeft className="size-4" />
+          </Link>
+          <h1 className="text-sm font-semibold">{pos.data?.name ?? t('pos', 'POS')}</h1>
+        </PageHeader.Start>
+      </PageHeader>
+      <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
+        {pos.isPending && <Loading />}
+        {pos.error && <ErrorState error={pos.error} retry={() => void pos.refetch()} />}
+        {pos.data && <Sections pos={pos.data} />}
+      </div>
+    </PageContainer>
+  );
+};

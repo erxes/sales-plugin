@@ -9,8 +9,8 @@ import {
   useCustomers,
   useMemberSearch,
   useMembers,
-} from '../lib/people.ts';
-import { type Label, PRIORITIES, type Priority } from '../lib/types.ts';
+} from '~/lib/people.ts';
+import { type Label, PRIORITIES, type Priority } from '~/lib/types.ts';
 import { MemberAvatars } from './MemberAvatar.tsx';
 import { MultiPicker, Picker } from './Picker.tsx';
 

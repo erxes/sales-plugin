@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { orpc } from '../orpc.ts';
+import { orpc } from '~/orpc.ts';
 
 type Action =
   | 'deal.view'

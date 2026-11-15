@@ -1,5 +1,5 @@
 import { DatePicker } from 'erxes-ui';
-import { dayParam, dayStart } from '../lib/dates.ts';
+import { dayParam, dayStart } from '~/lib/dates.ts';
 
 /** A from–to day range kept as `YYYY-MM-DD` texts; clearing it clears both. */
 export const DateRangeFilter = ({

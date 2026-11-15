@@ -1,7 +1,7 @@
 import { IconSearch } from '@tabler/icons-react';
 import { InputGroup } from 'erxes-ui';
 import { useState } from 'react';
-import { useDebounced } from '../lib/useDebounced.ts';
+import { useDebounced } from '~/lib/useDebounced.ts';
 
 /** A search box that reports what was typed once typing pauses. */
 export const SearchInput = ({

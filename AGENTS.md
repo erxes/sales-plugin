@@ -5,7 +5,7 @@ Deals, pipelines and point of sale
 An erxes plugin for the new core (Postgres). `api/` is the API: Express 5,
 oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
 `AGENTS.md` in the folder you edit. `api/src/modules/teams` and
-`ui/src/settings/teams` are the reference feature: copy their shape for a new one.
+`ui/src/modules/teams` are the reference feature: copy their shape for a new one.
 
 <!-- quality:start -->
 

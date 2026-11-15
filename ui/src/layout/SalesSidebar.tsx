@@ -9,9 +9,9 @@ import { cn, Sidebar, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { useMe } from '../lib/me.ts';
-import type { Board } from '../lib/types.ts';
-import { orpc } from '../orpc.ts';
+import { useMe } from '~/lib/me.ts';
+import type { Board } from '~/lib/types.ts';
+import { orpc } from '~/orpc.ts';
 import { paths } from './paths.ts';
 import { PosSidebar } from './PosSidebar.tsx';
 

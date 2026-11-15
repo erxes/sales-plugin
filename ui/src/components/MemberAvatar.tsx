@@ -1,5 +1,5 @@
 import { Avatar, Tooltip } from 'erxes-ui';
-import { nameOf } from '../lib/people.ts';
+import { nameOf } from '~/lib/people.ts';
 
 type Person = { avatarUrl?: string | null; fullName?: string | null; email?: string | null };
 
