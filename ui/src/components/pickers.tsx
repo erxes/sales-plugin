@@ -1,4 +1,5 @@
-import { DatePicker, Popover, toIsoDay, useFormat } from 'erxes-ui';
+import { IconCalendar } from '@tabler/icons-react';
+import { DatePicker, Popover, RecordTableInlineCell, toIsoDay, useFormat } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,7 +16,7 @@ import { MemberAvatars } from './MemberAvatar.tsx';
 import { MultiPicker, Picker, PickerTrigger } from './Picker.tsx';
 
 type Variant = {
-  variant?: 'ghost' | 'outline';
+  variant?: 'field' | 'relation' | 'ghost' | 'outline';
   disabled?: boolean;
   className?: string;
   /** What shows with nothing picked; a filter says "Any assignee", a field "Nobody". */
@@ -50,7 +51,17 @@ export const MembersPicker = ({
       onChange={onChange}
       onSearch={setSearch}
       loading={found.isFetching}
-      display={current.length ? <MemberAvatars members={current} /> : undefined}
+      display={
+        current.length ? (
+          <>
+            <MemberAvatars members={current} />
+            {/* A panel row names them, as core's owner field does; a table cell has no room. */}
+            {rest.variant === 'field' && (
+              <span className="truncate">{current.map(nameOf).join(', ')}</span>
+            )}
+          </>
+        ) : undefined
+      }
       options={options.map((member) => ({ value: member.id, label: nameOf(member) }))}
     />
   );
@@ -162,7 +173,13 @@ export const LabelsPicker = ({
   onChange,
   empty,
   ...rest
-}: Variant & { labels: Label[]; value: string[]; onChange: (ids: string[]) => void }) => {
+}: Variant & {
+  labels: Label[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+  /** What the closed control shows instead of the names. */
+  display?: ReactNode;
+}) => {
   const { t } = useTranslation('sales');
 
   return (
@@ -242,16 +259,24 @@ export const DateField = ({
   const [open, setOpen] = useState(false);
   const day = value ? toIsoDay(value) : null;
 
+  // A panel row opens the calendar over the value and shows an empty day as core's birth date does.
+  const Content = rest.variant === 'field' ? RecordTableInlineCell.Content : Popover.Content;
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PickerTrigger label={label} {...rest}>
-        {value ? (
-          <span className="truncate">{format.date(value)}</span>
-        ) : (
+        {value && <span className="truncate">{format.date(value)}</span>}
+        {!value && rest.variant === 'field' && (
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <IconCalendar className="size-3.5" aria-hidden="true" />
+            YYYY/MM/DD
+          </span>
+        )}
+        {!value && rest.variant !== 'field' && (
           <span className="truncate text-muted-foreground">{placeholder}</span>
         )}
       </PickerTrigger>
-      <Popover.Content align="start" variant="flush" className="w-auto">
+      <Content align="start" variant="flush" className="w-auto">
         <DatePicker
           inline
           value={value ?? undefined}
@@ -266,7 +291,7 @@ export const DateField = ({
             setOpen(false);
           }}
         />
-      </Popover.Content>
+      </Content>
     </Popover>
   );
 };

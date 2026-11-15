@@ -9,7 +9,7 @@ type Common = {
   label?: string;
   /** What shows with nothing picked. */
   empty?: string;
-  variant?: 'ghost' | 'outline';
+  variant?: 'field' | 'relation' | 'ghost' | 'outline';
   disabled?: boolean;
   className?: string;
 };

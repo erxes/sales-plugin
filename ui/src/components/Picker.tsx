@@ -1,4 +1,12 @@
-import { Combobox, Command, cn, Popover } from 'erxes-ui';
+import {
+  Button,
+  Combobox,
+  Command,
+  cn,
+  PanelFieldTrigger,
+  Popover,
+  RecordTableInlineCell,
+} from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +21,11 @@ type Common = {
   onSearch?: (search: string) => void;
   loading?: boolean;
   disabled?: boolean;
-  /** `ghost` for a property row, `outline` in forms. */
-  variant?: 'ghost' | 'outline';
+  /**
+   * `field` for a value beside its label in core's side panel (`PanelField`), `ghost` in a
+   * table cell or filter, `outline` in forms.
+   */
+  variant?: 'field' | 'relation' | 'ghost' | 'outline';
   className?: string;
   /** Show only the option's icon; its label stays for screen readers. */
   iconOnly?: boolean;
@@ -27,18 +38,64 @@ export const PickerTrigger = ({
   variant,
   className,
   children,
-}: Pick<Common, 'label' | 'disabled' | 'variant' | 'className'> & { children: ReactNode }) => (
-  <Combobox.Trigger
-    disabled={disabled}
-    variant={variant === 'ghost' ? 'ghost' : 'outline'}
-    className={cn('h-8 min-w-0 justify-start', className)}
-    hideChevron={variant === 'ghost'}
-  >
-    {/* The name reads "Assignees: Nobody": the label first, then what the button shows. */}
-    <span className="sr-only">{label}: </span>
-    {children}
-  </Combobox.Trigger>
-);
+}: Pick<Common, 'label' | 'disabled' | 'variant' | 'className'> & { children: ReactNode }) => {
+  // In a panel row the label beside it names the value, as core's fields are named.
+  // A small muted button after a linked record, as core's contact links have it.
+  if (variant === 'relation') {
+    return (
+      <Popover.Trigger
+        render={
+          <Button
+            variant="ghost"
+            size="xs"
+            tone="muted"
+            data-panel-inline=""
+            disabled={disabled}
+            aria-label={label}
+            className={cn('shrink-0 [&>svg]:size-3.5', className)}
+          />
+        }
+      >
+        {children}
+      </Popover.Trigger>
+    );
+  }
+
+  if (variant === 'field') {
+    return (
+      <PanelFieldTrigger disabled={disabled} className={className}>
+        {children}
+      </PanelFieldTrigger>
+    );
+  }
+
+  return (
+    <Combobox.Trigger
+      disabled={disabled}
+      variant={variant === 'ghost' ? 'ghost' : 'outline'}
+      className={cn('min-w-0 justify-start', className)}
+      hideChevron={variant === 'ghost'}
+    >
+      {/* The name reads "Assignees: Nobody": the label first, then what the button shows. */}
+      <span className="sr-only">{label}: </span>
+      {children}
+    </Combobox.Trigger>
+  );
+};
+
+/** The list's popover: over the value in a panel row, as core's cells open; else below it. */
+const PickerContent = ({
+  variant,
+  children,
+}: {
+  variant: Common['variant'];
+  children: ReactNode;
+}) =>
+  variant === 'field' ? (
+    <RecordTableInlineCell.Content>{children}</RecordTableInlineCell.Content>
+  ) : (
+    <Combobox.Content className="w-64">{children}</Combobox.Content>
+  );
 
 const List = ({
   options,
@@ -81,6 +138,13 @@ const List = ({
   );
 };
 
+/**
+ * Nothing picked yet. A panel row shows nothing: its `PanelField` placeholder (the field's icon
+ * and name) shows through, as on core's records.
+ */
+const Empty = ({ variant, text }: { variant: Common['variant']; text?: string }) =>
+  variant === 'field' ? null : <span className="truncate text-muted-foreground">{text}</span>;
+
 /** One value from a searchable list; `none` offers clearing it. */
 export const Picker = ({
   value,
@@ -108,10 +172,10 @@ export const Picker = ({
               <span className={common.iconOnly ? 'sr-only' : 'truncate'}>{current.label}</span>
             </>
           ) : (
-            <span className="truncate text-muted-foreground">{none ?? common.placeholder}</span>
+            <Empty variant={common.variant} text={none ?? common.placeholder} />
           ))}
       </PickerTrigger>
-      <Combobox.Content className="w-64">
+      <PickerContent variant={common.variant}>
         <List
           {...common}
           none={none}
@@ -121,7 +185,7 @@ export const Picker = ({
             setOpen(false);
           }}
         />
-      </Combobox.Content>
+      </PickerContent>
     </Popover>
   );
 };
@@ -146,10 +210,10 @@ export const MultiPicker = ({
           (picked.length ? (
             <span className="truncate">{picked.map((option) => option.label).join(', ')}</span>
           ) : (
-            <span className="truncate text-muted-foreground">{common.placeholder}</span>
+            <Empty variant={common.variant} text={common.placeholder} />
           ))}
       </PickerTrigger>
-      <Combobox.Content className="w-64">
+      <PickerContent variant={common.variant}>
         <List
           {...common}
           selected={(candidate) => values.includes(candidate)}
@@ -159,7 +223,7 @@ export const MultiPicker = ({
             )
           }
         />
-      </Combobox.Content>
+      </PickerContent>
     </Popover>
   );
 };

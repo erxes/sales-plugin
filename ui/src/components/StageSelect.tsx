@@ -7,14 +7,11 @@ export const StageSelect = ({
   value,
   onChange,
   disabled,
-  flush,
 }: {
   stages: { id: string; name: string; archivedAt?: Date | string | null }[];
   value: string;
   onChange: (stageId: string) => void;
   disabled?: boolean;
-  /** Borderless, for a property row. */
-  flush?: boolean;
 }) => {
   const { t } = useTranslation('sales');
 
@@ -24,11 +21,7 @@ export const StageSelect = ({
       disabled={disabled}
       onValueChange={(stageId) => stageId && onChange(stageId)}
     >
-      <Select.Trigger
-        variant={flush ? 'flush' : undefined}
-        aria-label={t('stage', 'Stage')}
-        className="h-8"
-      >
+      <Select.Trigger aria-label={t('stage', 'Stage')}>
         <Select.Value />
       </Select.Trigger>
       <Select.Content>

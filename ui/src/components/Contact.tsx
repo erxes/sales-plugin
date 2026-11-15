@@ -1,6 +1,6 @@
 import { contactQueries } from '@erxes/core-contract/client';
-import { IconPencil } from '@tabler/icons-react';
-import { ContactLink, useOpenRecord } from 'erxes-ui';
+import { IconPlus } from '@tabler/icons-react';
+import { ContactLink, cn, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { CompanyPicker, CustomerPicker } from './pickers.tsx';
 
@@ -13,7 +13,10 @@ export const Contact = ({ type, id }: { type: ContactType; id: string }) => (
   <ContactLink contentType={CONTENT_TYPES[type]} contentId={id} contacts={contactQueries} />
 );
 
-/** A deal's customer or company, edited where the plain fields are. */
+/**
+ * A deal's customer or company in its panel row, drawn as core's contact links are: the contact,
+ * then a muted button that shows on hover to change it; with none, "+ Add customer".
+ */
 export const ContactField = ({
   type,
   value,
@@ -29,36 +32,47 @@ export const ContactField = ({
   const { canOpen } = useOpenRecord();
   const Picker = type === 'customer' ? CustomerPicker : CompanyPicker;
 
+  const add =
+    type === 'customer' ? t('add-customer', 'Add customer') : t('add-company', 'Add company');
+
   // Outside erxes nothing opens a contact: the picker shows the name.
-  if (!value || !canOpen) {
-    return (
-      <Picker
-        variant="ghost"
-        className="w-full"
-        disabled={disabled}
-        value={value}
-        onChange={onChange}
-      />
-    );
+  if (value && !canOpen) {
+    return <Picker variant="field" disabled={disabled} value={value} onChange={onChange} />;
   }
 
   return (
-    <span className="flex h-8 min-w-0 items-center gap-1 px-2">
-      <Contact type={type} id={value} />
+    <div className="group/relations flex min-h-7 min-w-0 items-center gap-1 px-1">
+      {value && (
+        <div className="flex min-w-0 overflow-hidden">
+          <Contact type={type} id={value} />
+        </div>
+      )}
+      {!value && disabled && (
+        <span className="px-1 text-xs text-muted-foreground">
+          {t('not-specified', 'Not specified')}
+        </span>
+      )}
       {!disabled && (
         <Picker
-          variant="ghost"
-          className="ml-auto size-7 flex-none justify-center px-0 text-muted-foreground"
+          variant="relation"
+          className={cn(
+            value &&
+              'opacity-0 group-hover/relations:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100',
+          )}
           value={value}
           onChange={onChange}
           display={
             <>
-              <IconPencil className="size-3.5" />
-              <span className="sr-only">{t('change', 'Change')}</span>
+              <IconPlus aria-hidden="true" />
+              {value ? (
+                <span className="sr-only">{t('change', 'Change')}</span>
+              ) : (
+                <span className="font-normal">{add}</span>
+              )}
             </>
           }
         />
       )}
-    </span>
+    </div>
   );
 };
