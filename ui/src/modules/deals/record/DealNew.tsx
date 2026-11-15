@@ -1,10 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Input, PanelFormLayout, PanelFormRow, type TRecordDraftProps } from 'erxes-ui';
+import {
+  DatePicker,
+  Editor,
+  Input,
+  PanelFormLayout,
+  PanelFormRow,
+  type TRecordDraftProps,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Picker } from '~/components/Picker.tsx';
-import { CompanyPicker, CustomerPicker, DateField, MembersPicker } from '~/components/pickers.tsx';
+import { ContactField } from '~/components/Contact.tsx';
+import { MembersPicker } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
@@ -27,6 +35,7 @@ type Draft = {
   companyId: string | null;
   assignedUserIds: string[];
   closeDate: Date | null;
+  description: string;
 };
 
 /** A pipeline, then one of its open stages: the first ones until the member picks. */
@@ -60,40 +69,65 @@ const usePlacement = (defaults: z.infer<typeof Defaults>) => {
 
 const picker = { variant: 'outline' as const, className: 'w-full' };
 
-/** Who the deal is for, who works on it, and when it should close. */
+/** The description editor under the rows, as a new customer's is (NewContactForm). */
+const DescriptionRow = ({ value, set }: { value: string; set: (description: string) => void }) => {
+  const { t } = useTranslation('sales');
+  const label = t('description', 'Description');
+
+  return (
+    <div className="flex flex-col gap-1.5 pt-2">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-accent-foreground">
+        <FIELD_ICONS.description className="size-3.5" aria-hidden="true" />
+        {label}
+      </span>
+      <Editor
+        initialContent={value}
+        onChange={set}
+        scope="sales-deal-new.description"
+        label={label}
+        isHTML
+      />
+    </div>
+  );
+};
+
+/** Who the deal is for, who works on it, and when it should close: rows as core's draft has. */
 const PeopleRows = ({ draft, set }: { draft: Draft; set: (change: Partial<Draft>) => void }) => {
   const { t } = useTranslation('sales');
+  const assignees = t('assignees', 'Assignees');
 
   return (
     <>
       <PanelFormRow label={t('customer', 'Customer')} icon={FIELD_ICONS.customer}>
-        <CustomerPicker
-          {...picker}
+        <ContactField
+          type="customer"
+          disabled={false}
           value={draft.customerId}
           onChange={(customerId) => set({ customerId })}
         />
       </PanelFormRow>
       <PanelFormRow label={t('company', 'Company')} icon={FIELD_ICONS.company}>
-        <CompanyPicker
-          {...picker}
+        <ContactField
+          type="company"
+          disabled={false}
           value={draft.companyId}
           onChange={(companyId) => set({ companyId })}
         />
       </PanelFormRow>
-      <PanelFormRow label={t('assignees', 'Assignees')} icon={FIELD_ICONS.assignees}>
+      <PanelFormRow label={assignees} icon={FIELD_ICONS.assignees}>
         <MembersPicker
           {...picker}
+          empty={assignees}
           value={draft.assignedUserIds}
           onChange={(assignedUserIds) => set({ assignedUserIds })}
         />
       </PanelFormRow>
       <PanelFormRow label={t('close-date', 'Close date')} icon={FIELD_ICONS.closeDate}>
-        <DateField
-          {...picker}
-          label={t('close-date', 'Close date')}
-          value={draft.closeDate}
-          onChange={(closeDate) => set({ closeDate })}
-          placeholder={t('none', 'None')}
+        <DatePicker
+          placeholder="YYYY/MM/DD"
+          value={draft.closeDate ?? undefined}
+          defaultMonth={draft.closeDate ?? undefined}
+          onChange={(date) => set({ closeDate: date instanceof Date ? date : null })}
         />
       </PanelFormRow>
     </>
@@ -116,6 +150,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
     companyId: start.companyId ?? null,
     assignedUserIds: [],
     closeDate: null,
+    description: '',
   });
 
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
@@ -127,7 +162,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
 
   return (
     <form
-      className="flex min-h-0 flex-1 flex-col"
+      className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -139,7 +174,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       <PanelFormLayout
         onCancel={onCancel}
         saving={create.isPending}
-        saveLabel={t('create', 'Create')}
+        saveLabel={t('create-deal', 'Create deal')}
       >
         <PanelFormRow label={t('name', 'Name')} icon={FIELD_ICONS.name} required>
           <Input
@@ -150,6 +185,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
             placeholder={t('name', 'Name')}
             value={draft.name}
             variant="bordered"
+            text="sm"
             onChange={(event) => set({ name: event.target.value })}
           />
         </PanelFormRow>
@@ -157,7 +193,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
           <Picker
             {...picker}
             label={t('pipeline', 'Pipeline')}
-            placeholder={t('pick-pipeline', 'Pick a pipeline')}
+            placeholder={t('pipeline', 'Pipeline')}
             loading={placement.loading}
             value={placement.pipelineId}
             onChange={(pipelineId) => {
@@ -176,6 +212,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
           />
         </PanelFormRow>
         <PeopleRows draft={draft} set={set} />
+        <DescriptionRow value={draft.description} set={(description) => set({ description })} />
       </PanelFormLayout>
     </form>
   );
