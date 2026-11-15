@@ -1,6 +1,6 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Label, PanelSection, Popover } from 'erxes-ui';
+import { Button, InputGroup, Label, PanelSection, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProductPicker } from '~/components/ProductPicker.tsx';
@@ -44,7 +44,80 @@ const parse = (text: string, max = Number.POSITIVE_INFINITY) => {
   return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
 };
 
-/** Quantity, price, discount and branch of one line, saved together with Done. */
+/** One number of the line: its label above, the unit inside the box, its error under it. */
+const NumberBox = ({
+  id,
+  label,
+  unit,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  unit?: string;
+  value: string;
+  error?: string;
+  onChange: (text: string) => void;
+}) => (
+  <div className="flex min-w-0 flex-col gap-1.5">
+    <Label htmlFor={id}>{label}</Label>
+    <InputGroup>
+      <InputGroup.Input
+        id={id}
+        inputMode="decimal"
+        aria-invalid={Boolean(error)}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {unit && (
+        <InputGroup.Addon align="end">
+          <span className="text-xs text-muted-foreground">{unit}</span>
+        </InputGroup.Addon>
+      )}
+    </InputGroup>
+    {error && (
+      <span role="alert" className="text-xs text-destructive">
+        {error}
+      </span>
+    )}
+  </div>
+);
+
+/** What each typed number is missing, if anything. */
+const useLineErrors = (quantity: number | null, price: number | null, discount: number | null) => {
+  const { t } = useTranslation('sales');
+
+  return {
+    quantity:
+      quantity === null || quantity <= 0
+        ? t('quantity-invalid', 'Enter a quantity above 0')
+        : undefined,
+    price: price === null ? t('price-invalid', 'Enter a price, like 12.50') : undefined,
+    discount: discount === null ? t('discount-invalid', 'Enter 0 to 100') : undefined,
+  };
+};
+
+/** Remove at the start; Cancel and Save at the end, as core's forms have them. */
+const EditorActions = ({ onRemove }: { onRemove: () => void }) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <div className="flex items-center gap-2">
+      <Button type="button" variant="ghost" tone="destructive" onClick={onRemove}>
+        <IconTrash />
+        {t('remove', 'Remove')}
+      </Button>
+      <span className="flex-1" />
+      <Popover.Close render={<Button type="button" variant="ghost" />}>
+        {t('cancel', 'Cancel')}
+      </Popover.Close>
+      <Button type="submit">{t('save', 'Save')}</Button>
+    </div>
+  );
+};
+
+/** Quantity, price, discount and branch of one line, saved together with Save. */
 const LineEditor = ({
   line,
   currency,
@@ -62,50 +135,52 @@ const LineEditor = ({
   const [discount, setDiscount] = useState(String(line.discountPercent));
   const [branchId, setBranchId] = useState(line.branchId);
   const parsed = { quantity: parse(quantity), price: parse(price), discount: parse(discount, 100) };
-
-  const valid =
-    parsed.quantity !== null &&
-    parsed.quantity > 0 &&
-    parsed.price !== null &&
-    parsed.discount !== null;
-
-  const submit = () => {
-    if (!valid) return;
-
-    onSave({
-      quantity: parsed.quantity ?? line.quantity,
-      unitPrice: toMinor(parsed.price ?? 0, currency),
-      discountPercent: parsed.discount ?? 0,
-      branchId,
-    });
-  };
-
-  const field = (id: string, label: string, value: string, set: (text: string) => void) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${line.id}-${id}`}>{label}</Label>
-      <Input
-        id={`${line.id}-${id}`}
-        inputMode="decimal"
-        value={value}
-        onChange={(event) => set(event.target.value)}
-      />
-    </div>
-  );
+  const errors = useLineErrors(parsed.quantity, parsed.price, parsed.discount);
 
   return (
     <form
+      noValidate
       className="flex flex-col gap-3 p-3"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+
+        if (errors.quantity || errors.price || errors.discount) return;
+
+        onSave({
+          quantity: parsed.quantity ?? line.quantity,
+          unitPrice: toMinor(parsed.price ?? 0, currency),
+          discountPercent: parsed.discount ?? 0,
+          branchId,
+        });
       }}
     >
-      <span className="truncate text-sm font-medium">{line.name}</span>
+      <span className="text-sm font-medium break-words">{line.name}</span>
       <div className="grid grid-cols-2 gap-3">
-        {field('quantity', t('quantity', 'Quantity'), quantity, setQuantity)}
-        {field('price', t('unit-price', 'Unit price'), price, setPrice)}
-        {field('discount', t('discount-percent', 'Discount %'), discount, setDiscount)}
-        <div className="flex flex-col gap-1.5">
+        <NumberBox
+          id={`${line.id}-quantity`}
+          label={t('quantity', 'Quantity')}
+          unit={line.unit ?? undefined}
+          value={quantity}
+          error={errors.quantity}
+          onChange={setQuantity}
+        />
+        <NumberBox
+          id={`${line.id}-price`}
+          label={t('unit-price', 'Unit price')}
+          unit={currency}
+          value={price}
+          error={errors.price}
+          onChange={setPrice}
+        />
+        <NumberBox
+          id={`${line.id}-discount`}
+          label={t('discount', 'Discount')}
+          unit="%"
+          value={discount}
+          error={errors.discount}
+          onChange={setDiscount}
+        />
+        <div className="flex min-w-0 flex-col gap-1.5">
           <Label>{t('branch', 'Branch')}</Label>
           <TeamSelect
             kind="branch"
@@ -117,16 +192,7 @@ const LineEditor = ({
           />
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="ghost" onClick={onRemove}>
-          <IconTrash />
-          {t('remove', 'Remove')}
-        </Button>
-        <span className="flex-1" />
-        <Button type="submit" disabled={!valid}>
-          {t('done', 'Done')}
-        </Button>
-      </div>
+      <EditorActions onRemove={onRemove} />
     </form>
   );
 };
