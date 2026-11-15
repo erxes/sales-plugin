@@ -66,6 +66,16 @@ export default defineConfig({
           },
         },
       },
+      {
+        root: 'ui',
+        resolve: {
+          alias: {
+            '@': resolve(import.meta.dirname, 'ui/src/modules'),
+            '~': resolve(import.meta.dirname, 'ui/src'),
+          },
+        },
+        test: { name: 'ui', include: ['src/**/*.test.tsx'], environment: 'happy-dom' },
+      },
     ],
   },
 });
