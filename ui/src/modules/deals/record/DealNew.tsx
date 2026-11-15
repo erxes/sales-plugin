@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Editor, Input, PanelFormLayout, PanelFormRow, type TRecordDraftProps } from 'erxes-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Picker } from '~/components/Picker.tsx';
@@ -55,6 +55,7 @@ const usePlacement = (defaults: z.infer<typeof Defaults>) => {
     setPipelineId,
     pipelines,
     loading: boards.isPending,
+    stagesLoading: stages.isPending,
     stages: stages.data ?? [],
     firstStage: stages.data?.find((stage) => !stage.archivedAt)?.id ?? null,
   };
@@ -128,6 +129,82 @@ const PeopleRows = ({ draft, set }: { draft: Draft; set: (change: Partial<Draft>
   );
 };
 
+type Placement = ReturnType<typeof usePlacement>;
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+type DraftErrors = { name?: string; pipeline?: string; stage?: string };
+
+/** What stops Save, under the row that needs it, instead of the browser's bubble. */
+const draftErrors = (
+  t: Translate,
+  name: string,
+  placement: Placement,
+  stageId: string | null,
+): DraftErrors => ({
+  name: name.trim() ? undefined : t('name-needed', 'A name is needed'),
+  pipeline:
+    placement.loading || placement.pipelineId
+      ? undefined
+      : t('pipeline-needed', 'Add a pipeline in Settings first'),
+  stage:
+    !placement.pipelineId || stageId || placement.stagesLoading
+      ? undefined
+      : t('stage-needed', 'This pipeline has no open stage'),
+});
+
+/** Where the deal goes: a pipeline, then one of its open stages. */
+const PlacementRows = ({
+  placement,
+  stageId,
+  errors,
+  onStage,
+}: {
+  placement: Placement;
+  stageId: string | null;
+  errors: DraftErrors;
+  onStage: (stageId: string | null) => void;
+}) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <>
+      <PanelFormRow
+        label={t('pipeline', 'Pipeline')}
+        icon={FIELD_ICONS.pipeline}
+        required
+        error={errors.pipeline}
+      >
+        <Picker
+          {...picker}
+          label={t('pipeline', 'Pipeline')}
+          placeholder={t('pipeline', 'Pipeline')}
+          loading={placement.loading}
+          value={placement.pipelineId}
+          onChange={(pipelineId) => {
+            placement.setPipelineId(pipelineId);
+            onStage(null);
+          }}
+          options={placement.pipelines}
+        />
+      </PanelFormRow>
+      <PanelFormRow
+        label={t('stage', 'Stage')}
+        icon={FIELD_ICONS.stage}
+        required
+        error={errors.stage}
+      >
+        <StageSelect
+          stages={placement.stages}
+          value={stageId ?? ''}
+          disabled={!placement.pipelineId}
+          onChange={onStage}
+        />
+      </PanelFormRow>
+    </>
+  );
+};
+
 /**
  * A new deal in core's side panel, under its "New deal" header: from a stage's add (that stage),
  * from a customer's or company's Deals tab (that contact), or the page's Add deal.
@@ -147,8 +224,12 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
     description: '',
   });
 
+  const [submitted, setSubmitted] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
   const stageId = draft.stageId ?? placement.firstStage;
+
+  const errors = submitted ? draftErrors(t, draft.name, placement, stageId) : {};
 
   const create = useMutation(
     orpc.deals.create.mutationOptions(useMutationHandlers([orpc.deals.key(), orpc.stages.key()])),
@@ -156,9 +237,13 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
 
   return (
     <form
+      noValidate
       className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
+        setSubmitted(true);
+
+        if (!draft.name.trim()) nameInput.current?.focus();
 
         if (!stageId || !draft.name.trim()) return;
 
@@ -170,12 +255,18 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         saving={create.isPending}
         saveLabel={t('create-deal', 'Create deal')}
       >
-        <PanelFormRow label={t('name', 'Name')} icon={FIELD_ICONS.name} required>
+        <PanelFormRow
+          label={t('name', 'Name')}
+          icon={FIELD_ICONS.name}
+          required
+          htmlFor="deal-name"
+          error={errors.name}
+        >
           <Input
+            ref={nameInput}
             id="deal-name"
-            required
+            aria-invalid={Boolean(errors.name)}
             maxLength={500}
-            aria-label={t('name', 'Name')}
             placeholder={t('name', 'Name')}
             value={draft.name}
             variant="bordered"
@@ -183,28 +274,12 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
             onChange={(event) => set({ name: event.target.value })}
           />
         </PanelFormRow>
-        <PanelFormRow label={t('pipeline', 'Pipeline')} icon={FIELD_ICONS.pipeline}>
-          <Picker
-            {...picker}
-            label={t('pipeline', 'Pipeline')}
-            placeholder={t('pipeline', 'Pipeline')}
-            loading={placement.loading}
-            value={placement.pipelineId}
-            onChange={(pipelineId) => {
-              placement.setPipelineId(pipelineId);
-              set({ stageId: null });
-            }}
-            options={placement.pipelines}
-          />
-        </PanelFormRow>
-        <PanelFormRow label={t('stage', 'Stage')} icon={FIELD_ICONS.stage}>
-          <StageSelect
-            stages={placement.stages}
-            value={stageId ?? ''}
-            disabled={!placement.pipelineId}
-            onChange={(next) => set({ stageId: next })}
-          />
-        </PanelFormRow>
+        <PlacementRows
+          placement={placement}
+          stageId={stageId}
+          errors={errors}
+          onStage={(next) => set({ stageId: next })}
+        />
         <PeopleRows draft={draft} set={set} />
         <DescriptionRow value={draft.description} set={(description) => set({ description })} />
       </PanelFormLayout>
