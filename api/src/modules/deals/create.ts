@@ -2,8 +2,6 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
-import { EVENTS } from '#/core.ts';
-import { publishEvent, subjectOf } from '#/db/core-functions.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
@@ -12,7 +10,8 @@ import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
 import { assertContacts, orgCurrency, useProducts } from './catalog.ts';
-import { applyDefaultTick, dealColumns, lastOrder, notifyAssigned } from './deals.service.ts';
+import { publishAssignees, publishCreated } from './activity.ts';
+import { applyDefaultTick, dealColumns, lastOrder } from './deals.service.ts';
 import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
@@ -69,17 +68,8 @@ export const insertDeal = async (
   }
 
   await applyDefaultTick(tx, deal.id, stage);
-  await publishEvent(tx, {
-    type: EVENTS.dealCreated,
-    payload: { dealId: deal.id, name: deal.name, stageId: stage.id, pipelineId: pipeline.id },
-    ...subjectOf(deal),
-    summary: `Deal ${deal.name} created`,
-    link: `/sales/deals?deal=${deal.id}`,
-    actorUserId: member.userId,
-    entityType: 'deal',
-    entityId: deal.id,
-  });
-  await notifyAssigned(tx, member, deal, []);
+  await publishCreated(tx, member, deal, stage);
+  await publishAssignees(tx, member, deal, []);
 
   const [created] = await tx.select(dealColumns).from(deals).where(eq(deals.id, deal.id));
 

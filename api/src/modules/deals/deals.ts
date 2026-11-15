@@ -11,7 +11,8 @@ import { assertStageAllows, stageFor, visibleDeals } from '#/modules/pipelines/v
 import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { assertContacts } from './catalog.ts';
 import { createDeal } from './create.ts';
-import { dealColumns, dealFor, notifyAssigned } from './deals.service.ts';
+import { publishArchived, publishChanges } from './activity.ts';
+import { dealColumns, dealFor } from './deals.service.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
 import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
@@ -132,7 +133,7 @@ const update = callsCore(manage)
           .returning(dealColumns),
       );
 
-      await notifyAssigned(tx, member, updated, deal.assignedUserIds);
+      await publishChanges(tx, member, deal, updated);
 
       return updated;
     });
@@ -174,15 +175,21 @@ const setArchived = (archived: boolean) =>
     .input(z.object({ id: Id }))
     .output(Deal)
     .handler(async ({ input, context: { tx, member } }) => {
-      await dealFor(tx, member, input.id);
+      const { deal } = await dealFor(tx, member, input.id);
 
-      return one(
+      const updated = one(
         await tx
           .update(deals)
           .set({ archivedAt: archived ? new Date() : null, updatedBy: member.userId })
           .where(eq(deals.id, input.id))
           .returning(dealColumns),
       );
+
+      if (Boolean(deal.archivedAt) !== archived) {
+        await publishArchived(tx, member, [updated], archived);
+      }
+
+      return updated;
     });
 
 /** Archives every open deal in the stage. */
@@ -196,7 +203,9 @@ const archiveStage = writes(permission('deal.archive'))
       .update(deals)
       .set({ archivedAt: new Date(), updatedBy: member.userId })
       .where(and(eq(deals.stageId, input.stageId), isNull(deals.archivedAt)))
-      .returning({ id: deals.id });
+      .returning({ id: deals.id, name: deals.name });
+
+    await publishArchived(tx, member, archived, true);
 
     return { archived: archived.length };
   });

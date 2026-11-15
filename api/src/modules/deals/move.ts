@@ -7,13 +7,8 @@ import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
-import {
-  applyDefaultTick,
-  dealColumns,
-  dealFor,
-  lastOrder,
-  publishStageEntry,
-} from './deals.service.ts';
+import { publishCopied, publishStageEntry } from './activity.ts';
+import { applyDefaultTick, dealColumns, dealFor, lastOrder } from './deals.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
 
@@ -121,6 +116,8 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
       }
     }),
   );
+
+  await publishCopied(tx, member, deal, copy);
 
   return copy;
 };

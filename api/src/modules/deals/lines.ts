@@ -7,6 +7,7 @@ import { callsCore, writes } from '#/orpc.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
+import { publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
 import { refreshTotals } from './lines.service.ts';
@@ -48,15 +49,20 @@ const add = callsCore(manage)
 
       const start = (last?.order ?? -1) + 1;
 
-      await tx.insert(dealLines).values(
-        prepared.map((line, index) => ({
-          ...line,
-          order: start + index,
-          orgId: member.orgId,
-          dealId: deal.id,
-        })),
-      );
+      const inserted = await tx
+        .insert(dealLines)
+        .values(
+          prepared.map((line, index) => ({
+            ...line,
+            order: start + index,
+            orgId: member.orgId,
+            dealId: deal.id,
+          })),
+        )
+        .returning({ id: dealLines.id, name: dealLines.name });
+
       await refreshTotals(tx, deal.id);
+      await publishLines(tx, member, deal, 'added', inserted);
 
       const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
@@ -84,7 +90,7 @@ const update = callsCore(manage)
     const [prepared] = await prepareLines(member.orgId, pipeline, [input.line], deal.currency);
 
     return inOrg(async (tx) => {
-      const { stage } = await dealFor(tx, member, dealId);
+      const { deal: current, stage } = await dealFor(tx, member, dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, input.line);
@@ -98,6 +104,7 @@ const update = callsCore(manage)
       );
 
       await refreshTotals(tx, dealId);
+      await publishLines(tx, member, current, 'changed', [line]);
 
       return line;
     });
@@ -114,11 +121,17 @@ const remove = writes(manage)
         .where(eq(dealLines.id, input.id)),
     );
 
-    const { stage } = await dealFor(tx, member, dealId);
+    const { deal, stage } = await dealFor(tx, member, dealId);
 
     assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
-    await tx.delete(dealLines).where(eq(dealLines.id, input.id));
+
+    const removed = await tx
+      .delete(dealLines)
+      .where(eq(dealLines.id, input.id))
+      .returning({ id: dealLines.id, name: dealLines.name });
+
     await refreshTotals(tx, dealId);
+    await publishLines(tx, member, deal, 'removed', removed);
 
     return { id: input.id };
   });

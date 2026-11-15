@@ -5,6 +5,7 @@ import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { checklistItems, checklists } from '#/db/schema/deals.ts';
 import { reads, writes } from '#/orpc.ts';
+import { publishChecked } from '#/modules/deals/activity.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
 import { applyOrder, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import {
@@ -25,19 +26,20 @@ const checklistFor = async (tx: Tx, member: PluginMember, id: string) => {
     await tx.select().from(checklists).where(eq(checklists.id, id)),
   );
 
-  await dealFor(tx, member, checklist.dealId);
+  const { deal } = await dealFor(tx, member, checklist.dealId);
 
-  return checklist;
+  return { checklist, deal };
 };
 
+/** The item and its deal, if the member can see the deal. */
 const itemFor = async (tx: Tx, member: PluginMember, id: string) => {
   const item = found('item')(
     await tx.select().from(checklistItems).where(eq(checklistItems.id, id)),
   );
 
-  await checklistFor(tx, member, item.checklistId);
+  const { deal } = await checklistFor(tx, member, item.checklistId);
 
-  return item;
+  return { item, deal };
 };
 
 /** A deal's checklists with their items and how many are checked. */
@@ -131,15 +133,19 @@ const updateItem = writes(manage)
   )
   .output(ChecklistItem)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
-    await itemFor(tx, member, id);
+    const { item, deal } = await itemFor(tx, member, id);
 
-    return found('item')(
+    const updated = found('item')(
       await tx
         .update(checklistItems)
         .set(fields)
         .where(eq(checklistItems.id, id))
         .returning(itemColumns),
     );
+
+    if (updated.checked !== item.checked) await publishChecked(tx, member, deal, updated);
+
+    return updated;
   });
 
 const removeItem = writes(manage)
