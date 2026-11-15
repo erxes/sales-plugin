@@ -1,13 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { FormRow } from '~/components/FormSheet.tsx';
-import {
-  CompanyPicker,
-  CustomerPicker,
-  DateField,
-  LabelsPicker,
-  MembersPicker,
-  PriorityPicker,
-} from '~/components/pickers.tsx';
+import { ContactField } from '~/components/Contact.tsx';
+import { DateField, LabelsPicker, MembersPicker, PriorityPicker } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -15,6 +9,40 @@ import type { DealDetail, PipelineDetail } from '~/lib/types.ts';
 import type { useDealMutations } from './useDealMutations.ts';
 
 type Change = Omit<Parameters<ReturnType<typeof useDealMutations>['update']['mutate']>[0], 'id'>;
+
+/** The deal's customer and company: chips that open them in core's panel, a picker to change. */
+const ContactRows = ({
+  deal,
+  update,
+  disabled,
+}: {
+  deal: DealDetail;
+  update: (change: Change) => void;
+  disabled: boolean;
+}) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <>
+      <FormRow icon={FIELD_ICONS.customer} label={t('customer', 'Customer')}>
+        <ContactField
+          type="customer"
+          disabled={disabled}
+          value={deal.customerId}
+          onChange={(customerId) => update({ customerId })}
+        />
+      </FormRow>
+      <FormRow icon={FIELD_ICONS.company} label={t('company', 'Company')}>
+        <ContactField
+          type="company"
+          disabled={disabled}
+          value={deal.companyId}
+          onChange={(companyId) => update({ companyId })}
+        />
+      </FormRow>
+    </>
+  );
+};
 
 /** The departments and branches the deal belongs to. */
 const TeamRows = ({
@@ -88,20 +116,7 @@ export const DealProperties = ({
           onChange={(assignedUserIds) => update({ assignedUserIds })}
         />
       </FormRow>
-      <FormRow icon={FIELD_ICONS.customer} label={t('customer', 'Customer')}>
-        <CustomerPicker
-          {...common}
-          value={deal.customerId}
-          onChange={(customerId) => update({ customerId })}
-        />
-      </FormRow>
-      <FormRow icon={FIELD_ICONS.company} label={t('company', 'Company')}>
-        <CompanyPicker
-          {...common}
-          value={deal.companyId}
-          onChange={(companyId) => update({ companyId })}
-        />
-      </FormRow>
+      <ContactRows deal={deal} update={update} disabled={disabled} />
       <TeamRows deal={deal} update={update} disabled={disabled} />
       <FormRow icon={FIELD_ICONS.labels} label={t('labels', 'Labels')}>
         <LabelsPicker

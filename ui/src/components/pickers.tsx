@@ -1,5 +1,5 @@
 import { DatePicker } from 'erxes-ui';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   nameOf,
@@ -92,7 +92,12 @@ export const CustomerPicker = ({
   value,
   onChange,
   ...rest
-}: Variant & { value: string | null; onChange: (id: string | null) => void }) => {
+}: Variant & {
+  value: string | null;
+  onChange: (id: string | null) => void;
+  /** What the closed control shows instead of the name. */
+  display?: ReactNode;
+}) => {
   const { t } = useTranslation('sales');
   const [search, setSearch] = useState('');
   const known = useCustomers([value]);
@@ -121,7 +126,12 @@ export const CompanyPicker = ({
   value,
   onChange,
   ...rest
-}: Variant & { value: string | null; onChange: (id: string | null) => void }) => {
+}: Variant & {
+  value: string | null;
+  onChange: (id: string | null) => void;
+  /** What the closed control shows instead of the name. */
+  display?: ReactNode;
+}) => {
   const { t } = useTranslation('sales');
   const [search, setSearch] = useState('');
   const known = useCompanies([value]);

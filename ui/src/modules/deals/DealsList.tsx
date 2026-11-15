@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Contact } from '~/components/Contact.tsx';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
@@ -24,6 +25,13 @@ const Assignees = ({ deal }: { deal: Deal }) => {
     </span>
   );
 };
+
+/** A customer or company in a cell: a chip that opens it in core's panel. */
+const ContactCell = ({ type, id }: { type: 'customer' | 'company'; id: string | null }) => (
+  <span className="flex h-8 min-w-0 items-center px-2">
+    {id && <Contact type={type} id={id} />}
+  </span>
+);
 
 const Amount = ({ deal }: { deal: Deal }) => (
   <TextCell align="end">{useMoney()(deal.totalAmount, deal.currency)}</TextCell>
@@ -53,6 +61,12 @@ const useColumns = (
     )),
     column<Deal>('amount', t('amount', 'Amount'), FIELD_ICONS.amount, 140, (deal) => (
       <Amount deal={deal} />
+    )),
+    column<Deal>('customer', t('customer', 'Customer'), FIELD_ICONS.customer, 180, (deal) => (
+      <ContactCell type="customer" id={deal.customerId} />
+    )),
+    column<Deal>('company', t('company', 'Company'), FIELD_ICONS.company, 180, (deal) => (
+      <ContactCell type="company" id={deal.companyId} />
     )),
     column<Deal>('assignees', t('assignees', 'Assignees'), FIELD_ICONS.assignees, 140, (deal) => (
       <Assignees deal={deal} />

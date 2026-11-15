@@ -56,9 +56,9 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosOrder
       <Cashier order={order} />
     )),
     column<PosOrder>('buyer', t('buyer', 'Buyer'), FIELD_ICONS.customer, 160, (order) => (
-      <TextCell>
+      <span className="flex h-8 min-w-0 items-center px-2">
         <BuyerName order={order} />
-      </TextCell>
+      </span>
     )),
     column<PosOrder>('cash', t('cash', 'Cash'), FIELD_ICONS.amount, 120, (order) => (
       <Money order={order} amount={order.cashAmount} />

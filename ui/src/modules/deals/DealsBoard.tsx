@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { ErrorState } from '~/components/States.tsx';
 import type { Deal, Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { CARD, CardBody } from './DealCard.tsx';
+import { CARD, CardBody, CardContacts } from './DealCard.tsx';
 import { StageColumn } from './StageColumn.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
 import type { useDealFilters } from './useDealFilters.ts';
@@ -120,6 +120,7 @@ export const DealsBoard = ({
             className={cn(CARD, 'w-68 rotate-2 cursor-grabbing shadow-lg ring-1 ring-primary/20')}
           >
             <CardBody deal={dragging} labels={labels} />
+            <CardContacts deal={dragging} />
           </div>
         )}
       </DragOverlay>
