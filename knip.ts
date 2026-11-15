@@ -9,6 +9,8 @@ const config: KnipConfig = {
       ignoreDependencies: ['tsrs'],
     },
     api: {
+      // drizzle-kit reads every file in the schema folder (drizzle.config.ts).
+      entry: ['src/db/schema/*.ts'],
       project: ['src/**/*.ts'],
     },
     ui: {
