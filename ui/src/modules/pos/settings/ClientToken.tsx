@@ -5,10 +5,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDates } from '~/lib/format.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
+import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { orpc } from '~/orpc.ts';
 import { TokenSheet } from './TokenSheet.tsx';
 
-/** When the POS app's token was issued, and a new one that replaces it. */
+/** When the POS app's token was issued, and a new one that replaces it; not part of the form. */
 export const ClientToken = ({ posId }: { posId: string }) => {
   const dates = useDates();
   const { t } = useTranslation('sales');
@@ -22,15 +23,18 @@ export const ClientToken = ({ posId }: { posId: string }) => {
   );
 
   return (
-    <section className="flex max-w-2xl flex-col items-start gap-3">
-      <p className="text-xs text-muted-foreground">
-        {issuedAt
+    <SettingsSection
+      title={t('client-token', 'Client token')}
+      description={
+        issuedAt
           ? t('token-issued', 'The POS app signs in with a token issued on {{date}}.', {
               date: dates.date(issuedAt),
             })
-          : t('token-none', 'This POS has no token, so no POS app can sign in.')}
-      </p>
+          : t('token-none', 'This POS has no token, so no POS app can sign in.')
+      }
+    >
       <Button
+        type="button"
         variant="outline"
         disabled={issue.isPending}
         onClick={() =>
@@ -48,6 +52,6 @@ export const ClientToken = ({ posId }: { posId: string }) => {
         {t('issue-token', 'Issue new token')}
       </Button>
       {token && <TokenSheet token={token} onClose={() => setToken(null)} />}
-    </section>
+    </SettingsSection>
   );
 };

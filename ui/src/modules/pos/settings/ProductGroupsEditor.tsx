@@ -1,182 +1,151 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Spinner } from 'erxes-ui';
-import { useState } from 'react';
+import { Button } from 'erxes-ui';
+import { useFieldArray, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { CategoriesPicker, ProductsPicker } from '~/components/catalogPickers.tsx';
-import { FormRow } from '~/components/FormSheet.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { moved, patched, without } from '~/lib/list.ts';
-import { useMutationHandlers } from '~/lib/mutations.ts';
-import type { PosDetail } from '~/lib/types.ts';
-import { orpc } from '~/orpc.ts';
-import { type GroupDraft, groupsOf } from './posDraft.ts';
+import { FieldGrid, SettingField, TextSetting } from '~/components/SettingsFields.tsx';
+import { SettingsSection } from '~/components/SettingsPage.tsx';
+import type { PosValues } from './posDraft.ts';
 
-const Pickers = ({
-  group,
-  onChange,
-}: {
-  group: GroupDraft;
-  onChange: (patch: Partial<GroupDraft>) => void;
-}) => {
+type IdsKey = 'categoryIds' | 'excludedCategoryIds' | 'productIds' | 'excludedProductIds';
+
+/** Which categories and products a menu group holds. */
+const Pickers = ({ index }: { index: number }) => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PosValues>();
   const none = t('none', 'None');
 
+  const pickers: [IdsKey, string, typeof CategoriesPicker][] = [
+    ['categoryIds', t('categories', 'Categories'), CategoriesPicker],
+    ['excludedCategoryIds', t('excluded-categories', 'Except categories'), CategoriesPicker],
+    ['productIds', t('products', 'Products'), ProductsPicker],
+    ['excludedProductIds', t('excluded-products', 'Except products'), ProductsPicker],
+  ];
+
   return (
-    <span className="flex flex-col gap-1">
-      <FormRow label={t('categories', 'Categories')} icon={FIELD_ICONS.category}>
-        <CategoriesPicker
-          label={t('categories', 'Categories')}
-          empty={none}
-          value={group.categoryIds ?? []}
-          onChange={(categoryIds) => onChange({ categoryIds })}
-        />
-      </FormRow>
-      <FormRow label={t('excluded-categories', 'Except categories')} icon={FIELD_ICONS.category}>
-        <CategoriesPicker
-          label={t('excluded-categories', 'Except categories')}
-          empty={none}
-          value={group.excludedCategoryIds ?? []}
-          onChange={(excludedCategoryIds) => onChange({ excludedCategoryIds })}
-        />
-      </FormRow>
-      <FormRow label={t('products', 'Products')} icon={FIELD_ICONS.product}>
-        <ProductsPicker
-          label={t('products', 'Products')}
-          empty={none}
-          value={group.productIds ?? []}
-          onChange={(productIds) => onChange({ productIds })}
-        />
-      </FormRow>
-      <FormRow label={t('excluded-products', 'Except products')} icon={FIELD_ICONS.product}>
-        <ProductsPicker
-          label={t('excluded-products', 'Except products')}
-          empty={none}
-          value={group.excludedProductIds ?? []}
-          onChange={(excludedProductIds) => onChange({ excludedProductIds })}
-        />
-      </FormRow>
-    </span>
+    <FieldGrid>
+      {pickers.map(([key, label, Picker]) => (
+        <SettingField
+          key={key}
+          control={control}
+          name={`productGroups.${index}.${key}`}
+          label={label}
+        >
+          {(field) => (
+            <Picker
+              className="w-full"
+              label={label}
+              empty={none}
+              value={field.value ?? []}
+              onChange={field.onChange}
+            />
+          )}
+        </SettingField>
+      ))}
+    </FieldGrid>
   );
 };
 
 const GroupCard = ({
-  group,
+  index,
+  name,
   first,
   last,
-  onChange,
   onMove,
   onRemove,
 }: {
-  group: GroupDraft;
+  index: number;
+  name: string;
   first: boolean;
   last: boolean;
-  onChange: (patch: Partial<GroupDraft>) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }) => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PosValues>();
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-xl border p-4">
-      <span className="flex items-center gap-2">
-        <Input
-          aria-label={t('group-name', 'Group name')}
-          className="h-8 flex-1"
-          required
-          maxLength={200}
-          value={group.name}
-          onChange={(event) => onChange({ name: event.target.value })}
+    <fieldset className="flex min-w-0 flex-col gap-4 rounded-md border p-4">
+      <legend className="sr-only">{name}</legend>
+      <div className="flex items-start gap-2">
+        <TextSetting
+          control={control}
+          name={`productGroups.${index}.name`}
+          hideLabel
+          label={t('group-name', 'Group name')}
+          className="flex-1"
         />
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           disabled={first}
-          aria-label={t('move-up', 'Move {{name}} up', { name: group.name })}
+          aria-label={t('move-up', 'Move {{name}} up', { name })}
           onClick={() => onMove(-1)}
         >
           <IconArrowUp className="size-4" />
         </Button>
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           disabled={last}
-          aria-label={t('move-down', 'Move {{name}} down', { name: group.name })}
+          aria-label={t('move-down', 'Move {{name}} down', { name })}
           onClick={() => onMove(1)}
         >
           <IconArrowDown className="size-4" />
         </Button>
         <Button
+          type="button"
           variant="ghost"
           size="icon"
-          aria-label={t('remove-group', 'Remove {{name}}', { name: group.name })}
+          aria-label={t('remove-group', 'Remove {{name}}', { name })}
           onClick={onRemove}
         >
           <IconTrash className="size-4" />
         </Button>
-      </span>
-      <Pickers group={group} onChange={onChange} />
+      </div>
+      <Pickers index={index} />
     </fieldset>
   );
 };
 
 /** The till's menu sections: core products picked by category and id, in order. */
-export const ProductGroupsEditor = ({ pos }: { pos: PosDetail }) => {
+export const ProductGroupsEditor = () => {
   const { t } = useTranslation('sales');
-  const [groups, setGroups] = useState(() => groupsOf(pos.productGroups));
-
-  const save = useMutation(
-    orpc.pos.setProductGroups.mutationOptions(useMutationHandlers([orpc.pos.key()])),
-  );
+  const { control } = useFormContext<PosValues>();
+  const groups = useFieldArray({ control, name: 'productGroups' });
 
   return (
-    <form
-      className="flex max-w-3xl flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate(
-          { posId: pos.id, groups },
-          { onSuccess: (saved) => setGroups(groupsOf(saved)) },
-        );
-      }}
-    >
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'groups-hint',
-          'Each group is a section of the till’s menu. A category includes its subcategories.',
-        )}
-      </p>
-      {groups.map((group, index) => (
-        <GroupCard
-          key={group.id ?? `new-${index}`}
-          group={group}
-          first={index === 0}
-          last={index === groups.length - 1}
-          onChange={(patch) => setGroups(patched(groups, index, patch))}
-          onMove={(by) => setGroups(moved(groups, index, by))}
-          onRemove={() => setGroups(without(groups, index))}
-        />
-      ))}
-      <span className="flex gap-2">
+    <SettingsSection
+      title={t('menu', 'Menu')}
+      description={t(
+        'groups-hint',
+        'Each group is a section of the till’s menu. A category includes its subcategories.',
+      )}
+      action={
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setGroups([...groups, { name: '' }])}
+          onClick={() => groups.append({ name: '' })}
         >
           <IconPlus className="size-4" />
           {t('add-group', 'Add group')}
         </Button>
-        <Button
-          type="submit"
-          size="sm"
-          className="ml-auto"
-          disabled={save.isPending || groups.some((group) => !group.name.trim())}
-        >
-          {save.isPending && <Spinner size="sm" />}
-          {t('save-menu', 'Save menu')}
-        </Button>
-      </span>
-    </form>
+      }
+    >
+      {groups.fields.map((group, index) => (
+        <GroupCard
+          key={group.id}
+          index={index}
+          name={group.name}
+          first={index === 0}
+          last={index === groups.fields.length - 1}
+          onMove={(by) => groups.swap(index, index + by)}
+          onRemove={() => groups.remove(index)}
+        />
+      ))}
+    </SettingsSection>
   );
 };

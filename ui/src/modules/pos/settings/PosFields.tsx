@@ -1,277 +1,252 @@
-import {
-  IconBox,
-  IconBoxOff,
-  IconClipboardList,
-  IconLock,
-  IconNumbers,
-  IconUserShield,
-  IconWorld,
-} from '@tabler/icons-react';
-import { Input, Textarea } from 'erxes-ui';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { CategoriesPicker, ProductSelect } from '~/components/catalogPickers.tsx';
-import { FormRow, FormSection, SwitchRow } from '~/components/FormSheet.tsx';
 import { MultiPicker } from '~/components/Picker.tsx';
 import { MembersPicker } from '~/components/pickers.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import {
+  FieldGrid,
+  NumberSetting,
+  SettingField,
+  SwitchSetting,
+  TextSetting,
+} from '~/components/SettingsFields.tsx';
+import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { isOrderType, ORDER_TYPES, useOrderTypeLabels } from '@/pos/labels.ts';
-import type { PosDraft } from './posDraft.ts';
+import type { PosValues } from './posDraft.ts';
 
-type Props = { draft: PosDraft; set: (change: Partial<PosDraft>) => void };
-
-/** A number input that reports a number, or null when cleared. */
-const numberOf = (text: string) => (text === '' ? null : Number(text));
+const usePosForm = () => useFormContext<PosValues>();
 
 /** Name, who works the till, and whether it is a web shop. */
-export const GeneralFields = ({ draft, set }: Props) => {
+export const GeneralFields = () => {
   const { t } = useTranslation('sales');
+  const { control } = usePosForm();
+  const isOnline = useWatch({ control, name: 'isOnline' });
 
   return (
-    <FormSection title={t('general', 'General')}>
-      <FormRow id="pos-name" label={t('name', 'Name')} icon={FIELD_ICONS.name}>
-        <Input
-          id="pos-name"
-          required
-          maxLength={200}
-          value={draft.name}
-          onChange={(event) => set({ name: event.target.value })}
-        />
-      </FormRow>
-      <SwitchRow
-        label={t('pos-online', 'Online')}
-        icon={IconWorld}
-        text={t('pos-online-hint', 'A web shop or QR menu, not a till')}
-        checked={draft.isOnline ?? false}
-        onChange={(isOnline) => set({ isOnline })}
-      />
-      <FormRow
-        id="pos-description"
-        label={t('description', 'Description')}
-        icon={FIELD_ICONS.description}
-      >
-        <Textarea
-          id="pos-description"
-          rows={2}
-          maxLength={2000}
-          value={draft.description ?? ''}
-          onChange={(event) => set({ description: event.target.value || null })}
-        />
-      </FormRow>
-      {draft.isOnline && (
-        <FormRow id="pos-domain" label={t('pos-domain', 'Web address')} icon={IconWorld}>
-          <Input
-            id="pos-domain"
-            maxLength={300}
-            value={draft.pdomain ?? ''}
-            onChange={(event) => set({ pdomain: event.target.value || null })}
+    <SettingsSection
+      title={t('general', 'General')}
+      description={t('pos-general-hint', 'What the POS is called and who works it.')}
+    >
+      <FieldGrid>
+        <TextSetting control={control} name="name" label={t('name', 'Name')} />
+        {isOnline && (
+          <TextSetting
+            control={control}
+            name="pdomain"
+            blank="null"
+            label={t('pos-domain', 'Web address')}
           />
-        </FormRow>
-      )}
-      <FormRow label={t('pos-admins', 'Admins')} icon={IconUserShield}>
-        <MembersPicker
-          variant="outline"
-          className="w-full"
-          label={t('pos-admins', 'Admins')}
-          value={draft.adminIds ?? []}
-          onChange={(adminIds) => set({ adminIds })}
-        />
-      </FormRow>
-      <FormRow label={t('pos-cashiers', 'Cashiers')} icon={FIELD_ICONS.cashier}>
-        <MembersPicker
-          variant="outline"
-          className="w-full"
-          label={t('pos-cashiers', 'Cashiers')}
-          value={draft.cashierIds ?? []}
-          onChange={(cashierIds) => set({ cashierIds })}
-        />
-      </FormRow>
-    </FormSection>
+        )}
+      </FieldGrid>
+      <TextSetting
+        control={control}
+        name="description"
+        blank="null"
+        multiline
+        label={t('description', 'Description')}
+      />
+      <SwitchSetting
+        control={control}
+        name="isOnline"
+        label={t('pos-online', 'Online')}
+        description={t('pos-online-hint', 'A web shop or QR menu, not a till')}
+      />
+      <FieldGrid>
+        <SettingField control={control} name="adminIds" label={t('pos-admins', 'Admins')}>
+          {(field) => (
+            <MembersPicker
+              variant="outline"
+              className="w-full"
+              label={t('pos-admins', 'Admins')}
+              value={field.value ?? []}
+              onChange={field.onChange}
+            />
+          )}
+        </SettingField>
+        <SettingField control={control} name="cashierIds" label={t('pos-cashiers', 'Cashiers')}>
+          {(field) => (
+            <MembersPicker
+              variant="outline"
+              className="w-full"
+              label={t('pos-cashiers', 'Cashiers')}
+              value={field.value ?? []}
+              onChange={field.onChange}
+            />
+          )}
+        </SettingField>
+      </FieldGrid>
+    </SettingsSection>
   );
 };
 
 /** Order numbers, order types and the till's lock. */
-const OrderFields = ({ draft, set }: Props) => {
+const OrderFields = () => {
   const { t } = useTranslation('sales');
+  const { control } = usePosForm();
   const types = useOrderTypeLabels();
 
   return (
-    <>
-      <FormRow
-        id="pos-begin-number"
+    <FieldGrid>
+      <TextSetting
+        control={control}
+        name="beginNumber"
+        blank="null"
         label={t('pos-begin-number', "A day's first order number")}
-        icon={FIELD_ICONS.number}
-      >
-        <Input
-          id="pos-begin-number"
-          maxLength={30}
-          value={draft.beginNumber ?? ''}
-          onChange={(event) => set({ beginNumber: event.target.value || null })}
-        />
-      </FormRow>
-      <FormRow
-        id="pos-max-skip"
+      />
+      <NumberSetting
+        control={control}
+        name="maxSkipNumber"
+        min={0}
+        step={1}
         label={t('pos-max-skip', 'Numbers it may skip')}
-        icon={FIELD_ICONS.number}
-      >
-        <Input
-          id="pos-max-skip"
-          type="number"
-          min={0}
-          step={1}
-          value={draft.maxSkipNumber ?? ''}
-          onChange={(event) => set({ maxSkipNumber: numberOf(event.target.value) })}
-        />
-      </FormRow>
-      <FormRow label={t('pos-order-types', 'Order types')} icon={FIELD_ICONS.orderType}>
-        <MultiPicker
-          variant="outline"
-          className="w-full"
-          label={t('pos-order-types', 'Order types')}
-          placeholder={t('all-types', 'All types')}
-          values={draft.allowTypes ?? []}
-          onChange={(values) => set({ allowTypes: values.filter(isOrderType) })}
-          options={ORDER_TYPES.map((type) => ({ value: type, label: types[type] }))}
-        />
-      </FormRow>
-      <FormRow
-        id="pos-password"
+      />
+      <SettingField control={control} name="allowTypes" label={t('pos-order-types', 'Order types')}>
+        {(field) => (
+          <MultiPicker
+            variant="outline"
+            className="w-full"
+            label={t('pos-order-types', 'Order types')}
+            placeholder={t('all-types', 'All types')}
+            values={field.value ?? []}
+            onChange={(values) => field.onChange(values.filter(isOrderType))}
+            options={ORDER_TYPES.map((type) => ({ value: type, label: types[type] }))}
+          />
+        )}
+      </SettingField>
+      <TextSetting
+        control={control}
+        name="orderPassword"
+        type="password"
+        blank="null"
         label={t('pos-password', 'Password for protected actions')}
-        icon={IconLock}
-      >
-        <Input
-          id="pos-password"
-          type="password"
-          autoComplete="new-password"
-          maxLength={100}
-          value={draft.orderPassword ?? ''}
-          onChange={(event) => set({ orderPassword: event.target.value || null })}
-        />
-      </FormRow>
-    </>
+      />
+    </FieldGrid>
   );
 };
 
 /** The service charge and the menu the till opens on. */
-const ChargeFields = ({ draft, set }: Props) => {
+const ChargeFields = () => {
   const { t } = useTranslation('sales');
+  const { control } = usePosForm();
 
   return (
-    <>
-      <FormRow
-        id="pos-service-charge"
+    <FieldGrid>
+      <NumberSetting
+        control={control}
+        name="serviceChargePercent"
+        blank="undefined"
+        min={0}
+        max={100}
+        step="any"
         label={t('pos-service-charge', 'Service charge, %')}
-        icon={FIELD_ICONS.percent}
-      >
-        <Input
-          id="pos-service-charge"
-          type="number"
-          min={0}
-          max={100}
-          step="any"
-          value={draft.serviceChargePercent ?? 0}
-          onChange={(event) => set({ serviceChargePercent: Number(event.target.value) })}
-        />
-      </FormRow>
-      <FormRow
+      />
+      <SettingField
+        control={control}
+        name="serviceChargeProductId"
         label={t('pos-service-product', 'Service charge product')}
-        icon={FIELD_ICONS.product}
       >
-        <ProductSelect
-          label={t('pos-service-product', 'Service charge product')}
-          empty={t('none', 'None')}
-          value={draft.serviceChargeProductId}
-          onChange={(serviceChargeProductId) => set({ serviceChargeProductId })}
-        />
-      </FormRow>
-      <FormRow
+        {(field) => (
+          <ProductSelect
+            className="w-full"
+            label={t('pos-service-product', 'Service charge product')}
+            empty={t('none', 'None')}
+            value={field.value ?? null}
+            onChange={field.onChange}
+          />
+        )}
+      </SettingField>
+      <SettingField
+        control={control}
+        name="initialCategoryIds"
         label={t('pos-initial-categories', 'Categories the till opens on')}
-        icon={FIELD_ICONS.category}
       >
-        <CategoriesPicker
-          label={t('pos-initial-categories', 'Categories the till opens on')}
-          empty={t('all-categories', 'All categories')}
-          value={draft.initialCategoryIds ?? []}
-          onChange={(initialCategoryIds) => set({ initialCategoryIds })}
-        />
-      </FormRow>
-    </>
+        {(field) => (
+          <CategoriesPicker
+            className="w-full"
+            label={t('pos-initial-categories', 'Categories the till opens on')}
+            empty={t('all-categories', 'All categories')}
+            value={field.value ?? []}
+            onChange={field.onChange}
+          />
+        )}
+      </SettingField>
+    </FieldGrid>
   );
 };
 
-export const TillFields = (props: Props) => {
+export const TillFields = () => {
   const { t } = useTranslation('sales');
 
   return (
-    <FormSection title={t('pos-till', 'Till')}>
-      <OrderFields {...props} />
-      <ChargeFields {...props} />
-    </FormSection>
+    <SettingsSection
+      title={t('pos-till', 'Till')}
+      description={t('pos-till-hint', 'Order numbers, order types and the service charge.')}
+    >
+      <OrderFields />
+      <ChargeFields />
+    </SettingsSection>
   );
 };
 
 /** Stock checks, whole quantities and eBarimt receipts. */
-export const RuleFields = ({ draft, set }: Props) => {
+export const RuleFields = () => {
   const { t } = useTranslation('sales');
+  const { control } = usePosForm();
+  const checkRemainder = useWatch({ control, name: 'checkRemainder' });
 
   return (
-    <FormSection title={t('pos-rules', 'Selling rules')}>
-      <SwitchRow
-        label={t('stock', 'Stock')}
-        icon={IconBox}
-        text={t('pos-show-remainder', 'Show stock on the till')}
-        checked={draft.showRemainder ?? false}
-        onChange={(showRemainder) => set({ showRemainder })}
+    <SettingsSection
+      title={t('pos-rules', 'Selling rules')}
+      description={t('pos-rules-hint', 'Stock, quantities and receipts.')}
+    >
+      <SwitchSetting
+        control={control}
+        name="showRemainder"
+        label={t('pos-show-remainder', 'Show stock on the till')}
       />
-      <SwitchRow
-        label={t('stock-check', 'Stock check')}
-        icon={IconBoxOff}
-        text={t('pos-check-remainder', 'Refuse to sell what is out of stock')}
-        checked={draft.checkRemainder ?? false}
-        onChange={(checkRemainder) => set({ checkRemainder })}
+      <SwitchSetting
+        control={control}
+        name="checkRemainder"
+        label={t('pos-check-remainder', 'Refuse to sell what is out of stock')}
       />
-      {draft.checkRemainder && (
-        <FormRow
-          label={t('pos-check-exclude', 'Sell these categories without stock')}
-          icon={FIELD_ICONS.category}
-        >
-          <CategoriesPicker
-            className="w-full"
+      {checkRemainder && (
+        <FieldGrid>
+          <SettingField
+            control={control}
+            name="checkExcludeCategoryIds"
             label={t('pos-check-exclude', 'Sell these categories without stock')}
-            empty={t('no-categories', 'No categories')}
-            value={draft.checkExcludeCategoryIds ?? []}
-            onChange={(checkExcludeCategoryIds) => set({ checkExcludeCategoryIds })}
-          />
-        </FormRow>
+          >
+            {(field) => (
+              <CategoriesPicker
+                className="w-full"
+                label={t('pos-check-exclude', 'Sell these categories without stock')}
+                empty={t('no-categories', 'No categories')}
+                value={field.value ?? []}
+                onChange={field.onChange}
+              />
+            )}
+          </SettingField>
+        </FieldGrid>
       )}
-      <SwitchRow
-        label={t('stock-counts', 'Stock counts')}
-        icon={IconClipboardList}
-        text={t('pos-save-remainder', 'Keep stock counts from the till')}
-        checked={draft.saveRemainder ?? false}
-        onChange={(saveRemainder) => set({ saveRemainder })}
+      <SwitchSetting
+        control={control}
+        name="saveRemainder"
+        label={t('pos-save-remainder', 'Keep stock counts from the till')}
       />
-      <SwitchRow
-        label={t('quantities', 'Quantities')}
-        icon={IconNumbers}
-        text={t('pos-ban-fractions', 'Whole quantities only')}
-        checked={draft.banFractions ?? false}
-        onChange={(banFractions) => set({ banFractions })}
+      <SwitchSetting
+        control={control}
+        name="banFractions"
+        label={t('pos-ban-fractions', 'Whole quantities only')}
       />
-      <SwitchRow
-        label={t('ebarimt', 'eBarimt')}
-        icon={FIELD_ICONS.tax}
-        text={t('pos-issue-ebarimt', 'Issue an eBarimt receipt for each paid order')}
-        checked={draft.issueEbarimt ?? false}
-        onChange={(issueEbarimt) => set({ issueEbarimt })}
+      <SwitchSetting
+        control={control}
+        name="issueEbarimt"
+        label={t('pos-issue-ebarimt', 'Issue an eBarimt receipt for each paid order')}
+        description={t(
+          'pos-ebarimt-hint',
+          'Receipts go out with the organisation’s eBarimt settings, which must be turned on.',
+        )}
       />
-      {draft.issueEbarimt && (
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'pos-ebarimt-hint',
-            'Receipts go out with the organisation’s eBarimt settings, which must be turned on.',
-          )}
-        </p>
-      )}
-    </FormSection>
+    </SettingsSection>
   );
 };

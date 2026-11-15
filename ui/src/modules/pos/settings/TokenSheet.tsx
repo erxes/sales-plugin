@@ -1,7 +1,6 @@
-import { IconCopy, IconKey } from '@tabler/icons-react';
-import { Button, Input, Sheet, toast } from 'erxes-ui';
+import { IconCopy } from '@tabler/icons-react';
+import { Button, Input, Label, Sheet, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { FormRow } from '~/components/FormSheet.tsx';
 
 /**
  * A new client token in the side panel, shown this once: erxes keeps only its
@@ -34,7 +33,8 @@ export const TokenSheet = ({ token, onClose }: { token: string; onClose: () => v
           <Sheet.Close />
         </Sheet.Header>
         <Sheet.Content className="min-h-0 flex-1 overflow-y-auto">
-          <FormRow id="pos-client-token" label={t('client-token', 'Client token')} icon={IconKey}>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="pos-client-token">{t('client-token', 'Client token')}</Label>
             <span className="flex gap-1">
               <Input
                 id="pos-client-token"
@@ -47,7 +47,7 @@ export const TokenSheet = ({ token, onClose }: { token: string; onClose: () => v
                 {t('copy', 'Copy')}
               </Button>
             </span>
-          </FormRow>
+          </div>
         </Sheet.Content>
         <Sheet.Footer className="flex items-center justify-end">
           <Button onClick={onClose}>{t('done', 'Done')}</Button>

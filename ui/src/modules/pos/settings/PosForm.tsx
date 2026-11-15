@@ -1,71 +1,107 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner, useConfirm } from 'erxes-ui';
-import { useState } from 'react';
+import { toast } from 'erxes-ui';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '~/layout/paths.ts';
+import { z } from 'zod';
+import { SettingsForm } from '~/components/SettingsPage.tsx';
+import { checkWith } from '~/lib/formCheck.ts';
+import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
-import { orpc } from '~/orpc.ts';
+import { client, orpc } from '~/orpc.ts';
 import { PaymentTypesEditor } from './PaymentTypesEditor.tsx';
 import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
 import { PosTeamFields } from './PosTeamFields.tsx';
-import { draftOf, type PosDraft } from './posDraft.ts';
+import { groupsOf, type PosValues, slotsOf, valuesOf } from './posDraft.ts';
+import { ProductGroupsEditor } from './ProductGroupsEditor.tsx';
+import { SlotsEditor } from './SlotsEditor.tsx';
 
-/** The POS's settings and payments, saved together; and removing the POS. */
+const useSchema = () => {
+  const { t } = useTranslation('sales');
+  const needed = t('needed', 'Needed');
+  const text = z.string().trim().min(1, needed);
+
+  return z.object({
+    name: z.string().trim().min(1, t('name-needed', 'A name is needed')),
+    serviceChargePercent: z.number(t('percent-needed', 'A percent')).min(0).max(100),
+    maxSkipNumber: z.int(t('whole-number', 'A whole number')).min(0).nullish(),
+    paymentTypes: z.array(z.object({ type: text, title: text })),
+    productGroups: z.array(z.object({ name: text })),
+    slots: z.array(z.object({ code: text })).superRefine((slots, context) => {
+      const seen = new Set<string>();
+
+      for (const [index, slot] of slots.entries()) {
+        const code = slot.code.trim();
+
+        if (code && seen.has(code)) {
+          context.addIssue({
+            code: 'custom',
+            path: [index, 'code'],
+            message: t('slot-codes-repeat', 'Two tables have the same code.'),
+          });
+        }
+
+        seen.add(code);
+      }
+    }),
+  });
+};
+
+/** Whether a part of the form is as saved; both come from `valuesOf`, so keys keep their order. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The POS's settings, payments, menu and tables: one form, one Save. The
+ * API keeps them apart, so Save sends only the parts that changed.
+ */
 export const PosForm = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
-  const navigate = useNavigate();
-  const { confirm } = useConfirm();
-  const [draft, setDraft] = useState(() => draftOf(pos));
-  const set = (change: Partial<PosDraft>) => setDraft((current) => ({ ...current, ...change }));
-  const keys = [orpc.pos.key()];
-  const save = useMutation(orpc.pos.update.mutationOptions(useMutationHandlers(keys)));
 
-  const remove = useMutation(
-    orpc.pos.remove.mutationOptions(
-      useMutationHandlers(keys, () => void navigate(paths.settingsPosList)),
-    ),
-  );
+  const form = useForm<PosValues>({
+    defaultValues: valuesOf(pos),
+    resolver: checkWith(useSchema()),
+  });
 
-  const payments = draft.paymentTypes ?? [];
+  const handlers = useMutationHandlers([orpc.pos.key()]);
 
-  const valid =
-    draft.name.trim() && payments.every((payment) => payment.type.trim() && payment.title.trim());
+  const save = useMutation({
+    onError: handlers.onError,
+    mutationFn: async ({ productGroups, slots, ...settings }: PosValues) => {
+      const { productGroups: savedGroups, slots: savedSlots, ...savedSettings } = valuesOf(pos);
+
+      if (!same(settings, savedSettings)) await client.pos.update(settings);
+
+      return {
+        productGroups: same(productGroups, savedGroups)
+          ? productGroups
+          : groupsOf(await client.pos.setProductGroups({ posId: pos.id, groups: productGroups })),
+        slots: same(slots, savedSlots)
+          ? slots
+          : slotsOf(await client.pos.setSlots({ posId: pos.id, slots })),
+      };
+    },
+    onSuccess: async (saved, values) => {
+      // New groups and tables come back with their ids, so the next Save keeps them.
+      form.reset({ ...values, ...saved });
+      toast({ title: t('pos-saved', 'POS saved') });
+      await handlers.onSuccess();
+    },
+  });
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate(draft);
-      }}
+    <SettingsForm
+      form={form}
+      canChange={useMe().can('pos.manage')}
+      saving={save.isPending}
+      onSave={(values) => save.mutate(values)}
     >
-      <GeneralFields draft={draft} set={set} />
-      <PosTeamFields draft={draft} set={set} />
-      <TillFields draft={draft} set={set} />
-      <PaymentTypesEditor payments={payments} onChange={(paymentTypes) => set({ paymentTypes })} />
-      <RuleFields draft={draft} set={set} />
-      <span className="flex gap-2 pt-2">
-        <Button type="submit" disabled={!valid || save.isPending}>
-          {save.isPending && <Spinner size="sm" />}
-          {t('save', 'Save')}
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          className="ml-auto"
-          onClick={() =>
-            void confirm({
-              message: t('remove-pos-confirm', 'Delete {{name}}? A POS that took orders stays.', {
-                name: pos.name,
-              }),
-            }).then(() => remove.mutate({ id: pos.id }))
-          }
-        >
-          {t('delete-pos', 'Delete POS')}
-        </Button>
-      </span>
-    </form>
+      <GeneralFields />
+      <PosTeamFields />
+      <TillFields />
+      <PaymentTypesEditor />
+      <RuleFields />
+      <ProductGroupsEditor />
+      <SlotsEditor />
+    </SettingsForm>
   );
 };

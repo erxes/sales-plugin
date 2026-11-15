@@ -44,7 +44,6 @@ test('a POS is set up in settings, given a token and listed in the sidebar', asy
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expectAccessible(page);
 
-  await page.getByRole('tab', { name: 'Client token' }).click();
   await page.getByRole('button', { name: 'Issue new token' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(

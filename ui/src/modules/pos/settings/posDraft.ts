@@ -9,7 +9,7 @@ export type GroupDraft = Parameters<Client['pos']['setProductGroups']>[0]['group
 export type SlotDraft = Parameters<Client['pos']['setSlots']>[0]['slots'][number];
 
 /** The form for a saved POS, every field as it is now. */
-export const draftOf = (pos: PosDetail): PosDraft => ({
+const draftOf = (pos: PosDetail): PosDraft => ({
   id: pos.id,
   name: pos.name,
   description: pos.description,
@@ -59,6 +59,15 @@ export const groupsOf = (groups: PosDetail['productGroups']): GroupDraft[] =>
     productIds: group.productIds,
     excludedProductIds: group.excludedProductIds,
   }));
+
+/** The POS page's one form: the settings, the menu and the tables. */
+export type PosValues = PosDraft & { productGroups: GroupDraft[]; slots: SlotDraft[] };
+
+export const valuesOf = (pos: PosDetail): PosValues => ({
+  ...draftOf(pos),
+  productGroups: groupsOf(pos.productGroups),
+  slots: slotsOf(pos.slots),
+});
 
 export const slotsOf = (slots: PosDetail['slots']): SlotDraft[] =>
   slots.map((slot) => ({ id: slot.id, code: slot.code, name: slot.name, option: slot.option }));

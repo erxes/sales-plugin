@@ -12,6 +12,8 @@ type Bound<T extends FieldValues, N extends FieldPath<T>> = {
   control: Control<T>;
   name: N;
   label: ReactNode;
+  /** Read by screen readers only: a row of a list whose columns say what each box is. */
+  hideLabel?: boolean;
   /** A line under the control on what the field does. */
   description?: string;
   className?: string;
@@ -25,6 +27,7 @@ export const SettingField = <T extends FieldValues, N extends FieldPath<T>>({
   control,
   name,
   label,
+  hideLabel,
   description,
   className,
   children,
@@ -40,7 +43,7 @@ export const SettingField = <T extends FieldValues, N extends FieldPath<T>>({
       <Form.Item className={className}>
         {label ? (
           <>
-            <Form.Label>{label}</Form.Label>
+            <Form.Label className={hideLabel ? 'sr-only' : undefined}>{label}</Form.Label>
             <Form.Control>{children(field)}</Form.Control>
           </>
         ) : (
