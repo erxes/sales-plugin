@@ -20,7 +20,8 @@ type Common = {
   iconOnly?: boolean;
 };
 
-const Trigger = ({
+/** The closed control every picker shares: a button that opens its popover. */
+export const PickerTrigger = ({
   label,
   disabled,
   variant,
@@ -99,7 +100,7 @@ export const Picker = ({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Trigger {...common}>
+      <PickerTrigger {...common}>
         {display ??
           (current ? (
             <>
@@ -109,7 +110,7 @@ export const Picker = ({
           ) : (
             <span className="truncate text-muted-foreground">{none ?? common.placeholder}</span>
           ))}
-      </Trigger>
+      </PickerTrigger>
       <Combobox.Content className="w-64">
         <List
           {...common}
@@ -140,14 +141,14 @@ export const MultiPicker = ({
 
   return (
     <Popover>
-      <Trigger {...common}>
+      <PickerTrigger {...common}>
         {display ??
           (picked.length ? (
             <span className="truncate">{picked.map((option) => option.label).join(', ')}</span>
           ) : (
             <span className="truncate text-muted-foreground">{common.placeholder}</span>
           ))}
-      </Trigger>
+      </PickerTrigger>
       <Combobox.Content className="w-64">
         <List
           {...common}

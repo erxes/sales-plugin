@@ -104,6 +104,8 @@ export const NewDealSheet = ({
       </FormRow>
       <FormRow label={t('close-date', 'Close date')} icon={FIELD_ICONS.closeDate}>
         <DateField
+          {...picker}
+          label={t('close-date', 'Close date')}
           value={draft.closeDate}
           onChange={(closeDate) => set({ closeDate })}
           placeholder={t('none', 'None')}

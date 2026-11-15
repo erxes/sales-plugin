@@ -135,6 +135,8 @@ export const DealProperties = ({
       </FormRow>
       <FormRow icon={FIELD_ICONS.date} label={t('start-date', 'Start date')}>
         <DateField
+          {...common}
+          label={t('start-date', 'Start date')}
           value={deal.startDate}
           onChange={(startDate) => update({ startDate })}
           placeholder={t('none', 'None')}
@@ -142,6 +144,8 @@ export const DealProperties = ({
       </FormRow>
       <FormRow icon={FIELD_ICONS.closeDate} label={t('close-date', 'Close date')}>
         <DateField
+          {...common}
+          label={t('close-date', 'Close date')}
           value={deal.closeDate}
           onChange={(closeDate) => update({ closeDate })}
           placeholder={t('none', 'None')}

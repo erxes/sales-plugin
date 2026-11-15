@@ -1,4 +1,4 @@
-import { DatePicker } from 'erxes-ui';
+import { DatePicker, Popover, toIsoDay, useFormat } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,7 +12,7 @@ import {
 } from '~/lib/people.ts';
 import { type Label, PRIORITIES, type Priority } from '~/lib/types.ts';
 import { MemberAvatars } from './MemberAvatar.tsx';
-import { MultiPicker, Picker } from './Picker.tsx';
+import { MultiPicker, Picker, PickerTrigger } from './Picker.tsx';
 
 type Variant = {
   variant?: 'ghost' | 'outline';
@@ -221,22 +221,52 @@ export const PriorityPicker = ({
   );
 };
 
+/**
+ * A day, as core's web edits one: the closed control shows it, a click opens a calendar with a
+ * typed `yyyy-MM-dd` box and ✕ to clear. Picking a day saves it and closes.
+ */
 export const DateField = ({
   value,
   onChange,
+  label,
   placeholder,
-}: {
-  value: Date | string | null;
+  ...rest
+}: Omit<Variant, 'empty'> & {
+  value: Date | null;
   onChange: (date: Date | null) => void;
+  /** Names the control for screen readers. */
+  label: string;
   placeholder: string;
-}) => (
-  <DatePicker
-    value={value ? new Date(value) : undefined}
-    onChange={(date) => onChange(date instanceof Date ? date : null)}
-    placeholder={placeholder}
-    variant="ghost"
-    clearable
-    allowNull
-    className="h-8 justify-start"
-  />
-);
+}) => {
+  const format = useFormat();
+  const [open, setOpen] = useState(false);
+  const day = value ? toIsoDay(value) : null;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PickerTrigger label={label} {...rest}>
+        {value ? (
+          <span className="truncate">{format.date(value)}</span>
+        ) : (
+          <span className="truncate text-muted-foreground">{placeholder}</span>
+        )}
+      </PickerTrigger>
+      <Popover.Content align="start" variant="flush" className="w-auto">
+        <DatePicker
+          inline
+          value={value ?? undefined}
+          defaultMonth={value ?? undefined}
+          onChange={(next) => {
+            // The typed box commits again as it blurs on close; the first commit already saved.
+            if (!open) return;
+
+            const picked = next instanceof Date ? next : null;
+
+            if ((picked ? toIsoDay(picked) : null) !== day) onChange(picked);
+            setOpen(false);
+          }}
+        />
+      </Popover.Content>
+    </Popover>
+  );
+};
