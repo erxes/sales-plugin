@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Field } from './Field.tsx';
+import { FormRow } from './FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { Picker } from './Picker.tsx';
 import { StageSelect } from './StageSelect.tsx';
 import { orpc } from '~/orpc.ts';
@@ -33,8 +34,8 @@ export const StagePicker = ({
   );
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t('pipeline', 'Pipeline')}>
+    <div className="flex flex-col gap-1">
+      <FormRow label={t('pipeline', 'Pipeline')} icon={FIELD_ICONS.pipeline}>
         <Picker
           variant="outline"
           className="w-full"
@@ -45,15 +46,15 @@ export const StagePicker = ({
           onChange={onPipeline}
           options={pipelines}
         />
-      </Field>
-      <Field label={t('stage', 'Stage')}>
+      </FormRow>
+      <FormRow label={t('stage', 'Stage')} icon={FIELD_ICONS.stage}>
         <StageSelect
           stages={stages.data ?? []}
           value={stageId}
           onChange={onStage}
           disabled={!pipelineId}
         />
-      </Field>
+      </FormRow>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { CategoriesPicker, ProductsPicker } from './catalogPickers.tsx';
-import { Field } from './Field.tsx';
+import { FormRow } from './FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 
 /** Which products a rule covers; a scope without `productIds` picks by category only. */
 export type ProductScope = {
@@ -24,9 +25,9 @@ export const ScopeFields = ({
   const { productIds } = value;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="flex flex-col gap-1">
       {productIds && (
-        <Field label={t('products', 'Products')}>
+        <FormRow label={t('products', 'Products')} icon={FIELD_ICONS.product}>
           <ProductsPicker
             label={t('products', 'Products')}
             empty={noProducts}
@@ -34,9 +35,9 @@ export const ScopeFields = ({
             value={productIds}
             onChange={(ids) => onChange({ productIds: ids })}
           />
-        </Field>
+        </FormRow>
       )}
-      <Field label={t('categories', 'Categories')}>
+      <FormRow label={t('categories', 'Categories')} icon={FIELD_ICONS.category}>
         <CategoriesPicker
           label={t('categories', 'Categories')}
           // Without products, no category means every one.
@@ -45,8 +46,8 @@ export const ScopeFields = ({
           value={value.categoryIds}
           onChange={(categoryIds) => onChange({ categoryIds })}
         />
-      </Field>
-      <Field label={t('exclude-products', 'Except products')}>
+      </FormRow>
+      <FormRow label={t('exclude-products', 'Except products')} icon={FIELD_ICONS.product}>
         <ProductsPicker
           label={t('exclude-products', 'Except products')}
           empty={noProducts}
@@ -54,8 +55,8 @@ export const ScopeFields = ({
           value={value.excludeProductIds}
           onChange={(excludeProductIds) => onChange({ excludeProductIds })}
         />
-      </Field>
-      <Field label={t('exclude-categories', 'Except categories')}>
+      </FormRow>
+      <FormRow label={t('exclude-categories', 'Except categories')} icon={FIELD_ICONS.category}>
         <CategoriesPicker
           label={t('exclude-categories', 'Except categories')}
           empty={noCategories}
@@ -63,7 +64,7 @@ export const ScopeFields = ({
           value={value.excludeCategoryIds}
           onChange={(excludeCategoryIds) => onChange({ excludeCategoryIds })}
         />
-      </Field>
+      </FormRow>
     </div>
   );
 };

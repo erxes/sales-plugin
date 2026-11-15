@@ -1,7 +1,8 @@
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button, Input, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow, FormSection } from '~/components/FormSheet.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { ScopeFields } from '~/components/ScopeFields.tsx';
 import { TeamSelect } from '~/components/teamPickers.tsx';
 import type { PlaceRule } from '~/lib/types.ts';
@@ -23,7 +24,7 @@ const BoundField = ({
   value: number | null;
   onChange: (value: number | null) => void;
 }) => (
-  <Field id={id} label={label}>
+  <FormRow id={id} label={label} icon={FIELD_ICONS.number}>
     <Input
       id={id}
       type="number"
@@ -33,7 +34,7 @@ const BoundField = ({
         onChange(event.target.value === '' ? null : Math.max(0, Number(event.target.value)))
       }
     />
-  </Field>
+  </FormRow>
 );
 
 const PackagesSelect = ({
@@ -90,11 +91,9 @@ const RuleCard = ({
   );
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border p-4" aria-label={`#${index + 1}`}>
-      <span className="flex items-center gap-2">
-        <span className="flex-1 text-sm font-medium">
-          {t('place-rule-n', 'Rule {{n}}', { n: index + 1 })}
-        </span>
+    <FormSection
+      title={t('place-rule-n', 'Rule {{n}}', { n: index + 1 })}
+      action={
         <Button
           type="button"
           variant="ghost"
@@ -104,9 +103,10 @@ const RuleCard = ({
         >
           <IconTrash className="size-4" />
         </Button>
-      </span>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('branch', 'Branch')}>
+      }
+    >
+      <div className="flex flex-col gap-1">
+        <FormRow label={t('branch', 'Branch')} icon={FIELD_ICONS.branch}>
           <TeamSelect
             kind="branch"
             variant="outline"
@@ -114,8 +114,8 @@ const RuleCard = ({
             value={rule.branchId}
             onChange={(branchId) => onChange({ branchId })}
           />
-        </Field>
-        <Field label={t('department', 'Department')}>
+        </FormRow>
+        <FormRow label={t('department', 'Department')} icon={FIELD_ICONS.department}>
           <TeamSelect
             kind="department"
             variant="outline"
@@ -123,23 +123,23 @@ const RuleCard = ({
             value={rule.departmentId}
             onChange={(departmentId) => onChange({ departmentId })}
           />
-        </Field>
+        </FormRow>
       </div>
       <ScopeFields value={rule} onChange={onChange} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="flex flex-col gap-1">
         {bound('moreThanQuantity', t('quantity-above', 'Quantity above'))}
         {bound('lessThanQuantity', t('quantity-below', 'Quantity below'))}
         {bound('moreThanPrice', t('price-above', 'Unit price above'))}
         {bound('lessThanPrice', t('price-below', 'Unit price below'))}
-        <Field id={`${id}-packages`} label={t('packages', 'Packages')}>
+        <FormRow id={`${id}-packages`} label={t('packages', 'Packages')} icon={FIELD_ICONS.product}>
           <PackagesSelect
             id={`${id}-packages`}
             value={rule.packages}
             onChange={(packages) => onChange({ packages })}
           />
-        </Field>
+        </FormRow>
       </div>
-    </section>
+    </FormSection>
   );
 };
 
@@ -159,10 +159,7 @@ export const PlaceRules = ({
     );
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="places-rules">
-      <h3 id="places-rules" className="text-sm font-semibold">
-        {t('place-rules', 'Places')}
-      </h3>
+    <FormSection title={t('place-rules', 'Places')}>
       <p className="text-xs text-muted-foreground">
         {t(
           'place-rules-hint',
@@ -190,6 +187,6 @@ export const PlaceRules = ({
           {t('add-place-rule', 'Add rule')}
         </Button>
       </span>
-    </section>
+    </FormSection>
   );
 };

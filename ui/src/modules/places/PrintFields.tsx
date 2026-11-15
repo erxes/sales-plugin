@@ -1,7 +1,13 @@
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import {
+  IconLayoutBottombar,
+  IconLayoutNavbar,
+  IconPlus,
+  IconPrinter,
+  IconTrash,
+} from '@tabler/icons-react';
 import { Button, Textarea } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Field } from '~/components/Field.tsx';
+import { FormRow } from '~/components/FormSheet.tsx';
 import { TeamSelect } from '~/components/teamPickers.tsx';
 import type { PrintRule } from '~/lib/types.ts';
 
@@ -60,31 +66,32 @@ export const PrintFields = ({
   const set = (patch: Partial<PrintRule>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="print-header" label={t('slip-header', 'Header')}>
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
+        <FormRow id="print-header" label={t('slip-header', 'Header')} icon={IconLayoutNavbar}>
           <Textarea
             id="print-header"
             maxLength={2000}
             value={value.headerText}
             onChange={(event) => set({ headerText: event.target.value })}
           />
-        </Field>
-        <Field id="print-footer" label={t('slip-footer', 'Footer')}>
+        </FormRow>
+        <FormRow id="print-footer" label={t('slip-footer', 'Footer')} icon={IconLayoutBottombar}>
           <Textarea
             id="print-footer"
             maxLength={2000}
             value={value.footerText}
             onChange={(event) => set({ footerText: event.target.value })}
           />
-        </Field>
+        </FormRow>
       </div>
-      <Field
+      <FormRow
         label={t('slip-groups', 'A slip for each')}
         hint={t(
           'slip-groups-hint',
           'With none, a slip for each branch and department the lines went to.',
         )}
+        icon={IconPrinter}
       >
         <span className="flex flex-col gap-2">
           {value.groups.map((group, index) => (
@@ -109,7 +116,7 @@ export const PrintFields = ({
             </Button>
           </span>
         </span>
-      </Field>
+      </FormRow>
     </div>
   );
 };
