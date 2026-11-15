@@ -1,9 +1,15 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { RecordTableColumnDef } from 'erxes-ui';
+import { type RecordTableColumnDef, RecordTableInlineCell } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Contact } from '~/components/Contact.tsx';
-import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import {
+  column,
+  CursorTable,
+  leadingColumns,
+  NameCell,
+  TextCell,
+} from '~/components/CursorTable.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -12,6 +18,7 @@ import { useMembers } from '~/lib/people.ts';
 import type { Deal, DealListInput, Stage } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
+import { DealsCommandBar } from './DealsCommandBar.tsx';
 
 const PAGE = 50;
 
@@ -19,17 +26,15 @@ const Assignees = ({ deal }: { deal: Deal }) => {
   const members = useMembers(deal.assignedUserIds);
 
   return (
-    <span className="flex h-8 items-center px-2">
+    <RecordTableInlineCell>
       <MemberAvatars members={deal.assignedUserIds.flatMap((id) => members.get(id) ?? [])} />
-    </span>
+    </RecordTableInlineCell>
   );
 };
 
 /** A customer or company in a cell: a chip that opens it in core's panel. */
 const ContactCell = ({ type, id }: { type: 'customer' | 'company'; id: string | null }) => (
-  <span className="flex h-8 min-w-0 items-center px-2">
-    {id && <Contact type={type} id={id} />}
-  </span>
+  <RecordTableInlineCell>{id && <Contact type={type} id={id} />}</RecordTableInlineCell>
 );
 
 const Amount = ({ deal }: { deal: Deal }) => (
@@ -49,6 +54,7 @@ const useColumns = (
   const stageName = new Map(stages.map((stage) => [stage.id, stage.name]));
 
   return [
+    ...leadingColumns<Deal>(onOpen),
     column<Deal>('name', t('deal', 'Deal'), FIELD_ICONS.name, 280, (deal) => (
       <NameCell onOpen={() => onOpen(deal.id)}>
         {deal.number && <span className="text-muted-foreground">{deal.number}</span>}
@@ -95,6 +101,8 @@ export const DealsList = ({
   empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
+  const columns = useColumns(stages, onOpen);
+
   const query = useInfiniteQuery(
     orpc.deals.list.infiniteOptions({
       input: (cursor) => ({ ...filters, pipelineId, limit: PAGE, cursor }),
@@ -103,11 +111,13 @@ export const DealsList = ({
     }),
   );
 
+  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+
   return (
     <CursorTable
       tableId="sales_deals"
-      columns={useColumns(stages, onOpen)}
-      rows={query.data?.pages.flatMap((page) => page.items) ?? []}
+      columns={columns}
+      rows={rows}
       loading={query.isPending}
       error={query.error}
       retry={() => void query.refetch()}
@@ -115,6 +125,8 @@ export const DealsList = ({
       fetchNextPage={() => void query.fetchNextPage()}
       filtered={filtered}
       empty={empty}
-    />
+    >
+      <DealsCommandBar rows={rows} />
+    </CursorTable>
   );
 };

@@ -37,8 +37,16 @@ const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: ()
       <PageHeader.Start>
         <PageBreadcrumb
           items={[
-            ...(board ? [{ label: board.name, icon: IconLayoutKanban }] : []),
-            { label: pipeline.name },
+            ...(board
+              ? [
+                  {
+                    label: board.name,
+                    icon: IconLayoutKanban,
+                    to: paths.pipeline(board.pipelines[0]?.id ?? pipeline.id),
+                  },
+                ]
+              : []),
+            { label: pipeline.name, to: paths.pipeline(pipeline.id) },
           ]}
         />
       </PageHeader.Start>

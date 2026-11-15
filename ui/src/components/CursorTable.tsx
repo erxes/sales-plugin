@@ -1,5 +1,14 @@
 import type { Icon } from '@tabler/icons-react';
-import { Button, Empty, RecordTable, type RecordTableColumnDef } from 'erxes-ui';
+import { IconExternalLink } from '@tabler/icons-react';
+import {
+  Combobox,
+  Command,
+  Empty,
+  Popover,
+  RecordTable,
+  type RecordTableColumnDef,
+  RecordTableInlineCell,
+} from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState } from './States.tsx';
@@ -20,6 +29,7 @@ export const CursorTable = <T extends { id: string }>({
   fetchNextPage,
   filtered,
   empty,
+  children,
 }: {
   /** Where RecordTable keeps this list's column settings. */
   tableId: string;
@@ -33,6 +43,8 @@ export const CursorTable = <T extends { id: string }>({
   filtered: boolean;
   /** What the list is for, and the add button, when there is nothing yet. */
   empty: ReactNode;
+  /** Inside the table's provider: the bar of actions on the selected rows. */
+  children?: ReactNode;
 }) => {
   const { t } = useTranslation('sales');
 
@@ -42,7 +54,7 @@ export const CursorTable = <T extends { id: string }>({
     <RecordTable.Provider
       columns={columns}
       data={rows}
-      stickyColumns={['name']}
+      stickyColumns={['more', 'checkbox', 'name']}
       className="m-3"
       tableId={tableId}
     >
@@ -68,27 +80,59 @@ export const CursorTable = <T extends { id: string }>({
           )}
         </div>
       )}
+      {children}
     </RecordTable.Provider>
   );
 };
 
-/** The name column's cell: the record's name, opening it in the side panel. */
+/** The name column's cell: the record's name as core's chip, opening it in the side panel. */
 export const NameCell = ({ children, onOpen }: { children: ReactNode; onOpen: () => void }) => (
-  <Button variant="ghost" className="w-full justify-start" onClick={onOpen}>
-    <span className="flex min-w-0 gap-1.5 truncate">{children}</span>
-  </Button>
+  <RecordTableInlineCell>
+    <RecordTableInlineCell.Anchor onClick={onOpen}>
+      <span className="flex min-w-0 gap-1.5 truncate">{children}</span>
+    </RecordTableInlineCell.Anchor>
+  </RecordTableInlineCell>
 );
 
-/** A plain cell value with the table's padding. */
+/** A read-only cell value in core's cell box. */
 export const TextCell = ({ children, align }: { children: ReactNode; align?: 'end' }) => (
-  <span
-    className={
-      align === 'end' ? 'block truncate px-2 text-right tabular-nums' : 'block truncate px-2'
-    }
-  >
-    {children}
-  </span>
+  <RecordTableInlineCell className={align === 'end' ? 'justify-end' : undefined}>
+    <span className={align === 'end' ? 'truncate tabular-nums' : 'truncate'}>{children}</span>
+  </RecordTableInlineCell>
 );
+
+/** The row's menu, as core's lists have it: the column picker on top, Open on each row. */
+const MoreCell = ({ onOpen }: { onOpen: () => void }) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <Popover>
+      <Popover.Trigger render={<RecordTable.MoreButton className="h-full w-full" />} />
+      <Combobox.Content>
+        <Command shouldFilter={false}>
+          <Command.List>
+            <Command.Item value="open" onSelect={onOpen}>
+              <IconExternalLink /> {t('open', 'Open')}
+            </Command.Item>
+          </Command.List>
+        </Command>
+      </Combobox.Content>
+    </Popover>
+  );
+};
+
+/** The columns before the name in every core list: the row menu, then the selection. */
+export const leadingColumns = <T extends { id: string }>(
+  onOpen: (id: string) => void,
+): RecordTableColumnDef<T>[] => [
+  {
+    id: 'more',
+    header: () => <RecordTable.ColumnSelector />,
+    cell: ({ row }) => <MoreCell onOpen={() => onOpen(row.original.id)} />,
+    size: 33,
+  },
+  RecordTable.checkboxColumnOf<T>(),
+];
 
 /** A column: its id, its header with the field's icon, its width, and the cell a row shows. */
 export const column = <T extends object>(
