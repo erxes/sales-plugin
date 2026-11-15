@@ -1,22 +1,10 @@
 import { ORPCError } from '@orpc/server';
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  ilike,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  sql,
-  sum,
-} from 'drizzle-orm';
+import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
 import { callsCore, reads } from '#/orpc.ts';
+import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
 import { columnsOf, CursorPage, escapeLike, found, Id, notFound } from '#/modules/shared.ts';
 import { issueDealReceipt } from './deal-receipts.ts';
 import { issuePosReceipt } from './pos-receipts.ts';
@@ -29,7 +17,20 @@ const manage = permission('ebarimt.manage');
 const columns = columnsOf(ebarimtReceipts);
 const one = found('receipt');
 
-const conditions = (filters: ReceiptFilters) => {
+/** What the receipts' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
+const receiptFilterFields: FilterFields = {
+  'subject.status': { column: ebarimtReceipts.status, type: 'select' },
+  'subject.contentType': { column: ebarimtReceipts.contentType, type: 'select' },
+  'subject.kind': { column: ebarimtReceipts.kind, type: 'select' },
+  'subject.type': { column: ebarimtReceipts.type, type: 'select' },
+  'subject.number': { column: ebarimtReceipts.number, type: 'text' },
+  'subject.customerTin': { column: ebarimtReceipts.customerTin, type: 'text' },
+  'subject.customerName': { column: ebarimtReceipts.customerName, type: 'text' },
+  'subject.totalAmount': { column: ebarimtReceipts.totalAmount, type: 'number' },
+  'subject.createdAt': { column: ebarimtReceipts.createdAt, type: 'date' },
+};
+
+const conditions = (filters: ReceiptFilters, userId: string) => {
   const search = filters.search ? `%${escapeLike(filters.search)}%` : undefined;
 
   return and(
@@ -50,8 +51,7 @@ const conditions = (filters: ReceiptFilters) => {
           ilike(ebarimtReceipts.customerName, search),
         )
       : undefined,
-    filters.createdFrom ? gte(ebarimtReceipts.createdAt, filters.createdFrom) : undefined,
-    filters.createdTo ? lte(ebarimtReceipts.createdAt, filters.createdTo) : undefined,
+    filters.filter ? filterSql(filters.filter, receiptFilterFields, userId) : undefined,
   );
 };
 
@@ -61,7 +61,7 @@ const list = reads(view)
     ReceiptFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
   .output(CursorPage(ReceiptRow))
-  .handler(async ({ input: { cursor, limit, ...filters }, context: { tx } }) => {
+  .handler(async ({ input: { cursor, limit, ...filters }, context: { tx, member } }) => {
     const after = cursor
       ? sql`(${ebarimtReceipts.createdAt}, ${ebarimtReceipts.id}) < (select created_at, id from ${ebarimtReceipts} where id = ${cursor})`
       : undefined;
@@ -69,7 +69,7 @@ const list = reads(view)
     const rows = await tx
       .select(columns)
       .from(ebarimtReceipts)
-      .where(and(conditions(filters), after))
+      .where(and(conditions(filters, member.userId), after))
       .orderBy(desc(ebarimtReceipts.createdAt), desc(ebarimtReceipts.id))
       .limit(limit + 1);
 
@@ -91,7 +91,7 @@ const totals = reads(view)
       }),
     ),
   )
-  .handler(({ input, context: { tx } }) =>
+  .handler(({ input, context: { tx, member } }) =>
     tx
       .select({
         kind: ebarimtReceipts.kind,
@@ -102,7 +102,7 @@ const totals = reads(view)
         totalCityTax: sum(ebarimtReceipts.totalCityTax).mapWith(Number),
       })
       .from(ebarimtReceipts)
-      .where(conditions(input))
+      .where(conditions(input, member.userId))
       .groupBy(ebarimtReceipts.kind, ebarimtReceipts.status),
   );
 

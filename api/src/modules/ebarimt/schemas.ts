@@ -15,6 +15,7 @@ import {
   type BuyerRules,
   type ReceiptOverrides,
 } from '#/db/schema/ebarimt.ts';
+import { ListFilterParam } from '#/modules/listFilter.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 export const SettingsRow = createSelectSchema(ebarimtSettings).omit({ orgId: true });
@@ -142,8 +143,8 @@ export const ReceiptFilters = z.object({
   /** Receipts not returned or replaced. */
   active: z.boolean().optional(),
   search: z.string().trim().max(100).optional(),
-  createdFrom: z.coerce.date().optional(),
-  createdTo: z.coerce.date().optional(),
+  /** The filter bar's conditions on the fields in `receiptFilterFields`. */
+  filter: ListFilterParam.optional(),
 });
 
 export type ReceiptFilters = z.infer<typeof ReceiptFilters>;

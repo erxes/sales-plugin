@@ -1,11 +1,11 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posCovers } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
 import { type FilterFields, filterSql, ListFilterParam } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { columnsOf, CursorPage, escapeLike, found, Id, Removed } from '#/modules/shared.ts';
 import { PosCover } from './schemas.ts';
 
 const columns = columnsOf(posCovers);
@@ -27,6 +27,8 @@ const list = reads(view)
   .input(
     z.object({
       posId: Id.optional(),
+      /** The description or the office's note. */
+      search: z.string().trim().max(200).optional(),
       filter: ListFilterParam.optional(),
       cursor: Id.optional(),
       limit: z.int().min(1).max(100).default(30),
@@ -41,6 +43,12 @@ const list = reads(view)
       .where(
         and(
           input.posId ? eq(posCovers.posId, input.posId) : undefined,
+          input.search
+            ? or(
+                ilike(posCovers.description, `%${escapeLike(input.search)}%`),
+                ilike(posCovers.note, `%${escapeLike(input.search)}%`),
+              )
+            : undefined,
           input.filter ? filterSql(input.filter, coverFilterFields, member.userId) : undefined,
           input.cursor
             ? sql`(${posCovers.createdAt}, ${posCovers.id}) < (select created_at, id from ${posCovers} where id = ${input.cursor})`

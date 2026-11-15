@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
-import { clientAs } from '#/test/client.ts';
+import { clientAs, listFilter } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 
@@ -86,6 +86,20 @@ describe('ebarimt for POS orders', () => {
     await expect(client.ebarimt.receipts({ contentType: 'pos_order' })).resolves.toMatchObject({
       items: [{ type: 'B2B_RECEIPT', customerTin: '10000000001', status: 'success' }],
     });
+
+    // The filter bar's conditions: the type and the status.
+    const byType = (type: string) =>
+      client.ebarimt.receipts({
+        filter: listFilter([
+          { path: 'subject.type', op: 'in', value: [type] },
+          { path: 'subject.status', op: 'eq', value: 'success' },
+        ]),
+      });
+
+    await expect(byType('B2B_RECEIPT')).resolves.toMatchObject({
+      items: [{ type: 'B2B_RECEIPT' }],
+    });
+    await expect(byType('B2C_RECEIPT')).resolves.toMatchObject({ items: [] });
   });
 
   it('issues nothing for a POS that does not issue receipts', async () => {
