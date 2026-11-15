@@ -7,6 +7,7 @@ import { pos, posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { type PosReceiptAction, runPosReceipt } from '#/modules/ebarimt/pos-receipts.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { paidTotal } from '../schemas.ts';
+import { coverEntity, orderEntity } from '../activity.ts';
 import type { PosRef } from './config.ts';
 import type { ClientOrder, PushCover } from './schemas.ts';
 
@@ -103,7 +104,7 @@ const upsertOrder = async (
   }
 
   const payload = { orderId: saved.id, posId, number: saved.number, totalAmount: total, currency };
-  const event = { payload, ...subjectOf(order), entityType: 'pos_order', entityId: saved.id };
+  const event = { payload, ...subjectOf(order), ...orderEntity(saved.id) };
 
   if (!before) {
     await publishEvent(tx, {
@@ -120,6 +121,19 @@ const upsertOrder = async (
       type: EVENTS.posOrderPaid,
       summary: `POS order ${saved.number} paid`,
       dedupeKey: `pos_order.paid:${saved.id}`,
+    });
+  }
+
+  if (order.status === 'return' && before?.status !== 'return') {
+    // What went back to the buyer; a return refunds through returnInfo.
+    const refund = order.returnInfo ? paidTotal({ mobileAmount: 0, ...order.returnInfo }) : 0;
+
+    await publishEvent(tx, {
+      ...event,
+      payload: { ...payload, refundAmount: refund },
+      type: EVENTS.posOrderReturned,
+      summary: `POS order ${saved.number} returned`,
+      dedupeKey: `pos_order.returned:${saved.id}`,
     });
   }
 
@@ -157,6 +171,12 @@ export const saveCover = async (
   { id: clientId, ...fields }: z.infer<typeof PushCover>,
 ) =>
   withOrg(orgId, async (tx) => {
+    const [before] = await tx
+      .select({ status: posCovers.status })
+      .from(posCovers)
+      .where(and(eq(posCovers.posId, posId), eq(posCovers.clientId, clientId)))
+      .for('update');
+
     const [saved] = await tx
       .insert(posCovers)
       .values({ ...fields, orgId, posId, clientId })
@@ -165,6 +185,38 @@ export const saveCover = async (
         set: fields,
       })
       .returning({ id: posCovers.id });
+
+    if (!saved) throw new Error(`Cash-up ${clientId} was not saved`);
+
+    const event = {
+      ...coverEntity(saved.id),
+      payload: {
+        coverId: saved.id,
+        posId,
+        status: fields.status,
+        userId: fields.userId ?? null,
+        beginAt: fields.beginAt ?? null,
+        endAt: fields.endAt ?? null,
+      },
+    };
+
+    if (!before) {
+      await publishEvent(tx, {
+        ...event,
+        type: EVENTS.posCoverCreated,
+        summary: 'Cash-up sent',
+        dedupeKey: `pos_cover.created:${saved.id}`,
+      });
+    }
+
+    if (fields.status === 'confirm' && before?.status !== 'confirm') {
+      await publishEvent(tx, {
+        ...event,
+        type: EVENTS.posCoverClosed,
+        summary: 'Cash-up confirmed',
+        dedupeKey: `pos_cover.closed:${saved.id}`,
+      });
+    }
 
     return saved;
   });

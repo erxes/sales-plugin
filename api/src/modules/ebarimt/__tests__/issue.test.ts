@@ -116,6 +116,14 @@ describe('ebarimt receipts', () => {
 
     expect(detail.inactiveAt).not.toBeNull();
     expect(detail.returns).toMatchObject([{ kind: 'return', status: 'success' }]);
+    expect(
+      (await eventsOf('org-r2'))
+        .filter((event) => event.type.startsWith('sales.ebarimt.'))
+        .map((event) => [event.type, event.entityType, event.entityId]),
+    ).toEqual([
+      ['sales.ebarimt.issued', 'sales.deal', deal.id],
+      ['sales.ebarimt.returned', 'sales.deal', deal.id],
+    ]);
     await expect(client.ebarimt.returnReceipt({ id: issued?.id ?? '' })).rejects.toMatchObject({
       code: 'CONFLICT',
     });

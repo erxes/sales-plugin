@@ -1,11 +1,12 @@
 import { ORPCError } from '@orpc/server';
 import { and, asc, count, desc, eq, isNotNull, max, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
-import { permission } from '#/core.ts';
-import { audit } from '#/db/core-functions.ts';
+import { EVENTS, permission } from '#/core.ts';
+import { audit, publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { reads, readsCore, writes } from '#/orpc.ts';
 import { columnsOf, CountedPage, CursorPage, found, Id } from '#/modules/shared.ts';
+import { orderEntity } from './activity.ts';
 import { orderConditions } from './filters.ts';
 import { ProductSale, productSales } from './products.ts';
 import { OrderFilters, paidTotal, Payments, PosOrder, PosOrderLine } from './schemas.ts';
@@ -211,6 +212,19 @@ const changePayments = writes(permission('pos_order.change_payments'))
       await tx.update(posOrders).set(payments).where(eq(posOrders.id, id)).returning(orderColumns),
     );
 
+    await publishEvent(tx, {
+      ...orderEntity(id),
+      type: EVENTS.posOrderPaymentsChanged,
+      payload: {
+        orderId: id,
+        number: order.number,
+        cashAmount: payments.cashAmount,
+        mobileAmount: payments.mobileAmount,
+        totalAmount: order.totalAmount,
+      },
+      summary: `Payments of POS order ${order.number} changed`,
+      actorUserId: member.userId,
+    });
     await audit(tx, member.userId, {
       action: 'pos_order.payments_changed',
       targetType: 'pos_order',

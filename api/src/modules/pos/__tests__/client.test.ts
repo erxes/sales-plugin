@@ -142,9 +142,24 @@ describe('pos client', () => {
       ['Cake', 400_000],
     ]);
 
-    const events = (await eventsOf('org-c3')).map((event) => event.type);
+    await call(token, '/orders', {
+      orders: [
+        order('a', {
+          ...paid,
+          status: 'return',
+          returnInfo: { cashAmount: 700_000, returnedAt: '2026-11-10T03:00:00Z' },
+        }),
+      ],
+    });
 
-    expect(events).toEqual(['sales.pos_order.created', 'sales.pos_order.paid']);
+    const events = await eventsOf('org-c3');
+
+    expect(events.map((event) => [event.type, event.entityType, event.entityId])).toEqual([
+      ['sales.pos_order.created', 'sales.pos_order', firstId],
+      ['sales.pos_order.paid', 'sales.pos_order', firstId],
+      ['sales.pos_order.returned', 'sales.pos_order', firstId],
+    ]);
+    expect(events[2]?.payload).toMatchObject({ refundAmount: 700_000 });
   });
 
   it('upserts covers and keeps the office note', async () => {
@@ -171,6 +186,13 @@ describe('pos client', () => {
     await client.posCovers.update({ id: coverId, note: 'Counted twice' });
     await call(token, '/covers', { ...cover, status: 'confirm' });
 
+    await call(token, '/covers', { ...cover, status: 'confirm' });
+    expect(
+      (await eventsOf('org-c4')).map((event) => [event.type, event.summary, event.entityId]),
+    ).toEqual([
+      ['sales.pos_cover.created', 'Cash-up sent', coverId],
+      ['sales.pos_cover.closed', 'Cash-up confirmed', coverId],
+    ]);
     await expect(client.posCovers.get({ id: coverId })).resolves.toMatchObject({
       status: 'confirm',
       note: 'Counted twice',

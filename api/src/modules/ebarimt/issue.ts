@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
-import { EVENTS } from '#/core.ts';
+import { EVENTS, TIMELINE_OF } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent, subjectOf } from '#/db/core-functions.ts';
 import {
@@ -196,7 +196,7 @@ const send = async (
       },
       ...subjectOf(request.content),
       summary: `eBarimt receipt ${bill.billId ?? ''} issued`,
-      entityType: request.contentType,
+      entityType: TIMELINE_OF[request.contentType],
       entityId: request.contentId,
       ...(request.userId && { actorUserId: request.userId }),
     });

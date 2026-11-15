@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
-import { auditOf, clientAs, listFilter } from '#/test/client.ts';
+import { auditOf, eventsOf, clientAs, listFilter } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 import { saveOrders } from '../client/sync.ts';
 
@@ -215,6 +215,12 @@ describe('pos orders', () => {
     ).resolves.toMatchObject({ cashAmount: 100_000, mobileAmount: 500_000 });
 
     await expect(auditOf(ORG)).resolves.toContain('sales.pos_order.payments_changed');
+    expect((await eventsOf(ORG)).at(-1)).toMatchObject({
+      type: 'sales.pos_order.payments_changed',
+      entityType: 'sales.pos_order',
+      entityId: id,
+      payload: { orderId: id, cashAmount: 100_000, mobileAmount: 500_000 },
+    });
   });
 
   it('keeps a POS that has orders', async () => {

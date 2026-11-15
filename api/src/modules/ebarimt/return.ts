@@ -1,5 +1,7 @@
 import { and, eq } from 'drizzle-orm';
+import { EVENTS, TIMELINE_OF } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { publishEvent } from '#/db/core-functions.ts';
 import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { logger } from '#/logger.ts';
 import { enabledSettings } from './config.ts';
@@ -101,6 +103,21 @@ export const returnReceipts = async (orgId: string, request: ReturnRequest) => {
             .update(ebarimtReceipts)
             .set({ inactiveAt: new Date(), updatedAt: new Date() })
             .where(eq(ebarimtReceipts.id, original.id));
+          await publishEvent(tx, {
+            type: EVENTS.ebarimtReturned,
+            payload: {
+              receiptId: returnId,
+              returnOfId: original.id,
+              contentType: original.contentType,
+              contentId: original.contentId,
+              billId: original.billId,
+              totalAmount: original.totalAmount,
+            },
+            summary: `eBarimt receipt ${original.billId ?? ''} returned`,
+            entityType: TIMELINE_OF[original.contentType],
+            entityId: original.contentId,
+            ...(request.userId && { actorUserId: request.userId }),
+          });
         }
 
         return tx
