@@ -1,5 +1,6 @@
+import { IconCash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Label, Spinner } from 'erxes-ui';
+import { Button, InputGroup, PanelFormRow, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toMajor, toMinor, useMoney } from '~/lib/format.ts';
@@ -8,49 +9,75 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PaymentType, PosOrderDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 
-type Part = { key: string; label: string; amount: number };
+/** One way the order was paid, with the amount as the member types it. */
+type Part = { key: string; label: string; text: string };
 
 /** Cash, card, then each payment type of the POS or already on the order. */
 const partsOf = (order: PosOrderDetail, cash: string, card: string, types: PaymentType[]) => {
   const titles = new Map(types.map((type) => [type.type, type.title]));
   const paid = new Map(order.paidAmounts.map((part) => [part.type, part.amount]));
   const keys = [...new Set([...titles.keys(), ...paid.keys()])];
+  const text = (amount: number) => String(toMajor(amount, order.currency));
 
   return [
-    { key: 'cash', label: cash, amount: order.cashAmount },
-    { key: 'mobile', label: card, amount: order.mobileAmount },
-    ...keys.map((key) => ({ key, label: titles.get(key) ?? key, amount: paid.get(key) ?? 0 })),
+    { key: 'cash', label: cash, text: text(order.cashAmount) },
+    { key: 'mobile', label: card, text: text(order.mobileAmount) },
+    ...keys.map((key) => ({ key, label: titles.get(key) ?? key, text: text(paid.get(key) ?? 0) })),
   ];
 };
 
-const PartInput = ({
+/** A typed amount in the smallest unit; empty is nothing, and a typo is null. */
+const amountOf = (text: string, currency: string) => {
+  const value = Number(text.trim() || '0');
+
+  return Number.isFinite(value) && value >= 0 ? toMinor(value, currency) : null;
+};
+
+const PartRow = ({
   part,
   currency,
+  error,
   onChange,
 }: {
   part: Part;
   currency: string;
-  onChange: (amount: number) => void;
+  error?: string;
+  onChange: (text: string) => void;
 }) => (
-  <span className="flex items-center gap-2">
-    <Label htmlFor={`pay-${part.key}`} variant="muted" className="w-32 shrink-0">
-      {part.label}
-    </Label>
-    <span className="tabular-nums">
-      <Input
+  <PanelFormRow label={part.label} icon={IconCash} htmlFor={`pay-${part.key}`} error={error}>
+    <InputGroup>
+      <InputGroup.Input
         id={`pay-${part.key}`}
-        type="number"
-        min={0}
-        step="any"
-        className="h-8 w-40 text-right"
-        value={toMajor(part.amount, currency)}
-        onChange={(event) =>
-          onChange(toMinor(Math.max(0, Number(event.target.value) || 0), currency))
-        }
+        inputMode="decimal"
+        placeholder="0"
+        aria-invalid={Boolean(error)}
+        value={part.text}
+        onChange={(event) => onChange(event.target.value)}
       />
-    </span>
-  </span>
+      <InputGroup.Addon align="end">
+        <span className="text-xs text-muted-foreground">{currency}</span>
+      </InputGroup.Addon>
+    </InputGroup>
+  </PanelFormRow>
 );
+
+/** What is left to assign, or how far past the total the parts are. */
+const Balance = ({ left, currency }: { left: number; currency: string }) => {
+  const { t } = useTranslation('sales');
+  const money = useMoney();
+
+  return (
+    <output className={left === 0 ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>
+      {left === 0
+        ? t('payments-match', 'The payments add up to the total.')
+        : left > 0
+          ? t('payments-left', '{{amount}} left to assign', { amount: money(left, currency) })
+          : t('payments-over', '{{amount}} more than the total', {
+              amount: money(-left, currency),
+            })}
+    </output>
+  );
+};
 
 /** Records how a paid order was really paid; the parts must add up to its total. */
 export const ChangePayments = ({
@@ -63,7 +90,6 @@ export const ChangePayments = ({
   onDone: () => void;
 }) => {
   const { t } = useTranslation('sales');
-  const money = useMoney();
   const { currency } = order;
 
   const [parts, setParts] = useState<Part[]>(() =>
@@ -76,50 +102,59 @@ export const ChangePayments = ({
     ),
   );
 
-  const left = order.totalAmount - parts.reduce((sum, part) => sum + part.amount, 0);
-  const amountOf = (key: string) => parts.find((part) => part.key === key)?.amount ?? 0;
-  const info = new Map(order.paidAmounts.map((part) => [part.type, part.info]));
+  const amounts = new Map(parts.map((part) => [part.key, amountOf(part.text, currency)]));
+  const typos = [...amounts.values()].some((amount) => amount === null);
 
-  const save = () =>
-    change.mutate({
-      id: order.id,
-      cashAmount: amountOf('cash'),
-      mobileAmount: amountOf('mobile'),
-      paidAmounts: parts
-        .filter((part) => part.key !== 'cash' && part.key !== 'mobile' && part.amount > 0)
-        .map((part) => ({ type: part.key, amount: part.amount, info: info.get(part.key) })),
-    });
+  const left =
+    order.totalAmount - [...amounts.values()].reduce<number>((sum, a) => sum + (a ?? 0), 0);
+
+  const info = new Map(order.paidAmounts.map((part) => [part.type, part.info]));
 
   return (
     <form
-      className="flex flex-col gap-2"
+      noValidate
+      className="flex flex-col gap-1"
       onSubmit={(event) => {
         event.preventDefault();
-        save();
+
+        if (typos || left !== 0) return;
+
+        change.mutate({
+          id: order.id,
+          cashAmount: amounts.get('cash') ?? 0,
+          mobileAmount: amounts.get('mobile') ?? 0,
+          paidAmounts: parts
+            .filter((part) => part.key !== 'cash' && part.key !== 'mobile')
+            .map((part) => ({
+              type: part.key,
+              amount: amounts.get(part.key) ?? 0,
+              info: info.get(part.key),
+            }))
+            .filter((part) => part.amount > 0),
+        });
       }}
     >
       {parts.map((part, index) => (
-        <PartInput
+        <PartRow
           key={part.key}
           part={part}
           currency={currency}
-          onChange={(amount) => setParts(patched(parts, index, { amount }))}
+          error={
+            amounts.get(part.key) === null
+              ? t('amount-invalid', 'Enter an amount, like 12.50')
+              : undefined
+          }
+          onChange={(text) => setParts(patched(parts, index, { text }))}
         />
       ))}
-      <output className="text-sm text-muted-foreground">
-        {left === 0
-          ? t('payments-match', 'The payments add up to the total.')
-          : t('payments-left', '{{amount}} left to assign', {
-              amount: money(left, currency),
-            })}
-      </output>
-      <span className="flex gap-2">
-        <Button type="submit" size="sm" disabled={left !== 0 || change.isPending}>
+      <Balance left={left} currency={currency} />
+      <span className="flex justify-end gap-1 pt-1">
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          {t('cancel', 'Cancel')}
+        </Button>
+        <Button type="submit" size="sm" disabled={typos || left !== 0 || change.isPending}>
           {change.isPending && <Spinner size="sm" />}
           {t('save', 'Save')}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onDone}>
-          {t('cancel', 'Cancel')}
         </Button>
       </span>
     </form>
