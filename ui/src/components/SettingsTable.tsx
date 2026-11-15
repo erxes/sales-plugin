@@ -28,7 +28,6 @@ export const SettingsHeader = ({
   parent,
   addLabel,
   onAdd,
-  children,
 }: {
   title: string;
   icon?: Icon;
@@ -37,8 +36,6 @@ export const SettingsHeader = ({
   addLabel?: string;
   /** Shown for members who may add. */
   onAdd?: () => void;
-  /** A form page's Save, in place of an add button. */
-  children?: ReactNode;
 }) => {
   const { t } = useTranslation('sales');
 
@@ -53,15 +50,12 @@ export const SettingsHeader = ({
           ]}
         />
       </PageHeader.Start>
-      {((onAdd && addLabel) || children) && (
+      {onAdd && addLabel && (
         <PageHeader.End>
-          {children}
-          {onAdd && addLabel && (
-            <Button onClick={onAdd}>
-              <IconPlus />
-              {addLabel}
-            </Button>
-          )}
+          <Button onClick={onAdd}>
+            <IconPlus />
+            {addLabel}
+          </Button>
         </PageHeader.End>
       )}
     </PageHeader>
