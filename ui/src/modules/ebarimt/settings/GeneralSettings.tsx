@@ -1,22 +1,32 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, PageContainer, Spinner } from 'erxes-ui';
-import { useState } from 'react';
+import { toast } from 'erxes-ui';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FormSection } from '~/components/FormSheet.tsx';
-import { ErrorState, Loading } from '~/components/States.tsx';
+import { z } from 'zod';
+import { SettingsForm, SettingsSection } from '~/components/SettingsPage.tsx';
+import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { EbarimtSettings } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { type Connection, ConnectionFields } from './ConnectionFields.tsx';
-import { EbarimtHeader } from './EbarimtHeader.tsx';
-import { ReceiptFields, type ReceiptFieldValues } from './ReceiptFields.tsx';
+import { BuyerFields, type Connection, ConnectionFields } from './ConnectionFields.tsx';
+import { EbarimtPage } from './EbarimtHeader.tsx';
+import { MerchantFields, type ReceiptFieldValues, TaxFields } from './ReceiptFields.tsx';
+import { useReceiptRules } from './receiptSchema.ts';
 
-type Draft = ReceiptFieldValues & Connection;
+type Values = ReceiptFieldValues & Connection;
 
-const NEW: Draft = {
+const NEW: Values = {
   enabled: true,
   posApiUrl: '',
+  checkTaxpayerUrl: '',
+  companyRd: '',
+  companyName: '',
+  merchantTin: '',
+  districtCode: '',
+  classificationCode: '',
+  posNo: '',
+  branchNo: '',
   hasVat: true,
   vatPercent: 10,
   hasCityTax: false,
@@ -26,7 +36,7 @@ const NEW: Draft = {
   buyer: {},
 };
 
-const draftOf = (saved: EbarimtSettings | null): Draft =>
+const valuesOf = (saved: EbarimtSettings | null): Values =>
   saved
     ? {
         enabled: saved.enabled,
@@ -49,78 +59,94 @@ const draftOf = (saved: EbarimtSettings | null): Draft =>
       }
     : NEW;
 
+const useSchema = () => {
+  const rules = useReceiptRules();
+
+  return z.object({
+    ...rules.org,
+    posApiUrl: rules.url,
+    checkTaxpayerUrl: z.union([rules.url, z.literal('')]).optional(),
+  });
+};
+
 const Editor = ({ saved }: { saved: EbarimtSettings | null }) => {
   const { t } = useTranslation('sales');
-  const me = useMe();
-  const [draft, setDraft] = useState(() => draftOf(saved));
-  const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+
+  const form = useForm<Values>({
+    defaultValues: valuesOf(saved),
+    resolver: checkWith(useSchema()),
+  });
 
   const save = useMutation(
-    orpc.ebarimt.saveSettings.mutationOptions(useMutationHandlers([orpc.ebarimt.key()])),
+    orpc.ebarimt.saveSettings.mutationOptions(
+      useMutationHandlers([orpc.ebarimt.key()], () =>
+        toast({ title: t('settings-saved', 'Settings saved') }),
+      ),
+    ),
   );
 
-  const canChange = me.can('ebarimt.manage');
-
   return (
-    <>
-      <EbarimtHeader title={t('general', 'General')}>
-        {canChange && (
-          <Button type="submit" form="ebarimt-settings" disabled={save.isPending}>
-            {save.isPending && <Spinner size="sm" />}
-            {t('save', 'Save')}
-          </Button>
+    <SettingsForm
+      form={form}
+      canChange={useMe().can('ebarimt.manage')}
+      isNew={!saved}
+      saving={save.isPending}
+      onSave={(values) =>
+        save.mutate({
+          ...values,
+          // Left empty, the API uses the tax office's own lookup.
+          checkTaxpayerUrl: values.checkTaxpayerUrl || undefined,
+          companyName: values.companyName ?? '',
+          merchantTin: values.merchantTin ?? '',
+          districtCode: values.districtCode ?? '',
+          classificationCode: values.classificationCode ?? '',
+        })
+      }
+    >
+      <SettingsSection
+        title={t('connection', 'Connection')}
+        description={t('connection-hint', 'Where PosAPI runs; eBarimt is off until this is saved.')}
+      >
+        <ConnectionFields />
+      </SettingsSection>
+      <SettingsSection
+        title={t('merchant', 'Merchant')}
+        description={t('merchant-hint', 'The company printed on every receipt.')}
+      >
+        <MerchantFields />
+      </SettingsSection>
+      <SettingsSection
+        title={t('taxes', 'Taxes')}
+        description={t(
+          'taxes-hint',
+          'What a receipt charges, unless a stage or a tax rule differs.',
         )}
-      </EbarimtHeader>
-      <div className="styled-scroll min-h-0 flex-1 overflow-y-auto">
-        <form
-          id="ebarimt-settings"
-          className="mx-auto w-full max-w-2xl p-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate({
-              ...draft,
-              companyName: draft.companyName ?? '',
-              merchantTin: draft.merchantTin ?? '',
-              districtCode: draft.districtCode ?? '',
-              classificationCode: draft.classificationCode ?? '',
-            });
-          }}
-        >
-          <fieldset disabled={!canChange} className="flex flex-col gap-4">
-            <FormSection title={t('connection', 'Connection')}>
-              <ConnectionFields value={draft} onChange={set} onCompanyFound={set} />
-            </FormSection>
-            <FormSection title={t('merchant-and-taxes', 'Merchant and taxes')}>
-              <ReceiptFields idPrefix="ebarimt" value={draft} onChange={set} />
-            </FormSection>
-          </fieldset>
-        </form>
-      </div>
-    </>
+      >
+        <TaxFields />
+      </SettingsSection>
+      <SettingsSection
+        title={t('buyer', 'Buyer')}
+        description={t('buyer-hint', 'How a deal says who the receipt is for.')}
+      >
+        <BuyerFields />
+      </SettingsSection>
+    </SettingsForm>
   );
 };
 
 /**
- * `/sales/settings/ebarimt/general`: the organisation's PosAPI connection and default
- * receipt settings, a form page with Save in the header; eBarimt is off until saved.
+ * `/sales/settings/ebarimt/general`: the organisation's PosAPI connection and
+ * default receipt settings; eBarimt is off until saved.
  */
 export const EbarimtGeneralPage = () => {
   const { t } = useTranslation('sales');
   const settings = useQuery(orpc.ebarimt.settings.queryOptions());
 
   return (
-    <PageContainer>
-      {settings.data !== undefined ? (
+    <EbarimtPage title={t('general', 'General')} query={settings}>
+      {settings.data !== undefined && (
         <Editor key={settings.data?.updatedAt.toString() ?? 'new'} saved={settings.data} />
-      ) : (
-        <>
-          <EbarimtHeader title={t('general', 'General')} />
-          {settings.isPending && <Loading />}
-          {settings.error && (
-            <ErrorState error={settings.error} retry={() => void settings.refetch()} />
-          )}
-        </>
       )}
-    </PageContainer>
+    </EbarimtPage>
   );
 };

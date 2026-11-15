@@ -26,23 +26,23 @@ test('a stage places lines in a branch and prints its slip', async ({
   await page.goto('/sales/settings/places');
   await page.getByRole('button', { name: 'Add stage' }).click();
 
-  const dialog = page.getByRole('dialog');
+  await expect(page).toHaveURL(/\/new$/);
 
-  await dialog.getByRole('button', { name: /^Pipeline:/ }).click();
+  await page.getByRole('button', { name: /^Pipeline:/ }).click();
   await page.getByPlaceholder('Search').fill(board);
   await page.getByRole('option', { name: `${board} / Orders` }).click();
   // The pipeline picker's search is gone before the branch picker opens its own.
   await expect(page.getByPlaceholder('Search')).toHaveCount(0);
-  await dialog.getByRole('combobox', { name: 'Stage', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Cooking' }).click();
-  await dialog.getByRole('button', { name: 'Add rule' }).click();
-  await dialog.getByRole('button', { name: /^Branch:/ }).click();
+  await page.getByRole('button', { name: 'Add rule' }).click();
+  await page.getByRole('button', { name: /^Branch:/ }).click();
   await page.getByPlaceholder('Search').fill(branch.name);
   await page.getByRole('option', { name: branch.name }).click();
-  await dialog.getByRole('switch', { name: 'Print slips for deals in this stage' }).click();
-  await dialog.getByLabel('Header').fill('Kitchen order');
+  await page.getByRole('switch', { name: 'Print slips for deals in this stage' }).click();
+  await page.getByLabel('Header').fill('Kitchen order');
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText(`${board} / Orders / Cooking`)).toBeVisible();
 

@@ -2,15 +2,15 @@ import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, PageContainer } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { SettingsTable } from '~/components/SettingsTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
+import { paths } from '~/layout/paths.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import { usePanel } from '~/lib/panel.ts';
 import { orpc } from '~/orpc.ts';
 import { EbarimtHeader } from './EbarimtHeader.tsx';
-import { StageConfigSheet } from './StageConfigSheet.tsx';
 
 /** `/sales/settings/ebarimt/stages`: the stages that issue or return receipts when a deal enters them. */
 export const StageConfigsPage = () => {
@@ -19,7 +19,8 @@ export const StageConfigsPage = () => {
   const configs = useQuery(orpc.ebarimt.stageConfigs.queryOptions());
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
   const all = configs.data ?? [];
-  const panel = usePanel('stage');
+  const navigate = useNavigate();
+  const open = (id: string) => void navigate(paths.settingsEbarimtStage(id));
 
   const remove = useMutation(
     orpc.ebarimt.removeStageConfig.mutationOptions(useMutationHandlers([orpc.ebarimt.key()])),
@@ -31,8 +32,7 @@ export const StageConfigsPage = () => {
     ),
   );
 
-  const add = canChange ? () => panel.open('new') : undefined;
-  const editing = all.find((config) => config.id === panel.openId);
+  const add = canChange ? () => open('new') : undefined;
 
   const rows = all.map((config) => ({
     id: config.id,
@@ -58,7 +58,7 @@ export const StageConfigsPage = () => {
         canChange={canChange}
         nameLabel={t('title', 'Title')}
         detailLabel={t('stage', 'Stage')}
-        onOpen={panel.open}
+        onOpen={open}
         onRemove={(id) => remove.mutate({ id })}
         loading={configs.isPending}
         error={configs.error}
@@ -82,9 +82,6 @@ export const StageConfigsPage = () => {
           />
         }
       />
-      {canChange && (panel.isNew || editing) && (
-        <StageConfigSheet key={panel.openId} config={editing} onClose={panel.close} />
-      )}
     </PageContainer>
   );
 };

@@ -17,10 +17,14 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { BoardsPage } from '@/pipelines/BoardsPage.tsx';
 import { EbarimtGeneralPage } from '@/ebarimt/settings/GeneralSettings.tsx';
+import { GroupPage } from '@/ebarimt/settings/GroupPage.tsx';
 import { GroupsPage } from '@/ebarimt/settings/GroupsPage.tsx';
+import { RulePage } from '@/ebarimt/settings/RulePage.tsx';
+import { StageConfigPage } from '@/ebarimt/settings/StageConfigPage.tsx';
 import { RulesPage } from '@/ebarimt/settings/RulesPage.tsx';
 import { StageConfigsPage } from '@/ebarimt/settings/StageConfigsPage.tsx';
 import { PipelinePage } from '@/pipelines/PipelinePage.tsx';
+import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
@@ -126,10 +130,14 @@ export const SettingsRoutes = () => {
         <Route path="teams/:kind" element={<TeamsPage />} />
         <Route path="teams" element={<Navigate to={paths.settingsTeams('department')} replace />} />
         <Route path="places" element={<PlacesPage />} />
+        <Route path="places/:id" element={<PlacePage />} />
         <Route path="ebarimt/general" element={<EbarimtGeneralPage />} />
         <Route path="ebarimt/stages" element={<StageConfigsPage />} />
+        <Route path="ebarimt/stages/:id" element={<StageConfigPage />} />
         <Route path="ebarimt/rules" element={<RulesPage />} />
+        <Route path="ebarimt/rules/:id" element={<RulePage />} />
         <Route path="ebarimt/groups" element={<GroupsPage />} />
+        <Route path="ebarimt/groups/:id" element={<GroupPage />} />
         <Route path="ebarimt" element={<Navigate to={paths.settingsEbarimt} replace />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />
       </Routes>

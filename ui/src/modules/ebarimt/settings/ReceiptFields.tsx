@@ -1,8 +1,11 @@
-import { type Icon, IconBuildingStore, IconMail, IconMapPin2, IconSend } from '@tabler/icons-react';
-import { Input } from 'erxes-ui';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FormRow, SwitchRow } from '~/components/FormSheet.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import {
+  FieldGrid,
+  NumberSetting,
+  SwitchSetting,
+  TextSetting,
+} from '~/components/SettingsFields.tsx';
 import type { Overrides } from '~/lib/types.ts';
 
 type TextKey =
@@ -20,31 +23,14 @@ type FlagKey = 'hasVat' | 'hasCityTax' | 'skip' | 'sendEmail';
 /** The settings a stage may change; the organisation's form has them all. */
 export type ReceiptFieldValues = Pick<Overrides, TextKey | PercentKey | FlagKey>;
 
-type Props = {
-  /** Keeps ids apart when two forms are on the page. */
-  idPrefix: string;
-  value: ReceiptFieldValues;
-  /** A stage's form: the organisation's values show through what is left empty. */
-  inherited?: ReceiptFieldValues;
-  onChange: (patch: ReceiptFieldValues) => void;
-};
-
-const TEXT: { key: TextKey; icon: Icon; pattern?: string; required?: boolean }[] = [
-  { key: 'companyName', icon: FIELD_ICONS.company, required: true },
-  { key: 'merchantTin', icon: FIELD_ICONS.number, pattern: '\\d{11,14}', required: true },
-  { key: 'districtCode', icon: IconMapPin2, pattern: '\\d{4}', required: true },
-  { key: 'classificationCode', icon: FIELD_ICONS.category, pattern: '\\d{7}', required: true },
-  { key: 'posNo', icon: IconBuildingStore },
-  { key: 'branchNo', icon: FIELD_ICONS.branch },
+const TEXT: TextKey[] = [
+  'companyName',
+  'merchantTin',
+  'districtCode',
+  'classificationCode',
+  'posNo',
+  'branchNo',
 ];
-
-/** A yes/no setting's short name, icon and what on means. */
-const FLAGS: Record<FlagKey, Icon> = {
-  hasVat: FIELD_ICONS.tax,
-  hasCityTax: FIELD_ICONS.tax,
-  skip: IconSend,
-  sendEmail: IconMail,
-};
 
 const useFieldLabels = () => {
   const { t } = useTranslation('sales');
@@ -65,86 +51,79 @@ const useFieldLabels = () => {
   } satisfies Record<TextKey | PercentKey | FlagKey, string>;
 };
 
-const patchOf = <K extends keyof ReceiptFieldValues>(key: K, next: ReceiptFieldValues[K]) => {
-  const patch: ReceiptFieldValues = {};
-
-  patch[key] = next;
-
-  return patch;
-};
-
-/** The merchant and tax fields shared by the organisation's settings and a stage's. */
-export const ReceiptFields = ({ idPrefix, value, inherited, onChange }: Props) => {
+/**
+ * The merchant's fields: its name and numbers. On a stage's form `inherited`
+ * holds the organisation's values, shown through what is left empty.
+ */
+export const MerchantFields = ({ inherited }: { inherited?: ReceiptFieldValues }) => {
   const labels = useFieldLabels();
-
-  const text = (key: TextKey, raw: string) =>
-    onChange(patchOf(key, inherited ? raw.trim() || undefined : raw));
-
-  const percent = (key: PercentKey, raw: string) =>
-    onChange(patchOf(key, raw === '' && inherited ? undefined : Number(raw)));
-
-  const flag = (key: FlagKey) => value[key] ?? inherited?.[key] ?? false;
+  const { control } = useFormContext<ReceiptFieldValues>();
 
   return (
-    <div className="flex flex-col gap-1">
-      {TEXT.map(({ key, icon, pattern, required }) => (
-        <FormRow
+    <FieldGrid>
+      {TEXT.map((key) => (
+        <TextSetting
           key={key}
-          id={`${idPrefix}-${key}`}
+          control={control}
+          name={key}
           label={labels[key]}
-          icon={icon}
-          required={required && !inherited}
-        >
-          <Input
-            id={`${idPrefix}-${key}`}
-            required={required && !inherited}
-            pattern={pattern}
-            maxLength={200}
-            placeholder={inherited?.[key]}
-            value={value[key] ?? ''}
-            onChange={(event) => text(key, event.target.value)}
-          />
-        </FormRow>
+          blank={inherited ? 'undefined' : 'keep'}
+          placeholder={inherited?.[key]}
+        />
       ))}
+    </FieldGrid>
+  );
+};
+
+/** VAT and city tax, each with its percent while on; then sending and emailing. */
+export const TaxFields = ({ inherited }: { inherited?: ReceiptFieldValues }) => {
+  const labels = useFieldLabels();
+  const { control } = useFormContext<ReceiptFieldValues>();
+  const [hasVat, hasCityTax] = useWatch({ control, name: ['hasVat', 'hasCityTax'] });
+
+  const on = {
+    hasVat: hasVat ?? inherited?.hasVat ?? false,
+    hasCityTax: hasCityTax ?? inherited?.hasCityTax ?? false,
+  };
+
+  // A stage's switch shows the organisation's value until the stage sets its own.
+  const toggle = (key: FlagKey) => ({
+    isOn: (value: boolean | undefined) => value ?? inherited?.[key] ?? false,
+    valueOf: (next: boolean) => next,
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
       {(['hasVat', 'hasCityTax'] as const).map((key) => {
         const percentKey = key === 'hasVat' ? 'vatPercent' : 'cityTaxPercent';
 
         return (
-          <span key={key} className="flex flex-col gap-1">
-            <SwitchRow
-              label={labels[key]}
-              icon={FLAGS[key]}
-              checked={flag(key)}
-              onChange={(on) => onChange(patchOf(key, on))}
-            />
-            {flag(key) && (
-              <FormRow
-                id={`${idPrefix}-${percentKey}`}
-                label={labels[percentKey]}
-                icon={FIELD_ICONS.percent}
-              >
-                <Input
-                  id={`${idPrefix}-${percentKey}`}
-                  type="number"
+          <div key={key} className="flex flex-col gap-4">
+            <SwitchSetting control={control} name={key} label={labels[key]} toggle={toggle(key)} />
+            {on[key] && (
+              <FieldGrid>
+                <NumberSetting
+                  control={control}
+                  name={percentKey}
+                  label={labels[percentKey]}
+                  blank="undefined"
                   min={0}
                   max={100}
                   step="any"
                   placeholder={inherited?.[percentKey]?.toString()}
-                  value={value[percentKey] ?? ''}
-                  onChange={(event) => percent(percentKey, event.target.value)}
                 />
-              </FormRow>
+              </FieldGrid>
             )}
-          </span>
+          </div>
         );
       })}
       {(['skip', 'sendEmail'] as const).map((key) => (
-        <SwitchRow
+        <SwitchSetting
           key={key}
+          control={control}
+          name={key}
           label={labels[key]}
-          icon={FLAGS[key]}
-          checked={flag(key)}
-          onChange={(on) => onChange(patchOf(key, on))}
+          toggle={toggle(key)}
         />
       ))}
     </div>

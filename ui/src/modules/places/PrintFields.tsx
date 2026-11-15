@@ -1,46 +1,41 @@
-import {
-  IconLayoutBottombar,
-  IconLayoutNavbar,
-  IconPlus,
-  IconPrinter,
-  IconTrash,
-} from '@tabler/icons-react';
-import { Button, Textarea } from 'erxes-ui';
+import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { Button } from 'erxes-ui';
+import { useFieldArray, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FormRow } from '~/components/FormSheet.tsx';
+import { FieldGrid, PlainField, SettingField, TextSetting } from '~/components/SettingsFields.tsx';
 import { TeamSelect } from '~/components/teamPickers.tsx';
-import type { PrintRule } from '~/lib/types.ts';
-
-type Group = PrintRule['groups'][number];
+import type { PlacesDraft } from './placesDraft.ts';
 
 /** One slip's team: the lines placed in this branch and department. */
-const GroupRow = ({
-  group,
-  onChange,
-  onRemove,
-}: {
-  group: Group;
-  onChange: (group: Group) => void;
-  onRemove: () => void;
-}) => {
+const GroupRow = ({ index, onRemove }: { index: number; onRemove: () => void }) => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PlacesDraft>();
+  const path = `print.groups.${index}` as const;
 
   return (
-    <span className="flex items-center gap-2">
-      <TeamSelect
-        kind="branch"
-        variant="outline"
-        className="flex-1"
-        value={group.branchId}
-        onChange={(branchId) => onChange({ ...group, branchId })}
-      />
-      <TeamSelect
-        kind="department"
-        variant="outline"
-        className="flex-1"
-        value={group.departmentId}
-        onChange={(departmentId) => onChange({ ...group, departmentId })}
-      />
+    <span className="flex items-start gap-2">
+      <SettingField control={control} name={`${path}.branchId`} className="flex-1">
+        {(field) => (
+          <TeamSelect
+            kind="branch"
+            variant="outline"
+            className="w-full"
+            value={field.value}
+            onChange={field.onChange}
+          />
+        )}
+      </SettingField>
+      <SettingField control={control} name={`${path}.departmentId`} className="flex-1">
+        {(field) => (
+          <TeamSelect
+            kind="department"
+            variant="outline"
+            className="w-full"
+            value={field.value}
+            onChange={field.onChange}
+          />
+        )}
+      </SettingField>
       <Button
         type="button"
         variant="ghost"
@@ -55,68 +50,51 @@ const GroupRow = ({
 };
 
 /** The slips the stage prints: their header and footer, and one slip per group. */
-export const PrintFields = ({
-  value,
-  onChange,
-}: {
-  value: PrintRule;
-  onChange: (print: PrintRule) => void;
-}) => {
+export const PrintFields = () => {
   const { t } = useTranslation('sales');
-  const set = (patch: Partial<PrintRule>) => onChange({ ...value, ...patch });
+  const { control } = useFormContext<PlacesDraft>();
+  const groups = useFieldArray({ control, name: 'print.groups' });
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-col gap-1">
-        <FormRow id="print-header" label={t('slip-header', 'Header')} icon={IconLayoutNavbar}>
-          <Textarea
-            id="print-header"
-            maxLength={2000}
-            value={value.headerText}
-            onChange={(event) => set({ headerText: event.target.value })}
-          />
-        </FormRow>
-        <FormRow id="print-footer" label={t('slip-footer', 'Footer')} icon={IconLayoutBottombar}>
-          <Textarea
-            id="print-footer"
-            maxLength={2000}
-            value={value.footerText}
-            onChange={(event) => set({ footerText: event.target.value })}
-          />
-        </FormRow>
-      </div>
-      <FormRow
+    <>
+      <FieldGrid>
+        <TextSetting
+          control={control}
+          name="print.headerText"
+          multiline
+          label={t('slip-header', 'Header')}
+        />
+        <TextSetting
+          control={control}
+          name="print.footerText"
+          multiline
+          label={t('slip-footer', 'Footer')}
+        />
+      </FieldGrid>
+      <PlainField
         label={t('slip-groups', 'A slip for each')}
-        hint={t(
+        description={t(
           'slip-groups-hint',
           'With none, a slip for each branch and department the lines went to.',
         )}
-        icon={IconPrinter}
       >
         <span className="flex flex-col gap-2">
-          {value.groups.map((group, index) => (
-            <GroupRow
-              key={`${group.branchId}-${group.departmentId}-${String(index)}`}
-              group={group}
-              onChange={(next) => set({ groups: value.groups.with(index, next) })}
-              onRemove={() => set({ groups: value.groups.toSpliced(index, 1) })}
-            />
+          {groups.fields.map((group, index) => (
+            <GroupRow key={group.id} index={index} onRemove={() => groups.remove(index)} />
           ))}
           <span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() =>
-                set({ groups: [...value.groups, { branchId: null, departmentId: null }] })
-              }
+              onClick={() => groups.append({ branchId: null, departmentId: null })}
             >
               <IconPlus className="size-4" />
               {t('add-slip-group', 'Add slip')}
             </Button>
           </span>
         </span>
-      </FormRow>
-    </div>
+      </PlainField>
+    </>
   );
 };

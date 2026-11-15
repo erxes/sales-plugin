@@ -2,17 +2,17 @@ import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, PageContainer } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { SettingsTable } from '~/components/SettingsTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
+import { paths } from '~/layout/paths.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import { usePanel } from '~/lib/panel.ts';
 import type { ProductRule } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { useEbarimtLabels } from '@/ebarimt/labels.ts';
 import { EbarimtHeader } from './EbarimtHeader.tsx';
-import { RuleSheet } from './RuleSheet.tsx';
 
 /** `/sales/settings/ebarimt/rules`: VAT and city tax exceptions by product or category. */
 export const RulesPage = () => {
@@ -21,7 +21,8 @@ export const RulesPage = () => {
   const labels = useEbarimtLabels();
   const rules = useQuery(orpc.ebarimtRules.list.queryOptions());
   const all = rules.data ?? [];
-  const panel = usePanel('rule');
+  const navigate = useNavigate();
+  const open = (id: string) => void navigate(paths.settingsEbarimtRule(id));
 
   const remove = useMutation(
     orpc.ebarimtRules.remove.mutationOptions(useMutationHandlers([orpc.ebarimtRules.key()])),
@@ -38,8 +39,7 @@ export const RulesPage = () => {
       }),
     ].join(' · ');
 
-  const add = canChange ? () => panel.open('new') : undefined;
-  const editing = all.find((rule) => rule.id === panel.openId);
+  const add = canChange ? () => open('new') : undefined;
   const rows = all.map((rule) => ({ id: rule.id, title: rule.title, detail: detailOf(rule) }));
 
   return (
@@ -56,7 +56,7 @@ export const RulesPage = () => {
         canChange={canChange}
         nameLabel={t('title', 'Title')}
         detailLabel={t('tax', 'Tax')}
-        onOpen={panel.open}
+        onOpen={open}
         onRemove={(id) => remove.mutate({ id })}
         loading={rules.isPending}
         error={rules.error}
@@ -80,9 +80,6 @@ export const RulesPage = () => {
           />
         }
       />
-      {canChange && (panel.isNew || editing) && (
-        <RuleSheet key={panel.openId} rule={editing} onClose={panel.close} />
-      )}
     </PageContainer>
   );
 };

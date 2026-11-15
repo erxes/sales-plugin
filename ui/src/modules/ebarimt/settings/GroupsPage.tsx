@@ -2,16 +2,16 @@ import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, PageContainer } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { SettingsTable } from '~/components/SettingsTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
+import { paths } from '~/layout/paths.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import { usePanel } from '~/lib/panel.ts';
 import { useProducts } from '~/lib/people.ts';
 import { orpc } from '~/orpc.ts';
 import { EbarimtHeader } from './EbarimtHeader.tsx';
-import { GroupSheet } from './GroupSheet.tsx';
 
 /** `/sales/settings/ebarimt/groups`: main products sold with a sub product, one receipt line. */
 export const GroupsPage = () => {
@@ -20,15 +20,15 @@ export const GroupsPage = () => {
   const groups = useQuery(orpc.ebarimtGroups.list.queryOptions());
   const all = groups.data ?? [];
   const products = useProducts(all.flatMap((group) => [group.mainProductId, group.subProductId]));
-  const panel = usePanel('group');
+  const navigate = useNavigate();
+  const open = (id: string) => void navigate(paths.settingsEbarimtGroup(id));
 
   const remove = useMutation(
     orpc.ebarimtGroups.remove.mutationOptions(useMutationHandlers([orpc.ebarimtGroups.key()])),
   );
 
   const nameOf = (id: string) => products.get(id)?.name ?? id;
-  const add = canChange ? () => panel.open('new') : undefined;
-  const editing = all.find((group) => group.id === panel.openId);
+  const add = canChange ? () => open('new') : undefined;
 
   const rows = all.map((group) => ({
     id: group.id,
@@ -50,7 +50,7 @@ export const GroupsPage = () => {
         canChange={canChange}
         nameLabel={t('products', 'Products')}
         detailLabel={t('status', 'Status')}
-        onOpen={panel.open}
+        onOpen={open}
         onRemove={(id) => remove.mutate({ id })}
         loading={groups.isPending}
         error={groups.error}
@@ -74,9 +74,6 @@ export const GroupsPage = () => {
           />
         }
       />
-      {canChange && (panel.isNew || editing) && (
-        <GroupSheet key={panel.openId} group={editing} onClose={panel.close} />
-      )}
     </PageContainer>
   );
 };

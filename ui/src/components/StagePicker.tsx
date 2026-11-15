@@ -1,24 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FormRow } from './FormSheet.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { Picker } from './Picker.tsx';
-import { StageSelect } from './StageSelect.tsx';
 import { orpc } from '~/orpc.ts';
+import { Picker } from './Picker.tsx';
+import { FieldGrid, SettingField } from './SettingsFields.tsx';
+import { StageSelect } from './StageSelect.tsx';
 
-/** A board, then one of its pipelines, then one of that pipeline's stages. */
-export const StagePicker = ({
-  pipelineId,
-  stageId,
-  onPipeline,
-  onStage,
-}: {
-  pipelineId: string | null;
-  stageId: string;
-  onPipeline: (pipelineId: string | null) => void;
-  onStage: (stageId: string) => void;
-}) => {
+/** The two fields of a form that picks a stage: the pipeline only narrows the stages. */
+export type StageChoice = { pipelineId: string | null; stageId: string };
+
+/**
+ * A board's pipeline, then one of that pipeline's stages, as two fields of the
+ * surrounding settings form; a new pipeline clears the stage.
+ */
+export const StagePicker = () => {
   const { t } = useTranslation('sales');
+  const { control, setValue } = useFormContext<StageChoice>();
+  const pipelineId = useWatch({ control, name: 'pipelineId' });
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
   const stages = useQuery({
@@ -34,27 +32,34 @@ export const StagePicker = ({
   );
 
   return (
-    <div className="flex flex-col gap-1">
-      <FormRow label={t('pipeline', 'Pipeline')} icon={FIELD_ICONS.pipeline}>
-        <Picker
-          variant="outline"
-          className="w-full"
-          label={t('pipeline', 'Pipeline')}
-          placeholder={t('pick-pipeline', 'Pick a pipeline')}
-          loading={boards.isPending}
-          value={pipelineId}
-          onChange={onPipeline}
-          options={pipelines}
-        />
-      </FormRow>
-      <FormRow label={t('stage', 'Stage')} icon={FIELD_ICONS.stage}>
-        <StageSelect
-          stages={stages.data ?? []}
-          value={stageId}
-          onChange={onStage}
-          disabled={!pipelineId}
-        />
-      </FormRow>
-    </div>
+    <FieldGrid>
+      <SettingField control={control} name="pipelineId" label={t('pipeline', 'Pipeline')}>
+        {(field) => (
+          <Picker
+            variant="outline"
+            className="w-full"
+            label={t('pipeline', 'Pipeline')}
+            placeholder={t('pick-pipeline', 'Pick a pipeline')}
+            loading={boards.isPending}
+            value={field.value}
+            onChange={(next) => {
+              field.onChange(next);
+              setValue('stageId', '', { shouldDirty: true });
+            }}
+            options={pipelines}
+          />
+        )}
+      </SettingField>
+      <SettingField control={control} name="stageId" label={t('stage', 'Stage')}>
+        {(field) => (
+          <StageSelect
+            stages={stages.data ?? []}
+            value={field.value}
+            onChange={field.onChange}
+            disabled={!pipelineId}
+          />
+        )}
+      </SettingField>
+    </FieldGrid>
   );
 };

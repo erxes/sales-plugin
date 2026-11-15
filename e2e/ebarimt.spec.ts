@@ -43,17 +43,17 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
   await page.goto('/sales/settings/ebarimt/stages');
   await page.getByRole('button', { name: 'Add stage' }).click();
 
-  const dialog = page.getByRole('dialog');
+  await expect(page).toHaveURL(/\/new$/);
 
-  await dialog.getByLabel('Title').fill(title);
-  await dialog.getByRole('button', { name: /^Pipeline:/ }).click();
+  await page.getByLabel('Title').fill(title);
+  await page.getByRole('button', { name: /^Pipeline:/ }).click();
   await page.getByPlaceholder('Search').fill(board);
   await page.getByRole('option', { name: `${board} / Retail` }).click();
-  await dialog.getByRole('combobox', { name: 'Stage', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Paid' }).click();
-  await dialog.getByLabel('POS number').fill('7');
+  await page.getByLabel('POS number').fill('7');
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText(title)).toBeVisible();
   await expect(sales.ebarimt.stageConfigs()).resolves.toContainEqual(
@@ -70,15 +70,15 @@ test('a VAT-free rule is added for a category', async ({ page, api, sales, error
   await page.goto('/sales/settings/ebarimt/rules');
   await page.getByRole('button', { name: 'Add rule' }).click();
 
-  const dialog = page.getByRole('dialog');
+  await expect(page).toHaveURL(/\/new$/);
 
-  await dialog.getByLabel('Title').fill(title);
-  await dialog.getByRole('button', { name: /^Categories:/ }).click();
+  await page.getByLabel('Title').fill(title);
+  await page.getByRole('button', { name: /^Categories:/ }).click();
   await page.getByPlaceholder('Search').fill(category.name);
   await page.getByRole('option', { name: category.name }).click();
-  await dialog.getByLabel('Title').click();
+  await page.getByLabel('Title').click();
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText(title)).toBeVisible();
   await expect(sales.ebarimtRules.list()).resolves.toContainEqual(

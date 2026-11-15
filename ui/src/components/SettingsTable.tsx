@@ -73,7 +73,7 @@ const NoHeader = () => null;
 
 export type SettingsRow = { id: string; title: string; detail: string };
 
-/** A row's menu: edit opens it in the side panel, delete asks first. */
+/** A row's menu: edit opens its settings page, delete asks first. */
 const RowMenu = ({
   row,
   onEdit,
@@ -139,7 +139,7 @@ const moreColumn = (
 
 /**
  * A settings list as core's settings show one: the count above, then a
- * RecordTable whose name opens the record in the side panel and whose `more`
+ * RecordTable whose name opens the entry's settings page and whose `more`
  * column holds edit and delete.
  */
 export const SettingsTable = ({
@@ -173,13 +173,9 @@ export const SettingsTable = ({
 }) => {
   const columns: RecordTableColumnDef<SettingsRow>[] = [
     ...(canChange ? [moreColumn(onOpen, onRemove)] : []),
-    column<SettingsRow>('name', nameLabel, FIELD_ICONS.name, 320, (row) =>
-      canChange ? (
-        <NameCell onOpen={() => onOpen(row.id)}>{row.title}</NameCell>
-      ) : (
-        <TextCell>{row.title}</TextCell>
-      ),
-    ),
+    column<SettingsRow>('name', nameLabel, FIELD_ICONS.name, 320, (row) => (
+      <NameCell onOpen={() => onOpen(row.id)}>{row.title}</NameCell>
+    )),
     column<SettingsRow>('detail', detailLabel, FIELD_ICONS.description, 420, (row) => (
       <TextCell>{row.detail}</TextCell>
     )),

@@ -2,14 +2,14 @@ import { IconPackages, IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, PageContainer } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { SettingsHeader, SettingsTable } from '~/components/SettingsTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
+import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import { usePanel } from '~/lib/panel.ts';
 import type { StagePlaces } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { PlacesSheet } from './PlacesSheet.tsx';
 
 /** What the stage does, in a few words. */
 const useDetail = () => {
@@ -35,7 +35,8 @@ export const PlacesPage = () => {
   const canChange = useMe().can('pipeline.manage');
   const configs = useQuery(orpc.places.list.queryOptions());
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
-  const panel = usePanel('place');
+  const navigate = useNavigate();
+  const open = (id: string) => void navigate(paths.settingsPlace(id));
   const detailOf = useDetail();
 
   const remove = useMutation(
@@ -49,8 +50,7 @@ export const PlacesPage = () => {
   );
 
   const all = configs.data ?? [];
-  const editing = all.find((config) => config.id === panel.openId);
-  const add = canChange ? () => panel.open('new') : undefined;
+  const add = canChange ? () => open('new') : undefined;
 
   const rows = all.map((config) => ({
     id: config.id,
@@ -73,7 +73,7 @@ export const PlacesPage = () => {
         canChange={canChange}
         nameLabel={t('stage', 'Stage')}
         detailLabel={t('details', 'Details')}
-        onOpen={panel.open}
+        onOpen={open}
         onRemove={(id) => remove.mutate({ id })}
         loading={configs.isPending}
         error={configs.error}
@@ -97,9 +97,6 @@ export const PlacesPage = () => {
           />
         }
       />
-      {canChange && (panel.isNew || editing) && (
-        <PlacesSheet key={panel.openId} config={editing} onClose={panel.close} />
-      )}
     </PageContainer>
   );
 };

@@ -1,9 +1,14 @@
-import { IconPlugConnected, IconSearch } from '@tabler/icons-react';
+import { IconSearch } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, Input, Spinner, toast } from 'erxes-ui';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FormRow, SwitchRow } from '~/components/FormSheet.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import {
+  FieldGrid,
+  SettingField,
+  SwitchSetting,
+  TextSetting,
+} from '~/components/SettingsFields.tsx';
 import type { SettingsInput } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import type { ReceiptFieldValues } from './ReceiptFields.tsx';
@@ -13,20 +18,20 @@ export type Connection = Pick<
   'enabled' | 'posApiUrl' | 'checkTaxpayerUrl' | 'companyRd' | 'buyer'
 >;
 
+type Values = Connection & ReceiptFieldValues;
+
 /** Fills the tax number and name from the registration number, as the tax office knows them. */
-const CompanyLookup = ({
-  no,
-  onFound,
-}: {
-  no: string;
-  onFound: (found: ReceiptFieldValues) => void;
-}) => {
+const CompanyLookup = ({ no }: { no: string }) => {
   const { t } = useTranslation('sales');
+  const { setValue } = useFormContext<Values>();
 
   const lookup = useMutation(
     orpc.ebarimt.findCompany.mutationOptions({
-      onSuccess: ({ tin, name }) =>
-        onFound({ merchantTin: tin, ...(name ? { companyName: name } : {}) }),
+      onSuccess: ({ tin, name }) => {
+        setValue('merchantTin', tin, { shouldDirty: true, shouldValidate: true });
+
+        if (name) setValue('companyName', name, { shouldDirty: true, shouldValidate: true });
+      },
       onError: (error) =>
         toast({
           variant: 'destructive',
@@ -49,115 +54,87 @@ const CompanyLookup = ({
   );
 };
 
-type Buyer = NonNullable<Connection['buyer']>;
-
-/** Which deal properties say who buys: a person or a company, and its number. */
-const BuyerFields = ({ buyer, onChange }: { buyer: Buyer; onChange: (buyer: Buyer) => void }) => {
+/** Whether eBarimt is on, where PosAPI is, and the company it issues for. */
+export const ConnectionFields = () => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<Values>();
 
   return (
-    <>
-      <FormRow
-        id="ebarimt-bill-type-field"
-        label={t('bill-type-field', 'Deal property: person or company')}
-        hint={t('bill-type-field-hint', 'Its value B2B, Company or 3 makes a company receipt.')}
-        icon={FIELD_ICONS.billType}
-      >
-        <Input
-          id="ebarimt-bill-type-field"
-          maxLength={100}
-          value={buyer.billTypeField ?? ''}
-          onChange={(event) =>
-            onChange({ ...buyer, billTypeField: event.target.value || undefined })
-          }
-        />
-      </FormRow>
-      <FormRow
-        id="ebarimt-reg-no-field"
-        label={t('reg-no-field', 'Deal property: registration number')}
-        icon={FIELD_ICONS.number}
-      >
-        <Input
-          id="ebarimt-reg-no-field"
-          maxLength={100}
-          value={buyer.regNoField ?? ''}
-          onChange={(event) => onChange({ ...buyer, regNoField: event.target.value || undefined })}
-        />
-      </FormRow>
-      <SwitchRow
-        label={t('deal-company', 'Deal company')}
-        icon={FIELD_ICONS.company}
-        text={t('use-deal-company', "Use the deal's company code as the buyer")}
-        checked={buyer.useDealCompany ?? false}
-        onChange={(useDealCompany) => onChange({ ...buyer, useDealCompany })}
+    <div className="flex flex-col gap-4">
+      <SwitchSetting
+        control={control}
+        name="enabled"
+        label={t('ebarimt-enabled', 'Issue eBarimt receipts')}
       />
-    </>
+      <FieldGrid>
+        <TextSetting
+          control={control}
+          name="posApiUrl"
+          type="url"
+          label={t('posapi-url', 'PosAPI address')}
+          placeholder="http://localhost:7080"
+        />
+        <TextSetting
+          control={control}
+          name="checkTaxpayerUrl"
+          type="url"
+          label={t('taxpayer-url', 'Taxpayer lookup address')}
+        />
+      </FieldGrid>
+      <SettingField
+        control={control}
+        name="companyRd"
+        label={t('company-rd', 'Company registration number')}
+        description={t('company-rd-hint', 'Look up fills the tax number and the company name.')}
+      >
+        {(field) => (
+          <span className="flex gap-2">
+            <Input
+              name={field.name}
+              ref={field.ref}
+              onBlur={field.onBlur}
+              maxLength={50}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+            />
+            <CompanyLookup no={field.value ?? ''} />
+          </span>
+        )}
+      </SettingField>
+    </div>
   );
 };
 
-/** Whether eBarimt is on, where PosAPI is, and how a deal names its buyer. */
-export const ConnectionFields = ({
-  value,
-  onChange,
-  onCompanyFound,
-}: {
-  value: Connection;
-  onChange: (patch: Partial<Connection>) => void;
-  onCompanyFound: (found: ReceiptFieldValues) => void;
-}) => {
+/** Which deal properties say who buys: a person or a company, and its number. */
+export const BuyerFields = () => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<Values>();
 
   return (
-    <div className="flex flex-col gap-1">
-      <SwitchRow
-        label={t('enabled', 'Enabled')}
-        icon={FIELD_ICONS.tax}
-        text={t('ebarimt-enabled', 'Issue eBarimt receipts')}
-        checked={value.enabled ?? true}
-        onChange={(enabled) => onChange({ enabled })}
+    <div className="flex flex-col gap-4">
+      <FieldGrid>
+        <TextSetting
+          control={control}
+          name="buyer.billTypeField"
+          blank="undefined"
+          label={t('bill-type-field', 'Deal property: person or company')}
+          description={t(
+            'bill-type-field-hint',
+            'Its value B2B, Company or 3 makes a company receipt.',
+          )}
+        />
+        <TextSetting
+          control={control}
+          name="buyer.regNoField"
+          blank="undefined"
+          label={t('reg-no-field', 'Deal property: registration number')}
+        />
+      </FieldGrid>
+      <SwitchSetting
+        control={control}
+        name="buyer.useDealCompany"
+        label={t('use-deal-company', "Use the deal's company code as the buyer")}
       />
-      <FormRow
-        id="ebarimt-posapi"
-        label={t('posapi-url', 'PosAPI address')}
-        icon={IconPlugConnected}
-      >
-        <Input
-          id="ebarimt-posapi"
-          type="url"
-          required
-          placeholder="http://localhost:7080"
-          value={value.posApiUrl}
-          onChange={(event) => onChange({ posApiUrl: event.target.value })}
-        />
-      </FormRow>
-      <FormRow
-        id="ebarimt-taxpayer"
-        label={t('taxpayer-url', 'Taxpayer lookup address')}
-        icon={IconPlugConnected}
-      >
-        <Input
-          id="ebarimt-taxpayer"
-          type="url"
-          value={value.checkTaxpayerUrl ?? ''}
-          onChange={(event) => onChange({ checkTaxpayerUrl: event.target.value })}
-        />
-      </FormRow>
-      <FormRow
-        id="ebarimt-company-rd"
-        label={t('company-rd', 'Company registration number')}
-        icon={FIELD_ICONS.number}
-      >
-        <span className="flex gap-2">
-          <Input
-            id="ebarimt-company-rd"
-            maxLength={50}
-            value={value.companyRd ?? ''}
-            onChange={(event) => onChange({ companyRd: event.target.value })}
-          />
-          <CompanyLookup no={value.companyRd ?? ''} onFound={onCompanyFound} />
-        </span>
-      </FormRow>
-      <BuyerFields buyer={value.buyer ?? {}} onChange={(buyer) => onChange({ buyer })} />
     </div>
   );
 };

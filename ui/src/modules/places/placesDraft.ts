@@ -1,21 +1,23 @@
 import type { Client } from '@sales/api';
+import type { StageChoice } from '~/components/StagePicker.tsx';
 import type { PlaceRule, PrintRule, StagePlaces } from '~/lib/types.ts';
 
 type PlacesInput = Parameters<Client['places']['save']>[0];
 
-/** A rule in the form, with a key that stays while rules move or go. */
-export type KeyedRule = { key: string; rule: PlaceRule };
+type Scope = NonNullable<StagePlaces['split']>;
 
-/** The dialog's form: empty text for no package field, keyed rules. */
-export type PlacesDraft = {
-  stageId: string;
+/** A place rule in the form: its products as one field. */
+export type PlaceDraft = Omit<PlaceRule, keyof Scope> & { scope: Scope };
+
+/** The form: empty text for no package field, each rule's products as one field. */
+export type PlacesDraft = StageChoice & {
   packageField: string;
   split: StagePlaces['split'];
-  places: KeyedRule[];
+  places: PlaceDraft[];
   print: PrintRule | null;
 };
 
-export const blankScope: NonNullable<StagePlaces['split']> = {
+export const blankScope: Scope = {
   categoryIds: [],
   excludeCategoryIds: [],
   excludeProductIds: [],
@@ -23,25 +25,33 @@ export const blankScope: NonNullable<StagePlaces['split']> = {
 
 export const blankPrint: PrintRule = { headerText: '', footerText: '', groups: [] };
 
-const keyed = (rule: PlaceRule): KeyedRule => ({ key: crypto.randomUUID(), rule });
+export const blankPlace = (): PlaceDraft => ({
+  scope: blankScope,
+  branchId: null,
+  departmentId: null,
+  moreThanQuantity: null,
+  lessThanQuantity: null,
+  moreThanPrice: null,
+  lessThanPrice: null,
+  packages: null,
+});
 
-export const blankPlace = (): KeyedRule =>
-  keyed({
-    ...blankScope,
-    branchId: null,
-    departmentId: null,
-    moreThanQuantity: null,
-    lessThanQuantity: null,
-    moreThanPrice: null,
-    lessThanPrice: null,
-    packages: null,
-  });
+const draftOfPlace = ({
+  categoryIds,
+  excludeCategoryIds,
+  excludeProductIds,
+  ...rule
+}: PlaceRule): PlaceDraft => ({
+  ...rule,
+  scope: { categoryIds, excludeCategoryIds, excludeProductIds },
+});
 
 export const placesDraftOf = (config?: StagePlaces): PlacesDraft => ({
+  pipelineId: config?.pipelineId ?? null,
   stageId: config?.stageId ?? '',
   packageField: config?.packageField ?? '',
   split: config?.split ?? null,
-  places: (config?.places ?? []).map(keyed),
+  places: (config?.places ?? []).map(draftOfPlace),
   print: config?.print ?? null,
 });
 
@@ -50,7 +60,9 @@ export const placesInputOf = (draft: PlacesDraft): PlacesInput => ({
   stageId: draft.stageId,
   packageField: draft.packageField.trim() || null,
   split: draft.split,
-  places: draft.places.flatMap(({ rule }) => (rule.branchId || rule.departmentId ? [rule] : [])),
+  places: draft.places.flatMap(({ scope, ...rule }) =>
+    rule.branchId || rule.departmentId ? [{ ...rule, ...scope }] : [],
+  ),
   print: draft.print && {
     ...draft.print,
     groups: draft.print.groups.filter((group) => group.branchId || group.departmentId),
