@@ -2,7 +2,8 @@
 -- the plugin sent, for tests to read (test/core.ts).
 CREATE TABLE test_core_events (
   id serial PRIMARY KEY, org_id text, type text, payload jsonb, subject_type text,
-  subject_id text, summary text, link text, notify jsonb, dedupe_key text, actor_user_id text
+  subject_id text, summary text, link text, notify jsonb, dedupe_key text, actor_user_id text,
+  entity_type text, entity_id text
 );
 CREATE TABLE test_core_audit (
   id serial PRIMARY KEY, org_id text, action text, actor_user_id text, target_type text,
@@ -22,8 +23,8 @@ BEGIN
   IF p_type NOT LIKE p_source || '.%' THEN
     RAISE EXCEPTION 'core_publish_event: the type must start with "%."', p_source;
   END IF;
-  INSERT INTO test_core_events (org_id, type, payload, subject_type, subject_id, summary, link, notify, dedupe_key, actor_user_id)
-  VALUES (p_org_id, p_type, p_payload, p_subject_type, p_subject_id, p_summary, p_link, p_notify, p_dedupe_key, p_actor_user_id);
+  INSERT INTO test_core_events (org_id, type, payload, subject_type, subject_id, summary, link, notify, dedupe_key, actor_user_id, entity_type, entity_id)
+  VALUES (p_org_id, p_type, p_payload, p_subject_type, p_subject_id, p_summary, p_link, p_notify, p_dedupe_key, p_actor_user_id, p_entity_type, p_entity_id);
   RETURN md5(random()::text);
 END $$;
 CREATE OR REPLACE FUNCTION core_record_audit(

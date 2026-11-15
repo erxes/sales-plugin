@@ -64,23 +64,58 @@ export const permission = (action: Action): Permission => `sales.${action}`;
 /** Every permission sales names: an owner's, and an automation's. */
 export const ALL_PERMISSIONS: Permission[] = CATALOG.map(([action]) => permission(action));
 
-/** What deals publish: automations start from these, and the timeline shows them. */
+/** What sales publishes: automations start from these, and the timelines show them. */
 export const EVENTS = {
   dealCreated: 'sales.deal.created',
+  dealChanged: 'sales.deal.changed',
   dealMoved: 'sales.deal.moved',
   dealWon: 'sales.deal.won',
   dealLost: 'sales.deal.lost',
   dealAssigned: 'sales.deal.assigned',
+  dealUnassigned: 'sales.deal.unassigned',
+  dealLinked: 'sales.deal.linked',
+  dealUnlinked: 'sales.deal.unlinked',
+  dealProductsChanged: 'sales.deal.products_changed',
+  dealChecklistChecked: 'sales.deal.checklist_checked',
+  dealArchived: 'sales.deal.archived',
+  dealRestored: 'sales.deal.restored',
+  dealCopied: 'sales.deal.copied',
   posOrderCreated: 'sales.pos_order.created',
   posOrderPaid: 'sales.pos_order.paid',
+  posOrderReturned: 'sales.pos_order.returned',
+  posOrderPaymentsChanged: 'sales.pos_order.payments_changed',
+  posCoverCreated: 'sales.pos_cover.created',
+  posCoverClosed: 'sales.pos_cover.closed',
   ebarimtIssued: 'sales.ebarimt.issued',
+  ebarimtReturned: 'sales.ebarimt.returned',
 } as const;
+
+/**
+ * The records with a timeline in erxes: core's Activity tab on each. An event's `entityType`
+ * names the timeline it belongs on, and `entityId` the record.
+ */
+export const TIMELINES = {
+  deal: 'sales.deal',
+  posOrder: 'sales.pos_order',
+  posCover: 'sales.pos_cover',
+} as const;
+
+/** The deal or POS order an eBarimt receipt is for, as a timeline. */
+export const TIMELINE_OF = { deal: TIMELINES.deal, pos_order: TIMELINES.posOrder } as const;
 
 /** What automations can ask of sales: core POSTs `<api>/automations/actions/<type>`. */
 export const ACTIONS = {
   dealCreate: 'sales.deal.create',
   checklistCreate: 'sales.checklist.create',
 } as const;
+
+// The colours of sales entries on a timeline.
+const BLUE = '#3B85F4';
+const GREEN = '#27AE60';
+const YELLOW = '#F7CE53';
+const RED = '#EA475D';
+const PURPLE = '#7C3AED';
+const GREY = '#888888';
 
 const PRIORITY_OPTIONS = [
   { value: 'critical', label: 'Critical' },
@@ -107,12 +142,27 @@ export const manifest = {
   })),
   events: [
     { type: EVENTS.dealCreated, label: 'Deal created', subject: 'customer' },
+    { type: EVENTS.dealChanged, label: 'Deal field changed' },
     { type: EVENTS.dealMoved, label: 'Deal moved to another stage', subject: 'customer' },
     { type: EVENTS.dealWon, label: 'Deal won', subject: 'customer' },
     { type: EVENTS.dealLost, label: 'Deal lost', subject: 'customer' },
+    { type: EVENTS.dealAssigned, label: 'Deal assigned' },
+    { type: EVENTS.dealUnassigned, label: 'Deal unassigned' },
+    { type: EVENTS.dealLinked, label: 'Customer or company linked to a deal', subject: 'customer' },
+    { type: EVENTS.dealUnlinked, label: 'Customer or company unlinked from a deal' },
+    { type: EVENTS.dealProductsChanged, label: 'Deal products changed' },
+    { type: EVENTS.dealChecklistChecked, label: 'Deal checklist item checked' },
+    { type: EVENTS.dealArchived, label: 'Deal archived' },
+    { type: EVENTS.dealRestored, label: 'Deal restored' },
+    { type: EVENTS.dealCopied, label: 'Deal copied' },
     { type: EVENTS.posOrderCreated, label: 'POS order taken', subject: 'customer' },
     { type: EVENTS.posOrderPaid, label: 'POS order paid', subject: 'customer' },
+    { type: EVENTS.posOrderReturned, label: 'POS order returned', subject: 'customer' },
+    { type: EVENTS.posOrderPaymentsChanged, label: 'POS order payments changed' },
+    { type: EVENTS.posCoverCreated, label: 'Cash-up sent' },
+    { type: EVENTS.posCoverClosed, label: 'Cash-up confirmed' },
     { type: EVENTS.ebarimtIssued, label: 'eBarimt receipt issued', subject: 'customer' },
+    { type: EVENTS.ebarimtReturned, label: 'eBarimt receipt returned' },
   ],
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },
@@ -150,11 +200,43 @@ export const manifest = {
       ],
     },
   ],
+  timelines: [
+    { type: TIMELINES.deal, label: 'Deal', permission: permission('deal.view') },
+    { type: TIMELINES.posOrder, label: 'POS order', permission: permission('pos_order.view') },
+    { type: TIMELINES.posCover, label: 'Cash-up', permission: permission('pos_cover.view') },
+  ],
   activityTypes: [
-    { type: EVENTS.dealCreated, label: 'Deal created', icon: 'IconBriefcase', color: '#3B85F4' },
-    { type: EVENTS.dealMoved, label: 'Deal moved', icon: 'IconBriefcase', color: '#F7CE53' },
-    { type: EVENTS.dealWon, label: 'Deal won', icon: 'IconCash', color: '#27AE60' },
-    { type: EVENTS.dealLost, label: 'Deal lost', icon: 'IconBriefcase', color: '#EA475D' },
-    { type: EVENTS.posOrderPaid, label: 'POS order paid', icon: 'IconReceipt', color: '#27AE60' },
+    { type: EVENTS.dealCreated, label: 'Deal created', icon: 'IconBriefcase', color: BLUE },
+    { type: EVENTS.dealChanged, label: 'Deal changed', icon: 'IconFileText', color: GREY },
+    { type: EVENTS.dealMoved, label: 'Deal moved', icon: 'IconBriefcase', color: YELLOW },
+    { type: EVENTS.dealWon, label: 'Deal won', icon: 'IconCash', color: GREEN },
+    { type: EVENTS.dealLost, label: 'Deal lost', icon: 'IconBriefcase', color: RED },
+    { type: EVENTS.dealAssigned, label: 'Assigned', icon: 'IconUserCheck', color: BLUE },
+    { type: EVENTS.dealUnassigned, label: 'Unassigned', icon: 'IconUserCheck', color: GREY },
+    { type: EVENTS.dealLinked, label: 'Linked', icon: 'IconUsers', color: BLUE },
+    { type: EVENTS.dealUnlinked, label: 'Unlinked', icon: 'IconUsers', color: GREY },
+    { type: EVENTS.dealProductsChanged, label: 'Products', icon: 'IconPackage', color: PURPLE },
+    {
+      type: EVENTS.dealChecklistChecked,
+      label: 'Checklist',
+      icon: 'IconChecklist',
+      color: GREEN,
+    },
+    { type: EVENTS.dealArchived, label: 'Deal archived', icon: 'IconBriefcase', color: GREY },
+    { type: EVENTS.dealRestored, label: 'Deal restored', icon: 'IconBriefcase', color: BLUE },
+    { type: EVENTS.dealCopied, label: 'Deal copied', icon: 'IconBriefcase', color: BLUE },
+    { type: EVENTS.posOrderCreated, label: 'POS order taken', icon: 'IconReceipt', color: BLUE },
+    { type: EVENTS.posOrderPaid, label: 'POS order paid', icon: 'IconReceipt', color: GREEN },
+    { type: EVENTS.posOrderReturned, label: 'POS order returned', icon: 'IconReceipt', color: RED },
+    {
+      type: EVENTS.posOrderPaymentsChanged,
+      label: 'Payments changed',
+      icon: 'IconCreditCard',
+      color: YELLOW,
+    },
+    { type: EVENTS.posCoverCreated, label: 'Cash-up sent', icon: 'IconCash', color: BLUE },
+    { type: EVENTS.posCoverClosed, label: 'Cash-up confirmed', icon: 'IconCash', color: GREEN },
+    { type: EVENTS.ebarimtIssued, label: 'eBarimt issued', icon: 'IconReceipt', color: GREEN },
+    { type: EVENTS.ebarimtReturned, label: 'eBarimt returned', icon: 'IconReceipt', color: RED },
   ],
 } satisfies PluginManifest;

@@ -23,27 +23,37 @@ export interface EventInput {
   entityId?: string;
 }
 
-export const publishEvent = async (tx: Tx, event: EventInput) => {
-  const notify = event.notify?.userIds.length ? JSON.stringify(event.notify) : null;
+/** Publishes the events in the order given, in one statement. */
+export const publishEvents = async (tx: Tx, events: EventInput[]) => {
+  if (!events.length) return;
+
+  const rows = events.map((event) => ({
+    ...event,
+    notify: event.notify?.userIds.length ? event.notify : null,
+  }));
 
   await tx.execute(sql`
     select core_publish_event(
       p_org_id => current_setting('app.org_id'),
       p_source => ${PLUGIN},
-      p_type => ${event.type},
-      p_payload => ${JSON.stringify(event.payload)}::jsonb,
-      p_subject_type => ${event.subjectType ?? null},
-      p_subject_id => ${event.subjectId ?? null},
-      p_summary => ${event.summary ?? null},
-      p_link => ${event.link ?? null},
-      p_notify => ${notify}::jsonb,
-      p_dedupe_key => ${event.dedupeKey ?? null},
-      p_actor_user_id => ${event.actorUserId ?? null},
-      p_entity_type => ${event.entityType ?? null},
-      p_entity_id => ${event.entityId ?? null}
+      p_type => e->>'type',
+      p_payload => e->'payload',
+      p_subject_type => e->>'subjectType',
+      p_subject_id => e->>'subjectId',
+      p_summary => e->>'summary',
+      p_link => e->>'link',
+      p_notify => nullif(e->'notify', 'null'::jsonb),
+      p_dedupe_key => e->>'dedupeKey',
+      p_actor_user_id => e->>'actorUserId',
+      p_entity_type => e->>'entityType',
+      p_entity_id => e->>'entityId'
     )
+    from jsonb_array_elements(${JSON.stringify(rows)}::jsonb) with ordinality as events(e, n)
+    order by n
   `);
 };
+
+export const publishEvent = (tx: Tx, event: EventInput) => publishEvents(tx, [event]);
 
 export interface AuditEntry {
   /** `deal.removed`; recorded as `sales.deal.removed`. */

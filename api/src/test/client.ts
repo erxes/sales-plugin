@@ -32,7 +32,14 @@ export const eventsOf = async (orgId: string) => {
       type: string;
       payload: Record<string, unknown>;
       notify: unknown;
-    }>(sql`select type, payload, notify from test_core_events order by id`),
+      summary: string | null;
+      subjectId: string | null;
+      entityType: string | null;
+      entityId: string | null;
+    }>(
+      sql`select type, payload, notify, summary, subject_id as "subjectId",
+        entity_type as "entityType", entity_id as "entityId" from test_core_events order by id`,
+    ),
   );
 
   return result.rows;

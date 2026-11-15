@@ -25,7 +25,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   point at another organisation's (FK checks skip RLS); put the referenced
   table's `<table>_org_id_key` unique index before the FK in the migration.
 - Events, notifications and audit go through `src/db/core-functions.ts`
-  (`publishEvent`, `audit`) inside the transaction.
+  (`publishEvent`, `publishEvents`, `audit`) inside the transaction. An event
+  about a deal, POS order or cash-up names it as `entityType` (`TIMELINES` in
+  `src/core.ts`) and `entityId`: that record's Activity tab in core.
 - Money is an integer in the currency's smallest unit (`money()`), like core.
 - Tests: `vite-plus/test` with `clientAs(orgId, permissions?, userId?)` from
   `src/test/client.ts`. Core is faked in memory (`src/test/fake-core.ts`:
