@@ -107,7 +107,7 @@ services:
       api: { condition: service_healthy }
 
   sales:
-    image: ${SALES_IMAGE:-ghcr.io/erxes/sales-plugin:main}
+    image: ${SALES_IMAGE:-docker.io/erxes/sales-plugin:main}
     restart: unless-stopped
     environment:
       DATA_URL: postgres://erxes_plugin_sales:${SALES_DATA_PASSWORD:?set SALES_DATA_PASSWORD}@postgres:5432/erxes
