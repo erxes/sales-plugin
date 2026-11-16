@@ -3,7 +3,6 @@ import {
   IconBuildingStore,
   IconChevronLeft,
   IconLayoutKanban,
-  IconMapPin,
   IconPackages,
   IconPercentage,
   IconReceiptTax,
@@ -28,8 +27,6 @@ import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
-import { TeamPage } from '@/teams/TeamPage.tsx';
-import { TeamsPage } from '@/teams/TeamsPage.tsx';
 
 /** As core's own apps keep settings: their own sidebar, with the way back on top. */
 const SettingsSidebar = () => {
@@ -62,15 +59,11 @@ const SettingsSidebar = () => {
                 name={t('point-of-sale', 'Point of sale')}
                 icon={IconBuildingStore}
               />
+              {/* Core keeps branches and departments; sales reads its copy (api/src/modules/teams). */}
               <NavigationMenuLinkItem
-                to={paths.settingsTeams('department')}
-                name={t('departments', 'Departments')}
+                to={paths.coreStructure}
+                name={t('branches-departments', 'Branches and departments')}
                 icon={IconSitemap}
-              />
-              <NavigationMenuLinkItem
-                to={paths.settingsTeams('branch')}
-                name={t('branches', 'Branches')}
-                icon={IconMapPin}
               />
               <NavigationMenuLinkItem
                 to="/sales/settings/places"
@@ -128,9 +121,8 @@ export const SettingsRoutes = () => {
         <Route path="pipelines/:pipelineId" element={<PipelinePage />} />
         <Route path="pos" element={<PosListPage />} />
         <Route path="pos/:posId" element={<PosPage />} />
-        <Route path="teams/:kind" element={<TeamsPage />} />
-        <Route path="teams/:kind/:id" element={<TeamPage />} />
-        <Route path="teams" element={<Navigate to={paths.settingsTeams('department')} replace />} />
+        {/* Old links to the departments and branches sales kept: core has them now. */}
+        <Route path="teams/*" element={<Navigate to={paths.coreStructure} replace />} />
         <Route path="places" element={<PlacesPage />} />
         <Route path="places/:id" element={<PlacePage />} />
         <Route path="ebarimt/general" element={<EbarimtGeneralPage />} />

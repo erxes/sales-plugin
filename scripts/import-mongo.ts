@@ -7,12 +7,18 @@
 // Rows keep the Mongo `_id` as `id`, so running it again skips what it already
 // copied (rows that hit any unique key are skipped). Tables not in the database
 // yet, and fields with no column, are skipped and listed at the end.
+//
+// Departments and branches land in `sales_teams`; the plugin then sends them to
+// core once (api/src/modules/teams/sync.ts), so copying any clears that mark.
 import { parseArgs } from 'node:util';
 import { MongoClient, ObjectId } from 'mongodb';
 import { Pool } from 'pg';
 import { IMPORT_MAP } from '../migration/import-map.ts';
 
 const BATCH = 500;
+
+/** The plugin's copy of core's units: bringing teams in means sending them to core again. */
+const TEAM_TABLES = new Set(['sales_teams', 'sales_team_members']);
 
 const { values: args } = parseArgs({ options: { only: { type: 'string' } } });
 const { MONGO_URL, DATA_URL, ORG_ID } = process.env;
@@ -98,10 +104,23 @@ try {
         await client.query('BEGIN');
         await client.query("SELECT set_config('app.org_id', $1, true)", [ORG_ID]);
 
+        if (TEAM_TABLES.has(table)) {
+          // The same lock as the plugin's sync, so it never copies core over teams it hasn't sent.
+          await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+            `sales.units:${ORG_ID}`,
+          ]);
+        }
+
         const result = await client.query(
           `INSERT INTO "${table}" (${names.map((name) => `"${name}"`).join(', ')}) VALUES ${placeholders.join(', ')} ON CONFLICT DO NOTHING`,
           batch.flat(),
         );
+
+        if (TEAM_TABLES.has(table) && result.rowCount) {
+          await client.query('UPDATE sales_unit_sync SET adopted_at = NULL WHERE org_id = $1', [
+            ORG_ID,
+          ]);
+        }
 
         await client.query('COMMIT');
         copied += result.rowCount ?? 0;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { startApp } from '#/test/app.ts';
-import { clientAs, listFilter } from '#/test/client.ts';
+import { clientAs, listFilter, unitIn } from '#/test/client.ts';
 
 const seller = [permission('deal.view'), permission('deal.manage')];
 const names = (items: { name: string }[]) => items.map((item) => item.name).toSorted();
@@ -13,13 +13,13 @@ const teamPipeline = async (
 ) => {
   const owner = clientAs(orgId);
 
-  const parent = await owner.teams.create({
+  const parent = await unitIn(orgId, {
     kind: 'department',
     name: 'Parent',
     supervisorId: 'boss',
   });
 
-  const team = await owner.teams.create({
+  const team = await unitIn(orgId, {
     kind: 'department',
     name: 'Team',
     parentId: parent.id,
@@ -96,8 +96,8 @@ describe('team visibility', () => {
 
   it('a POS order keeps the branch its POS had when it came in', async () => {
     const owner = clientAs('org-v5');
-    const city = await owner.teams.create({ kind: 'branch', name: 'City' });
-    const shop = await owner.teams.create({ kind: 'branch', name: 'Shop', parentId: city.id });
+    const city = await unitIn('org-v5', { kind: 'branch', name: 'City' });
+    const shop = await unitIn('org-v5', { kind: 'branch', name: 'Shop', parentId: city.id });
     const till = await owner.pos.create({ name: 'Till', branchId: shop.id });
     const app = await startApp();
 

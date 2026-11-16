@@ -1,58 +1,51 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
-import { clientAs, pipelineWith } from '#/test/client.ts';
+import { resyncUnits } from '#/modules/teams/sync.ts';
+import { clientAs, pipelineWith, unitIn } from '#/test/client.ts';
+import { editUnit, removeUnit } from '#/test/fake-units.ts';
 
 const seller = [permission('deal.view'), permission('deal.manage')];
 
 describe('teams', () => {
-  it('keeps departments in a tree with their members', async () => {
+  it('lists core’s departments and branches in a tree with their members', async () => {
     const owner = clientAs('org-t1');
 
-    const sales = await owner.teams.create({
+    const sales = await unitIn('org-t1', {
       kind: 'department',
       name: 'Sales',
       supervisorId: 'boss',
     });
 
-    const retail = await owner.teams.create({
+    const retail = await unitIn('org-t1', {
       kind: 'department',
       name: 'Retail',
       parentId: sales.id,
-      memberIds: ['ann', 'bob', 'ann'],
+      memberIds: ['bob', 'ann', 'ann'],
     });
 
-    expect(retail).toMatchObject({ parentId: sales.id, memberIds: ['ann', 'bob'] });
-    await expect(owner.teams.update({ id: sales.id, parentId: retail.id })).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-    });
-    await expect(
-      owner.teams.create({ kind: 'branch', name: 'Shop', parentId: sales.id }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await unitIn('org-t1', { kind: 'branch', name: 'Shop' });
 
-    await owner.teams.update({ id: retail.id, memberIds: ['cid'] });
+    expect(await owner.teams.list({ kind: 'department' })).toMatchObject([
+      { id: retail.id, parentId: sales.id, memberIds: ['ann', 'bob'] },
+      { id: sales.id, parentId: null, supervisorId: 'boss', memberIds: [] },
+    ]);
+
+    editUnit('org-t1', retail.id, { memberIds: ['cid'] });
+    await resyncUnits('org-t1');
 
     expect(await owner.teams.list({ kind: 'department' })).toMatchObject([
       { name: 'Retail', memberIds: ['cid'] },
       { name: 'Sales', memberIds: [] },
     ]);
+    expect(await owner.teams.list({})).toHaveLength(3);
   });
 
-  it('removing a team moves its teams up and takes it off records', async () => {
-    const owner = clientAs('org-t2');
-    const top = await owner.teams.create({ kind: 'department', name: 'Top' });
-
-    const middle = await owner.teams.create({
-      kind: 'department',
-      name: 'Middle',
-      parentId: top.id,
-    });
-
-    const leaf = await owner.teams.create({
-      kind: 'department',
-      name: 'Leaf',
-      parentId: middle.id,
-    });
-
+  it('a team removed in core moves its teams up and leaves the records', async () => {
+    const orgId = 'org-t2';
+    const owner = clientAs(orgId);
+    const top = await unitIn(orgId, { kind: 'department', name: 'Top' });
+    const middle = await unitIn(orgId, { kind: 'department', name: 'Middle', parentId: top.id });
+    const leaf = await unitIn(orgId, { kind: 'department', name: 'Leaf', parentId: middle.id });
     const { stages } = await pipelineWith(owner, ['Open']);
 
     const deal = await owner.deals.create({
@@ -61,17 +54,19 @@ describe('teams', () => {
       departmentIds: [middle.id, leaf.id],
     });
 
-    await owner.teams.remove({ id: middle.id });
+    removeUnit(orgId, middle.id);
+    await resyncUnits(orgId);
 
     const left = await owner.teams.list({});
 
+    expect(left.map((team) => team.id).toSorted()).toEqual([leaf.id, top.id].toSorted());
     expect(left.find((team) => team.id === leaf.id)?.parentId).toBe(top.id);
     expect((await owner.deals.get({ id: deal.id })).departmentIds).toEqual([leaf.id]);
   });
 
   it('refuses ids that are not teams of the right kind', async () => {
     const owner = clientAs('org-t3');
-    const branch = await owner.teams.create({ kind: 'branch', name: 'Shop' });
+    const branch = await unitIn('org-t3', { kind: 'branch', name: 'Shop' });
     const { stages } = await pipelineWith(owner, ['Open']);
 
     await expect(
@@ -83,23 +78,24 @@ describe('teams', () => {
   });
 
   it('only members of a private pipeline’s departments and branches see it', async () => {
-    const owner = clientAs('org-t4');
+    const orgId = 'org-t4';
+    const owner = clientAs(orgId);
     const board = await owner.boards.create({ name: 'Team' });
 
-    const parent = await owner.teams.create({
+    const parent = await unitIn(orgId, {
       kind: 'department',
       name: 'Parent',
       supervisorId: 'head',
     });
 
-    const team = await owner.teams.create({
+    const team = await unitIn(orgId, {
       kind: 'department',
       name: 'Team',
       parentId: parent.id,
       memberIds: ['insider'],
     });
 
-    const shop = await owner.teams.create({ kind: 'branch', name: 'Shop', memberIds: ['clerk'] });
+    const shop = await unitIn(orgId, { kind: 'branch', name: 'Shop', memberIds: ['clerk'] });
 
     const hidden = await owner.pipelines.create({
       boardId: board.id,
@@ -111,12 +107,12 @@ describe('teams', () => {
 
     for (const userId of ['insider', 'clerk', 'head']) {
       await expect(
-        clientAs('org-t4', seller, userId).pipelines.get({ id: hidden.id }),
+        clientAs(orgId, seller, userId).pipelines.get({ id: hidden.id }),
       ).resolves.toMatchObject({ name: 'Secret' });
     }
 
     await expect(
-      clientAs('org-t4', seller, 'outsider').pipelines.get({ id: hidden.id }),
+      clientAs(orgId, seller, 'outsider').pipelines.get({ id: hidden.id }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });

@@ -79,6 +79,21 @@ const pluginClient = async (
   return client;
 };
 
+/** A branch or department made in core, once sales has copied it (core's event triggers that). */
+export const unitIn = async (
+  api: ReturnType<typeof coreClient>,
+  sales: Client,
+  input: { kind: 'branch' | 'department'; name: string; parentId?: string },
+) => {
+  const unit = await api.units.create(input);
+
+  await expect
+    .poll(async () => (await sales.teams.list({})).some((team) => team.id === unit.id))
+    .toBe(true);
+
+  return unit;
+};
+
 /** The header's primary action; an empty list repeats it under its message, later on the page. */
 export const pageAction = (page: Page, name: string) => page.getByRole('button', { name }).first();
 

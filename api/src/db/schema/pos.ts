@@ -15,8 +15,8 @@ import type { PaymentType } from './pipelines.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
 // POS client app; it pulls its settings and catalog and pushes its orders and
-// cash-up reports with its token (modules/pos/client). Core has no branches or
-// departments, so a POS names sales' own (`sales_teams`).
+// cash-up reports with its token (modules/pos/client). Its branch and department
+// are core's, by id in sales' copy (`sales_teams`).
 
 export const ORDER_STATUSES = [
   'new',

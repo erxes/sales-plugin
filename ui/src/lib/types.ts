@@ -8,8 +8,6 @@ export type Team = Output<Client['teams']['list']>[number];
 
 export type TeamKind = Team['kind'];
 
-export type TeamInput = Parameters<Client['teams']['create']>[0];
-
 export type PipelineDetail = Output<Client['pipelines']['get']>;
 
 export type Stage = Output<Client['stages']['list']>[number];

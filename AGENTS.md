@@ -4,8 +4,8 @@ Deals, pipelines and point of sale
 
 An erxes plugin for the new core (Postgres). `api/` is the API: Express 5,
 oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
-`AGENTS.md` in the folder you edit. `api/src/modules/teams` and
-`ui/src/modules/teams` are the reference feature: copy their shape for a new one.
+`AGENTS.md` in the folder you edit. `api/src/modules/places` and
+`ui/src/modules/places` are the reference feature: copy their shape for a new one.
 
 <!-- quality:start -->
 
@@ -52,9 +52,11 @@ without line-by-line review.
   through `@erxes/core-contract/client` with the member's session. Neither reads
   `core_*` tables or imports core's app code.
 - API input, output and events are flat rows, as the table stores them: `referenceType` and `referenceId`, never a nested `{ type, id }` object or a `to…Dto` mapper. A value the row lacks comes from the query. [erxes/no-dto-mapper, review]
-- Core has no departments or branches. Sales keeps its own in `sales_teams`
-  and `sales_team_members` (`api/src/modules/teams`), imported with old core's
-  ids, and records hold those ids (`departmentIds`, `branchIds`).
+- Branches and departments are core's (admins edit them at `/settings/structure`).
+  Sales keeps a read-only copy in `sales_teams` and `sales_team_members`
+  (`api/src/modules/teams/sync.ts`), refreshed on every `core.unit.*` event, so its
+  visibility SQL joins them; records hold their ids (`departmentIds`, `branchIds`).
+  Its own teams went to core once (`units.import`), merged ids remapped.
 - Members are signed in by core: the UI sends a session token, the API checks it
   with `verifyPluginSession`. There is no public route yet, because core can't
   tell a public request's organisation.

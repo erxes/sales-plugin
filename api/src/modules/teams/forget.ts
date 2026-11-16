@@ -1,42 +1,49 @@
-import { type AnyColumn, eq, or, sql } from 'drizzle-orm';
+import { type AnyColumn, arrayOverlaps, inArray, or, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { pos } from '#/db/schema/pos.ts';
 
-const without = (column: AnyColumn, teamId: string) => sql`array_remove(${column}, ${teamId})`;
-
-const names = (column: AnyColumn, teamId: string) => sql`${teamId} = any(${column})`;
+/** The array without these ids, in its order. */
+const without = (column: AnyColumn, teamIds: string[]) => sql`array(
+  select id from unnest(${column}) with ordinality as t(id, n)
+  where id <> all(${sql.param(teamIds)}::text[]) order by n
+)`;
 
 /**
- * Takes a team out of every record that names it, before it is deleted. POS
+ * Takes teams out of every record that names them, before they are deleted. POS
  * orders keep theirs: they record where a sale was made.
  */
-export const forgetTeam = async (tx: Tx, teamId: string) => {
+export const forgetTeams = async (tx: Tx, teamIds: string[]) => {
+  const names = (column: AnyColumn) => arrayOverlaps(column, teamIds);
+
   await tx
     .update(pipelines)
     .set({
-      departmentIds: without(pipelines.departmentIds, teamId),
-      branchIds: without(pipelines.branchIds, teamId),
+      departmentIds: without(pipelines.departmentIds, teamIds),
+      branchIds: without(pipelines.branchIds, teamIds),
     })
-    .where(or(names(pipelines.departmentIds, teamId), names(pipelines.branchIds, teamId)));
+    .where(or(names(pipelines.departmentIds), names(pipelines.branchIds)));
   await tx
     .update(stages)
-    .set({ departmentIds: without(stages.departmentIds, teamId) })
-    .where(names(stages.departmentIds, teamId));
+    .set({ departmentIds: without(stages.departmentIds, teamIds) })
+    .where(names(stages.departmentIds));
   await tx
     .update(deals)
     .set({
-      departmentIds: without(deals.departmentIds, teamId),
-      branchIds: without(deals.branchIds, teamId),
+      departmentIds: without(deals.departmentIds, teamIds),
+      branchIds: without(deals.branchIds, teamIds),
     })
-    .where(or(names(deals.departmentIds, teamId), names(deals.branchIds, teamId)));
-  await tx.update(dealLines).set({ branchId: null }).where(eq(dealLines.branchId, teamId));
-  await tx.update(dealLines).set({ departmentId: null }).where(eq(dealLines.departmentId, teamId));
+    .where(or(names(deals.departmentIds), names(deals.branchIds)));
+  await tx.update(dealLines).set({ branchId: null }).where(inArray(dealLines.branchId, teamIds));
+  await tx
+    .update(dealLines)
+    .set({ departmentId: null })
+    .where(inArray(dealLines.departmentId, teamIds));
   await tx
     .update(pos)
-    .set({ allowBranchIds: without(pos.allowBranchIds, teamId) })
-    .where(names(pos.allowBranchIds, teamId));
-  await tx.update(pos).set({ branchId: null }).where(eq(pos.branchId, teamId));
-  await tx.update(pos).set({ departmentId: null }).where(eq(pos.departmentId, teamId));
+    .set({ allowBranchIds: without(pos.allowBranchIds, teamIds) })
+    .where(names(pos.allowBranchIds));
+  await tx.update(pos).set({ branchId: null }).where(inArray(pos.branchId, teamIds));
+  await tx.update(pos).set({ departmentId: null }).where(inArray(pos.departmentId, teamIds));
 };

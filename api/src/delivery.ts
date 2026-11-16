@@ -1,0 +1,87 @@
+import type { PluginJobDelivery } from '@erxes/core-contract';
+import { verifyCoreEvent, verifyCoreJob } from '@erxes/plugin-sdk';
+import express, { type Router } from 'express';
+import { config, PLUGIN } from '#/config.ts';
+import { LEAD_JOB, UNITS_JOB, UNIT_EVENTS } from '#/core.ts';
+import { logger } from '#/logger.ts';
+import { runLeadJob } from '#/modules/leads/jobs.ts';
+import { resyncUnits } from '#/modules/teams/sync.ts';
+
+const verify = { coreUrl: config.coreUrl, plugin: PLUGIN };
+
+/** Each job in the manifest, by name. */
+const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
+  [LEAD_JOB, runLeadJob],
+  [UNITS_JOB, (job) => resyncUnits(job.orgId)],
+]);
+
+/** The raw body text: core signs it, so it is checked before it is parsed. */
+const rawBody = express.text({ type: '*/*', limit: '64kb' });
+
+const textOf = (body: unknown) => (typeof body === 'string' ? body : '');
+
+/**
+ * What core delivers, signed with its keys, retrying until it gets a 2xx:
+ * `POST /api/jobs/<name>` for the manifest's jobs, `POST /api/events` for its subscriptions.
+ */
+export const deliveryRouter = (): Router => {
+  const router = express.Router();
+
+  router.post('/jobs/:name', rawBody, async (req, res) => {
+    const job = await verifyCoreJob(req.headers.authorization, textOf(req.body), verify).catch(
+      () => null,
+    );
+
+    if (!job) {
+      res.sendStatus(401);
+
+      return;
+    }
+
+    const run = job.name === req.params.name ? JOBS.get(job.name) : undefined;
+
+    if (!run) {
+      res.sendStatus(404);
+
+      return;
+    }
+
+    try {
+      await run(job);
+      res.sendStatus(204);
+    } catch (error) {
+      logger.error(
+        { err: error, job: job.name, jobId: job.jobId, attempt: job.attempt, orgId: job.orgId },
+        'job failed',
+      );
+      res.sendStatus(500);
+    }
+  });
+
+  router.post('/events', rawBody, async (req, res) => {
+    const event = await verifyCoreEvent(req.headers.authorization, textOf(req.body), verify).catch(
+      () => null,
+    );
+
+    if (!event) {
+      res.sendStatus(401);
+
+      return;
+    }
+
+    try {
+      // Any change to a branch or department: the copy follows core's whole list.
+      if (event.type.startsWith(UNIT_EVENTS)) await resyncUnits(event.organizationId);
+
+      res.sendStatus(204);
+    } catch (error) {
+      logger.error(
+        { err: error, eventId: event.id, type: event.type, orgId: event.organizationId },
+        'event not handled',
+      );
+      res.sendStatus(500);
+    }
+  });
+
+  return router;
+};

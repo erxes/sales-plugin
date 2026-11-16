@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clientAs, listFilter, pipelineWith } from '#/test/client.ts';
+import { clientAs, listFilter, pipelineWith, unitIn } from '#/test/client.ts';
 
 const names = (page: { items: { name: string }[] }) =>
   page.items.map((deal) => deal.name).toSorted((a, b) => a.localeCompare(b));
@@ -82,9 +82,9 @@ describe("the deals' filter bar", () => {
     const client = clientAs('org-df3');
     const { pipeline, stages } = await pipelineWith(client, ['Open']);
     const stageId = stages[0]?.id ?? '';
-    const sales = await client.teams.create({ kind: 'department', name: 'Sales' });
+    const sales = await unitIn('org-df3', { kind: 'department', name: 'Sales' });
 
-    const retail = await client.teams.create({
+    const retail = await unitIn('org-df3', {
       kind: 'department',
       name: 'Retail',
       parentId: sales.id,

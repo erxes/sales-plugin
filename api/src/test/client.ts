@@ -3,7 +3,9 @@ import { createRouterClient } from '@orpc/server';
 import { sql } from 'drizzle-orm';
 import { ALL_PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { resyncUnits } from '#/modules/teams/sync.ts';
 import { router } from '#/router.ts';
+import { addUnit } from './fake-units.ts';
 
 /** The typed client the UI uses, served in-process as this member. */
 export const clientAs = (
@@ -78,3 +80,12 @@ export const pipelineWith = async (
 /** The filter bar's conditions as a list gets them: core's condition group as JSON. */
 export const listFilter = (rules: unknown[], match: 'all' | 'any' = 'all') =>
   JSON.stringify({ match, rules });
+
+/** A branch or department added in core, once sales has copied it. */
+export const unitIn = async (orgId: string, fields: Parameters<typeof addUnit>[1]) => {
+  const unit = addUnit(orgId, fields);
+
+  await resyncUnits(orgId);
+
+  return unit;
+};

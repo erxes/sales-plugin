@@ -1,11 +1,11 @@
-import { foreignKey, index, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { foreignKey, index, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { createdAt, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 
 /**
- * Core has no departments or branches, so sales keeps its own. Imported ones
- * keep old core's ids, so the `departmentIds` and `branchIds` old records hold
- * still match.
+ * A read-only copy of core's branches and departments (`modules/teams/sync.ts`), so the
+ * visibility queries can join them. Core keeps old erxes' ids, so the `departmentIds` and
+ * `branchIds` records hold still match.
  */
 export const TEAM_KINDS = ['department', 'branch'] as const;
 
@@ -32,7 +32,7 @@ export const teams = table(
   ],
 );
 
-/** Who is in which team. User ids are core's, which keep old erxes ids on import. */
+/** Who is in which team, as core has it. User ids are core's, which keep old erxes ids on import. */
 export const teamMembers = table(
   'team_members',
   {
@@ -50,3 +50,13 @@ export const teamMembers = table(
     }).onDelete('cascade'),
   ],
 );
+
+/**
+ * Where an organisation's copy stands: `adoptedAt` once its own teams went to core (cleared when
+ * `scripts/import-mongo.ts` brings more), `syncedAt` at the last copy from core.
+ */
+export const unitSync = table('unit_sync', {
+  orgId: text().primaryKey(),
+  adoptedAt: timestamp({ withTimezone: true }),
+  syncedAt: timestamp({ withTimezone: true }),
+});

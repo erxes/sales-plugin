@@ -16,7 +16,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Tables
 
-- [x] `sales_teams` and `sales_team_members` from old core's `departments`, `branches` and the members' `departmentIds` and `branchIds` (imported by scripts/import-mongo.ts): core has no departments or branches
+- [x] `sales_teams` and `sales_team_members` from old core's `departments`, `branches` and the members' `departmentIds` and `branchIds` (imported by scripts/import-mongo.ts, then sent to core once with `units.import`): a read-only copy of core's branches and departments
 - [x] pipelines `departmentIds`, `branchIds`, `isCheckDepartment` → `only_team_deals`; stages `departmentIds`; deals `departmentIds`, `branchIds`; deal lines, POS and POS orders `branchId`, `departmentId`: ids in `sales_teams`, unchanged by the import
 
 ### Core calls
@@ -263,7 +263,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] query `posEnv` → procedure `pos.posEnv` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → no procedure: every POS client syncs over /pos-client, there is no offline mode switch
 - [x] query `productGroups` → procedure `pos.productGroups` (returns `[ProductGroups]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.get`
 - [x] query `posSlots` → procedure `pos.posSlots` (returns `[PosSlot]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.get`
-- [x] query `ecommerceGetBranches` → procedure `pos.ecommerceGetBranches` (returns `[JSON]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` (gap: core has no branches)
+- [x] query `ecommerceGetBranches` → procedure `pos.ecommerceGetBranches` (returns `[JSON]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` (from the copy of core's branches)
 - [x] mutation `posAdd` → procedure `pos.posAdd` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.create`
 - [x] mutation `posEdit` → procedure `pos.posEdit` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.update`
 - [x] mutation `posRemove` → procedure `pos.posRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:124` → `pos.remove`
@@ -290,8 +290,8 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 ### Core calls
 
 - [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:9` → the API returns ids; the UI reads them through the contract
-- [x] core `branches.findOne` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:23`
-- [x] core `departments.findOne` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:39`
+- [x] core `branches.findOne` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:23`
+- [x] core `departments.findOne` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/pos.ts:39`
 - [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:11` → the API returns ids; the UI reads them through the contract
 - [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:25` → the API returns ids; the UI reads them through the contract
 - [x] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posCover.ts:39` → the API returns ids; the UI reads them through the contract
@@ -314,8 +314,8 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `companies.findOne` → sdk `companies.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts:22`
 - [ ] core `customers.findOne` → sdk `customers.get` (scope customers:read; by id only) `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posOrdersBySubs.ts:33`
 - [x] core `productCategories.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/customResolvers/posProduct.ts:9` → `posOrders.products` returns core `categoryId`
-- [x] core `branches.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:214`
-- [x] core `departments.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:230`
+- [x] core `branches.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:214`
+- [x] core `departments.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:230`
 - [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:246` → order lines keep the product name when sold
 - [x] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:262` → `productId` returned; names from core in the UI
 - [x] core `customers.find` → contract `customers.list` (member needs contacts.view; no plugin scope lists customers) `sales_api/src/modules/pos/graphql/resolvers/queries/orders.ts:298` → the API returns ids; the UI reads them through the contract
@@ -338,7 +338,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] core `config.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/pos/utils.ts:22` → `organizations.current` currency
 - [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:34` → `productCategories.list` (sdk)
 - [x] core `tag.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:49` → product groups pick by category and product only (gap: core products have no tags)
-- [x] core `branches.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/pos/utils.ts:104`
+- [x] core `branches.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/utils.ts:104`
 - [ ] loyalty `score.spend` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:175`
 - [ ] loyalty `score.earn` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:217`
 - [ ] loyalty `score.applyPurchaseTier` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:242`
@@ -493,7 +493,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `tags.find` → plugin-owned `sales_tags` (core's tags are for customers and companies (decision 9)) `sales_api/src/modules/sales/fieldUtils.ts:135`
 - [ ] core `segment.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/fieldUtils.ts:431`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/graphql/resolvers/customResolvers/board.ts:30`
-- [x] core `departments.findWithChild` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/graphql/resolvers/customResolvers/board.ts:46`
+- [x] core `departments.findWithChild` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/graphql/resolvers/customResolvers/board.ts:46`
 - [ ] content `portal.portalUserCard` → **gap**: plugins cannot call content; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/customResolvers/deal.ts:163`
 - [ ] core `fieldsGroups.find` → plugin-owned `sales_fields` `sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts:72`
 - [ ] core `fieldsGroups.updateGroup` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts:91`
@@ -511,11 +511,11 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts:371`
 - [ ] core `tags.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/queries/boards.ts:433`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:74`
-- [x] core `departments.findWithChild` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:85`
+- [x] core `departments.findWithChild` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:85`
 - [ ] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:118`
 - [ ] core `customers.findActiveCustomers` → **gap**: plugins cannot list or search customers `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:232`
-- [x] core `branches.findWithChild` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:344`
-- [x] core `departments.findWithChild` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:362`
+- [x] core `branches.findWithChild` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:344`
+- [x] core `departments.findWithChild` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:362`
 - [ ] core `relation.getRelationIds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:397`
 - [ ] content `portal.clientPortalUserCards` → **gap**: plugins cannot call content; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:621`
 - [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:746`
@@ -526,16 +526,16 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `users.find` → contract `users.list` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/meta/activity-log/common.ts:20`
 - [ ] core `tags.find` → plugin-owned `sales_tags` (core's tags are for customers and companies (decision 9)) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:101`
 - [ ] core `tags.find` → plugin-owned `sales_tags` (core's tags are for customers and companies (decision 9)) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:112`
-- [x] core `branches.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:141`
-- [x] core `branches.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:152`
-- [x] core `departments.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:184`
-- [x] core `departments.find` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:195`
+- [x] core `branches.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:141`
+- [x] core `branches.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:152`
+- [x] core `departments.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:184`
+- [x] core `departments.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/meta/activity-log/resolvers.ts:195`
 - [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/meta/automations/constants.ts:109`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/meta/export/getDealExportHeaders.ts:89`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/trpc/deal.ts:76`
 - [ ] core `activityLog.deleteActivityLog` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils.ts:256`
 - [ ] core `relation.cleanRelation` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils.ts:267`
-- [x] core `departments.findWithChild` → plugin-owned `sales_teams` (the plugin's departments and branches; members in `sales_team_members`) `sales_api/src/modules/sales/utils.ts:465`
+- [x] core `departments.findWithChild` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/sales/utils.ts:465`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils.ts:557`
 - [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils.ts:630`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils.ts:648`

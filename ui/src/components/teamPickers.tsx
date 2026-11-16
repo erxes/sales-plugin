@@ -15,11 +15,11 @@ type Common = {
 };
 
 /** Every department or branch; changes rarely, so it stays cached a while. */
-export const useTeams = (kind?: TeamKind) =>
+const useTeams = (kind?: TeamKind) =>
   useQuery({ ...orpc.teams.list.queryOptions({ input: { kind } }), staleTime: 60_000 });
 
 /** A team's name with the teams above it: `Sales › Retail`. */
-export const pathOf = (team: Team, all: Team[]) => {
+const pathOf = (team: Team, all: Team[]) => {
   const byId = new Map(all.map((each) => [each.id, each]));
   const names = [team.name];
   let parent = team.parentId ? byId.get(team.parentId) : undefined;

@@ -1,4 +1,4 @@
-import { expect, expectAccessible, pageAction, test, unique } from './fixtures.ts';
+import { expect, expectAccessible, pageAction, test, unique, unitIn } from './fixtures.ts';
 
 test('a stage places lines in a branch and prints its slip', async ({
   page,
@@ -7,7 +7,7 @@ test('a stage places lines in a branch and prints its slip', async ({
   errors,
 }) => {
   const board = `Board ${unique()}`;
-  const branch = await sales.teams.create({ kind: 'branch', name: `Kitchen ${unique()}` });
+  const branch = await unitIn(api, sales, { kind: 'branch', name: `Kitchen ${unique()}` });
 
   const product = await api.products.create({
     kind: 'goods',

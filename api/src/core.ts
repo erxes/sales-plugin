@@ -21,8 +21,8 @@ const GROUPS = {
 };
 
 /**
- * The actions members can be granted in core's roles. Team members, roles,
- * customers and products are core's; the plugin only names what it checks.
+ * The actions members can be granted in core's roles. Team members, roles, branches,
+ * departments, customers and products are core's; the plugin only names what it checks.
  */
 const CATALOG = [
   ['deal.view', 'View deals in the pipelines they can see', GROUPS.deals],
@@ -33,11 +33,6 @@ const CATALOG = [
   [
     'pipeline.manage',
     'Change pipelines, their stages and labels, and see private ones',
-    GROUPS.setup,
-  ],
-  [
-    'team.manage',
-    'Create, change and remove departments and branches, and who is in them',
     GROUPS.setup,
   ],
   ['pos.view', 'See the POS list, their settings, menus and tables', GROUPS.pos],
@@ -93,6 +88,12 @@ export const EVENTS = {
 
 /** Core POSTs it to `<api>/jobs/leads.convert`: a won deal's or paid POS order's leads become customers. */
 export const LEAD_JOB = 'leads.convert';
+
+/** `<api>/jobs/units.sync`: copies core's branches and departments (`modules/teams/sync.ts`). */
+export const UNITS_JOB = 'units.sync';
+
+/** Core's branch and department events, which `<api>/events` gets. */
+export const UNIT_EVENTS = 'core.unit.';
 
 /**
  * The records with a timeline in erxes: core's Activity tab on each. An event's `entityType`
@@ -169,8 +170,21 @@ export const manifest = {
   ui: { remote: 'sales_ui', entry: config.uiEntryUrl },
   api: { url: `${config.publicUrl}/api` },
   // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
-  scopes: ['customers:read', 'customers:write', 'products:read', 'products:write'],
-  jobs: [{ name: LEAD_JOB }],
+  // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
+  scopes: [
+    'customers:read',
+    'customers:write',
+    'products:read',
+    'products:write',
+    'units:read',
+    'units:write',
+  ],
+  subscriptions: [`${UNIT_EVENTS}*`],
+  jobs: [
+    { name: LEAD_JOB },
+    // On install, on approving these scopes, and nightly (03:00 in Ulaanbaatar).
+    { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
+  ],
   permissions: CATALOG.map(([action, label, group]) => ({
     action: permission(action),
     label,

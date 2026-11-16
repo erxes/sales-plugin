@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { fakeUnits } from './fake-units.ts';
 
 /**
  * Core's catalog and customers in memory, per organisation: what the plugin
@@ -312,6 +313,7 @@ export const fakeCore = {
       productCategories: productCategories(data),
       customers: customers(data),
       companies: companies(data),
+      units: fakeUnits(orgId),
       organizations: {
         current: async () => ({ id: orgId, name: orgId, country: 'MN', currency: 'MNT' }),
       },

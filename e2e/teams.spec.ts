@@ -1,48 +1,40 @@
-import { expect, expectAccessible, test, unique } from './fixtures.ts';
+import { expect, expectAccessible, test, unique, unitIn } from './fixtures.ts';
 
-test('a department is added under another, and moves up when that one goes', async ({
+test('departments come from core, and one moves up when its parent goes there', async ({
   page,
+  api,
   sales,
   errors,
 }) => {
-  const parent = await sales.teams.create({ kind: 'department', name: `Sales ${unique()}` });
-  const child = `Retail ${unique()}`;
+  const parent = await unitIn(api, sales, { kind: 'department', name: `Sales ${unique()}` });
 
-  await page.goto('/sales/settings/teams');
-  await page.getByRole('button', { name: 'Add department' }).click();
+  const child = await unitIn(api, sales, {
+    kind: 'department',
+    name: `Retail ${unique()}`,
+    parentId: parent.id,
+  });
 
-  await expect(page).toHaveURL(/\/new$/);
+  await page.goto('/sales/settings/boards');
+  await page.getByRole('link', { name: 'Branches and departments' }).click();
+  await expect(page).toHaveURL(/\/settings\/structure/);
 
-  await page.getByLabel('Name').fill(child);
-  await page.getByRole('button', { name: /^Under:/ }).click();
-  await page.getByPlaceholder('Search', { exact: true }).fill(parent.name);
-  await page.getByRole('option', { name: parent.name }).click();
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page.getByText(`${parent.name} › ${child}`)).toBeVisible();
+  await api.units.remove({ id: parent.id });
+  await expect
+    .poll(async () => (await sales.teams.list({ kind: 'department' })).map((team) => team.id))
+    .not.toContain(parent.id);
   await expect(sales.teams.list({ kind: 'department' })).resolves.toContainEqual(
-    expect.objectContaining({ name: child, parentId: parent.id }),
-  );
-  await expectAccessible(page);
-
-  await page.getByRole('button', { name: `${parent.name} actions`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText(`${parent.name} › ${child}`)).toBeHidden();
-  await expect(page.getByText(child, { exact: true })).toBeVisible();
-  await expect(sales.teams.list({ kind: 'department' })).resolves.toContainEqual(
-    expect.objectContaining({ name: child, parentId: null }),
+    expect.objectContaining({ id: child.id, parentId: null }),
   );
   expect(errors).toEqual([]);
 });
 
 test('a pipeline is kept to a department, and its deals filtered by one', async ({
   page,
+  api,
   sales,
   errors,
 }) => {
-  const team = await sales.teams.create({ kind: 'department', name: `Field ${unique()}` });
+  const team = await unitIn(api, sales, { kind: 'department', name: `Field ${unique()}` });
   const board = await sales.boards.create({ name: `Board ${unique()}` });
 
   const pipeline = await sales.pipelines.create({

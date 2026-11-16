@@ -6,11 +6,11 @@ import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { z, ZodError } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
+import { deliveryRouter } from '#/delivery.ts';
 import { logger } from '#/logger.ts';
 import { isAction, runAction } from '#/modules/automations/actions.ts';
 import { automationRecords, isRecordType } from '#/modules/automations/records.ts';
 import { posClientRoutes } from '#/modules/pos/client/routes.ts';
-import { jobsRouter } from '#/modules/leads/jobs.ts';
 import { router } from '#/router.ts';
 
 const rpc = new RPCHandler(router, {
@@ -45,8 +45,8 @@ export const createApp = () => {
   // The POS client app signs in with its POS's token, not a member's session.
   app.use('/pos-client', posClientRoutes());
 
-  // Core delivers the plugin's jobs, signed with its keys.
-  app.use('/api', jobsRouter());
+  // Core delivers the plugin's jobs and the events it subscribes to, signed with its keys.
+  app.use('/api', deliveryRouter());
 
   // Core runs automation actions as the plugin, with its own token.
   app.post('/api/automations/actions/:type', express.json({ limit: '1mb' }), async (req, res) => {

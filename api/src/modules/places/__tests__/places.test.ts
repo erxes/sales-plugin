@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
-import { clientAs, pipelineWith } from '#/test/client.ts';
+import { clientAs, pipelineWith, unitIn } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 
 describe('product places', () => {
@@ -18,9 +18,9 @@ describe('product places', () => {
     });
 
     const bread = await addProduct(org, { name: 'Bread', price: 3_000 });
-    const warehouse = await owner.teams.create({ kind: 'branch', name: 'Warehouse' });
-    const bakery = await owner.teams.create({ kind: 'department', name: 'Bakery' });
-    const shop = await owner.teams.create({ kind: 'branch', name: 'Shop' });
+    const warehouse = await unitIn(org, { kind: 'branch', name: 'Warehouse' });
+    const bakery = await unitIn(org, { kind: 'department', name: 'Bakery' });
+    const shop = await unitIn(org, { kind: 'branch', name: 'Shop' });
     const { stages } = await pipelineWith(owner, ['New', 'Packed']);
     const [fresh, packed] = stages;
 
@@ -80,8 +80,8 @@ describe('product places', () => {
     const owner = clientAs(org);
     const tea = await addProduct(org, { name: 'Tea', price: 1_000 });
     const cake = await addProduct(org, { name: 'Cake', price: 5_000 });
-    const bar = await owner.teams.create({ kind: 'branch', name: 'Bar' });
-    const kitchen = await owner.teams.create({ kind: 'branch', name: 'Kitchen' });
+    const bar = await unitIn(org, { kind: 'branch', name: 'Bar' });
+    const kitchen = await unitIn(org, { kind: 'branch', name: 'Kitchen' });
     const { stages } = await pipelineWith(owner, ['New', 'Cooking']);
     const [fresh, cooking] = stages;
 

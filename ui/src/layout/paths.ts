@@ -19,9 +19,8 @@ export const paths = {
   settingsEbarimtRule: (id: string) => `/sales/settings/ebarimt/rules/${id}`,
   settingsEbarimtGroups: '/sales/settings/ebarimt/groups',
   settingsEbarimtGroup: (id: string) => `/sales/settings/ebarimt/groups/${id}`,
-  settingsTeams: (kind: 'department' | 'branch') => `/sales/settings/teams/${kind}`,
-  settingsTeam: (kind: 'department' | 'branch', id: string) =>
-    `/sales/settings/teams/${kind}/${id}`,
+  /** Core's settings page for branches and departments, outside the plugin. */
+  coreStructure: '/settings/structure',
   settingsPlaces: '/sales/settings/places',
   settingsPlace: (id: string) => `/sales/settings/places/${id}`,
 };

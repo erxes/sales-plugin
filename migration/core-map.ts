@@ -94,8 +94,11 @@ export const CORE_CALLS: Record<string, Equivalent> = {
   ),
   'brands.create': gap('core has no brands'),
   'brands.updateOne': gap('core has no brands'),
-  'branches.findOne': gap('core has no branches'),
-  'departments.findWithChild': gap('core has no departments'),
+  'branches.findOne': sdk('units.get', 'scope units:read; read from the copy in <plugin>_teams'),
+  'departments.findWithChild': sdk(
+    'units.list',
+    'scope units:read; read from the copy in <plugin>_teams',
+  ),
   'organization.identity': owned('nothing', 'the organisation id is in every token (orgId)'),
 };
 
