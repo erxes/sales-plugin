@@ -6,6 +6,8 @@ import { lineProcedures } from '#/modules/deals/lines.ts';
 import { receiptProcedures } from '#/modules/ebarimt/receipts.ts';
 import { groupProcedures, ruleProcedures } from '#/modules/ebarimt/rules.ts';
 import { settingsProcedures } from '#/modules/ebarimt/settings.ts';
+import { erkhetSyncProcedures } from '#/modules/erkhet/history.ts';
+import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { me } from '#/modules/me.ts';
 import { posCoverProcedures } from '#/modules/pos/covers.ts';
@@ -34,6 +36,7 @@ export const router = {
   ebarimt: { ...settingsProcedures, ...receiptProcedures },
   ebarimtRules: ruleProcedures,
   ebarimtGroups: groupProcedures,
+  erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */

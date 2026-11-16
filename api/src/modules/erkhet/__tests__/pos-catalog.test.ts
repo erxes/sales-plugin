@@ -1,0 +1,219 @@
+import type * as Sdk from '@erxes/plugin-sdk';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { startApp } from '#/test/app.ts';
+import { clientAs } from '#/test/client.ts';
+import { addCompany, addCustomer, addProduct, addUser, editCustomer } from '#/test/fake-core.ts';
+import { startErkhet } from '#/test/fake-erkhet.ts';
+import { connect, deliverEvent, orderInfo } from './helpers.ts';
+
+// Core signs events; here the token `core` stands for a valid signature.
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof Sdk>();
+
+  return {
+    ...sdk,
+    verifyCoreEvent: async (authorization: string | undefined | null, body: string) => {
+      if (authorization !== 'Bearer core') throw new Error('invalid signature');
+
+      return sdk.DeliveredEvent.parse(JSON.parse(body));
+    },
+  };
+});
+
+const erkhet = await startErkhet();
+const app = await startApp();
+
+afterAll(async () => {
+  app.close();
+  await erkhet.close();
+});
+
+const paidOrder = (id: string, productId: string, fields: Record<string, unknown> = {}) => ({
+  id,
+  number: `N-${id}`,
+  createdAt: '2026-11-14T02:00:00Z',
+  paidAt: '2026-11-14T02:05:00Z',
+  status: 'complete',
+  userId: 'cashier',
+  cashAmount: 6_000,
+  paidAmounts: [{ type: 'qpay', amount: 5_000 }],
+  lines: [{ productId, name: 'Tea', quantity: 2, unitPrice: 5_500 }],
+  ...fields,
+});
+
+describe('erkhet for POS orders', () => {
+  it('sends a paid order once, and its return once returned', async () => {
+    const orgId = 'org-ep1';
+    const client = await connect(orgId, erkhet);
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
+    const { id: posId, token } = await client.pos.create({ name: 'Till' });
+
+    addUser(orgId, 'cashier', 'cashier@shop.mn');
+    await client.erkhet.savePosConfig({
+      posId,
+      payFields: { qpay: 'mobileAmount' },
+      account: '1201',
+      location: '01',
+    });
+
+    const before = erkhet.received.length;
+    const order = paidOrder('p1', tea.id, { billTo: { type: 'company', regNo: '1234567' } });
+
+    await app.callPos(token, '/orders', { orders: [order] });
+    await app.callPos(token, '/orders', { orders: [order] });
+
+    expect(erkhet.received.length).toBe(before + 1);
+    expect(orderInfo(erkhet.received.at(-1)?.payload ?? {})).toMatchObject({
+      number: 'N-p1',
+      description: 'Till',
+      date: '2026-11-14',
+      billType: 3,
+      customerCode: '1234567',
+      workerEmail: 'cashier@shop.mn',
+      details: [{ count: 2, amount: 110, inventoryCode: 'T1' }],
+      cashAmount: 60,
+      mobileAmount: 50,
+    });
+
+    await app.callPos(token, '/orders', {
+      orders: [
+        {
+          ...order,
+          status: 'return',
+          returnInfo: { cashAmount: 11_000, returnedAt: '2026-11-14T03:00:00Z' },
+        },
+      ],
+    });
+
+    const back = erkhet.received.at(-1);
+
+    expect(back?.action).toBe('get-response-return-order');
+    expect(orderInfo(back?.payload ?? {})).toMatchObject({
+      returnKind: 'hard',
+      date: '2026-11-14',
+    });
+    await expect(client.erkhet.syncLogs({ contentType: 'pos_order' })).resolves.toMatchObject({
+      items: [{ status: 'success', action: 'get-response-return-order' }, { status: 'success' }],
+    });
+  });
+
+  it('sends nothing for a POS without an Erkhet config', async () => {
+    const orgId = 'org-ep2';
+    const client = await connect(orgId, erkhet);
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
+    const { token } = await client.pos.create({ name: 'Bar' });
+    const before = erkhet.received.length;
+
+    await app.callPos(token, '/orders', { orders: [paidOrder('p2', tea.id)] });
+
+    expect(erkhet.received.length).toBe(before);
+    await expect(client.erkhet.syncLogs({})).resolves.toMatchObject({ items: [] });
+  });
+
+  it('counts stock where the POS sells from', async () => {
+    const orgId = 'org-ep3';
+    const client = await connect(orgId, erkhet);
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
+    const bun = await addProduct(orgId, { name: 'Bun', price: 2_000 });
+    const { id: posId } = await client.pos.create({ name: 'Till' });
+
+    await client.erkhet.savePosConfig({ posId, account: '1201', location: '01,02' });
+    erkhet.stock['1201'] = { '01': { T1: 4 }, '02': { T1: 1.5 } };
+
+    await expect(
+      client.erkhet.remainders({ productIds: [tea.id, bun.id], posId }),
+    ).resolves.toEqual([
+      {
+        productId: tea.id,
+        code: 'T1',
+        remainder: 5.5,
+        remainders: [
+          { account: '1201', location: '01', remainder: 4 },
+          { account: '1201', location: '02', remainder: 1.5 },
+        ],
+      },
+      { productId: bun.id, code: null, remainder: 0, remainders: [] },
+    ]);
+    await expect(clientAs(orgId).erkhet.remainders({ productIds: [tea.id] })).rejects.toMatchObject(
+      {
+        code: 'BAD_REQUEST',
+      },
+    );
+  });
+});
+
+describe('erkhet for core’s catalog', () => {
+  it('copies products, customers and companies with a code, once per event', async () => {
+    const orgId = 'org-ec1';
+    const client = await connect(orgId, erkhet);
+    const before = erkhet.received.length;
+
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1', unit: 'pcs' });
+    const noCode = await addProduct(orgId, { name: 'Loose' });
+
+    expect(
+      (await deliverEvent(app, orgId, 'core.product.created', { entityId: tea.id })).status,
+    ).toBe(204);
+    await deliverEvent(app, orgId, 'core.product.created', { entityId: noCode.id });
+
+    expect(erkhet.received.length).toBe(before + 1);
+    expect(erkhet.received.at(-1)).toMatchObject({
+      action: 'product-change',
+      payload: {
+        orderInfos: {
+          action: 'create',
+          oldCode: 'T1',
+          object: {
+            code: 'T1',
+            name: 'Tea',
+            measureUnit: 'pcs',
+            unitPrice: 55,
+            costAccount: '6101',
+            saleAccount: '5101',
+            defaultCategory: 'GOODS',
+          },
+        },
+      },
+    });
+
+    const person = addCustomer(orgId, { firstName: 'Bold', lastName: 'Bat', code: 'C-1' });
+
+    await deliverEvent(app, orgId, 'core.customer.created', { subjectId: person.id });
+    editCustomer(orgId, person.id, { code: 'C-2' });
+    await deliverEvent(app, orgId, 'core.customer.updated', { subjectId: person.id });
+
+    expect(erkhet.received.at(-1)).toMatchObject({
+      action: 'customer-change',
+      payload: {
+        orderInfos: {
+          action: 'update',
+          oldCode: 'C-1',
+          object: { code: 'C-2', name: 'Bold Bat', defaultCategory: 'PEOPLE' },
+        },
+      },
+    });
+
+    const firm = addCompany(orgId, 'Acme LLC', 'F-1');
+
+    await deliverEvent(app, orgId, 'core.company.created', { subjectId: firm.id });
+    await deliverEvent(app, orgId, 'core.company.deleted', { subjectId: firm.id });
+
+    expect(erkhet.received.at(-1)).toMatchObject({
+      action: 'customer-change',
+      payload: { orderInfos: { action: 'delete', oldCode: 'F-1', object: { code: 'F-1' } } },
+    });
+    await expect(client.erkhet.syncLogs({ contentType: 'company' })).resolves.toMatchObject({
+      items: [{ status: 'success' }, { status: 'success' }],
+    });
+  });
+
+  it('copies nothing while Erkhet is off', async () => {
+    const orgId = 'org-ec2';
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
+    const before = erkhet.received.length;
+
+    await deliverEvent(app, orgId, 'core.product.updated', { entityId: tea.id });
+
+    expect(erkhet.received.length).toBe(before);
+  });
+});
