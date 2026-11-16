@@ -1,4 +1,4 @@
-import { expect, expectAccessible, test, unique } from './fixtures.ts';
+import { expect, expectAccessible, pageAction, test, unique } from './fixtures.ts';
 
 // Both colour schemes share one organisation, so the settings test saves the same values in each.
 const SETTINGS = {
@@ -16,6 +16,8 @@ test('general settings are saved and kept', async ({ page, sales, errors }) => {
   await page.getByLabel('Merchant tax number').fill(SETTINGS.merchantTin);
   await page.getByLabel('District code (4 digits)').fill(SETTINGS.districtCode);
   await page.getByLabel('Default classification code (7 digits)').fill(SETTINGS.classificationCode);
+  // The other colour scheme may have saved the same values: a new lookup address keeps Save on.
+  await page.getByLabel('Taxpayer lookup address').fill(`http://127.0.0.1:7081/${unique()}`);
   await expectAccessible(page);
 
   const saved = page.waitForResponse((response) => /ebarimt\/saveSettings/.test(response.url()));
@@ -41,7 +43,7 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
     stages: [{ name: 'New' }, { name: 'Paid', probability: 'won' }],
   });
   await page.goto('/sales/settings/ebarimt/stages');
-  await page.getByRole('button', { name: 'Add stage' }).click();
+  await pageAction(page, 'Add stage').click();
 
   await expect(page).toHaveURL(/\/new$/);
 
@@ -68,7 +70,7 @@ test('a VAT-free rule is added for a category', async ({ page, api, sales, error
   const title = `Books VAT-free ${unique()}`;
 
   await page.goto('/sales/settings/ebarimt/rules');
-  await page.getByRole('button', { name: 'Add rule' }).click();
+  await pageAction(page, 'Add rule').click();
 
   await expect(page).toHaveURL(/\/new$/);
 
@@ -95,13 +97,16 @@ test('a VAT-free rule is added for a category', async ({ page, api, sales, error
 
 test('the receipts page lists receipts with their totals', async ({ page, errors }) => {
   await page.goto('/sales/ebarimt/receipts');
-  await expect(page.locator('[aria-current="page"]', { hasText: 'Receipts' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'breadcrumb' }).locator('[aria-current="page"]'),
+  ).toHaveText('Receipts');
   await expect(page.getByRole('region', { name: 'Totals' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Bill id' })).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: /^Status:/ }).click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('option', { name: 'Status' }).click();
   await page.getByRole('option', { name: 'Failed' }).click();
-  await expect(page).toHaveURL(/status=failed/);
+  await expect(page).toHaveURL(/failed/);
   expect(errors).toEqual([]);
 });

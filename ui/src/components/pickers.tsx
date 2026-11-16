@@ -102,12 +102,15 @@ export const MemberSelect = ({
 export const CustomerPicker = ({
   value,
   onChange,
+  label,
   ...rest
 }: Variant & {
   value: string | null;
   onChange: (id: string | null) => void;
   /** What the closed control shows instead of the name. */
   display?: ReactNode;
+  /** Its name for screen readers, when `display` shows other words. */
+  label?: string;
 }) => {
   const { t } = useTranslation('sales');
   const [search, setSearch] = useState('');
@@ -119,7 +122,7 @@ export const CustomerPicker = ({
   return (
     <Picker
       {...rest}
-      label={t('customer', 'Customer')}
+      label={label ?? t('customer', 'Customer')}
       none={t('no-customer', 'No customer')}
       value={value}
       onChange={onChange}
@@ -136,12 +139,15 @@ export const CustomerPicker = ({
 export const CompanyPicker = ({
   value,
   onChange,
+  label,
   ...rest
 }: Variant & {
   value: string | null;
   onChange: (id: string | null) => void;
   /** What the closed control shows instead of the name. */
   display?: ReactNode;
+  /** Its name for screen readers, when `display` shows other words. */
+  label?: string;
 }) => {
   const { t } = useTranslation('sales');
   const [search, setSearch] = useState('');
@@ -153,7 +159,7 @@ export const CompanyPicker = ({
   return (
     <Picker
       {...rest}
-      label={t('company', 'Company')}
+      label={label ?? t('company', 'Company')}
       none={t('no-company', 'No company')}
       value={value}
       onChange={onChange}

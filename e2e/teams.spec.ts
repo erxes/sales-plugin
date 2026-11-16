@@ -26,7 +26,8 @@ test('a department is added under another, and moves up when that one goes', asy
   );
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: `Delete ${parent.name}`, exact: true }).click();
+  await page.getByRole('button', { name: `${parent.name} actions`, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText(`${parent.name} › ${child}`)).toBeHidden();
   await expect(page.getByText(child, { exact: true })).toBeVisible();
@@ -69,13 +70,13 @@ test('a pipeline is kept to a department, and its deals filtered by one', async 
 
   await page.goto(`/sales/deals/${pipeline.id}?view=list`);
   await expect(page.getByRole('cell', { name: theirs })).toBeVisible();
-  await page.getByRole('button', { name: /^Departments:/ }).click();
-  await page.getByPlaceholder('Search', { exact: true }).fill(team.name);
-  await page.getByRole('option', { name: team.name }).click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('option', { name: 'Departments' }).click();
+  await page.getByRole('option', { name: team.name, exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('cell', { name: ours })).toBeVisible();
   await expect(page.getByRole('cell', { name: theirs })).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`departments=${team.id}`));
+  await expect(page).toHaveURL(new RegExp(`departmentIds.+${team.id}`));
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

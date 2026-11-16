@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
-import { expect, expectAccessible, test, unique } from './fixtures.ts';
+import { expect, expectAccessible, openRow, pageAction, test, unique } from './fixtures.ts';
 
 /** Sends what the POS app sends, signed with its POS's token. */
 const pushFromTill = async (
@@ -24,7 +24,7 @@ test('a POS is set up in settings, given a token and listed in the sidebar', asy
   const name = `Till ${unique()}`;
 
   await page.goto('/sales/settings/pos');
-  await page.getByRole('button', { name: 'Add POS' }).click();
+  await pageAction(page, 'Add POS').click();
   await page.getByLabel('Name').fill(name);
   await page.getByRole('button', { name: 'Save' }).click();
 
@@ -35,9 +35,11 @@ test('a POS is set up in settings, given a token and listed in the sidebar', asy
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page).toHaveURL(/\/sales\/settings\/pos\/[^/]+$/);
-  await expect(page.locator('[aria-current="page"]', { hasText: name })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'breadcrumb' }).locator('[aria-current="page"]'),
+  ).toHaveText(name);
 
-  await page.getByLabel('Issue an eBarimt receipt for each paid order').click();
+  await page.getByRole('switch', { name: 'Issue an eBarimt receipt for each paid order' }).click();
   await page.getByRole('button', { name: 'Add payment' }).click();
   await page.getByLabel('Payment code').fill('voucher');
   await page.getByLabel('Payment title').fill('Voucher');
@@ -90,10 +92,12 @@ test('an order the till pushed shows in the orders table and its sheet', async (
   expect(await pushed.json()).toMatchObject({ orders: [{ id: expect.any(String) }] });
   await page.goto(`/sales/pos/${pos.id}/orders`);
   await expect(page.getByRole('cell', { name: number })).toBeVisible();
-  await expect(page.getByRole('definition').first()).toHaveText('1');
+  await expect(page.getByLabel('Orders summary').getByRole('definition').first()).toHaveText(
+    '$5,000.00',
+  );
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: number }).click();
+  await openRow(page, number);
 
   // The order opens in core's side panel: lines on Detail, payments on their tab.
   const panel = page.locator('[data-record-side-panel]');
@@ -129,7 +133,14 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
   await expect(page.getByRole('cell', { name: '60,000' })).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('row').nth(1).getByRole('button').click();
+  // The shift's end opens it; the start beside it reads the same way.
+  await page
+    .getByRole('row')
+    .nth(1)
+    .getByRole('cell')
+    .first()
+    .getByText(/^\w{3} \d+, \d{4}/)
+    .click();
 
   const panel = page.locator('[data-record-side-panel]');
 

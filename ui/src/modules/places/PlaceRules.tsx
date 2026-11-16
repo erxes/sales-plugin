@@ -1,5 +1,5 @@
 import { IconPlus, IconTrash } from '@tabler/icons-react';
-import { Button, Select } from 'erxes-ui';
+import { Button, Form, Select } from 'erxes-ui';
 import { useFieldArray, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScopeFields } from '~/components/ScopeFields.tsx';
@@ -28,7 +28,12 @@ const Limits = ({ index }: { index: number }) => {
       {bounds.map(([key, label]) => (
         <NumberSetting key={key} control={control} name={`${path}.${key}`} label={label} min={0} />
       ))}
-      <SettingField control={control} name={`${path}.packages`} label={t('packages', 'Packages')}>
+      <SettingField
+        control={control}
+        name={`${path}.packages`}
+        label={t('packages', 'Packages')}
+        controlInside
+      >
         {(field) => (
           <Select
             value={field.value ?? 'any'}
@@ -36,9 +41,11 @@ const Limits = ({ index }: { index: number }) => {
               field.onChange(next === 'less' || next === 'at_least' ? next : null)
             }
           >
-            <Select.Trigger className="h-8">
-              <Select.Value />
-            </Select.Trigger>
+            <Form.Control>
+              <Select.Trigger className="h-8">
+                <Select.Value />
+              </Select.Trigger>
+            </Form.Control>
             <Select.Content>
               <Select.Item value="any">{t('packages-any', 'Any quantity')}</Select.Item>
               <Select.Item value="less">{t('packages-less', 'Less than a package')}</Select.Item>

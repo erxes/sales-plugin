@@ -30,10 +30,17 @@ export const SettingField = <T extends FieldValues, N extends FieldPath<T>>({
   hideLabel,
   description,
   className,
+  controlInside,
   children,
 }: Omit<Bound<T, N>, 'label'> & {
   /** None for a group of controls that label themselves, such as a rule's products. */
   label?: ReactNode;
+  /**
+   * `children` put `Form.Control` on the element the label names themselves: a
+   * `Select`'s trigger (its root passes the id to a hidden input), or a box with
+   * a button beside it.
+   */
+  controlInside?: boolean;
   children: (field: ControllerRenderProps<T, N>) => ReactElement;
 }) => (
   <Form.Field
@@ -44,7 +51,7 @@ export const SettingField = <T extends FieldValues, N extends FieldPath<T>>({
         {label ? (
           <>
             <Form.Label className={hideLabel ? 'sr-only' : undefined}>{label}</Form.Label>
-            <Form.Control>{children(field)}</Form.Control>
+            {controlInside ? children(field) : <Form.Control>{children(field)}</Form.Control>}
           </>
         ) : (
           children(field)

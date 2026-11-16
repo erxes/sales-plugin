@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Select } from 'erxes-ui';
+import { Form, Select } from 'erxes-ui';
 import { useForm, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -66,15 +66,18 @@ const Basics = () => {
           control={control}
           name="kind"
           label={t('on-entering', 'On entering the stage')}
+          controlInside
         >
           {(field) => (
             <Select
               value={field.value}
               onValueChange={(next) => field.onChange(next === 'return' ? 'return' : 'put')}
             >
-              <Select.Trigger className="h-8">
-                <Select.Value />
-              </Select.Trigger>
+              <Form.Control>
+                <Select.Trigger className="h-8">
+                  <Select.Value />
+                </Select.Trigger>
+              </Form.Control>
               <Select.Content>
                 <Select.Item value="put">{t('kind-put', 'Issue a receipt')}</Select.Item>
                 <Select.Item value="return">{t('kind-return', 'Return the receipts')}</Select.Item>

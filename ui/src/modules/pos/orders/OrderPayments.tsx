@@ -41,7 +41,7 @@ const Refund = ({ order, titles }: { order: PosOrderDetail; titles: Map<string, 
         {t('returned-at', 'Returned {{date}}', { date: dates.dateTime(returnInfo.returnedAt) })}
         {returnInfo.description ? `: ${returnInfo.description}` : ''}
       </p>
-      <dl aria-label={t('refund', 'Refund')} className="flex flex-col gap-1">
+      <section aria-label={t('refund', 'Refund')} className="flex flex-col gap-1">
         <Amount label={t('cash', 'Cash')} amount={returnInfo.cashAmount} currency={currency} />
         {returnInfo.paidAmounts.map((paid) => (
           <Amount
@@ -51,7 +51,7 @@ const Refund = ({ order, titles }: { order: PosOrderDetail; titles: Map<string, 
             currency={currency}
           />
         ))}
-      </dl>
+      </section>
     </div>
   );
 };
@@ -93,7 +93,7 @@ export const OrderPayments = ({
           onDone={() => setEditing(false)}
         />
       ) : (
-        <dl className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <Amount label={t('cash', 'Cash')} amount={order.cashAmount} currency={currency} />
           <Amount label={t('card', 'Card')} amount={order.mobileAmount} currency={currency} />
           {order.paidAmounts.map((paid) => (
@@ -104,7 +104,7 @@ export const OrderPayments = ({
               currency={currency}
             />
           ))}
-        </dl>
+        </div>
       )}
       <Refund order={order} titles={titles} />
     </section>

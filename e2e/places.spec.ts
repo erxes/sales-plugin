@@ -1,4 +1,4 @@
-import { expect, expectAccessible, test, unique } from './fixtures.ts';
+import { expect, expectAccessible, pageAction, test, unique } from './fixtures.ts';
 
 test('a stage places lines in a branch and prints its slip', async ({
   page,
@@ -24,7 +24,7 @@ test('a stage places lines in a branch and prints its slip', async ({
   });
 
   await page.goto('/sales/settings/places');
-  await page.getByRole('button', { name: 'Add stage' }).click();
+  await pageAction(page, 'Add stage').click();
 
   await expect(page).toHaveURL(/\/new$/);
 
@@ -65,11 +65,10 @@ test('a stage places lines in a branch and prints its slip', async ({
   await page.goto(`/sales/deal/${deal.id}`);
   await page.getByRole('tab', { name: 'Products' }).click();
 
-  const slips = page.getByRole('region', { name: 'Slips' });
+  const slip = page.getByRole('article').filter({ hasText: 'Kitchen order' });
 
-  await expect(slips.getByText('Kitchen order')).toBeVisible();
-  await expect(slips.getByText(branch.name)).toBeVisible();
-  await expect(slips.getByRole('cell', { name: product.name })).toBeVisible();
+  await expect(slip.getByText(branch.name)).toBeVisible();
+  await expect(slip.getByRole('cell', { name: product.name })).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Select } from 'erxes-ui';
+import { Form, Select } from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { MultiPicker } from '~/components/Picker.tsx';
@@ -21,15 +21,22 @@ const VatFields = () => {
 
   return (
     <>
-      <SettingField control={control} name="taxType" label={t('tax-type', 'Tax type')}>
+      <SettingField
+        control={control}
+        name="taxType"
+        label={t('tax-type', 'Tax type')}
+        controlInside
+      >
         {(field) => (
           <Select
             value={field.value}
             onValueChange={(taxType) => isOneOf(TAX_TYPES, taxType) && field.onChange(taxType)}
           >
-            <Select.Trigger className="h-8">
-              <Select.Value />
-            </Select.Trigger>
+            <Form.Control>
+              <Select.Trigger className="h-8">
+                <Select.Value />
+              </Select.Trigger>
+            </Form.Control>
             <Select.Content>
               {TAX_TYPES.map((type) => (
                 <Select.Item key={type} value={type}>
@@ -54,15 +61,17 @@ export const RuleTaxFields = () => {
 
   return (
     <FieldGrid>
-      <SettingField control={control} name="kind" label={t('rule-kind', 'Kind')}>
+      <SettingField control={control} name="kind" label={t('rule-kind', 'Kind')} controlInside>
         {(field) => (
           <Select
             value={field.value}
             onValueChange={(next) => field.onChange(next === 'ctax' ? 'ctax' : 'vat')}
           >
-            <Select.Trigger className="h-8">
-              <Select.Value />
-            </Select.Trigger>
+            <Form.Control>
+              <Select.Trigger className="h-8">
+                <Select.Value />
+              </Select.Trigger>
+            </Form.Control>
             <Select.Content>
               <Select.Item value="vat">{t('rule-vat', 'VAT')}</Select.Item>
               <Select.Item value="ctax">{t('rule-ctax', 'City tax')}</Select.Item>

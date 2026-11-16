@@ -4,7 +4,13 @@ import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { Client } from '@sales/api';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -72,6 +78,25 @@ const pluginClient = async (
 
   return client;
 };
+
+/** The header's primary action; an empty list repeats it under its message, later on the page. */
+export const pageAction = (page: Page, name: string) => page.getByRole('button', { name }).first();
+
+/** Opens a tab of core's side panel, from its "More" menu when the panel is too narrow for it. */
+export const openPanelTab = async (panel: Locator, name: string) => {
+  await panel.getByRole('tablist', { name: 'Record navigation' }).waitFor();
+
+  if (!(await panel.getByRole('tab', { name }).isVisible())) {
+    await panel.getByRole('button', { name: /More$/ }).click();
+    await panel.page().getByRole('menuitem', { name }).click();
+  }
+
+  await panel.getByRole('tab', { name }).click();
+};
+
+/** The text that opens a list row's record (core's name cell, which isn't a button). */
+export const openRow = (within: Page | Locator, name: string | RegExp) =>
+  within.getByRole('cell', { name }).getByText(name).click();
 
 /**
  * Fails on serious or critical axe violations on the page as it is now, listing

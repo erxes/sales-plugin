@@ -43,11 +43,11 @@ export const ReceiptTotals = ({ rows }: { rows: Rows }) => {
   ];
 
   return (
-    <p
+    <section
       aria-label={t('totals', 'Totals')}
       className="shrink-0 border-t px-3 py-2 text-xs text-muted-foreground tabular-nums"
     >
       {parts.join(' · ')}
-    </p>
+    </section>
   );
 };

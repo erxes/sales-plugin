@@ -1,5 +1,5 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Button, Label, Select } from 'erxes-ui';
+import { Button, Form, Label, Select } from 'erxes-ui';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { SettingField, TextSetting } from '~/components/SettingsFields.tsx';
@@ -30,15 +30,18 @@ const ProbabilityField = ({ index }: { index: number }) => {
       hideLabel
       label={t('probability', 'Probability')}
       className="w-28"
+      controlInside
     >
       {(field) => (
         <Select
           value={field.value ?? '10'}
           onValueChange={(next) => isProbability(next) && field.onChange(next)}
         >
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
+          <Form.Control>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+          </Form.Control>
           <Select.Content>
             {PROBABILITIES.map((probability) => (
               <Select.Item key={probability} value={probability}>

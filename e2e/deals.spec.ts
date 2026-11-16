@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, expectAccessible, test, unique } from './fixtures.ts';
+import { expect, expectAccessible, openPanelTab, test, unique } from './fixtures.ts';
 
 /** Drags `from` onto `to` the way a pointer does: dnd-kit starts after a few pixels. */
 const drag = async (page: Page, from: Locator, to: Locator) => {
@@ -69,8 +69,23 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   await panel.getByRole('textbox', { name: 'Name' }).fill(name);
   await panel.getByRole('button', { name: 'Create' }).click();
   await expect(panel.getByLabel('Name')).toHaveValue(name);
-  await panel.getByLabel('Description').fill('Two pallets');
-  await panel.getByRole('tab', { name: 'Checklists' }).click();
+  // The saved deal replaces the draft, and with it the editor: type once it has its actions.
+  await expect(panel.getByRole('button', { name: 'Deal actions' })).toBeVisible();
+  await panel.getByLabel('Description').click();
+  await page.keyboard.type('Two pallets');
+  await expect(panel.getByLabel('Description')).toContainText('Two pallets');
+
+  // Leaving the description saves it, once the editor has reported the typing.
+  await expect
+    .poll(async () => {
+      await panel.getByRole('heading', { name: 'General' }).click();
+
+      const { items } = await sales.deals.list({ pipelineId: pipeline.id, search: name });
+
+      return items[0]?.description;
+    })
+    .toBe('<p>Two pallets</p>');
+  await openPanelTab(panel, 'Checklists');
   await panel.getByRole('textbox', { name: 'New checklist' }).fill('Paperwork');
   await panel.getByRole('textbox', { name: 'New checklist' }).press('Enter');
   await expect(panel.getByText('Paperwork')).toBeVisible();
@@ -90,7 +105,7 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
     (one) => one.name === 'Offer',
   );
 
-  expect(items).toMatchObject([{ name, description: 'Two pallets', stageId: stage?.id }]);
+  expect(items).toMatchObject([{ name, description: '<p>Two pallets</p>', stageId: stage?.id }]);
   expect(errors).toEqual([]);
 });
 

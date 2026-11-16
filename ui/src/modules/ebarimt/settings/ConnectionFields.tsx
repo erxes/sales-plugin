@@ -1,6 +1,6 @@
 import { IconSearch } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Spinner, toast } from 'erxes-ui';
+import { Button, Form, Input, Spinner, toast } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -86,17 +86,20 @@ export const ConnectionFields = () => {
         name="companyRd"
         label={t('company-rd', 'Company registration number')}
         description={t('company-rd-hint', 'Look up fills the tax number and the company name.')}
+        controlInside
       >
         {(field) => (
           <span className="flex gap-2">
-            <Input
-              name={field.name}
-              ref={field.ref}
-              onBlur={field.onBlur}
-              maxLength={50}
-              value={field.value ?? ''}
-              onChange={field.onChange}
-            />
+            <Form.Control>
+              <Input
+                name={field.name}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                maxLength={50}
+                value={field.value ?? ''}
+                onChange={field.onChange}
+              />
+            </Form.Control>
             <CompanyLookup no={field.value ?? ''} />
           </span>
         )}

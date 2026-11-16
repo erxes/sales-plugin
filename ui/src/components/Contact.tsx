@@ -61,6 +61,7 @@ export const ContactField = ({
           )}
           value={value}
           onChange={onChange}
+          label={value ? undefined : add}
           display={
             <>
               <IconPlus aria-hidden="true" />
