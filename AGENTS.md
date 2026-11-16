@@ -58,7 +58,10 @@ without line-by-line review.
   visibility SQL joins them; records hold their ids (`departmentIds`, `branchIds`).
   Its own teams went to core once (`units.import`), merged ids remapped.
 - Members are signed in by core: the UI sends a session token, the API checks it
-  with `verifyPluginSession`. There is no public route yet, because core can't
+  with `verifyPluginSession`. The same procedures are REST at `/api/v1` for
+  scripts, which get the token from core with an API key; `/api/openapi.json`
+  documents them and core's Settings › Developer › API reference shows it.
+  Renaming a procedure breaks those scripts. There is no public route yet, because core can't
   tell a public request's organisation.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `ui-patterns` for any page, list, filter or form in `ui/`,

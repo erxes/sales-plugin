@@ -57,6 +57,8 @@ const putUnit = (data: OrgUnits, { id = randomUUID(), ...fields }: UnitFields) =
     memberIds: [],
     ...fields,
     id,
+    // Core gives each kind a default unit type; the fake names one per kind.
+    typeId: fields.typeId ?? `${fields.kind}-default`,
     parentId,
     path: pathOf(data, id, parentId),
     createdAt: now(),

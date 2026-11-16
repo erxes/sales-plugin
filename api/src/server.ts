@@ -1,4 +1,6 @@
 import { bearerOf, verifyCoreCall, verifyPluginSession } from '@erxes/plugin-sdk';
+import { pluginOpenApi } from '@erxes/plugin-sdk/openapi';
+import { OpenAPIHandler } from '@orpc/openapi/node';
 import { onError, ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
@@ -6,6 +8,7 @@ import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { z, ZodError } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
+import { manifest } from '#/core.ts';
 import { deliveryRouter } from '#/delivery.ts';
 import { logger } from '#/logger.ts';
 import { isAction, runAction } from '#/modules/automations/actions.ts';
@@ -13,12 +16,21 @@ import { automationRecords, isRecordType } from '#/modules/automations/records.t
 import { posClientRoutes } from '#/modules/pos/client/routes.ts';
 import { router } from '#/router.ts';
 
-const rpc = new RPCHandler(router, {
-  interceptors: [
-    onError((error) => {
-      if (!(error instanceof ORPCError) || error.status >= 500) logger.error(error);
-    }),
-  ],
+const logFailure = (error: unknown) => {
+  if (!(error instanceof ORPCError) || error.status >= 500) logger.error(error);
+};
+
+// The same procedures twice: RPC for the plugin UI, REST (documented below) for scripts.
+const rpc = new RPCHandler(router, { interceptors: [onError(logFailure)] });
+const rest = new OpenAPIHandler(router, { interceptors: [onError(logFailure)] });
+
+/** Settings › Developer › API reference in core shows it (the manifest's `api.openapi`). */
+const openApi = pluginOpenApi(router, {
+  plugin: PLUGIN,
+  title: manifest.title,
+  version: manifest.version,
+  description: manifest.description,
+  prefix: '/v1',
 });
 
 /** The member behind a request from the plugin UI, or null without a valid session token. */
@@ -109,20 +121,30 @@ export const createApp = () => {
     res.json(await automationRecords(member, recordType, parent));
   });
 
-  // erxes-ui's pluginFetch adds a 5-minute session token core issued for this member and plugin.
-  app.use('/api/rpc', async (req, res, next) => {
-    const member = await memberOf(req.headers.authorization);
-
-    if (!member) {
-      res.status(401).json({ message: 'Open this plugin inside erxes to sign in' });
-
-      return;
-    }
-
-    const { matched } = await rpc.handle(req, res, { prefix: '/api/rpc', context: { member } });
-
-    if (!matched) next();
+  app.get('/api/openapi.json', async (_req, res) => {
+    res.json(await openApi);
   });
+
+  // A 5-minute session token core issued for this member and plugin: erxes-ui's pluginFetch
+  // adds it, and a script gets one from core with an API key.
+  for (const [prefix, handler] of [
+    ['/api/rpc', rpc],
+    ['/api/v1', rest],
+  ] as const) {
+    app.use(prefix, async (req, res, next) => {
+      const member = await memberOf(req.headers.authorization);
+
+      if (!member) {
+        res.status(401).json({ message: 'Send a session token for this plugin from core' });
+
+        return;
+      }
+
+      const { matched } = await handler.handle(req, res, { prefix, context: { member } });
+
+      if (!matched) next();
+    });
+  }
 
   if (config.uiDir) app.use('/ui', express.static(config.uiDir));
 
