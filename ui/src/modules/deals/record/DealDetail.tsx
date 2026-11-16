@@ -21,6 +21,7 @@ import { useMe } from '~/lib/me.ts';
 import type { DealDetail as Deal, PipelineDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { useDeal } from './dealRecord.ts';
+import { TimeRows } from './TimeRows.tsx';
 import { useDealMutations } from './useDealMutations.ts';
 
 type Change = Omit<Parameters<ReturnType<typeof useDealMutations>['update']['mutate']>[0], 'id'>;
@@ -264,6 +265,7 @@ export const DealDetail = ({ contentId }: TRecordSlotProps) => {
         <GeneralRows {...rows} pipeline={pipeline.data} />
         <ContactRows {...rows} />
         <DateRows {...rows} />
+        <TimeRows deal={deal.data} disabled={disabled} />
         <TeamRows {...rows} />
         {/* Core moves a customer's description to its own tab on the full page; a plugin's
             tabs show in the panel too, so the deal keeps it here on both. */}

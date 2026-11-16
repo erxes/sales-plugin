@@ -16,15 +16,25 @@ import { PageBreadcrumb } from '~/components/PageBreadcrumb.tsx';
 import { EmptyState, ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
-import type { PipelineDetail } from '~/lib/types.ts';
+import type { DealListInput, PipelineDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { DealsBoard } from './DealsBoard.tsx';
-import { DEALS_DISPLAY, DealsFilter } from './DealsFilter.tsx';
+import { DEALS_DISPLAY, DealsFilter, useDealDisplays } from './DealsFilter.tsx';
 import { DealsList } from './DealsList.tsx';
+import { DealsTimeline } from './DealsTimeline.tsx';
+import { ExportDealsButton, ImportDealsButton } from './DealsTransfer.tsx';
 import { DEAL_TYPE } from './record/dealRecord.ts';
 
 /** Sales › board › pipeline, as core's breadcrumbs read. */
-const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: () => void }) => {
+const DealsHeader = ({
+  pipeline,
+  filters,
+  onAdd,
+}: {
+  pipeline: PipelineDetail;
+  filters: DealListInput;
+  onAdd?: () => void;
+}) => {
   const { t } = useTranslation('sales');
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
 
@@ -50,14 +60,17 @@ const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: ()
           ]}
         />
       </PageHeader.Start>
-      {onAdd && (
-        <PageHeader.End>
+      {/* Import and Export beside the one primary action, as core's contacts have them. */}
+      <PageHeader.End>
+        <ImportDealsButton pipeline={pipeline} />
+        <ExportDealsButton pipeline={pipeline} filters={filters} />
+        {onAdd && (
           <Button onClick={onAdd}>
             <IconPlus />
             {t('add-deal', 'Add deal')}
           </Button>
-        </PageHeader.End>
-      )}
+        )}
+      </PageHeader.End>
     </PageHeader>
   );
 };
@@ -67,7 +80,7 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
   const me = useMe();
   const { open, openNew } = useOpenRecord();
   const params = useListFilterParams();
-  const [display] = useListDisplay(DEALS_DISPLAY);
+  const [display] = useListDisplay(DEALS_DISPLAY, useDealDisplays());
   const pipeline = useQuery(orpc.pipelines.get.queryOptions({ input: { id: pipelineId } }));
 
   if (pipeline.error) {
@@ -86,7 +99,7 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
 
   return (
     <PageContainer>
-      <DealsHeader pipeline={pipeline.data} onAdd={addFirst} />
+      <DealsHeader pipeline={pipeline.data} filters={filters} onAdd={addFirst} />
       <ViewBar recordType={DEAL_TYPE} allLabel={t('all-deals', 'All deals')}>
         <DealsFilter pipeline={pipeline.data} filters={filters} />
       </ViewBar>
@@ -113,6 +126,8 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
             />
           }
         />
+      ) : display === 'timeline' ? (
+        <DealsTimeline pipelineId={pipelineId} filters={filters} onOpen={openDeal} />
       ) : (
         <DealsBoard
           pipelineId={pipelineId}

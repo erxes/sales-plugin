@@ -20,6 +20,8 @@ export type DealDetail = Output<Client['deals']['get']>;
 
 export type DealLine = DealDetail['lines'][number];
 
+export type TimelineDeal = Output<Client['deals']['timeline']>['data'][number];
+
 export type Checklist = Output<Client['checklists']['list']>[number];
 
 export type Priority = NonNullable<Deal['priority']>;
