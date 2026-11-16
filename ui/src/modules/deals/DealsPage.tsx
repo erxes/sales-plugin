@@ -11,7 +11,7 @@ import {
   ViewBar,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { PageBreadcrumb } from '~/components/PageBreadcrumb.tsx';
 import { EmptyState, ErrorState, Loading } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
@@ -132,6 +132,8 @@ export const DealsPage = () => {
   const { pipelineId } = useParams();
   const me = useMe();
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
+  // A link with a view or filter keeps it on the way to the pipeline.
+  const { search } = useLocation();
 
   if (pipelineId) return <PipelineDeals key={pipelineId} pipelineId={pipelineId} />;
 
@@ -141,7 +143,7 @@ export const DealsPage = () => {
 
   const first = boards.data.flatMap((board) => board.pipelines)[0];
 
-  if (first) return <Navigate to={paths.pipeline(first.id)} replace />;
+  if (first) return <Navigate to={{ pathname: paths.pipeline(first.id), search }} replace />;
 
   return (
     <EmptyState
