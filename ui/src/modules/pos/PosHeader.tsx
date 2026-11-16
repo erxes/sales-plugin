@@ -23,7 +23,7 @@ export const PosHeader = ({
 
   return (
     <PageHeader>
-      <PageHeader.Start>
+      <PageHeader.Start variant="flush">
         <PageBreadcrumb
           items={[
             {

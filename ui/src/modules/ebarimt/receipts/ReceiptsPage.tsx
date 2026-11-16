@@ -70,7 +70,7 @@ export const ReceiptsPage = () => {
   return (
     <PageContainer>
       <PageHeader>
-        <PageHeader.Start>
+        <PageHeader.Start variant="flush">
           <PageBreadcrumb
             items={[
               { label: t('ebarimt', 'eBarimt'), icon: IconReceiptTax },
@@ -79,9 +79,10 @@ export const ReceiptsPage = () => {
           />
         </PageHeader.Start>
       </PageHeader>
-      <ViewBar allLabel={t('all-receipts', 'All receipts')}>
+      <ViewBar recordType="sales:ebarimt_receipt" allLabel={t('all-receipts', 'All receipts')}>
         <ListFilter
           id="sales-receipts"
+          recordType="sales:ebarimt_receipt"
           fields={useReceiptFields()}
           totalCount={totals.data ? receiptCount(totals.data) : undefined}
         />

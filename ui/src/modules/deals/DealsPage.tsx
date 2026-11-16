@@ -34,7 +34,7 @@ const DealsHeader = ({ pipeline, onAdd }: { pipeline: PipelineDetail; onAdd?: ()
 
   return (
     <PageHeader>
-      <PageHeader.Start>
+      <PageHeader.Start variant="flush">
         <PageBreadcrumb
           items={[
             ...(board
@@ -87,7 +87,7 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
   return (
     <PageContainer>
       <DealsHeader pipeline={pipeline.data} onAdd={addFirst} />
-      <ViewBar allLabel={t('all-deals', 'All deals')}>
+      <ViewBar recordType={DEAL_TYPE} allLabel={t('all-deals', 'All deals')}>
         <DealsFilter pipeline={pipeline.data} filters={filters} />
       </ViewBar>
       {display === 'table' ? (

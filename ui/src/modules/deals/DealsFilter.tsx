@@ -6,6 +6,7 @@ import { useTeamOptions } from '~/components/teamPickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { type PipelineDetail, PRIORITIES } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
+import { DEAL_TYPE } from './record/dealRecord.ts';
 
 /** The deals' Display menu and `useListDisplay`: a board or a table. */
 export const DEALS_DISPLAY = 'sales-deals';
@@ -129,6 +130,7 @@ export const DealsFilter = ({
   return (
     <ListFilter
       id="sales-deals"
+      recordType={DEAL_TYPE}
       fields={useDealFields(pipeline)}
       totalCount={totals.data?.reduce((all, total) => all + total.deals, 0)}
     >

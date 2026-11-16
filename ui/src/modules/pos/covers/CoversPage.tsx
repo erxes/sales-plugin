@@ -64,8 +64,8 @@ export const CoversPage = () => {
   return (
     <PageContainer>
       <PosHeader posId={posId} name={pos.data?.name} page={t('covers', 'Covers')} />
-      <ViewBar allLabel={t('all-covers', 'All covers')}>
-        <ListFilter id="sales-pos-covers" fields={useCoverFields()} />
+      <ViewBar recordType="sales:pos_cover" allLabel={t('all-covers', 'All covers')}>
+        <ListFilter id="sales-pos-covers" recordType="sales:pos_cover" fields={useCoverFields()} />
       </ViewBar>
       <CoversTable
         posId={posId}

@@ -41,7 +41,7 @@ export const SettingsHeader = ({
 
   return (
     <PageHeader>
-      <PageHeader.Start>
+      <PageHeader.Start variant="flush">
         <PageBreadcrumb
           items={[
             { label: t('settings', 'Settings'), to: paths.settingsBoards, icon: IconSettings },

@@ -106,9 +106,10 @@ export const OrdersPage = () => {
   return (
     <PageContainer>
       <PosHeader posId={posId} name={pos.data?.name} page={t('orders', 'Orders')} />
-      <ViewBar allLabel={t('all-orders', 'All orders')}>
+      <ViewBar recordType={POS_ORDER_TYPE} allLabel={t('all-orders', 'All orders')}>
         <ListFilter
           id="sales-pos-orders"
+          recordType={POS_ORDER_TYPE}
           fields={useOrderFields()}
           totalCount={summary.data?.count}
         />
