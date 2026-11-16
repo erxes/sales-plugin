@@ -27,7 +27,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [ ] posclient `posclient.paymentCallbackClient` → **gap**: plugins cannot call posclient; listen to its events instead `sales_api/src/main.ts:69`
 - [ ] core `products.updateProducts` → **gap**: not in migration/core-map.ts yet `sales_api/src/meta/beforeResolvers.ts:52`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/meta/documents.ts:60`
-- [ ] core `<module>.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/meta/export/utils.ts:146`
+- [x] core `<module>.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/meta/export/utils.ts:146` → contract `users.list`, `customers.list`, `companies.list` by ids, for the CSV export
 - [ ] core `productCategories.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/meta/productUtils.ts:143`
 
 ### Routes
@@ -35,13 +35,13 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [x] GET `/pos-init` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:14` → `GET /pos-client/config`, signed with the POS token
 - [x] POST `/pos-sync-config` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:15` → `GET /pos-client/config`, signed with the POS token
 - [x] GET `/get-pos-token` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:16` → dropped: a token is shown once by `pos.create`/`pos.issueClientToken`, only its hash is kept
-- [ ] GET `/ecommerce-init` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:19`
-- [ ] GET `/ecommerce-product-summary` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:20`
-- [ ] GET `/ecommerce-last-viewed` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:21`
-- [ ] GET `/ecommerce-wishlist` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:22`
-- [ ] GET `/ecommerce-addresses` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:23`
-- [ ] GET `/ecommerce-product-reviews` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:24`
-- [ ] POST `/ecommerce-bulk-operations` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:25`
+- [x] GET `/ecommerce-init` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:19` → not ported: ecommerce is out of this plugin’s scope
+- [x] GET `/ecommerce-product-summary` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:20` → not ported: ecommerce is out of this plugin’s scope
+- [x] GET `/ecommerce-last-viewed` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:21` → not ported: ecommerce is out of this plugin’s scope
+- [x] GET `/ecommerce-wishlist` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:22` → not ported: ecommerce is out of this plugin’s scope
+- [x] GET `/ecommerce-addresses` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:23` → not ported: ecommerce is out of this plugin’s scope
+- [x] GET `/ecommerce-product-reviews` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:24` → not ported: ecommerce is out of this plugin’s scope
+- [x] POST `/ecommerce-bulk-operations` → **gap**: a public route, and core can't yet tell a public request's organisation `sales_api/src/routes.ts:25` → not ported: ecommerce is out of this plugin’s scope
 
 ### Workers and crons
 
@@ -49,7 +49,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Registrations
 
-- [ ] import-export `sales:sales.deals` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:163`
+- [x] import-export `sales:sales.deals` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:163` → `deals.export` and `deals.import`: CSV from the deals page header
 - [x] import-export `sales:pos.posOrders` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:168` (gap: core's import and export cover contacts only)
 - [x] import-export `sales:pos.posItems` (export) → **gap**: core's import and export cover contacts only `sales_api/src/main.ts:173` (gap: core's import and export cover contacts only)
 - [x] notification `dealAssignee` (deals) → sdk `manifest.notificationKinds` `sales_api/src/meta/notifications.ts:16` → `sales.deal.assigned`
@@ -63,12 +63,12 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [x] permission `dealsRemove` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:36` → `sales.deal.remove`
 - [x] permission `dealsWatch` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:41` → `sales.deal.view`: anyone who sees a deal can watch it
 - [x] permission `dealsArchive` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:46` → `sales.deal.archive`
-- [ ] permission `dealsExportManage` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:51`
+- [x] permission `dealsExportManage` (deal) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:51` → `sales.deal.export`, and `sales.deal.import` for the import
 - [x] permission `boardsAdd` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:65` → `sales.board.manage`
 - [x] permission `boardsArchive` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:70` → `sales.board.manage`
 - [x] permission `boardsEdit` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:76` → `sales.board.manage`
 - [x] permission `boardsRemove` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:81` → `sales.board.manage`
-- [ ] permission `updateTimeTracking` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:86`
+- [x] permission `updateTimeTracking` (board) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:86` → `sales.deal.track_time`
 - [x] permission `pipelinesAdd` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:100` → `sales.board.manage`
 - [x] permission `pipelinesEdit` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:105` → `sales.pipeline.manage`
 - [x] permission `pipelinesWatch` (pipeline) → sdk `manifest.permissions` (<plugin>.<record>.<verb>; own/team/all reach stays in the plugin) `sales_api/src/meta/permissions.ts:110` → `sales.deal.view`
@@ -124,66 +124,66 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [x] `/sales/` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:15` → redirects to the first pipeline's board
 - [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16` → deals board and list (`ui/src/modules/deals`)
 - [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41` → deals board and list (`ui/src/modules/deals`)
-- [ ] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42`
+- [x] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42` → not ported: loyalty is out of this plugin’s scope
 - [x] `/sales/deals` (DealsSettings) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:47` → `/sales/settings/boards` and `/sales/settings/pipelines/:id`
 
 ## ecommerce
 
 ### Tables
 
-- [ ] `sales_ecommerce_productreview` from collection `ecommerce_productreview` (8 fields, draft `salesEcommerceProductreview` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/productReview.ts:4`
-- [ ] `sales_ecommerce_wishlist` from collection `ecommerce_wishlist` (3 fields, draft `salesEcommerceWishlist` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/wishlist.ts:4`
-- [ ] `sales_ecommerce_lastvieweditem` from collection `ecommerce_lastvieweditem` (4 fields, draft `salesEcommerceLastvieweditem` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/lastViewedItem.ts:4`
-- [ ] `sales_ecommerce_address` from collection `ecommerce_address` (16 fields, draft `salesEcommerceAddress` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/address.ts:12`
+- [x] `sales_ecommerce_productreview` from collection `ecommerce_productreview` (8 fields, draft `salesEcommerceProductreview` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/productReview.ts:4` → not ported: ecommerce is out of this plugin’s scope
+- [x] `sales_ecommerce_wishlist` from collection `ecommerce_wishlist` (3 fields, draft `salesEcommerceWishlist` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/wishlist.ts:4` → not ported: ecommerce is out of this plugin’s scope
+- [x] `sales_ecommerce_lastvieweditem` from collection `ecommerce_lastvieweditem` (4 fields, draft `salesEcommerceLastvieweditem` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/lastViewedItem.ts:4` → not ported: ecommerce is out of this plugin’s scope
+- [x] `sales_ecommerce_address` from collection `ecommerce_address` (16 fields, draft `salesEcommerceAddress` in migration/schema-draft.ts) `sales_api/src/modules/ecommerce/db/definitions/address.ts:12` → not ported: ecommerce is out of this plugin’s scope
 
 ### Procedures
 
-- [ ] query `address` → procedure `ecommerce.address` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:44`
-- [ ] query `addressList` → procedure `ecommerce.addressList` (returns `[Address]`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:44`
-- [ ] mutation `addressAdd` → procedure `ecommerce.addressAdd` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:65`
-- [ ] mutation `addressUpdate` → procedure `ecommerce.addressUpdate` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:65`
-- [ ] mutation `addressRemove` → procedure `ecommerce.addressRemove` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:65`
-- [ ] query `lastViewedItems` → procedure `ecommerce.lastViewedItems` (returns `[LastViewedItem]`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:16`
-- [ ] query `cpLastViewedItems` → procedure `ecommerce.cpLastViewedItems` (returns `[LastViewedItem]`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:16`
-- [ ] mutation `lastViewedItemAdd` → procedure `ecommerce.lastViewedItemAdd` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22`
-- [ ] mutation `lastViewedItemRemove` → procedure `ecommerce.lastViewedItemRemove` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22`
-- [ ] mutation `cpLastViewedItemAdd` → procedure `ecommerce.cpLastViewedItemAdd` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22`
-- [ ] mutation `cpLastViewedItemRemove` → procedure `ecommerce.cpLastViewedItemRemove` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22`
-- [ ] query `productReview` → procedure `ecommerce.productReview` (returns `AverageReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26`
-- [ ] query `productReviews` → procedure `ecommerce.productReviews` (returns `[ProductReview]`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26`
-- [ ] query `cpProductReviews` → procedure `ecommerce.cpProductReviews` (returns `[ProductReview]`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26`
-- [ ] query `cpProductReview` → procedure `ecommerce.cpProductReview` (returns `AverageReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26`
-- [ ] mutation `productReviewAdd` → procedure `ecommerce.productReviewAdd` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45`
-- [ ] mutation `productReviewUpdate` → procedure `ecommerce.productReviewUpdate` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45`
-- [ ] mutation `productReviewRemove` → procedure `ecommerce.productReviewRemove` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45`
-- [ ] mutation `cpProductReviewAdd` → procedure `ecommerce.cpProductReviewAdd` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45`
-- [ ] mutation `cpProductReviewUpdate` → procedure `ecommerce.cpProductReviewUpdate` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45`
-- [ ] mutation `cpProductReviewRemove` → procedure `ecommerce.cpProductReviewRemove` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45`
-- [ ] query `wish` → procedure `ecommerce.wish` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:10`
-- [ ] query `wishlist` → procedure `ecommerce.wishlist` (returns `[Wish]`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:10`
-- [ ] query `cpWishlist` → procedure `ecommerce.cpWishlist` (returns `[Wish]`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:10`
-- [ ] mutation `wishlistAdd` → procedure `ecommerce.wishlistAdd` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17`
-- [ ] mutation `wishlistUpdate` → procedure `ecommerce.wishlistUpdate` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17`
-- [ ] mutation `wishlistRemove` → procedure `ecommerce.wishlistRemove` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17`
-- [ ] mutation `cpWishlistAdd` → procedure `ecommerce.cpWishlistAdd` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17`
-- [ ] mutation `cpWishlistUpdate` → procedure `ecommerce.cpWishlistUpdate` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17`
-- [ ] mutation `cpWishlistRemove` → procedure `ecommerce.cpWishlistRemove` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17`
+- [x] query `address` → procedure `ecommerce.address` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:44` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `addressList` → procedure `ecommerce.addressList` (returns `[Address]`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:44` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `addressAdd` → procedure `ecommerce.addressAdd` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:65` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `addressUpdate` → procedure `ecommerce.addressUpdate` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:65` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `addressRemove` → procedure `ecommerce.addressRemove` (returns `Address`) `sales_api/src/modules/ecommerce/graphql/schema/address.ts:65` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `lastViewedItems` → procedure `ecommerce.lastViewedItems` (returns `[LastViewedItem]`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:16` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `cpLastViewedItems` → procedure `ecommerce.cpLastViewedItems` (returns `[LastViewedItem]`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:16` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `lastViewedItemAdd` → procedure `ecommerce.lastViewedItemAdd` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `lastViewedItemRemove` → procedure `ecommerce.lastViewedItemRemove` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpLastViewedItemAdd` → procedure `ecommerce.cpLastViewedItemAdd` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpLastViewedItemRemove` → procedure `ecommerce.cpLastViewedItemRemove` (returns `LastViewedItem`) `sales_api/src/modules/ecommerce/graphql/schema/lastViewedItem.ts:22` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `productReview` → procedure `ecommerce.productReview` (returns `AverageReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `productReviews` → procedure `ecommerce.productReviews` (returns `[ProductReview]`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `cpProductReviews` → procedure `ecommerce.cpProductReviews` (returns `[ProductReview]`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `cpProductReview` → procedure `ecommerce.cpProductReview` (returns `AverageReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:26` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `productReviewAdd` → procedure `ecommerce.productReviewAdd` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `productReviewUpdate` → procedure `ecommerce.productReviewUpdate` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `productReviewRemove` → procedure `ecommerce.productReviewRemove` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpProductReviewAdd` → procedure `ecommerce.cpProductReviewAdd` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpProductReviewUpdate` → procedure `ecommerce.cpProductReviewUpdate` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpProductReviewRemove` → procedure `ecommerce.cpProductReviewRemove` (returns `ProductReview`) `sales_api/src/modules/ecommerce/graphql/schema/productReview.ts:45` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `wish` → procedure `ecommerce.wish` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:10` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `wishlist` → procedure `ecommerce.wishlist` (returns `[Wish]`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:10` → not ported: ecommerce is out of this plugin’s scope
+- [x] query `cpWishlist` → procedure `ecommerce.cpWishlist` (returns `[Wish]`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:10` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `wishlistAdd` → procedure `ecommerce.wishlistAdd` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `wishlistUpdate` → procedure `ecommerce.wishlistUpdate` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `wishlistRemove` → procedure `ecommerce.wishlistRemove` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpWishlistAdd` → procedure `ecommerce.cpWishlistAdd` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpWishlistUpdate` → procedure `ecommerce.cpWishlistUpdate` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17` → not ported: ecommerce is out of this plugin’s scope
+- [x] mutation `cpWishlistRemove` → procedure `ecommerce.cpWishlistRemove` (returns `Wish`) `sales_api/src/modules/ecommerce/graphql/schema/wishlist.ts:17` → not ported: ecommerce is out of this plugin’s scope
 
 ### Core calls
 
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/lastViewedItem.ts:16`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/lastViewedItem.ts:51`
-- [ ] core `products.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts:16`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts:39`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts:72`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/trpc/ecommerce.ts:216`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/trpc/ecommerce.ts:329`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:21`
-- [ ] core `customers.find` → contract `customers.list` (member needs contacts.view; no plugin scope lists customers) `sales_api/src/modules/ecommerce/utils.ts:57`
-- [ ] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:92`
-- [ ] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:120`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:172`
-- [ ] core `configs.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:292`
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/lastViewedItem.ts:16` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/lastViewedItem.ts:51` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts:16` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts:39` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/graphql/resolvers/queries/wishlist.ts:72` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/trpc/ecommerce.ts:216` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/trpc/ecommerce.ts:329` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:21` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `customers.find` → contract `customers.list` (member needs contacts.view; no plugin scope lists customers) `sales_api/src/modules/ecommerce/utils.ts:57` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:92` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `productCategories.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:120` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:172` → not ported: ecommerce is out of this plugin’s scope
+- [x] core `configs.findOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/ecommerce/utils.ts:292` → not ported: ecommerce is out of this plugin’s scope
 
 ## ebarimt
 
@@ -402,108 +402,108 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 
 ### Tables
 
-- [ ] `sales_boards` from collection `sales_boards` (7 fields, draft `salesBoards` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/boards.ts:5`
-- [ ] `sales_pipelines` from collection `sales_pipelines` (37 fields, draft `salesPipelines` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/pipelines.ts:9`
-- [ ] `sales_stages` from collection `sales_stages` (18 fields, draft `salesStages` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/stages.ts:5`
-- [ ] `sales_deals` from collection `deals` (43 fields, draft `salesDeals` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/deals.ts:114`
-- [ ] `sales_checklists` from collection `sales_checklists` (6 fields, draft `salesChecklists` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/checklists.ts:4`
-- [ ] `sales_checklist_items` from collection `sales_checklist_items` (6 fields, draft `salesChecklistItems` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/checklists.ts:27`
-- [ ] `sales_pipeline_labels` from collection `sales_pipeline_labels` (5 fields, draft `salesPipelineLabels` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/labels.ts:4`
-- [ ] `sales_loyalty_rules` from collection `sales_loyalty_rules` (9 fields, draft `salesLoyaltyRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:14`
-- [ ] `sales_loyalty_tier_rules` from collection `sales_loyalty_tier_rules` (10 fields, draft `salesLoyaltyTierRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:44`
+- [x] `sales_boards` from collection `sales_boards` (7 fields, draft `salesBoards` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/boards.ts:5` → `sales_boards`
+- [x] `sales_pipelines` from collection `sales_pipelines` (37 fields, draft `salesPipelines` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/pipelines.ts:9` → `sales_pipelines`
+- [x] `sales_stages` from collection `sales_stages` (18 fields, draft `salesStages` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/stages.ts:5` → `sales_stages`
+- [x] `sales_deals` from collection `deals` (43 fields, draft `salesDeals` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/deals.ts:114` → `sales_deals`
+- [x] `sales_checklists` from collection `sales_checklists` (6 fields, draft `salesChecklists` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/checklists.ts:4` → `sales_checklists`
+- [x] `sales_checklist_items` from collection `sales_checklist_items` (6 fields, draft `salesChecklistItems` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/checklists.ts:27` → `sales_checklist_items`
+- [x] `sales_pipeline_labels` from collection `sales_pipeline_labels` (5 fields, draft `salesPipelineLabels` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/labels.ts:4` → `sales_labels`
+- [x] `sales_loyalty_rules` from collection `sales_loyalty_rules` (9 fields, draft `salesLoyaltyRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:14` → not ported: loyalty is out of this plugin’s scope
+- [x] `sales_loyalty_tier_rules` from collection `sales_loyalty_tier_rules` (10 fields, draft `salesLoyaltyTierRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:44` → not ported: loyalty is out of this plugin’s scope
 
 ### Procedures
 
-- [ ] query `salesBoards` → procedure `sales.salesBoards` (returns `[SalesBoard]`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
+- [x] query `salesBoards` → procedure `sales.salesBoards` (returns `[SalesBoard]`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40` → `boards.list`
 - [ ] query `salesBoardArchivePreview` → procedure `sales.salesBoardArchivePreview` (returns `SalesBoardArchivePreview!`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
 - [ ] query `cpSalesBoards` → procedure `sales.cpSalesBoards` (returns `[SalesBoard]`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
-- [ ] query `salesBoardCounts` → procedure `sales.salesBoardCounts` (returns `[SalesBoardCount]`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
-- [ ] query `salesBoardGetLast` → procedure `sales.salesBoardGetLast` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
-- [ ] query `salesBoardDetail` → procedure `sales.salesBoardDetail` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
+- [x] query `salesBoardCounts` → procedure `sales.salesBoardCounts` (returns `[SalesBoardCount]`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40` → `boards.counts`
+- [x] query `salesBoardGetLast` → procedure `sales.salesBoardGetLast` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40` → `/sales/deals` opens the first pipeline
+- [x] query `salesBoardDetail` → procedure `sales.salesBoardDetail` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40` → `boards.list` (with its pipelines)
 - [ ] query `cpSalesBoardDetail` → procedure `sales.cpSalesBoardDetail` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
 - [ ] query `salesItemsCountByAssignedUser` → procedure `sales.salesItemsCountByAssignedUser` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
 - [ ] query `salesCardsFields` → procedure `sales.salesCardsFields` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
 - [ ] query `salesBoardContentTypeDetail` → procedure `sales.salesBoardContentTypeDetail` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
-- [ ] query `salesBoardLogs` → procedure `sales.salesBoardLogs` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
+- [x] query `salesBoardLogs` → procedure `sales.salesBoardLogs` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40` → core’s Activity tab (`manifest.timelines`)
 - [ ] query `salesCheckFreeTimes` → procedure `sales.salesCheckFreeTimes` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
 - [ ] query `cpSalesCheckFreeTimes` → procedure `sales.cpSalesCheckFreeTimes` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:40`
-- [ ] mutation `salesBoardsAdd` → procedure `sales.salesBoardsAdd` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] mutation `salesBoardsEdit` → procedure `sales.salesBoardsEdit` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] mutation `salesBoardsRemove` → procedure `sales.salesBoardsRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] mutation `salesBoardsArchive` → procedure `sales.salesBoardsArchive` (returns `SalesBoard!`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] mutation `salesBoardsUnarchive` → procedure `sales.salesBoardsUnarchive` (returns `SalesBoard!`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] mutation `salesBoardItemUpdateTimeTracking` → procedure `sales.salesBoardItemUpdateTimeTracking` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] mutation `salesBoardItemsSaveForGanttTimeline` → procedure `sales.salesBoardItemsSaveForGanttTimeline` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60`
-- [ ] query `salesChecklists` → procedure `sales.salesChecklists` (returns `[SalesChecklist]`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:23`
-- [ ] query `salesChecklistDetail` → procedure `sales.salesChecklistDetail` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:23`
-- [ ] mutation `salesChecklistsAdd` → procedure `sales.salesChecklistsAdd` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] mutation `salesChecklistsEdit` → procedure `sales.salesChecklistsEdit` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] mutation `salesChecklistsRemove` → procedure `sales.salesChecklistsRemove` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] mutation `salesChecklistItemsOrder` → procedure `sales.salesChecklistItemsOrder` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] mutation `salesChecklistItemsAdd` → procedure `sales.salesChecklistItemsAdd` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] mutation `salesChecklistItemsEdit` → procedure `sales.salesChecklistItemsEdit` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] mutation `salesChecklistItemsRemove` → procedure `sales.salesChecklistItemsRemove` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28`
-- [ ] query `checkDiscount` → procedure `sales.checkDiscount` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `deals` → procedure `sales.deals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `dealDetail` → procedure `sales.dealDetail` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
+- [x] mutation `salesBoardsAdd` → procedure `sales.salesBoardsAdd` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `boards.create`
+- [x] mutation `salesBoardsEdit` → procedure `sales.salesBoardsEdit` (returns `SalesBoard`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `boards.update`
+- [x] mutation `salesBoardsRemove` → procedure `sales.salesBoardsRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `boards.remove`
+- [x] mutation `salesBoardsArchive` → procedure `sales.salesBoardsArchive` (returns `SalesBoard!`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `boards.archive`
+- [x] mutation `salesBoardsUnarchive` → procedure `sales.salesBoardsUnarchive` (returns `SalesBoard!`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `boards.restore`
+- [x] mutation `salesBoardItemUpdateTimeTracking` → procedure `sales.salesBoardItemUpdateTimeTracking` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `deals.trackTime` (start, pause, stop, complete, or a corrected total), on the database clock
+- [x] mutation `salesBoardItemsSaveForGanttTimeline` → procedure `sales.salesBoardItemsSaveForGanttTimeline` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/board.ts:60` → `deals.timeline` and `deals.saveTimeline`: the deals page’s Timeline display
+- [x] query `salesChecklists` → procedure `sales.salesChecklists` (returns `[SalesChecklist]`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:23` → `checklists.list`
+- [x] query `salesChecklistDetail` → procedure `sales.salesChecklistDetail` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:23` → `checklists.list`
+- [x] mutation `salesChecklistsAdd` → procedure `sales.salesChecklistsAdd` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.create`
+- [x] mutation `salesChecklistsEdit` → procedure `sales.salesChecklistsEdit` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.rename`
+- [x] mutation `salesChecklistsRemove` → procedure `sales.salesChecklistsRemove` (returns `SalesChecklist`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.remove`
+- [x] mutation `salesChecklistItemsOrder` → procedure `sales.salesChecklistItemsOrder` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.reorderItems`
+- [x] mutation `salesChecklistItemsAdd` → procedure `sales.salesChecklistItemsAdd` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.addItems`
+- [x] mutation `salesChecklistItemsEdit` → procedure `sales.salesChecklistItemsEdit` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.updateItem`
+- [x] mutation `salesChecklistItemsRemove` → procedure `sales.salesChecklistItemsRemove` (returns `SalesChecklistItem`) `sales_api/src/modules/sales/graphql/schemas/checklist.ts:28` → `checklists.removeItem`
+- [x] query `checkDiscount` → procedure `sales.checkDiscount` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
+- [x] query `deals` → procedure `sales.deals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.list`
+- [x] query `dealDetail` → procedure `sales.dealDetail` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.get`
 - [ ] query `dealLink` → procedure `sales.dealLink` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
 - [ ] query `dealsTotalCount` → procedure `sales.dealsTotalCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `salesDealScoreLogs` → procedure `sales.salesDealScoreLogs` (returns `SalesDealScoreLogList`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `salesDealScoreLogInsights` → procedure `sales.salesDealScoreLogInsights` (returns `SalesDealScoreLogInsights`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `salesDealScoreLogTimeline` → procedure `sales.salesDealScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `dealsTotalAmounts` → procedure `sales.dealsTotalAmounts` (returns `[SalesTotalForType]`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] query `archivedDeals` → procedure `sales.archivedDeals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
+- [x] query `salesDealScoreLogs` → procedure `sales.salesDealScoreLogs` (returns `SalesDealScoreLogList`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
+- [x] query `salesDealScoreLogInsights` → procedure `sales.salesDealScoreLogInsights` (returns `SalesDealScoreLogInsights`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
+- [x] query `salesDealScoreLogTimeline` → procedure `sales.salesDealScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
+- [x] query `dealsTotalAmounts` → procedure `sales.dealsTotalAmounts` (returns `[SalesTotalForType]`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.totals`
+- [x] query `archivedDeals` → procedure `sales.archivedDeals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.list` with `archived: true`
 - [ ] query `archivedDealsCount` → procedure `sales.archivedDealsCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
 - [ ] query `cpDeals` → procedure `sales.cpDeals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
 - [ ] query `cpDealDetail` → procedure `sales.cpDealDetail` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [ ] mutation `dealsAdd` → procedure `sales.dealsAdd` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsEdit` → procedure `sales.dealsEdit` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsChange` → procedure `sales.dealsChange` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsRemove` → procedure `sales.dealsRemove` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsWatch` → procedure `sales.dealsWatch` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsCopy` → procedure `sales.dealsCopy` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsArchive` → procedure `sales.dealsArchive` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsCreateProductsData` → procedure `sales.dealsCreateProductsData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsEditProductData` → procedure `sales.dealsEditProductData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] mutation `dealsDeleteProductData` → procedure `sales.dealsDeleteProductData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
+- [x] mutation `dealsAdd` → procedure `sales.dealsAdd` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.create`
+- [x] mutation `dealsEdit` → procedure `sales.dealsEdit` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.update`
+- [x] mutation `dealsChange` → procedure `sales.dealsChange` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.move`
+- [x] mutation `dealsRemove` → procedure `sales.dealsRemove` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.remove`
+- [x] mutation `dealsWatch` → procedure `sales.dealsWatch` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.watch`
+- [x] mutation `dealsCopy` → procedure `sales.dealsCopy` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.copy`
+- [x] mutation `dealsArchive` → procedure `sales.dealsArchive` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `deals.archive` and `deals.archiveStage`
+- [x] mutation `dealsCreateProductsData` → procedure `sales.dealsCreateProductsData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `dealLines.add`
+- [x] mutation `dealsEditProductData` → procedure `sales.dealsEditProductData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `dealLines.update`
+- [x] mutation `dealsDeleteProductData` → procedure `sales.dealsDeleteProductData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349` → `dealLines.remove`
 - [ ] mutation `cpDealsAdd` → procedure `sales.cpDealsAdd` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
 - [ ] mutation `cpDealsEdit` → procedure `sales.cpDealsEdit` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
 - [ ] mutation `cpDealsChange` → procedure `sales.cpDealsChange` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
 - [ ] mutation `cpDealsCreateProductsData` → procedure `sales.cpDealsCreateProductsData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
 - [ ] mutation `cpDealsEditProductData` → procedure `sales.cpDealsEditProductData` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:349`
-- [ ] query `salesPipelineLabels` → procedure `sales.salesPipelineLabels` (returns `[SalesPipelineLabel]`) `sales_api/src/modules/sales/graphql/schemas/label.ts:12`
-- [ ] query `salesPipelineLabelDetail` → procedure `sales.salesPipelineLabelDetail` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:12`
+- [x] query `salesPipelineLabels` → procedure `sales.salesPipelineLabels` (returns `[SalesPipelineLabel]`) `sales_api/src/modules/sales/graphql/schemas/label.ts:12` → `labels.list`
+- [x] query `salesPipelineLabelDetail` → procedure `sales.salesPipelineLabelDetail` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:12` → `labels.list`
 - [ ] query `cpSalesPipelineLabels` → procedure `sales.cpSalesPipelineLabels` (returns `[SalesPipelineLabel]`) `sales_api/src/modules/sales/graphql/schemas/label.ts:12`
-- [ ] mutation `salesPipelineLabelsAdd` → procedure `sales.salesPipelineLabelsAdd` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25`
-- [ ] mutation `salesPipelineLabelsEdit` → procedure `sales.salesPipelineLabelsEdit` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25`
-- [ ] mutation `salesPipelineLabelsRemove` → procedure `sales.salesPipelineLabelsRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25`
-- [ ] mutation `salesPipelineLabelsLabel` → procedure `sales.salesPipelineLabelsLabel` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25`
+- [x] mutation `salesPipelineLabelsAdd` → procedure `sales.salesPipelineLabelsAdd` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25` → `labels.create`
+- [x] mutation `salesPipelineLabelsEdit` → procedure `sales.salesPipelineLabelsEdit` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25` → `labels.update`
+- [x] mutation `salesPipelineLabelsRemove` → procedure `sales.salesPipelineLabelsRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25` → `labels.remove`
+- [x] mutation `salesPipelineLabelsLabel` → procedure `sales.salesPipelineLabelsLabel` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25` → `deals.update` with `labelIds`
 - [ ] mutation `cpSalesPipelineLabelsAdd` → procedure `sales.cpSalesPipelineLabelsAdd` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25`
-- [ ] query `salesLoyaltyRules` → procedure `sales.salesLoyaltyRules` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76`
-- [ ] query `salesLoyaltyTierRules` → procedure `sales.salesLoyaltyTierRules` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76`
-- [ ] mutation `salesLoyaltyRulesSave` → procedure `sales.salesLoyaltyRulesSave` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81`
-- [ ] mutation `salesLoyaltyTierRulesSave` → procedure `sales.salesLoyaltyTierRulesSave` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81`
-- [ ] query `salesPipelines` → procedure `sales.salesPipelines` (returns `SalesPipelinesListResponse`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71`
-- [ ] query `salesPipelineDetail` → procedure `sales.salesPipelineDetail` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71`
+- [x] query `salesLoyaltyRules` → procedure `sales.salesLoyaltyRules` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76` → not ported: loyalty is out of this plugin’s scope
+- [x] query `salesLoyaltyTierRules` → procedure `sales.salesLoyaltyTierRules` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76` → not ported: loyalty is out of this plugin’s scope
+- [x] mutation `salesLoyaltyRulesSave` → procedure `sales.salesLoyaltyRulesSave` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81` → not ported: loyalty is out of this plugin’s scope
+- [x] mutation `salesLoyaltyTierRulesSave` → procedure `sales.salesLoyaltyTierRulesSave` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81` → not ported: loyalty is out of this plugin’s scope
+- [x] query `salesPipelines` → procedure `sales.salesPipelines` (returns `SalesPipelinesListResponse`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71` → `pipelines.list`
+- [x] query `salesPipelineDetail` → procedure `sales.salesPipelineDetail` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71` → `pipelines.get`
 - [ ] query `salesPipelineAssignedUsers` → procedure `sales.salesPipelineAssignedUsers` (returns `[User]`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71`
 - [ ] query `salesPipelineStateCount` → procedure `sales.salesPipelineStateCount` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71`
 - [ ] query `cpSalesPipelines` → procedure `sales.cpSalesPipelines` (returns `SalesPipelinesListResponse`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71`
-- [ ] mutation `salesPipelinesAdd` → procedure `sales.salesPipelinesAdd` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] mutation `salesPipelinesEdit` → procedure `sales.salesPipelinesEdit` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] mutation `salesPipelinesUpdateOrder` → procedure `sales.salesPipelinesUpdateOrder` (returns `[SalesPipeline]`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] mutation `salesPipelinesWatch` → procedure `sales.salesPipelinesWatch` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] mutation `salesPipelinesRemove` → procedure `sales.salesPipelinesRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] mutation `salesPipelinesArchive` → procedure `sales.salesPipelinesArchive` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] mutation `salesPipelinesCopied` → procedure `sales.salesPipelinesCopied` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112`
-- [ ] query `salesStages` → procedure `sales.salesStages` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74`
-- [ ] query `salesStageDetail` → procedure `sales.salesStageDetail` (returns `SalesStage`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74`
-- [ ] query `salesArchivedStages` → procedure `sales.salesArchivedStages` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74`
+- [x] mutation `salesPipelinesAdd` → procedure `sales.salesPipelinesAdd` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.create`
+- [x] mutation `salesPipelinesEdit` → procedure `sales.salesPipelinesEdit` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.update`
+- [x] mutation `salesPipelinesUpdateOrder` → procedure `sales.salesPipelinesUpdateOrder` (returns `[SalesPipeline]`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.reorder`
+- [x] mutation `salesPipelinesWatch` → procedure `sales.salesPipelinesWatch` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.watch`
+- [x] mutation `salesPipelinesRemove` → procedure `sales.salesPipelinesRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.remove`
+- [x] mutation `salesPipelinesArchive` → procedure `sales.salesPipelinesArchive` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.archive`
+- [x] mutation `salesPipelinesCopied` → procedure `sales.salesPipelinesCopied` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:112` → `pipelines.copy`
+- [x] query `salesStages` → procedure `sales.salesStages` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74` → `stages.list`
+- [x] query `salesStageDetail` → procedure `sales.salesStageDetail` (returns `SalesStage`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74` → `stages.list`
+- [x] query `salesArchivedStages` → procedure `sales.salesArchivedStages` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74` → `stages.list` with `archived: true`
 - [ ] query `salesArchivedStagesCount` → procedure `sales.salesArchivedStagesCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74`
 - [ ] query `cpSalesStages` → procedure `sales.cpSalesStages` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:74`
-- [ ] mutation `salesStagesUpdateOrder` → procedure `sales.salesStagesUpdateOrder` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95`
-- [ ] mutation `salesStagesRemove` → procedure `sales.salesStagesRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95`
-- [ ] mutation `salesStagesEdit` → procedure `sales.salesStagesEdit` (returns `SalesStage`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95`
-- [ ] mutation `salesStagesSortItems` → procedure `sales.salesStagesSortItems` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95`
+- [x] mutation `salesStagesUpdateOrder` → procedure `sales.salesStagesUpdateOrder` (returns `[SalesStage]`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95` → `stages.reorder`
+- [x] mutation `salesStagesRemove` → procedure `sales.salesStagesRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95` → `stages.remove`
+- [x] mutation `salesStagesEdit` → procedure `sales.salesStagesEdit` (returns `SalesStage`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95` → `stages.update`
+- [x] mutation `salesStagesSortItems` → procedure `sales.salesStagesSortItems` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/stage.ts:95` → `stages.sortDeals`
 
 ### Pages
 
