@@ -281,7 +281,7 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
         </div>
       ) : (
         <span className="text-xs text-muted-foreground">
-          {t('no-products', 'No products on this deal yet.')}
+          {t('no-deal-products', 'No products on this deal yet.')}
         </span>
       )}
       <ProductPicker

@@ -120,7 +120,7 @@ export const ProductGroupsEditor = () => {
     <SettingsSection
       title={t('menu', 'Menu')}
       description={t(
-        'groups-hint',
+        'pos-groups-hint',
         'Each group is a section of the till’s menu. A category includes its subcategories.',
       )}
       action={

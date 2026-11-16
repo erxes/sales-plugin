@@ -9,6 +9,7 @@ import {
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { lazy } from 'react';
+import { getI18n } from 'react-i18next';
 import { DEAL_TIMELINE, DEAL_TYPE, dealContacts, dealPath } from '@/deals/record/dealRecord.ts';
 import {
   coverPath,
@@ -21,14 +22,41 @@ import {
 } from '@/pos/record/posRecords.ts';
 import { PLUGIN } from './orpc.ts';
 
+// The config's words, which core shows in the member's language: the English is the key.
+getI18n().addResourceBundle(
+  'mn',
+  PLUGIN,
+  {
+    Sales: 'Борлуулалт',
+    Deals: 'Хэлцэл',
+    Products: 'Бүтээгдэхүүн',
+    Checklists: 'Шалгах жагсаалт',
+    'POS orders': 'POS захиалга',
+    Payments: 'Төлбөр',
+  },
+  true,
+  true,
+);
+
 // Each loads when a record or tab first shows it: web loads `./config` for every page.
-const dealPanel = () => import('@/deals/record/DealPanel.tsx');
-const dealDetail = () => import('@/deals/record/DealDetail.tsx');
-const dealTabs = () => import('@/deals/record/DealTabs.tsx');
-const dealNew = () => import('@/deals/record/DealNew.tsx');
-const orderPanel = () => import('@/pos/record/OrderPanel.tsx');
-const coverPanel = () => import('@/pos/record/CoverPanel.tsx');
-const relationTabs = () => import('@/contacts/RelationTabs.tsx');
+// The Mongolian text comes with the first of them, so `./config` stays small.
+const withText =
+  <T,>(load: () => Promise<T>) =>
+  async () => {
+    const [module, text] = await Promise.all([load(), import('~/i18n/i18n.ts')]);
+
+    text.registerTranslations();
+
+    return module;
+  };
+
+const dealPanel = withText(() => import('@/deals/record/DealPanel.tsx'));
+const dealDetail = withText(() => import('@/deals/record/DealDetail.tsx'));
+const dealTabs = withText(() => import('@/deals/record/DealTabs.tsx'));
+const dealNew = withText(() => import('@/deals/record/DealNew.tsx'));
+const orderPanel = withText(() => import('@/pos/record/OrderPanel.tsx'));
+const coverPanel = withText(() => import('@/pos/record/CoverPanel.tsx'));
+const relationTabs = withText(() => import('@/contacts/RelationTabs.tsx'));
 
 const DealTitle = lazy(async () => ({ default: (await dealPanel()).DealTitle }));
 const DealActions = lazy(async () => ({ default: (await dealPanel()).DealActions }));

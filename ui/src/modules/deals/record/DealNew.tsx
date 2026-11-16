@@ -150,7 +150,7 @@ const draftErrors = (
   stage:
     !placement.pipelineId || stageId || placement.stagesLoading
       ? undefined
-      : t('stage-needed', 'This pipeline has no open stage'),
+      : t('no-open-stage', 'This pipeline has no open stage'),
 });
 
 /** Where the deal goes: a pipeline, then one of its open stages. */

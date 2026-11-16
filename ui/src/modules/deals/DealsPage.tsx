@@ -100,7 +100,7 @@ const PipelineDeals = ({ pipelineId }: { pipelineId: string }) => {
           empty={
             <EmptyState
               icon={<IconLayoutKanban />}
-              title={t('no-deals', 'No deals yet')}
+              title={t('no-deals-yet', 'No deals yet')}
               description={t('no-deals-hint', 'Deals move through this pipeline’s stages.')}
               action={
                 addFirst && (

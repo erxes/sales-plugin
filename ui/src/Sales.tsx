@@ -11,9 +11,12 @@ import { CoversPage } from '@/pos/covers/CoversPage.tsx';
 import { OrdersPage } from '@/pos/orders/OrdersPage.tsx';
 import { POS_COVER_TYPE, POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
+import { registerTranslations } from '~/i18n/i18n.ts';
 import { addSalesStyles } from '~/pluginStyles.ts';
 
 addSalesStyles();
+
+registerTranslations();
 
 /** A record on its own page, where its panel's expand button leads: core draws it full size. */
 const RecordRoute = ({ contentType }: { contentType: string }) => (
