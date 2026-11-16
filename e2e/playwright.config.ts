@@ -29,7 +29,14 @@ export default defineConfig<PluginOptions>({
     ...(['light', 'dark'] as const).map((colorScheme) => ({
       name: colorScheme,
       dependencies: ['setup'],
-      use: { ...devices['Desktop Chrome'], colorScheme, storageState: OWNER_STATE },
+      use: {
+        ...devices['Desktop Chrome'],
+        colorScheme,
+        storageState: OWNER_STATE,
+        // The manifest gives browsers the plugin as http://sales:3399, its name on the
+        // stack's network; the stack publishes it on this host.
+        launchOptions: { args: ['--host-resolver-rules=MAP sales 127.0.0.1'] },
+      },
     })),
   ],
 });
