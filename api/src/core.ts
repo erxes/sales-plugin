@@ -143,6 +143,8 @@ export const manifest = {
   title: 'Sales',
   description: 'Deals, pipelines and point of sale',
   version: config.version,
+  // Sales sends its own eBarimt receipts (`modules/ebarimt`): core's never doubles them.
+  taxReceipts: 'own',
   ui: { remote: 'sales_ui', entry: config.uiEntryUrl },
   // `server.ts` serves the procedures as REST at /api/v1 and their document here.
   api: {
