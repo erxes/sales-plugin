@@ -9,8 +9,9 @@ import {
   type TRecordSlotProps,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { AssigneesField } from '~/components/Assignees.tsx';
 import { ContactField } from '~/components/Contact.tsx';
-import { DateField, LabelsPicker, MembersPicker, PriorityPicker } from '~/components/pickers.tsx';
+import { DateField, LabelsPicker, PriorityPicker } from '~/components/pickers.tsx';
 import { Picker } from '~/components/Picker.tsx';
 import { ErrorState } from '~/components/States.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
@@ -56,13 +57,9 @@ const GeneralRows = ({
 
   return (
     <PanelSection title={t('general', 'General')} nested>
-      <PanelField
-        icon={FIELD_ICONS.assignees}
-        label={assignees}
-        placeholder={deal.assignedUserIds.length ? undefined : assignees}
-      >
-        <MembersPicker
-          {...field(disabled)}
+      <PanelField icon={FIELD_ICONS.assignees} label={assignees} cell={false}>
+        <AssigneesField
+          disabled={disabled}
           value={deal.assignedUserIds}
           onChange={(assignedUserIds) => update({ assignedUserIds })}
         />

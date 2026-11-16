@@ -28,8 +28,15 @@ export const MembersPicker = ({
   onChange,
   label,
   empty,
+  display,
   ...rest
-}: Variant & { value: string[]; onChange: (ids: string[]) => void; label?: string }) => {
+}: Variant & {
+  value: string[];
+  onChange: (ids: string[]) => void;
+  label?: string;
+  /** What the closed control shows instead of the members. */
+  display?: ReactNode;
+}) => {
   const { t } = useTranslation('sales');
   const [search, setSearch] = useState('');
   const picked = useMembers(value);
@@ -52,7 +59,8 @@ export const MembersPicker = ({
       onSearch={setSearch}
       loading={found.isFetching}
       display={
-        current.length ? (
+        display ??
+        (current.length ? (
           <>
             <MemberAvatars members={current} />
             {/* A panel row names them, as core's owner field does; a table cell has no room. */}
@@ -60,7 +68,7 @@ export const MembersPicker = ({
               <span className="truncate">{current.map(nameOf).join(', ')}</span>
             )}
           </>
-        ) : undefined
+        ) : undefined)
       }
       options={options.map((member) => ({ value: member.id, label: nameOf(member) }))}
     />
