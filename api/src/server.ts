@@ -47,15 +47,21 @@ export const createApp = () => {
 
   app.disable('x-powered-by');
   app.use(pinoHttp({ logger }));
-  // The plugin UI runs inside web and calls this API from web's origin.
-  app.use(cors({ origin: config.coreUiOrigin, maxAge: 600 }));
+  // The plugin UI calls this API from web, at whatever address the organisation
+  // uses (acme.app.erxes.io, its own domain). Any origin may: access is the
+  // Bearer session token core issues, never a cookie, so CORS guards nothing here.
+  // Routes for websites (an API key, customer tokens) set their own CORS.
+  app.use(
+    ['/api/rpc', '/api/v1', '/api/openapi.json', '/ui', '/api/automations/records'],
+    cors({ origin: true, credentials: false, maxAge: 600 }),
+  );
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
 
   // The POS client app signs in with its POS's token, not a member's session.
-  app.use('/pos-client', posClientRoutes());
+  app.use('/pos-client', cors({ origin: config.coreUiOrigin, maxAge: 600 }), posClientRoutes());
 
   // Core delivers the plugin's jobs and the events it subscribes to, signed with its keys.
   app.use('/api', deliveryRouter());
