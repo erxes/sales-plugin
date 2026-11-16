@@ -13,6 +13,7 @@ import {
   erkhetSyncLogs,
   type MoveRule,
 } from '#/db/schema/erkhet.ts';
+import { ListFilterParam } from '#/modules/listFilter.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 /** The settings as members see them: the secret and token stay on the server. */
@@ -98,8 +99,8 @@ export const SyncLogFilters = z.object({
   status: z.enum(ERKHET_SYNC_STATUSES).optional(),
   /** Matches the error, the action and what went and came back. */
   search: z.string().trim().max(100).optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  /** The filter bar's conditions on the fields in `syncLogFilterFields`. */
+  filter: ListFilterParam.optional(),
 });
 
 export type SyncLogFilters = z.infer<typeof SyncLogFilters>;

@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
-import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { erkhetStageConfigs, erkhetSyncLogs } from '#/db/schema/erkhet.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
+import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
 import { columnsOf, CursorPage, escapeLike, found, Id } from '#/modules/shared.ts';
 import { ACTIONS } from './documents.ts';
 import { type QueuedLog, queueAll, runSync } from './sync.ts';
@@ -18,15 +19,22 @@ const manage = permission('erkhet.manage');
 const columns = columnsOf(erkhetSyncLogs);
 const DealIds = z.array(Id).min(1).max(100);
 
-const conditions = (filters: SyncLogFilters) => {
+/** What the sync history's filter bar narrows by: `subject.<column>` as the UI's fields name them. */
+const syncLogFilterFields: FilterFields = {
+  'subject.status': { column: erkhetSyncLogs.status, type: 'select' },
+  'subject.contentType': { column: erkhetSyncLogs.contentType, type: 'select' },
+  'subject.action': { column: erkhetSyncLogs.action, type: 'text' },
+  'subject.error': { column: erkhetSyncLogs.error, type: 'text' },
+  'subject.createdAt': { column: erkhetSyncLogs.createdAt, type: 'date' },
+};
+
+const conditions = (filters: SyncLogFilters, userId: string) => {
   const search = filters.search ? `%${escapeLike(filters.search)}%` : undefined;
 
   return and(
     filters.contentType ? eq(erkhetSyncLogs.contentType, filters.contentType) : undefined,
     filters.contentId ? eq(erkhetSyncLogs.contentId, filters.contentId) : undefined,
     filters.status ? eq(erkhetSyncLogs.status, filters.status) : undefined,
-    filters.from ? gte(erkhetSyncLogs.createdAt, filters.from) : undefined,
-    filters.to ? lte(erkhetSyncLogs.createdAt, filters.to) : undefined,
     search
       ? or(
           ilike(erkhetSyncLogs.error, search),
@@ -36,6 +44,7 @@ const conditions = (filters: SyncLogFilters) => {
           ilike(sql`${erkhetSyncLogs.response}::text`, search),
         )
       : undefined,
+    filters.filter ? filterSql(filters.filter, syncLogFilterFields, userId) : undefined,
   );
 };
 
@@ -45,7 +54,7 @@ const list = reads(view)
     SyncLogFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
   .output(CursorPage(SyncLogRow))
-  .handler(async ({ input: { cursor, limit, ...filters }, context: { tx } }) => {
+  .handler(async ({ input: { cursor, limit, ...filters }, context: { tx, member } }) => {
     const after = cursor
       ? sql`(${erkhetSyncLogs.createdAt}, ${erkhetSyncLogs.id}) < (select created_at, id from ${erkhetSyncLogs} where id = ${cursor})`
       : undefined;
@@ -53,7 +62,7 @@ const list = reads(view)
     const rows = await tx
       .select(columns)
       .from(erkhetSyncLogs)
-      .where(and(conditions(filters), after))
+      .where(and(conditions(filters, member.userId), after))
       .orderBy(desc(erkhetSyncLogs.createdAt), desc(erkhetSyncLogs.id))
       .limit(limit + 1);
 
