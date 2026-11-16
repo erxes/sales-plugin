@@ -97,7 +97,7 @@ const EbarimtGroup = () => {
   );
 };
 
-/** Boards with their pipelines, each POS with its orders and covers, then eBarimt. */
+/** Boards with their pipelines, each POS with its orders, covers and reports, then eBarimt. */
 export const SalesSidebar = () => {
   const me = useMe();
 

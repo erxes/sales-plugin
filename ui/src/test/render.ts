@@ -7,6 +7,15 @@ import { afterEach } from 'vite-plus/test';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+const matchMedia = window.matchMedia.bind(window);
+
+/**
+ * A browser set to reduce motion, so auto-animate (erxes-ui's filter bar) does
+ * not animate: happy-dom rejects a canceled animation's promise and nothing catches it.
+ */
+window.matchMedia = (query) =>
+  matchMedia(query === '(prefers-reduced-motion: reduce)' ? 'all' : query);
+
 const i18n = createInstance();
 
 await i18n.use(initReactI18next).init({ lng: 'en', resources: {} });

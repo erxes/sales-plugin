@@ -9,7 +9,11 @@ import { paths } from '~/layout/paths.ts';
 import { SalesSidebar } from '~/layout/SalesSidebar.tsx';
 import { CoversPage } from '@/pos/covers/CoversPage.tsx';
 import { OrdersPage } from '@/pos/orders/OrdersPage.tsx';
-import { POS_COVER_TYPE, POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
+import { coverPath, orderPath, POS_COVER_TYPE, POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
+import { BuyersPage } from '@/pos/reports/BuyersPage.tsx';
+import { ProductSalesPage } from '@/pos/reports/ProductSalesPage.tsx';
+import { SoldLinesPage } from '@/pos/reports/SoldLinesPage.tsx';
+import { SummaryPage } from '@/pos/reports/SummaryPage.tsx';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
 import { registerTranslations } from '~/i18n/i18n.ts';
 import { addSalesStyles } from '~/pluginStyles.ts';
@@ -21,6 +25,11 @@ registerTranslations();
 /** A record on its own page, where its panel's expand button leads: core draws it full size. */
 const RecordRoute = ({ contentType }: { contentType: string }) => (
   <RecordPage contentType={contentType} contentId={useParams().id ?? ''} />
+);
+
+/** An old erxes address of a record (`/sales/orders/:id`): its page now. */
+const MovedRecord = ({ to }: { to: (id: string) => string }) => (
+  <Navigate to={to(useParams().id ?? '')} replace />
 );
 
 const MainRoutes = () => {
@@ -46,6 +55,12 @@ const MainRoutes = () => {
         <Route path="pos/cover/:id" element={<RecordRoute contentType={POS_COVER_TYPE} />} />
         <Route path="pos/:posId/orders" element={<OrdersPage />} />
         <Route path="pos/:posId/covers" element={<CoversPage />} />
+        <Route path="pos/:posId/products" element={<ProductSalesPage />} />
+        <Route path="pos/:posId/lines" element={<SoldLinesPage />} />
+        <Route path="pos/:posId/summary" element={<SummaryPage />} />
+        <Route path="pos/:posId/buyers" element={<BuyersPage />} />
+        <Route path="orders/:id" element={<MovedRecord to={orderPath} />} />
+        <Route path="covers/:id" element={<MovedRecord to={coverPath} />} />
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>

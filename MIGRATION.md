@@ -251,12 +251,12 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] query `posOrderRecordsCount` → procedure `pos.posOrderRecordsCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.lines` totalCount
 - [x] query `posOrderCustomers` → procedure `pos.posOrderCustomers` (returns `[PosOrdersByCustomer]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer`
 - [x] query `posOrderCustomersTotalCount` → procedure `pos.posOrderCustomersTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer` totalCount
-- [ ] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `checkSubscription` → procedure `pos.checkSubscription` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderBySubscriptions` → procedure `pos.posOrderBySubscriptions` (returns `[PosOrdersBySubs]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
-- [ ] query `posOrderBySubscriptionsTotalCount` → procedure `pos.posOrderBySubscriptionsTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214`
+- [x] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → not ported: loyalty is out of this plugin's scope
+- [x] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → not ported: loyalty is out of this plugin's scope
+- [x] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → not ported: loyalty is out of this plugin's scope
+- [ ] query `checkSubscription` → procedure `pos.checkSubscription` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
+- [ ] query `posOrderBySubscriptions` → procedure `pos.posOrderBySubscriptions` (returns `[PosOrdersBySubs]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
+- [ ] query `posOrderBySubscriptionsTotalCount` → procedure `pos.posOrderBySubscriptionsTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
 - [x] mutation `posOrderChangePayments` → procedure `pos.posOrderChangePayments` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:235` → `posOrders.changePayments`
 - [x] query `posList` → procedure `pos.posList` (returns `[Pos]`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.list`
 - [x] query `posDetail` → procedure `pos.posDetail` (returns `Pos`) `sales_api/src/modules/pos/graphql/schemas/pos.ts:115` → `pos.get`
@@ -273,17 +273,17 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 ### Pages
 
 - [x] `/sales/pos/*` (PosMain) `sales_ui/src/modules/Main.tsx:43` → `/sales/pos/:posId/orders` and `/covers`, each POS listed in the sidebar
-- [ ] `/sales/` (PosMain) `sales_ui/src/modules/pos/Main.tsx:83`
-- [ ] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84`
-- [ ] `/sales/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:85`
-- [ ] `/sales/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:86`
+- [x] `/sales/` (PosMain) `sales_ui/src/modules/pos/Main.tsx:83` → `/sales/deals`, the plugin's home; each POS and its pages are in the sidebar
+- [x] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84` → not ported: loyalty is out of this plugin's scope
+- [x] `/sales/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:85` → redirects to `/sales/pos/order/:id`, the order's record page
+- [x] `/sales/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:86` → redirects to `/sales/pos/cover/:id`, the cover's record page
 - [x] `/sales/:posId/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:88` → the order sheet, `?order=<id>`, with change payments
 - [x] `/sales/:posId/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:90` → the cover sheet, `?cover=<id>`, with note and delete
-- [ ] `/sales/:posId/by-items` (PosByItemsMain) `sales_ui/src/modules/pos/Main.tsx:91`
-- [ ] `/sales/:posId/items` (PosItemsMain) `sales_ui/src/modules/pos/Main.tsx:92`
-- [ ] `/sales/:posId/summary` (PosSummaryMain) `sales_ui/src/modules/pos/Main.tsx:93`
-- [ ] `/sales/:posId/orders-by-customer` (PosOrdersByCustomerMain) `sales_ui/src/modules/pos/Main.tsx:94`
-- [ ] `/sales/:posId/orders-by-subscription` (PosOrdersBySubsMain) `sales_ui/src/modules/pos/Main.tsx:98`
+- [x] `/sales/:posId/by-items` (PosByItemsMain) `sales_ui/src/modules/pos/Main.tsx:91` → `/sales/pos/:posId/products`: quantity per product and hour band, amount; the search finds a product by name or code
+- [x] `/sales/:posId/items` (PosItemsMain) `sales_ui/src/modules/pos/Main.tsx:92` → `/sales/pos/:posId/lines`: each sold line with its order, which opens in core's panel
+- [x] `/sales/:posId/summary` (PosSummaryMain) `sales_ui/src/modules/pos/Main.tsx:93` → `/sales/pos/:posId/summary`: paid orders per day or hour (Display menu), a column per payment type, totals under the table
+- [x] `/sales/:posId/orders-by-customer` (PosOrdersByCustomerMain) `sales_ui/src/modules/pos/Main.tsx:94` → `/sales/pos/:posId/buyers`: orders and total per customer, company or team member
+- [ ] `/sales/:posId/orders-by-subscription` (PosOrdersBySubsMain) `sales_ui/src/modules/pos/Main.tsx:98` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
 - [x] `/sales/pos` (PosSettingsPage) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:48` → `/sales/settings/pos`
 - [x] `/sales/pos/:id` (PosEditPage) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:49` → `/sales/settings/pos/:posId`: settings and payments, menu groups, tables, client token
 

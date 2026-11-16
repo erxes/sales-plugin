@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { permission } from '#/core.ts';
 import { auditOf, eventsOf, clientAs, listFilter } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
 import { saveOrders } from '../client/sync.ts';
@@ -201,6 +202,45 @@ describe('pos orders', () => {
 
     expect(searched.map((item) => item.name)).toEqual(['Tea']);
     expect(inCategory.map((item) => item.name)).toEqual(['Tea']);
+  });
+
+  it("shows the reports only within the POS, the organisation and the member's permission", async () => {
+    const other = await client.pos.create({ name: 'Bar' });
+    const inPos = { posId: other.id };
+
+    await expect(client.posOrders.products(inPos)).resolves.toEqual({ items: [], totalCount: 0 });
+    await expect(client.posOrders.lines(inPos)).resolves.toEqual({ items: [], totalCount: 0 });
+    await expect(client.posOrders.byBuyer(inPos)).resolves.toEqual({ items: [], totalCount: 0 });
+    await expect(client.posOrders.summaryByPeriod({ ...inPos, period: 'day' })).resolves.toEqual({
+      types: {},
+      periods: [],
+    });
+
+    const daily = await client.posOrders.summaryByPeriod({ posId, period: 'day' });
+
+    expect(daily.periods).toEqual([
+      expect.objectContaining({ period: '2026-11-10', count: 2, totalAmount: 1_300_000 }),
+    ]);
+    const [sold] = (await client.posOrders.lines({ posId, limit: 1 })).items;
+
+    await expect(client.posOrders.get({ id: sold?.orderId ?? '' })).resolves.toMatchObject({
+      currency: sold?.currency,
+    });
+
+    const stranger = clientAs('org-o2');
+
+    await expect(stranger.posOrders.lines({})).resolves.toEqual({ items: [], totalCount: 0 });
+    await expect(stranger.posOrders.byBuyer({})).resolves.toEqual({ items: [], totalCount: 0 });
+
+    const noOrders = clientAs(ORG, [permission('pos.view')]);
+    const forbidden = { code: 'FORBIDDEN' };
+
+    await expect(noOrders.posOrders.products({ posId })).rejects.toMatchObject(forbidden);
+    await expect(noOrders.posOrders.lines({ posId })).rejects.toMatchObject(forbidden);
+    await expect(noOrders.posOrders.byBuyer({ posId })).rejects.toMatchObject(forbidden);
+    await expect(
+      noOrders.posOrders.summaryByPeriod({ posId, period: 'hour' }),
+    ).rejects.toMatchObject(forbidden);
   });
 
   it('changes payments only when they balance, and audits it', async () => {
