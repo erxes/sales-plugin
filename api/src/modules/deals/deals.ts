@@ -16,6 +16,8 @@ import { dealColumns, dealFor } from './deals.service.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
 import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
+import { timelineProcedures } from './timeline.ts';
+import { transferProcedures } from './transfer.ts';
 
 const one = found('deal');
 const view = permission('deal.view');
@@ -241,4 +243,6 @@ export const dealProcedures = {
   restore: setArchived(false),
   archiveStage,
   remove,
+  ...timelineProcedures,
+  ...transferProcedures,
 };

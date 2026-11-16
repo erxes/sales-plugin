@@ -1,5 +1,12 @@
-import type { DataField, PluginManifest } from '@erxes/core-contract';
+import type { PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
+import {
+  DEAL_DATA,
+  MOVE_DATA,
+  POS_ORDER_DATA,
+  PRIORITY_OPTIONS,
+  STAGE_DATA,
+} from '#/automationFields.ts';
 import { config, PLUGIN } from '#/config.ts';
 
 /**
@@ -29,6 +36,9 @@ const CATALOG = [
   ['deal.manage', 'Create deals, change them and their products', GROUPS.deals],
   ['deal.archive', 'Archive and restore deals', GROUPS.deals],
   ['deal.remove', 'Delete deals', GROUPS.deals],
+  ['deal.track_time', 'Start and stop the time tracker on deals', GROUPS.deals],
+  ['deal.import', 'Import deals from a spreadsheet', GROUPS.deals],
+  ['deal.export', 'Export deals to a spreadsheet', GROUPS.deals],
   ['board.manage', 'Create, change and remove boards', GROUPS.setup],
   [
     'pipeline.manage',
@@ -124,40 +134,6 @@ const YELLOW = '#F7CE53';
 const RED = '#EA475D';
 const PURPLE = '#7C3AED';
 const GREY = '#888888';
-
-const PRIORITY_OPTIONS = [
-  { value: 'critical', label: 'Critical' },
-  { value: 'high', label: 'High' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'low', label: 'Low' },
-];
-
-// What deal and POS events carry (`modules/deals/activity.ts`, `modules/pos/client/sync.ts`),
-// for later automation steps to insert: "Add a checklist" to the deal that was created.
-const DEAL_DATA: DataField[] = [
-  { key: 'dealId', label: 'Deal', type: 'text' },
-  { key: 'name', label: 'Deal name', type: 'text' },
-];
-
-const STAGE_DATA: DataField[] = [
-  ...DEAL_DATA,
-  { key: 'stageName', label: 'Stage', type: 'text' },
-  { key: 'pipelineId', label: 'Pipeline', type: 'text' },
-];
-
-const MOVE_DATA: DataField[] = [
-  ...STAGE_DATA,
-  { key: 'fromStageName', label: 'Previous stage', type: 'text' },
-  { key: 'totalAmount', label: 'Amount', type: 'number' },
-  { key: 'currency', label: 'Currency', type: 'text' },
-];
-
-const POS_ORDER_DATA: DataField[] = [
-  { key: 'orderId', label: 'POS order', type: 'text' },
-  { key: 'number', label: 'Order number', type: 'text' },
-  { key: 'totalAmount', label: 'Amount', type: 'number' },
-  { key: 'currency', label: 'Currency', type: 'text' },
-];
 
 /**
  * What the plugin adds to core, sent on every start. Everything it names
