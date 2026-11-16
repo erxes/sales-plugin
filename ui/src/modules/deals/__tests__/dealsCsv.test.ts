@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { readImport, toCsv } from '@/deals/dealsCsv.ts';
+import { htmlText, readImport, textHtml, toCsv } from '@/deals/dealsCsv.ts';
 import { formatSpent, parseSpent } from '@/deals/record/TimeRows.tsx';
 
 const members = new Map([
@@ -79,5 +79,30 @@ describe('time spent', () => {
     expect(parseSpent(' 90 ')).toBe(5400);
     expect(parseSpent('1h')).toBeNull();
     expect(parseSpent('')).toBeNull();
+  });
+});
+
+describe('descriptions', () => {
+  it('exports the editor HTML as its text, a line per paragraph', () => {
+    expect(
+      htmlText(
+        '<p>Call &amp; send <strong>offer</strong></p><ul><li>chairs</li><li>desks&nbsp;&#8470;2</li></ul>',
+      ),
+    ).toBe('Call & send offer\nchairs\ndesks №2');
+  });
+
+  it('imports text as paragraphs, escaped', () => {
+    expect(textHtml('a < b\n\nsecond')).toBe('<p>a &lt; b</p><p></p><p>second</p>');
+    expect(textHtml(undefined)).toBeUndefined();
+  });
+
+  it('guards cells that read as formulas and restores them on import', () => {
+    const csv = toCsv([{ Name: '=HYPERLINK("x")', Description: '- first point' }]);
+
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(readImport(csv, members).rows[0]).toMatchObject({
+      name: '=HYPERLINK("x")',
+      description: '<p>- first point</p>',
+    });
   });
 });

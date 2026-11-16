@@ -74,7 +74,11 @@ export default defineConfig({
             '~': resolve(import.meta.dirname, 'ui/src'),
           },
         },
-        test: { name: 'ui', include: ['src/**/*.test.tsx'], environment: 'happy-dom' },
+        test: {
+          name: 'ui',
+          include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+          environment: 'happy-dom',
+        },
       },
     ],
   },

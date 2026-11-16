@@ -66,7 +66,7 @@ export const readImport = (text: string, members: Map<string, string>) => {
 
   parsed.data.forEach((record, index) => {
     const line = index + 2;
-    const get = (column: Column) => record[column]?.trim() || undefined;
+    const get = (column: Column) => unescapeFormula(record[column]?.trim() ?? '') || undefined;
     const name = get('name');
 
     if (!name) {
@@ -82,7 +82,7 @@ export const readImport = (text: string, members: Map<string, string>) => {
       line,
       name: name.slice(0, 200),
       stageName: get('stageName'),
-      description: get('description'),
+      description: textHtml(get('description')),
       priority: priority && isPriority(priority) ? priority : undefined,
       startDate: dateOf(get('startDate')),
       closeDate: dateOf(get('closeDate')),
@@ -99,9 +99,55 @@ export const readImport = (text: string, members: Map<string, string>) => {
   return { rows, skipped, headers: parsed.meta.fields ?? [] };
 };
 
-/** A spreadsheet of rows, CSV with a byte-order mark so Excel reads it as UTF-8. */
+/**
+ * A spreadsheet of rows, CSV with a byte-order mark so Excel reads it as UTF-8. A cell that
+ * starts like a formula (`=`, `+`, `-`, `@`) gets a leading `'` so a spreadsheet shows it as
+ * text; `readImport` takes it off again.
+ */
 export const toCsv = (rows: Record<string, string | number>[]) =>
-  `﻿${Papa.unparse(rows, { newline: '\r\n' })}`;
+  `﻿${Papa.unparse(rows, { newline: '\r\n', escapeFormulae: true })}`;
+
+/** A cell `toCsv` guarded against formulas, as it was. */
+const unescapeFormula = (text: string) => (/^'[=+\-@\t\r]/.test(text) ? text.slice(1) : text);
+
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
+
+const entity = (whole: string, name: string) => {
+  const code = /^#x/i.test(name)
+    ? Number.parseInt(name.slice(2), 16)
+    : name.startsWith('#')
+      ? Number(name.slice(1))
+      : Number.NaN;
+
+  return Number.isNaN(code) ? (ENTITIES[name.toLowerCase()] ?? whole) : String.fromCodePoint(code);
+};
+
+/** A deal's description (the editor's HTML) as the text it shows, a line per paragraph. */
+export const htmlText = (html: string) =>
+  html
+    .replaceAll(/<br\s*\/?>/gi, '\n')
+    .replaceAll(/<\/(p|div|li|h[1-6]|blockquote|pre|tr)>/gi, '\n')
+    .replaceAll(/<[^>]*>/g, '')
+    .replaceAll(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, entity)
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+
+const escapeHtml = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+/** A file's description as the editor's HTML, a paragraph per line so the lines survive. */
+export const textHtml = (text: string | undefined) =>
+  text
+    ?.split(/\r?\n/)
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join('');
 
 /** Saves the text as a file in the browser's downloads. */
 export const download = (name: string, text: string) => {

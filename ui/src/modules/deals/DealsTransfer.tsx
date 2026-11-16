@@ -9,7 +9,7 @@ import { useMe } from '~/lib/me.ts';
 import { nameOf } from '~/lib/people.ts';
 import type { Deal, DealListInput, PipelineDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
-import { download, type ImportRow, readImport, toCsv } from './dealsCsv.ts';
+import { download, htmlText, type ImportRow, readImport, toCsv } from './dealsCsv.ts';
 
 const PAGE = 1000;
 
@@ -88,7 +88,7 @@ const exportRows = async (deals: Deal[], pipeline: PipelineDetail) => {
       'Customer phone': customer?.primaryPhone ?? '',
       Company: nameOf(company),
       'Time spent (h)': Math.round(((deal.timeTrack?.spentSeconds ?? 0) / 3600) * 100) / 100,
-      Description: deal.description.replaceAll(/<[^>]*>/g, ''),
+      Description: htmlText(deal.description),
       'Created at': deal.createdAt.toISOString(),
     };
   });
