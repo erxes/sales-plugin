@@ -11,6 +11,7 @@ export const Label = createSelectSchema(labels).omit({ orgId: true });
 const stageFields = {
   name: Name,
   probability: z.enum(PROBABILITIES),
+  color: Color,
   visibility: z.enum(VISIBILITIES),
   memberIds: Ids,
   departmentIds: Ids,
@@ -25,6 +26,8 @@ export const StageInput = z.object({
   ...stageFields,
   /** An existing stage keeps its id; a new one has none. */
   id: Id.optional(),
+  /** Without one, a new stage takes the colour of its place (`stageColor`). */
+  color: Color.optional(),
   probability: stageFields.probability.default('10'),
   visibility: stageFields.visibility.default('public'),
   memberIds: Ids.default([]),

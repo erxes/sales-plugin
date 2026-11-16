@@ -3,7 +3,7 @@ import { ORPCError } from '@orpc/server';
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
-import { labels, pipelines, stages } from '#/db/schema/pipelines.ts';
+import { labels, pipelines, stageColor, stages } from '#/db/schema/pipelines.ts';
 import { columnsOf } from '#/modules/shared.ts';
 import type { StageInput } from './schemas.ts';
 
@@ -92,6 +92,7 @@ export const saveStages = async (
     await tx.insert(stages).values(
       added.map(({ id: _id, ...fields }) => ({
         ...fields,
+        color: fields.color ?? stageColor(fields.probability, fields.order),
         pipelineId,
         orgId: member.orgId,
         createdBy: member.userId,

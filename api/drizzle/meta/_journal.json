@@ -71,6 +71,13 @@
       "when": 1794853112352,
       "tag": "0009_erkhet_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794864969530,
+      "tag": "0010_stage_colors",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,7 @@ export const draftOf = (pipeline: PipelineDetail): PipelineDraft => ({
     id: stage.id,
     name: stage.name,
     probability: stage.probability,
+    color: stage.color,
     visibility: stage.visibility,
     memberIds: stage.memberIds,
     departmentIds: stage.departmentIds,

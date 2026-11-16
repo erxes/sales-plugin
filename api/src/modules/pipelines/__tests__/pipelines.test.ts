@@ -20,6 +20,35 @@ describe('boards, pipelines and stages', () => {
     ]);
   });
 
+  it('colours new stages by place and outcome, and keeps a chosen colour', async () => {
+    const client = clientAs('org-p10');
+    const { pipeline, stages } = await pipelineWith(client, ['Lead', 'Offer', 'Won']);
+
+    expect(stages.map((stage) => stage.color)).toEqual(['#3b82f6', '#8b5cf6', '#10b981']);
+
+    const [lead, offer, won] = stages;
+
+    await client.pipelines.update({
+      id: pipeline.id,
+      name: 'Pipeline',
+      stages: [
+        { id: lead?.id, name: 'Lead', color: '#dc2626' },
+        { id: offer?.id, name: 'Offer' },
+        { id: won?.id, name: 'Won', probability: 'won' },
+        { name: 'Lost', probability: 'lost' },
+      ],
+    });
+
+    const after = await client.pipelines.get({ id: pipeline.id });
+
+    expect(after.stages.map((stage) => stage.color)).toEqual([
+      '#dc2626',
+      '#8b5cf6',
+      '#10b981',
+      '#94a3b8',
+    ]);
+  });
+
   it('reorders boards and stages as dragged', async () => {
     const client = clientAs('org-p9');
     const first = await client.boards.create({ name: 'First' });

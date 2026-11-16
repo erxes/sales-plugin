@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, cn, Skeleton } from 'erxes-ui';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StageDot } from '~/components/StageDot.tsx';
 import { useMoney } from '~/lib/format.ts';
 import type { DealListInput, Label, Stage } from '~/lib/types.ts';
 import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
@@ -45,12 +46,14 @@ export const StageColumn = memo(function StageColumn({
       ref={setNodeRef}
       aria-label={stage.name}
       className={cn(
-        'flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-xl bg-muted/40 transition duration-150',
+        'flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-xl border-t-3 border-t-(--stage-color) bg-muted/40 transition duration-150',
         isOver && 'bg-primary/5 inset-ring-2 inset-ring-primary/30',
       )}
+      style={{ '--stage-color': stage.color }}
     >
       <header className="flex shrink-0 flex-col gap-0.5 px-3 pt-2.5 pb-2">
         <span className="flex items-center gap-2">
+          <StageDot color={stage.color} />
           <span className="truncate text-sm font-semibold">{stage.name}</span>
           <span className="rounded-full bg-background px-1.5 text-xs tabular-nums text-muted-foreground">
             {stage.dealCount}

@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { type RecordTableColumnDef, RecordTableInlineCell } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StageDot } from '~/components/StageDot.tsx';
 import { Contact } from '~/components/Contact.tsx';
 import {
   column,
@@ -45,13 +46,28 @@ const CloseDate = ({ deal }: { deal: Deal }) => (
   <TextCell>{useDates().date(deal.closeDate)}</TextCell>
 );
 
+/** The deal's stage as a tinted pill in the stage's colour. */
+const StageCell = ({ stage }: { stage?: Pick<Stage, 'name' | 'color'> }) => (
+  <TextCell>
+    {stage && (
+      <span
+        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-(--stage-color)/12 px-2 py-0.5 text-xs font-medium"
+        style={{ '--stage-color': stage.color }}
+      >
+        <StageDot color={stage.color} className="size-2" />
+        <span className="truncate">{stage.name}</span>
+      </span>
+    )}
+  </TextCell>
+);
+
 const useColumns = (
-  stages: Pick<Stage, 'id' | 'name'>[],
+  stages: Pick<Stage, 'id' | 'name' | 'color'>[],
   onOpen: (id: string) => void,
 ): RecordTableColumnDef<Deal>[] => {
   const { t } = useTranslation('sales');
   const priorities = usePriorityLabels();
-  const stageName = new Map(stages.map((stage) => [stage.id, stage.name]));
+  const stageOf = new Map(stages.map((stage) => [stage.id, stage]));
 
   return [
     ...leadingColumns<Deal>(onOpen),
@@ -62,7 +78,7 @@ const useColumns = (
       </NameCell>
     )),
     column<Deal>('stage', t('stage', 'Stage'), FIELD_ICONS.stage, 160, (deal) => (
-      <TextCell>{stageName.get(deal.stageId)}</TextCell>
+      <StageCell stage={stageOf.get(deal.stageId)} />
     )),
     column<Deal>('amount', t('amount', 'Amount'), FIELD_ICONS.amount, 140, (deal) => (
       <Amount deal={deal} />
@@ -95,7 +111,7 @@ export const DealsList = ({
   onOpen,
 }: {
   pipelineId: string;
-  stages: Pick<Stage, 'id' | 'name'>[];
+  stages: Pick<Stage, 'id' | 'name' | 'color'>[];
   filters: DealListInput;
   filtered: boolean;
   empty: ReactNode;

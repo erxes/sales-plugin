@@ -29,6 +29,26 @@ export const PROBABILITIES = [
   'lost',
 ] as const;
 
+/** Open stages' colours, by position; core's lead stages use the same hues. */
+export const STAGE_COLORS = [
+  '#3b82f6',
+  '#8b5cf6',
+  '#f59e0b',
+  '#ec4899',
+  '#06b6d4',
+  '#f97316',
+  '#6366f1',
+  '#14b8a6',
+] as const;
+
+/** A new stage's colour: green when won, grey when lost, else the palette by position. */
+export const stageColor = (probability: (typeof PROBABILITIES)[number], order: number) =>
+  probability === 'won'
+    ? '#10b981'
+    : probability === 'lost'
+      ? '#94a3b8'
+      : (STAGE_COLORS[order % STAGE_COLORS.length] ?? '#64748b');
+
 /** A payment kind a pipeline's deals take besides online invoices (cash, card, a voucher). */
 export interface PaymentType {
   type: string;
@@ -114,6 +134,8 @@ export const stages = table(
     name: text().notNull(),
     order: integer().notNull().default(0),
     probability: text({ enum: PROBABILITIES }).notNull().default('10'),
+    /** The board column's accent, a hex colour. */
+    color: text().notNull().default('#64748b'),
     /** Private: the board shows it only to `memberIds`, `departmentIds` and pipeline managers. */
     visibility: text({ enum: VISIBILITIES }).notNull().default('public'),
     memberIds: text().array().notNull().default(emptyTextArray),

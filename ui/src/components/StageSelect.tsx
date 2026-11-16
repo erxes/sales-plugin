@@ -1,5 +1,6 @@
 import { Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { StageDot } from './StageDot.tsx';
 
 /** One of the pipeline's open stages. */
 export const StageSelect = ({
@@ -8,7 +9,7 @@ export const StageSelect = ({
   onChange,
   disabled,
 }: {
-  stages: { id: string; name: string; archivedAt?: Date | string | null }[];
+  stages: { id: string; name: string; color: string; archivedAt?: Date | string | null }[];
   value: string;
   onChange: (stageId: string) => void;
   disabled?: boolean;
@@ -29,7 +30,10 @@ export const StageSelect = ({
           .filter((stage) => !stage.archivedAt || stage.id === value)
           .map((stage) => (
             <Select.Item key={stage.id} value={stage.id}>
-              {stage.name}
+              <span className="flex items-center gap-2">
+                <StageDot color={stage.color} />
+                {stage.name}
+              </span>
             </Select.Item>
           ))}
       </Select.Content>

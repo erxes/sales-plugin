@@ -1,9 +1,10 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Button, Form, Label, Select } from 'erxes-ui';
+import { Button, ColorPicker, Form, Label, Select } from 'erxes-ui';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { SettingField, TextSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
+import { STAGE_COLORS } from '~/components/StageDot.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
 import { PROBABILITIES, type Probability } from '~/lib/types.ts';
 import type { PipelineDraft } from './pipelineDraft.ts';
@@ -50,6 +51,35 @@ const ProbabilityField = ({ index }: { index: number }) => {
             ))}
           </Select.Content>
         </Select>
+      )}
+    </SettingField>
+  );
+};
+
+/** The open stages' colours in the order new stages take them, as the API picks them. */
+const NEXT_COLORS = Object.values(STAGE_COLORS).slice(0, 8);
+
+/** The stage's colour: its board column's accent and the dot beside its name. */
+const ColorField = ({ index }: { index: number }) => {
+  const { t } = useTranslation('sales');
+  const { control } = useFormContext<PipelineDraft>();
+
+  return (
+    <SettingField
+      control={control}
+      name={`stages.${index}.color`}
+      hideLabel
+      label={t('stage-color', 'Stage colour')}
+      className="w-14 shrink-0"
+      controlInside
+    >
+      {(field) => (
+        <ColorPicker
+          aria-label={t('stage-color', 'Stage colour')}
+          colors={STAGE_COLORS}
+          value={field.value ?? STAGE_COLORS.slate}
+          onValueChange={field.onChange}
+        />
       )}
     </SettingField>
   );
@@ -108,6 +138,7 @@ const StageRow = ({
 
   return (
     <div className="flex items-start gap-2">
+      <ColorField index={index} />
       <TextSetting
         control={control}
         name={`stages.${index}.name`}
@@ -158,6 +189,7 @@ const StageColumns = () => {
 
   return (
     <div aria-hidden="true" className="flex gap-2">
+      <span className="w-14 shrink-0" />
       <Label className="flex-1">{t('stage-name', 'Stage name')}</Label>
       <Label className="w-28">{t('probability', 'Probability')}</Label>
       <Label className="w-44">{t('seen-by', 'Seen by')}</Label>
@@ -184,7 +216,13 @@ export const StagesEditor = () => {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => stages.append({ name: '', probability: '10' })}
+          onClick={() =>
+            stages.append({
+              name: '',
+              probability: '10',
+              color: NEXT_COLORS[stages.fields.length % NEXT_COLORS.length],
+            })
+          }
         >
           <IconPlus className="size-4" />
           {t('add-stage', 'Add stage')}
