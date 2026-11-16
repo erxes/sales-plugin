@@ -88,7 +88,11 @@ export const EVENTS = {
   posCoverClosed: 'sales.pos_cover.closed',
   ebarimtIssued: 'sales.ebarimt.issued',
   ebarimtReturned: 'sales.ebarimt.returned',
+  leadConverted: 'sales.lead.converted',
 } as const;
+
+/** Core POSTs it to `<api>/jobs/leads.convert`: a won deal's or paid POS order's leads become customers. */
+export const LEAD_JOB = 'leads.convert';
 
 /**
  * The records with a timeline in erxes: core's Activity tab on each. An event's `entityType`
@@ -134,7 +138,9 @@ export const manifest = {
   version: config.version,
   ui: { remote: 'sales_ui', entry: config.uiEntryUrl },
   api: { url: `${config.publicUrl}/api` },
-  scopes: ['customers:read', 'products:read', 'products:write'],
+  // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
+  scopes: ['customers:read', 'customers:write', 'products:read', 'products:write'],
+  jobs: [{ name: LEAD_JOB }],
   permissions: CATALOG.map(([action, label, group]) => ({
     action: permission(action),
     label,
@@ -163,6 +169,7 @@ export const manifest = {
     { type: EVENTS.posCoverClosed, label: 'Cash-up confirmed' },
     { type: EVENTS.ebarimtIssued, label: 'eBarimt receipt issued', subject: 'customer' },
     { type: EVENTS.ebarimtReturned, label: 'eBarimt receipt returned' },
+    { type: EVENTS.leadConverted, label: 'Lead became a customer', subject: 'customer' },
   ],
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },

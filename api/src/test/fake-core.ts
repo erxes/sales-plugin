@@ -11,7 +11,18 @@ interface OrgData {
   products: Map<string, Product>;
   categories: Map<string, ProductCategory>;
   customers: Map<string, Customer>;
-  companies: Map<string, { id: string; primaryName: string; code: string | null }>;
+  companies: Map<string, FakeCompany>;
+  /** Every `customers.update` and `companies.update` the plugin made, oldest first. */
+  contactUpdates: { type: 'customer' | 'company'; id: string; state?: string }[];
+  /** While true, every customer and company call fails, as when core is down. */
+  contactsDown: boolean;
+}
+
+interface FakeCompany {
+  id: string;
+  primaryName: string;
+  code: string | null;
+  state: 'lead' | 'customer';
 }
 
 const orgs = new Map<string, OrgData>();
@@ -25,6 +36,8 @@ const dataOf = (orgId: string) => {
       categories: new Map(),
       customers: new Map(),
       companies: new Map(),
+      contactUpdates: [],
+      contactsDown: false,
     };
     orgs.set(orgId, data);
   }
@@ -209,8 +222,14 @@ const blankCustomer = (fields: Partial<Customer>): Customer => ({
   ...fields,
 });
 
+const assertUp = (data: OrgData) => {
+  if (data.contactsDown) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+};
+
 const customers = (data: OrgData) => ({
   get: async ({ id }: { id: string }) => {
+    assertUp(data);
+
     const customer = data.customers.get(id);
 
     if (!customer) throw new ORPCError('NOT_FOUND', { status: 404 });
@@ -242,6 +261,46 @@ const customers = (data: OrgData) => ({
 
     return { customer, created: true };
   },
+  update: async ({ id, state }: { id: string; state?: Customer['state'] }) => {
+    assertUp(data);
+    data.contactUpdates.push({ type: 'customer', id, state });
+
+    const customer = data.customers.get(id);
+
+    if (!customer) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    const updated = { ...customer, ...(state && { state }), updatedAt: now() };
+
+    data.customers.set(id, updated);
+
+    return updated;
+  },
+});
+
+const companies = (data: OrgData) => ({
+  get: async ({ id }: { id: string }) => {
+    assertUp(data);
+
+    const company = data.companies.get(id);
+
+    if (!company) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    return company;
+  },
+  update: async ({ id, state }: { id: string; state?: FakeCompany['state'] }) => {
+    assertUp(data);
+    data.contactUpdates.push({ type: 'company', id, state });
+
+    const company = data.companies.get(id);
+
+    if (!company) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    const updated = { ...company, ...(state && { state }) };
+
+    data.companies.set(id, updated);
+
+    return updated;
+  },
 });
 
 export const fakeCore = {
@@ -252,15 +311,7 @@ export const fakeCore = {
       products: products(data),
       productCategories: productCategories(data),
       customers: customers(data),
-      companies: {
-        get: async ({ id }: { id: string }) => {
-          const company = data.companies.get(id);
-
-          if (!company) throw new ORPCError('NOT_FOUND', { status: 404 });
-
-          return company;
-        },
-      },
+      companies: companies(data),
       organizations: {
         current: async () => ({ id: orgId, name: orgId, country: 'MN', currency: 'MNT' }),
       },
@@ -294,8 +345,13 @@ export const editCustomer = (orgId: string, id: string, fields: Partial<Customer
 };
 
 /** Puts a company in core; `code` is its registration number. */
-export const addCompany = (orgId: string, primaryName: string, code: string | null = null) => {
-  const company = { id: randomUUID(), primaryName, code };
+export const addCompany = (
+  orgId: string,
+  primaryName: string,
+  code: string | null = null,
+  state: FakeCompany['state'] = 'customer',
+) => {
+  const company: FakeCompany = { id: randomUUID(), primaryName, code, state };
 
   dataOf(orgId).companies.set(company.id, company);
 
@@ -309,3 +365,15 @@ export const addCategory = (orgId: string, name: string, parentId?: string) =>
 /** Puts a product in core's catalog. */
 export const addProduct = (orgId: string, fields: ProductFields & { name: string }) =>
   products(dataOf(orgId)).create(fields);
+
+/** The customer and company updates the plugin made in core, oldest first. */
+export const contactUpdates = (orgId: string) => dataOf(orgId).contactUpdates;
+
+/** Core's customers and companies stop answering (true) or answer again (false). */
+export const setContactsDown = (orgId: string, down: boolean) => {
+  dataOf(orgId).contactsDown = down;
+};
+
+/** A customer or company as core has them now. */
+export const coreContact = (orgId: string, type: 'customer' | 'company', id: string) =>
+  type === 'customer' ? dataOf(orgId).customers.get(id) : dataOf(orgId).companies.get(id);

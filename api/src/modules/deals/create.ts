@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
+import { convertWhenWon } from './move.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -84,7 +85,10 @@ export const createDeal = async (
   inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) => Promise<T>,
   { lines, ...input }: CreateInput,
 ) => {
-  const { pipeline } = await withOrg(member.orgId, (tx) => stageFor(tx, member, input.stageId));
+  const { pipeline, stage } = await withOrg(member.orgId, (tx) =>
+    stageFor(tx, member, input.stageId),
+  );
+
   const currency = await orgCurrency(member.orgId);
 
   await assertContacts(member.orgId, input);
@@ -98,6 +102,7 @@ export const createDeal = async (
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
 
     await queueDealReceipt(tx, member, deal, afterCommit);
+    await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
 
     return deal;
   });

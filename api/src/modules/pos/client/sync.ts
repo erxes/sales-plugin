@@ -6,6 +6,7 @@ import { publishEvent } from '#/db/core-functions.ts';
 import { pos, posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { type PosReceiptAction, runPosReceipt } from '#/modules/ebarimt/pos-receipts.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
+import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity, orderEntity } from '../activity.ts';
 import type { PosRef } from './config.ts';
@@ -122,6 +123,8 @@ const upsertOrder = async (
       summary: `POS order ${saved.number} paid`,
       dedupeKey: `pos_order.paid:${saved.id}`,
     });
+
+    if (order.buyerId) await queueLeadConversion(tx, { kind: 'pos_order', id: saved.id });
   }
 
   if (order.status === 'return' && before?.status !== 'return') {
@@ -137,7 +140,11 @@ const upsertOrder = async (
     });
   }
 
-  return { id: saved.id, receipt: await receiptAction(tx, posId, order, before) };
+  return {
+    id: saved.id,
+    receipt: await receiptAction(tx, posId, order, before),
+    paid: Boolean(order.paidAt && !before?.paidAt && order.buyerId),
+  };
 };
 
 /**
@@ -154,11 +161,13 @@ export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
 
       if ('error' in prices) return { clientId: order.id, error: prices.error };
 
-      const { id, receipt } = await withOrg(ref.orgId, (tx) =>
+      const { id, receipt, paid } = await withOrg(ref.orgId, (tx) =>
         upsertOrder(tx, ref, currency, order, prices),
       );
 
       if (receipt) await runPosReceipt(ref.orgId, id, receipt, order.userId ?? null);
+
+      if (paid) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id });
 
       return { clientId: order.id, id };
     }),

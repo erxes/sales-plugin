@@ -66,7 +66,7 @@ await run(urlOf(database), CORE_FUNCTIONS);
 await run(
   urlOf(database),
   `${CORE_STAND_INS}
-   GRANT SELECT ON test_core_events, test_core_audit TO ${ROLE};
+   GRANT SELECT ON test_core_events, test_core_audit, test_core_jobs TO ${ROLE};
    GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${ROLE};
    GRANT INSERT ON test_core_events, test_core_audit TO ${ROLE};`,
 );

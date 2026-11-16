@@ -5,12 +5,29 @@ import type { Tx } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
 import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
+import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
 import { applyDefaultTick, dealColumns, dealFor, lastOrder } from './deals.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
+
+/** A deal entering a won stage makes its leads customers, once it commits. */
+export const convertWhenWon = async (
+  tx: Tx,
+  orgId: string,
+  dealId: string,
+  stage: { probability: string },
+  afterCommit: (work: FollowUp) => void,
+) => {
+  if (stage.probability !== 'won') return;
+
+  const source = { kind: 'deal' as const, id: dealId };
+
+  await queueLeadConversion(tx, source);
+  afterCommit(() => convertLeadsQuietly(orgId, source));
+};
 
 /**
  * Moves a deal to `stageId` at `order` (the UI sends the midpoint of its new
@@ -48,6 +65,7 @@ export const moveDeal = async (
     await applyPlaces(tx, moved);
     await publishStageEntry(tx, member, moved, from, to);
     await queueDealReceipt(tx, member, moved, afterCommit);
+    await convertWhenWon(tx, member.orgId, moved.id, to, afterCommit);
   }
 
   return found('deal')(await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id)));
