@@ -2,8 +2,10 @@ import type { PluginJobDelivery } from '@erxes/core-contract';
 import { verifyCoreEvent, verifyCoreJob } from '@erxes/plugin-sdk';
 import express, { type Router } from 'express';
 import { config, PLUGIN } from '#/config.ts';
-import { LEAD_JOB, UNITS_JOB, UNIT_EVENTS } from '#/core.ts';
+import { CATALOG_EVENTS, ERKHET_JOB, LEAD_JOB, UNITS_JOB, UNIT_EVENTS } from '#/core.ts';
 import { logger } from '#/logger.ts';
+import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
+import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
 import { resyncUnits } from '#/modules/teams/sync.ts';
 
@@ -13,6 +15,7 @@ const verify = { coreUrl: config.coreUrl, plugin: PLUGIN };
 const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [LEAD_JOB, runLeadJob],
   [UNITS_JOB, (job) => resyncUnits(job.orgId)],
+  [ERKHET_JOB, runErkhetJob],
 ]);
 
 /** The raw body text: core signs it, so it is checked before it is parsed. */
@@ -72,6 +75,11 @@ export const deliveryRouter = (): Router => {
     try {
       // Any change to a branch or department: the copy follows core's whole list.
       if (event.type.startsWith(UNIT_EVENTS)) await resyncUnits(event.organizationId);
+
+      // A product, customer or company changed: Erkhet gets the change when it is on.
+      if (CATALOG_EVENTS.some((prefix) => event.type.startsWith(prefix))) {
+        await sendCatalogChange(event);
+      }
 
       res.sendStatus(204);
     } catch (error) {

@@ -8,7 +8,7 @@ import { useEbarimtLabels } from '@/ebarimt/labels.ts';
 import { POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 
 /** The deal a receipt came from: its number and name; a click opens it in core's panel. */
-const DealLink = ({ dealId }: { dealId: string }) => {
+export const DealLink = ({ dealId }: { dealId: string }) => {
   const { t } = useTranslation('sales');
   const { open } = useOpenRecord();
   const deal = useQuery(orpc.deals.get.queryOptions({ input: { id: dealId } }));

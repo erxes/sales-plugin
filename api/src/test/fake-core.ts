@@ -17,6 +17,8 @@ interface OrgData {
   contactUpdates: { type: 'customer' | 'company'; id: string; state?: string }[];
   /** While true, every customer and company call fails, as when core is down. */
   contactsDown: boolean;
+  /** Team members' emails by id. */
+  users: Map<string, string | null>;
 }
 
 interface FakeCompany {
@@ -39,6 +41,7 @@ const dataOf = (orgId: string) => {
       companies: new Map(),
       contactUpdates: [],
       contactsDown: false,
+      users: new Map(),
     };
     orgs.set(orgId, data);
   }
@@ -314,6 +317,15 @@ export const fakeCore = {
       customers: customers(data),
       companies: companies(data),
       units: fakeUnits(orgId),
+      users: {
+        get: async ({ id }: { id: string }) => {
+          const email = data.users.get(id);
+
+          if (email === undefined) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+          return { id, email };
+        },
+      },
       organizations: {
         current: async () => ({ id: orgId, name: orgId, country: 'MN', currency: 'MNT' }),
       },
@@ -379,3 +391,8 @@ export const setContactsDown = (orgId: string, down: boolean) => {
 /** A customer or company as core has them now. */
 export const coreContact = (orgId: string, type: 'customer' | 'company', id: string) =>
   type === 'customer' ? dataOf(orgId).customers.get(id) : dataOf(orgId).companies.get(id);
+
+/** Puts a team member in core, with their email. */
+export const addUser = (orgId: string, id: string, email: string | null) => {
+  dataOf(orgId).users.set(id, email);
+};

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { ACTIONS, EVENTS } from '#/core.ts';
+import { ACTIONS } from '#/automation-actions.ts';
+import { EVENTS } from '#/core.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { runAction } from '../actions.ts';

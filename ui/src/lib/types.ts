@@ -83,6 +83,26 @@ export type TaxType = NonNullable<ProductRule['taxType']>;
 
 export type PaymentCode = NonNullable<Overrides['paymentCodes']>[string];
 
+export type ErkhetSettings = NonNullable<Output<Client['erkhet']['settings']>>;
+
+export type ErkhetSettingsInput = Parameters<Client['erkhet']['saveSettings']>[0];
+
+export type ErkhetStageConfig = Output<Client['erkhet']['stageConfigs']>[number];
+
+export type ErkhetStageInput = Parameters<Client['erkhet']['saveStageConfig']>[0];
+
+export type ErkhetPosConfig = Output<Client['erkhet']['posConfigs']>[number];
+
+export type ErkhetPosInput = Parameters<Client['erkhet']['savePosConfig']>[0];
+
+export type SyncLog = Output<Client['erkhet']['syncLogs']>['items'][number];
+
+export type PayField = ErkhetSettings['defaultPay'];
+
+export type MoveRule = ErkhetStageConfig['moveRules'][number];
+
+export type Remainder = Output<Client['erkhet']['remainders']>[number];
+
 /** Most urgent first, as the pickers list them. */
 export const PRIORITIES = ['critical', 'high', 'normal', 'low'] satisfies Priority[];
 

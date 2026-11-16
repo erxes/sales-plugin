@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
+import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { convertWhenWon } from './move.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
@@ -102,6 +103,7 @@ export const createDeal = async (
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
 
     await queueDealReceipt(tx, member, deal, afterCommit);
+    await queueDealErkhet(tx, member, deal, afterCommit, 'created');
     await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
 
     return deal;

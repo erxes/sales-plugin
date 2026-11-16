@@ -83,7 +83,12 @@ export const combineGroups = (
 const overlaps = (a: string[], b: string[]) => a.some((value) => b.includes(value));
 
 /** The rule covers the product: listed or in a listed category, and not excluded. */
-const covers = (rule: Rule, productId: string, categoryPath: string[], stageId: string | null) => {
+export const ruleCovers = (
+  rule: Rule,
+  productId: string,
+  categoryPath: string[],
+  stageId: string | null,
+) => {
   if (rule.stageIds.length && !(stageId && rule.stageIds.includes(stageId))) return false;
 
   const included = rule.productIds.includes(productId) || overlaps(rule.categoryIds, categoryPath);
@@ -112,7 +117,7 @@ export const lineTax = (
   stageId: string | null,
 ): LineTax => {
   const matching = product
-    ? rules.filter((rule) => covers(rule, product.id, product.categoryPath, stageId))
+    ? rules.filter((rule) => ruleCovers(rule, product.id, product.categoryPath, stageId))
     : [];
 
   const vat = matching.find((rule) => rule.kind === 'vat');

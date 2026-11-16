@@ -206,6 +206,33 @@ Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
 - [x] `posInEbarimt` per-POS settings and the POS order hook → with POS orders (`issueReceipt` takes `pos_order`) → the POS form's `issueEbarimt`; the organisation's eBarimt settings do the rest
 - [ ] receipt print layout (`headerText`, `footerText`, `withDescription`) → UI
 
+## erkhet
+
+From `mongolian_api/src/modules/erkhet` and its `configs`, so sales needs no Mongolian plugin.
+Code in `api/src/modules/erkhet`, tables in `api/src/db/schema/erkhet.ts` (migrations 0007, 0009),
+settings at `/sales/settings/erkhet`, history at `/sales/erkhet/history`, stock at `/sales/erkhet/remainders`.
+
+- [x] config `ERKHET` → `sales_erkhet_settings`, one row per organisation; the secret and token never leave the server (`erkhet.settings`, `erkhet.saveSettings`)
+- [x] configs `ebarimtConfig`, `stageInMoveConfig`, `returnEbarimtConfig` → `sales_erkhet_stage_configs`, one per stage, kind `sale`, `move` or `return`, with pay fields per pipeline payment type, date kind, return kind, VAT and city tax overrides, eBarimt rules and a deal property for refusals (`erkhet.stageConfigs`, `erkhet.saveStageConfig`, `erkhet.removeStageConfig`)
+- [x] stage move rules → `moveRules` by branch and department; **gap**: no rules by product category, core categories have no code
+- [x] config `posOrderErkhetConfig` (per POS) → `sales_erkhet_pos_configs`, one per POS (`erkhet.posConfigs`, `erkhet.savePosConfig`, `erkhet.removePosConfig`)
+- [x] collection `synclogs` → `sales_erkhet_sync_logs`, one per change (unique `key`); the stored request has no credentials (`erkhet.syncLogs`, `erkhet.syncLog`)
+- [x] `afterMutations` on deal create and move → `queueDealErkhet` in the change's transaction, sent after commit; a stage entry sends once
+- [x] `afterMutPosOrder` → `queuePosErkhet` when the POS client pushes a paid order, and its return once returned
+- [x] retries → core's job `erkhet.sync` sends again while Erkhet is unreachable; a refusal waits for a member's `erkhet.retry`
+- [x] products, customers and companies to Erkhet (`productToErkhet`, `customerToErkhet`) → core's `core.product.*`, `core.customer.*`, `core.company.*` events; entries without a code are skipped
+- [x] tax data (`productsByTaxType`, `ebarimtData`) → the eBarimt tax rules the stage or POS names, and the eBarimt stage's prepaid payment types
+- [x] `toCheckSynced` → `erkhet.checkSynced`, and "Check in Erkhet" on a sync
+- [x] `toSyncDeals`, `toSyncOrders` → `erkhet.syncDeals`, `erkhet.syncOrders` (API only; no UI yet)
+- [x] `syncHistories`, `syncHistoriesCount` → `erkhet.syncLogs` with the filter bar
+- [x] `erkhetRemainders` → `erkhet.remainders` by a POS's account and location, or by those given; **gap**: config `remainderConfig` (by pipeline) is not ported
+- [x] posOrders `syncedErkhet`, `syncErkhetInfo` → the order's sync logs
+- [ ] `toCheckProducts`, `toCheckCategories`, `toSyncProducts`, `toSyncCategories` (inventory from Erkhet into the catalog) → needs core's catalog write API
+- [ ] `erkhetDebt` → not ported
+- [ ] `userToErkhet` (members to Erkhet) → not ported
+- [ ] `incomeData` (purchase income), `loansTransactionToErkhet` → out of scope with purchases and loans
+- [ ] worker emails need the new `users:read` scope approved; until then documents go without them
+
 ## productPlaces
 
 From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in

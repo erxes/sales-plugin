@@ -1,6 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { describe, expect, it } from 'vite-plus/test';
-import { permission, RECORD_TYPES } from '#/core.ts';
+import { RECORD_TYPES } from '#/automation-actions.ts';
+import { permission } from '#/core.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { automationRecords } from '../records.ts';

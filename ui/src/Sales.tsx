@@ -5,6 +5,8 @@ import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { DealsPage } from '@/deals/DealsPage.tsx';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { ReceiptsPage } from '@/ebarimt/receipts/ReceiptsPage.tsx';
+import { SyncHistoryPage } from '@/erkhet/history/SyncHistoryPage.tsx';
+import { RemaindersPage } from '@/erkhet/RemaindersPage.tsx';
 import { paths } from '~/layout/paths.ts';
 import { SalesSidebar } from '~/layout/SalesSidebar.tsx';
 import { CoversPage } from '@/pos/covers/CoversPage.tsx';
@@ -62,6 +64,8 @@ const MainRoutes = () => {
         <Route path="orders/:id" element={<MovedRecord to={orderPath} />} />
         <Route path="covers/:id" element={<MovedRecord to={coverPath} />} />
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
+        <Route path="erkhet/history" element={<SyncHistoryPage />} />
+        <Route path="erkhet/remainders" element={<RemaindersPage />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>
