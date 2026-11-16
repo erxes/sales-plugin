@@ -1,14 +1,14 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { IconCalendar, IconFlag } from '@tabler/icons-react';
+import { IconFlag, IconPaperclip } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
 import { memo } from 'react';
 import { Contact } from '~/components/Contact.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useMoney } from '~/lib/format.ts';
 import { useMembers } from '~/lib/people.ts';
-import { useNow } from '~/lib/useNow.ts';
 import type { Deal, Label } from '~/lib/types.ts';
+import { DealDates } from './DealDates.tsx';
 
 const PRIORITY_COLORS = {
   critical: 'text-destructive',
@@ -18,14 +18,11 @@ const PRIORITY_COLORS = {
 };
 
 export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
-  const now = useNow();
   const priorities = usePriorityLabels();
   const members = useMembers(deal.assignedUserIds);
   const assignees = deal.assignedUserIds.flatMap((id) => members.get(id) ?? []);
   const money = useMoney();
-  const dates = useDates();
   const own = labels.filter((label) => deal.labelIds.includes(label.id));
-  const overdue = deal.closeDate && !deal.isComplete && new Date(deal.closeDate).getTime() < now;
 
   return (
     <>
@@ -58,13 +55,14 @@ export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
             <IconFlag className="size-3.5" />
           </span>
         )}
-        {deal.closeDate && (
-          <span className={cn('flex items-center gap-1', overdue && 'text-destructive')}>
-            <IconCalendar className="size-3.5" />
-            {dates.date(deal.closeDate)}
+        <DealDates deal={deal} />
+        {deal.fileIds.length > 0 && (
+          <span className="flex items-center gap-0.5 tabular-nums">
+            <IconPaperclip className="size-3.5" />
+            {deal.fileIds.length}
           </span>
         )}
-        <span className="ml-auto">
+        <span className="ml-auto shrink-0">
           <MemberAvatars members={assignees} />
         </span>
       </span>
