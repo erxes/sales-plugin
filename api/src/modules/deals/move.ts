@@ -5,6 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
 import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
+import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
@@ -65,6 +66,7 @@ export const moveDeal = async (
     await applyPlaces(tx, moved);
     await publishStageEntry(tx, member, moved, from, to);
     await queueDealReceipt(tx, member, moved, afterCommit);
+    await queueDealErkhet(tx, member, moved, afterCommit, 'moved');
     await convertWhenWon(tx, member.orgId, moved.id, to, afterCommit);
   }
 

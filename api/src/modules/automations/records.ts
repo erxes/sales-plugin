@@ -1,6 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import { permission, RECORD_TYPES } from '#/core.ts';
+import { RECORD_TYPES } from '#/automation-actions.ts';
+import { permission } from '#/core.ts';
 import { boards, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { runInOrg } from '#/orpc.ts';
 import { visiblePipelines, visibleStages } from '#/modules/pipelines/visibility.ts';

@@ -1,7 +1,8 @@
 import type { CoreCall, PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { ACTIONS, ALL_PERMISSIONS } from '#/core.ts';
+import { ACTIONS } from '#/automation-actions.ts';
+import { ALL_PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { type ActionOutput, actionRuns } from '#/db/schema/automations.ts';
 import { PRIORITIES } from '#/db/schema/deals.ts';
@@ -11,6 +12,7 @@ import { insertDeal } from '#/modules/deals/create.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
 import { CreateDeal } from '#/modules/deals/schemas.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
+import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
 
@@ -90,6 +92,7 @@ const HANDLERS: Record<
       const deal = await insertDeal(tx, member, fields, [], currency);
 
       await queueDealReceipt(tx, member, deal, afterCommit);
+      await queueDealErkhet(tx, member, deal, afterCommit, 'created');
 
       return { dealId: deal.id, number: deal.number, name: deal.name };
     });

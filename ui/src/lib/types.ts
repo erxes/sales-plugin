@@ -20,6 +20,8 @@ export type DealDetail = Output<Client['deals']['get']>;
 
 export type DealLine = DealDetail['lines'][number];
 
+export type TimelineDeal = Output<Client['deals']['timeline']>['data'][number];
+
 export type Checklist = Output<Client['checklists']['list']>[number];
 
 export type Priority = NonNullable<Deal['priority']>;
@@ -31,6 +33,15 @@ export type Pos = Output<Client['pos']['list']>[number];
 export type PosDetail = Output<Client['pos']['get']>;
 
 export type PosOrder = Output<Client['posOrders']['list']>['items'][number];
+
+/** The POS reports' rows: a product's sales, an order's line, a buyer's orders, a day or hour. */
+export type PosProductSale = Output<Client['posOrders']['products']>['items'][number];
+
+export type PosSoldLine = Output<Client['posOrders']['lines']>['items'][number];
+
+export type PosBuyerOrders = Output<Client['posOrders']['byBuyer']>['items'][number];
+
+export type PosPeriod = Output<Client['posOrders']['summaryByPeriod']>['periods'][number];
 
 export type PosOrderDetail = Output<Client['posOrders']['get']>;
 
@@ -71,6 +82,26 @@ export type ContentType = Receipt['contentType'];
 export type TaxType = NonNullable<ProductRule['taxType']>;
 
 export type PaymentCode = NonNullable<Overrides['paymentCodes']>[string];
+
+export type ErkhetSettings = NonNullable<Output<Client['erkhet']['settings']>>;
+
+export type ErkhetSettingsInput = Parameters<Client['erkhet']['saveSettings']>[0];
+
+export type ErkhetStageConfig = Output<Client['erkhet']['stageConfigs']>[number];
+
+export type ErkhetStageInput = Parameters<Client['erkhet']['saveStageConfig']>[0];
+
+export type ErkhetPosConfig = Output<Client['erkhet']['posConfigs']>[number];
+
+export type ErkhetPosInput = Parameters<Client['erkhet']['savePosConfig']>[0];
+
+export type SyncLog = Output<Client['erkhet']['syncLogs']>['items'][number];
+
+export type PayField = ErkhetSettings['defaultPay'];
+
+export type MoveRule = ErkhetStageConfig['moveRules'][number];
+
+export type Remainder = Output<Client['erkhet']['remainders']>[number];
 
 /** Most urgent first, as the pickers list them. */
 export const PRIORITIES = ['critical', 'high', 'normal', 'low'] satisfies Priority[];

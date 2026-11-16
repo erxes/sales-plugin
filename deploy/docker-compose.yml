@@ -22,6 +22,8 @@ x-core-env: &core-env
   CORE_SIGNING_KEY_FILE: /run/secrets/core_signing_key
   CORE_SETUP: ${CORE_SETUP:-true}
   CORE_PLUGIN_KEYS: sales:${SALES_PLUGIN_SECRET:?set SALES_PLUGIN_SECRET}
+  # Core posts the plugin's events and jobs to http://sales:3399 on this network.
+  OUTBOUND_ALLOW_PRIVATE: ${OUTBOUND_ALLOW_PRIVATE:-true}
   FILES_STORAGE: ${FILES_STORAGE:-local}
   FILES_LOCAL_DIR: /app/data/files
   EMAIL_DRIVER: ${EMAIL_DRIVER:-log}
@@ -113,8 +115,8 @@ services:
       DATA_URL: postgres://erxes_plugin_sales:${SALES_DATA_PASSWORD:?set SALES_DATA_PASSWORD}@postgres:5432/erxes
       CORE_URL: http://api:3400
       PLUGIN_SECRET: ${SALES_PLUGIN_SECRET:?set SALES_PLUGIN_SECRET}
-      # Core calls the API here; browsers load the UI and call the API at SALES_PUBLIC_URL.
-      PUBLIC_URL: ${SALES_PUBLIC_URL:-http://localhost:3399}
+      # Where core and browsers reach the plugin. CI maps the name to 127.0.0.1.
+      PUBLIC_URL: ${SALES_PUBLIC_URL:-http://sales:3399}
       CORE_UI_URL: ${APP_URL:-http://localhost:8080}
     ports:
       - '${SALES_PORT:-3399}:3399'

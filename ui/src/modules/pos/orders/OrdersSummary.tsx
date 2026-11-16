@@ -5,7 +5,7 @@ import { orpc } from '~/orpc.ts';
 import type { ListParams } from '~/lib/types.ts';
 
 /** What the filtered orders add up to: count, total, and each way they were paid. */
-export const useOrdersSummary = (posId: string, filters: ListParams) =>
+export const useOrdersSummary = (posId: string, filters: ListParams & { paid?: boolean }) =>
   useQuery(orpc.posOrders.summary.queryOptions({ input: { ...filters, posId } }));
 
 type Summary = NonNullable<ReturnType<typeof useOrdersSummary>['data']>;

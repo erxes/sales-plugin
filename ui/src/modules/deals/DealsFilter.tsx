@@ -1,3 +1,4 @@
+import { IconTimelineEvent } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { DisplayMenu, ListFilter, type TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +9,19 @@ import { type PipelineDetail, PRIORITIES } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { DEAL_TYPE } from './record/dealRecord.ts';
 
-/** The deals' Display menu and `useListDisplay`: a board or a table. */
+/** The deals' Display menu and `useListDisplay`: a board, a table or a timeline. */
 export const DEALS_DISPLAY = 'sales-deals';
+
+/** The displays deals offer, in erxes-ui's default order; the timeline is old erxes' Gantt view. */
+export const useDealDisplays = () => {
+  const { t } = useTranslation('sales');
+
+  return [
+    'table',
+    'board',
+    { key: 'timeline', label: t('timeline', 'Timeline'), icon: IconTimelineEvent },
+  ] as const;
+};
 
 const option = ({ id, name }: { id: string; name: string }) => ({ value: id, label: name });
 
@@ -134,7 +146,7 @@ export const DealsFilter = ({
       fields={useDealFields(pipeline)}
       totalCount={totals.data?.reduce((all, total) => all + total.deals, 0)}
     >
-      <DisplayMenu list={DEALS_DISPLAY} />
+      <DisplayMenu list={DEALS_DISPLAY} displays={useDealDisplays()} />
     </ListFilter>
   );
 };

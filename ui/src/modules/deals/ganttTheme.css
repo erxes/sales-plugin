@@ -1,0 +1,42 @@
+/* The package exports its sheet only under the "style" condition, which @import resolves. */
+@import 'frappe-gantt';
+
+/* frappe-gantt's colours from web's tokens, so the timeline follows the light and dark themes.
+   Scoped to the chart: frappe-gantt's own sheet sets its --g-* defaults on :root. */
+[data-sales-gantt-chart] {
+  --g-arrow-color: var(--muted-foreground);
+  --g-bar-color: color-mix(in oklab, var(--primary) 18%, var(--background));
+  --g-bar-border: var(--primary);
+  --g-tick-color-thick: var(--border);
+  --g-tick-color: color-mix(in oklab, var(--border) 50%, transparent);
+  --g-actions-background: var(--accent);
+  --g-border-color: var(--border);
+  --g-text-muted: var(--muted-foreground);
+  --g-text-light: var(--primary-foreground);
+  --g-text-dark: var(--foreground);
+  --g-progress-color: color-mix(in oklab, var(--success) 35%, var(--background));
+  --g-handle-color: var(--primary);
+  --g-weekend-label-color: var(--muted);
+  --g-header-background: var(--background);
+  --g-row-color: var(--background);
+  --g-row-border-color: var(--border);
+  --g-today-highlight: var(--primary);
+  --g-popup-actions: var(--accent);
+  --g-weekend-highlight-color: var(--muted);
+}
+
+[data-sales-gantt-chart] .gantt .bar-label {
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* A deal with no dates yet: faded, on today, until dragged. */
+[data-sales-gantt-chart] .sales-gantt-undated .bar {
+  opacity: 0.45;
+  stroke-dasharray: 4;
+  stroke-width: 1;
+}
+
+[data-sales-gantt-chart] .sales-gantt-done .bar {
+  fill: color-mix(in oklab, var(--success) 25%, var(--background));
+}

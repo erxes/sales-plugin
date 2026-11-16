@@ -24,14 +24,18 @@ const logFailure = (error: unknown) => {
 const rpc = new RPCHandler(router, { interceptors: [onError(logFailure)] });
 const rest = new OpenAPIHandler(router, { interceptors: [onError(logFailure)] });
 
-/** Settings › Developer › API reference in core shows it (the manifest's `api.openapi`). */
-const openApi = pluginOpenApi(router, {
+/** Settings › Developer › API reference in core shows it (the manifest's `api.docs`). */
+const memberDoc = pluginOpenApi(router, {
   plugin: PLUGIN,
+  audience: 'member',
   title: manifest.title,
   version: manifest.version,
   description: manifest.description,
+  server: `${config.publicUrl}/api`,
   prefix: '/v1',
 });
+
+const anyOrigin = cors({ origin: true, credentials: false, maxAge: 600 });
 
 /** The member behind a request from the plugin UI, or null without a valid session token. */
 const memberOf = async (authorization: string | undefined) => {
@@ -47,14 +51,16 @@ export const createApp = () => {
 
   app.disable('x-powered-by');
   app.use(pinoHttp({ logger }));
+  // Core's API reference fetches the documents from web at the organisation's own address.
+  // They hold no secrets, so any origin may read them.
+  app.get('/api/openapi/member.json', anyOrigin, async (_req, res) => {
+    res.json(await memberDoc);
+  });
   // The plugin UI calls this API from web, at whatever address the organisation
-  // uses (acme.app.erxes.io, its own domain). Any origin may: access is the
+  // uses (acme.os.erxes.io, its own domain). Any origin may: access is the
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.
   // Routes for websites (an API key, customer tokens) set their own CORS.
-  app.use(
-    ['/api/rpc', '/api/v1', '/api/openapi.json', '/ui', '/api/automations/records'],
-    cors({ origin: true, credentials: false, maxAge: 600 }),
-  );
+  app.use(['/api/rpc', '/api/v1', '/ui', '/api/automations/records'], anyOrigin);
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
@@ -125,10 +131,6 @@ export const createApp = () => {
     const parent = typeof req.query.parent === 'string' ? req.query.parent : '';
 
     res.json(await automationRecords(member, recordType, parent));
-  });
-
-  app.get('/api/openapi.json', async (_req, res) => {
-    res.json(await openApi);
   });
 
   // A 5-minute session token core issued for this member and plugin: erxes-ui's pluginFetch

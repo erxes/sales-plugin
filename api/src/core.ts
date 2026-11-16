@@ -1,5 +1,12 @@
-import type { DataField, PluginManifest } from '@erxes/core-contract';
+import type { PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
+import {
+  AUTOMATION_ACTIONS,
+  DEAL_DATA,
+  MOVE_DATA,
+  POS_ORDER_DATA,
+  STAGE_DATA,
+} from '#/automation-actions.ts';
 import { config, PLUGIN } from '#/config.ts';
 
 /**
@@ -18,6 +25,7 @@ const GROUPS = {
   setup: 'Sales: boards and pipelines',
   pos: 'Sales: point of sale',
   ebarimt: 'Sales: eBarimt',
+  erkhet: 'Sales: Erkhet',
 };
 
 /**
@@ -29,6 +37,9 @@ const CATALOG = [
   ['deal.manage', 'Create deals, change them and their products', GROUPS.deals],
   ['deal.archive', 'Archive and restore deals', GROUPS.deals],
   ['deal.remove', 'Delete deals', GROUPS.deals],
+  ['deal.track_time', 'Start and stop the time tracker on deals', GROUPS.deals],
+  ['deal.import', 'Import deals from a spreadsheet', GROUPS.deals],
+  ['deal.export', 'Export deals to a spreadsheet', GROUPS.deals],
   ['board.manage', 'Create, change and remove boards', GROUPS.setup],
   [
     'pipeline.manage',
@@ -47,6 +58,8 @@ const CATALOG = [
     'Change eBarimt settings and product rules, resend and return receipts',
     GROUPS.ebarimt,
   ],
+  ['erkhet.view', 'See Erkhet settings, what went to Erkhet and its stock', GROUPS.erkhet],
+  ['erkhet.manage', 'Change Erkhet settings and send deals and POS orders again', GROUPS.erkhet],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -95,6 +108,12 @@ export const UNITS_JOB = 'units.sync';
 /** Core's branch and department events, which `<api>/events` gets. */
 export const UNIT_EVENTS = 'core.unit.';
 
+/** `<api>/jobs/erkhet.sync`: sends a document Erkhet has not answered yet (`modules/erkhet/jobs.ts`). */
+export const ERKHET_JOB = 'erkhet.sync';
+
+/** Core's catalog and contact events Erkhet gets a copy of (`modules/erkhet/catalog.ts`). */
+export const CATALOG_EVENTS = ['core.product.', 'core.customer.', 'core.company.'] as const;
+
 /**
  * The records with a timeline in erxes: core's Activity tab on each. An event's `entityType`
  * names the timeline it belongs on, and `entityId` the record.
@@ -108,15 +127,6 @@ export const TIMELINES = {
 /** The deal or POS order an eBarimt receipt is for, as a timeline. */
 export const TIMELINE_OF = { deal: TIMELINES.deal, pos_order: TIMELINES.posOrder } as const;
 
-/** What automations can ask of sales: core POSTs `<api>/automations/actions/<type>`. */
-export const ACTIONS = {
-  dealCreate: 'sales.deal.create',
-  checklistCreate: 'sales.checklist.create',
-} as const;
-
-/** What an action's `plugin_record` inputs pick: `GET <api>/automations/records/<type>`. */
-export const RECORD_TYPES = { pipeline: 'pipeline', stage: 'stage' } as const;
-
 // The colours of sales entries on a timeline.
 const BLUE = '#3B85F4';
 const GREEN = '#27AE60';
@@ -124,40 +134,6 @@ const YELLOW = '#F7CE53';
 const RED = '#EA475D';
 const PURPLE = '#7C3AED';
 const GREY = '#888888';
-
-const PRIORITY_OPTIONS = [
-  { value: 'critical', label: 'Critical' },
-  { value: 'high', label: 'High' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'low', label: 'Low' },
-];
-
-// What deal and POS events carry (`modules/deals/activity.ts`, `modules/pos/client/sync.ts`),
-// for later automation steps to insert: "Add a checklist" to the deal that was created.
-const DEAL_DATA: DataField[] = [
-  { key: 'dealId', label: 'Deal', type: 'text' },
-  { key: 'name', label: 'Deal name', type: 'text' },
-];
-
-const STAGE_DATA: DataField[] = [
-  ...DEAL_DATA,
-  { key: 'stageName', label: 'Stage', type: 'text' },
-  { key: 'pipelineId', label: 'Pipeline', type: 'text' },
-];
-
-const MOVE_DATA: DataField[] = [
-  ...STAGE_DATA,
-  { key: 'fromStageName', label: 'Previous stage', type: 'text' },
-  { key: 'totalAmount', label: 'Amount', type: 'number' },
-  { key: 'currency', label: 'Currency', type: 'text' },
-];
-
-const POS_ORDER_DATA: DataField[] = [
-  { key: 'orderId', label: 'POS order', type: 'text' },
-  { key: 'number', label: 'Order number', type: 'text' },
-  { key: 'totalAmount', label: 'Amount', type: 'number' },
-  { key: 'currency', label: 'Currency', type: 'text' },
-];
 
 /**
  * What the plugin adds to core, sent on every start. Everything it names
@@ -167,11 +143,17 @@ export const manifest = {
   title: 'Sales',
   description: 'Deals, pipelines and point of sale',
   version: config.version,
+  // Sales sends its own eBarimt receipts (`modules/ebarimt`): core's never doubles them.
+  taxReceipts: 'own',
   ui: { remote: 'sales_ui', entry: config.uiEntryUrl },
   // `server.ts` serves the procedures as REST at /api/v1 and their document here.
-  api: { url: `${config.publicUrl}/api`, openapi: '/openapi.json' },
+  api: {
+    url: `${config.publicUrl}/api`,
+    docs: [{ audience: 'member', path: '/openapi/member.json' }],
+  },
   // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
+  // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
   scopes: [
     'customers:read',
     'customers:write',
@@ -179,12 +161,14 @@ export const manifest = {
     'products:write',
     'units:read',
     'units:write',
+    'users:read',
   ],
-  subscriptions: [`${UNIT_EVENTS}*`],
+  subscriptions: [`${UNIT_EVENTS}*`, ...CATALOG_EVENTS.map((prefix) => `${prefix}*`)],
   jobs: [
     { name: LEAD_JOB },
     // On install, on approving these scopes, and nightly (03:00 in Ulaanbaatar).
     { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
+    { name: ERKHET_JOB },
   ],
   permissions: CATALOG.map(([action, label, group]) => ({
     action: permission(action),
@@ -249,66 +233,7 @@ export const manifest = {
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },
     { kind: EVENTS.dealMoved, label: 'A deal I watch moved' },
   ],
-  actions: [
-    {
-      type: ACTIONS.dealCreate,
-      label: 'Create a deal',
-      description: 'A deal for the run’s customer or company',
-      subject: 'any',
-      fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true },
-        {
-          key: 'pipelineId',
-          label: 'Pipeline',
-          type: 'plugin_record',
-          recordType: RECORD_TYPES.pipeline,
-          required: true,
-        },
-        {
-          key: 'stageId',
-          label: 'Stage',
-          type: 'plugin_record',
-          recordType: RECORD_TYPES.stage,
-          dependsOn: 'pipelineId',
-          required: true,
-        },
-        { key: 'description', label: 'Description', type: 'longtext', required: false },
-        { key: 'assignedUserIds', label: 'Assignees', type: 'members', required: false },
-        {
-          key: 'priority',
-          label: 'Priority',
-          type: 'select',
-          required: false,
-          options: PRIORITY_OPTIONS,
-        },
-        { key: 'closeDate', label: 'Close date', type: 'date', required: false },
-      ],
-      // `modules/automations/actions.ts` answers these.
-      outputs: [...DEAL_DATA, { key: 'number', label: 'Deal number', type: 'text' }],
-    },
-    {
-      type: ACTIONS.checklistCreate,
-      label: 'Add a checklist to a deal',
-      description: 'To a deal from the trigger or an earlier “Create a deal” step',
-      subject: 'any',
-      fields: [
-        {
-          key: 'dealId',
-          label: 'Deal',
-          type: 'text',
-          required: true,
-          placeholder: 'Insert data → Deal',
-          description: 'Use { } to insert the deal from the trigger or an earlier step',
-        },
-        { key: 'title', label: 'Title', type: 'text', required: true },
-        { key: 'items', label: 'Items, one per line', type: 'longtext', required: false },
-      ],
-      outputs: [
-        { key: 'checklistId', label: 'Checklist', type: 'text' },
-        { key: 'items', label: 'Items added', type: 'number' },
-      ],
-    },
-  ],
+  actions: AUTOMATION_ACTIONS,
   timelines: [
     { type: TIMELINES.deal, label: 'Deal', permission: permission('deal.view') },
     { type: TIMELINES.posOrder, label: 'POS order', permission: permission('pos_order.view') },

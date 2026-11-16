@@ -1,6 +1,8 @@
 import {
   IconAlertTriangle,
+  IconBuildingWarehouse,
   IconChevronDown,
+  IconHistory,
   IconLayoutKanban,
   IconReceiptTax,
 } from '@tabler/icons-react';
@@ -97,7 +99,48 @@ const EbarimtGroup = () => {
   );
 };
 
-/** Boards with their pipelines, each POS with its orders and covers, then eBarimt. */
+/** What went to Erkhet, and its stock; the history only for members who may see it. */
+const ErkhetGroup = () => {
+  const { t } = useTranslation('sales');
+  const { pathname } = useLocation();
+  const me = useMe();
+
+  const items = [
+    me.sees('erkhet.view') && {
+      to: paths.erkhetHistory,
+      icon: IconHistory,
+      label: t('erkhet-history', 'Sync history'),
+    },
+    {
+      to: paths.erkhetRemainders,
+      icon: IconBuildingWarehouse,
+      label: t('erkhet-remainders', 'Stock'),
+    },
+  ].filter((item) => item !== false);
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{t('erkhet', 'Erkhet')}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {items.map((item) => (
+            <Sidebar.MenuItem key={item.to}>
+              <Sidebar.MenuButton
+                render={<Link to={item.to} />}
+                isActive={pathname.startsWith(item.to)}
+              >
+                <item.icon />
+                <span>{item.label}</span>
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          ))}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
+/** Boards with their pipelines, each POS with its orders, covers and reports, then eBarimt and Erkhet. */
 export const SalesSidebar = () => {
   const me = useMe();
 
@@ -106,6 +149,7 @@ export const SalesSidebar = () => {
       <BoardsSidebar />
       <PosSidebar />
       {me.sees('ebarimt.view') && <EbarimtGroup />}
+      {(me.sees('erkhet.view') || me.sees('deal.view') || me.sees('pos.view')) && <ErkhetGroup />}
     </>
   );
 };

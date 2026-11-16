@@ -22,7 +22,7 @@ const orderOf = (orgId: string, orderId: string) =>
   });
 
 /** Paid amounts by payment type: cash, mobile and the POS's own types. */
-const paymentsOf = (order: typeof posOrders.$inferSelect) => {
+export const paymentsOf = (order: typeof posOrders.$inferSelect) => {
   const payments: Record<string, number> = {};
 
   const add = (type: string, amount: number) => {

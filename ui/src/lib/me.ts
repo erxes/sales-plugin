@@ -6,6 +6,9 @@ type Action =
   | 'deal.manage'
   | 'deal.archive'
   | 'deal.remove'
+  | 'deal.track_time'
+  | 'deal.import'
+  | 'deal.export'
   | 'board.manage'
   | 'pipeline.manage'
   | 'pos.view'
@@ -15,7 +18,9 @@ type Action =
   | 'pos_cover.view'
   | 'pos_cover.manage'
   | 'ebarimt.view'
-  | 'ebarimt.manage';
+  | 'ebarimt.manage'
+  | 'erkhet.view'
+  | 'erkhet.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

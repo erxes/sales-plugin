@@ -59,8 +59,8 @@ without line-by-line review.
   Its own teams went to core once (`units.import`), merged ids remapped.
 - Members are signed in by core: the UI sends a session token, the API checks it
   with `verifyPluginSession`. The same procedures are REST at `/api/v1` for
-  scripts, which get the token from core with an API key; `/api/openapi.json`
-  documents them and core's Settings › Developer › API reference shows it.
+  scripts, which get the token from core with an API key; `/api/openapi/member.json`
+  documents them (the manifest's `api.docs`) and core's Settings › Developer › API reference shows it.
   Renaming a procedure breaks those scripts. There is no public route yet, because core can't
   tell a public request's organisation.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
