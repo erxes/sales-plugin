@@ -1,5 +1,6 @@
 import {
   IconBoxMultiple,
+  IconBuildingBank,
   IconBuildingStore,
   IconChevronLeft,
   IconLayoutKanban,
@@ -27,6 +28,41 @@ import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
+import { ErkhetGeneralPage } from '@/erkhet/settings/GeneralPage.tsx';
+import { ErkhetPosListPage } from '@/erkhet/settings/PosListPage.tsx';
+import { ErkhetPosPage } from '@/erkhet/settings/PosPage.tsx';
+import { ErkhetStagePage } from '@/erkhet/settings/StagePage.tsx';
+import { ErkhetStagesPage } from '@/erkhet/settings/StagesPage.tsx';
+
+/** Erkhet's settings: the connection, the stages that send deals, the POS that send orders. */
+const ErkhetSettingsGroup = () => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{t('erkhet', 'Erkhet')}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          <NavigationMenuLinkItem
+            to={paths.settingsErkhet}
+            name={t('general', 'General')}
+            icon={IconBuildingBank}
+          />
+          <NavigationMenuLinkItem
+            to={paths.settingsErkhetStages}
+            name={t('stage-configs', 'Stages')}
+            icon={FIELD_ICONS.stage}
+          />
+          <NavigationMenuLinkItem
+            to={paths.settingsErkhetPosList}
+            name={t('pos-list', 'POS')}
+            icon={IconBuildingStore}
+          />
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
 
 /** As core's own apps keep settings: their own sidebar, with the way back on top. */
 const SettingsSidebar = () => {
@@ -102,6 +138,7 @@ const SettingsSidebar = () => {
             </Sidebar.GroupContent>
           </Sidebar.Group>
         )}
+        {me.sees('erkhet.view') && <ErkhetSettingsGroup />}
       </Sidebar.Content>
     </>
   );
@@ -130,6 +167,12 @@ export const SettingsRoutes = () => {
         <Route path="ebarimt/rules/:id" element={<RulePage />} />
         <Route path="ebarimt/groups" element={<GroupsPage />} />
         <Route path="ebarimt/groups/:id" element={<GroupPage />} />
+        <Route path="erkhet/general" element={<ErkhetGeneralPage />} />
+        <Route path="erkhet/stages" element={<ErkhetStagesPage />} />
+        <Route path="erkhet/stages/:id" element={<ErkhetStagePage />} />
+        <Route path="erkhet/pos" element={<ErkhetPosListPage />} />
+        <Route path="erkhet/pos/:id" element={<ErkhetPosPage />} />
+        <Route path="erkhet" element={<Navigate to={paths.settingsErkhet} replace />} />
         <Route path="ebarimt" element={<Navigate to={paths.settingsEbarimt} replace />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />
       </Routes>

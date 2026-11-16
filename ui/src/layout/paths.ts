@@ -21,6 +21,13 @@ export const paths = {
   settingsEbarimtGroup: (id: string) => `/sales/settings/ebarimt/groups/${id}`,
   /** Core's settings page for branches and departments, outside the plugin. */
   coreStructure: '/settings/structure',
+  erkhetHistory: '/sales/erkhet/history',
+  erkhetRemainders: '/sales/erkhet/remainders',
+  settingsErkhet: '/sales/settings/erkhet/general',
+  settingsErkhetStages: '/sales/settings/erkhet/stages',
+  settingsErkhetStage: (id: string) => `/sales/settings/erkhet/stages/${id}`,
+  settingsErkhetPosList: '/sales/settings/erkhet/pos',
+  settingsErkhetPos: (id: string) => `/sales/settings/erkhet/pos/${id}`,
   settingsPlaces: '/sales/settings/places',
   settingsPlace: (id: string) => `/sales/settings/places/${id}`,
 };

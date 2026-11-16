@@ -1,0 +1,28 @@
+import { IconBuildingBank } from '@tabler/icons-react';
+import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsHeader } from '~/components/SettingsTable.tsx';
+import { paths } from '~/layout/paths.ts';
+
+const useParent = () => {
+  const { t } = useTranslation('sales');
+
+  return { label: t('erkhet', 'Erkhet'), to: paths.settingsErkhet, icon: IconBuildingBank };
+};
+
+/** Sales › Settings › Erkhet › a list, and its add button. */
+export const ErkhetHeader = ({
+  title,
+  addLabel,
+  onAdd,
+}: {
+  title: string;
+  addLabel?: string;
+  onAdd?: () => void;
+}) => <SettingsHeader parent={useParent()} title={title} addLabel={addLabel} onAdd={onAdd} />;
+
+/** A settings page under Sales › Settings › Erkhet. */
+export const ErkhetPage = (props: Omit<ComponentProps<typeof SettingsPage>, 'parent'>) => (
+  <SettingsPage parent={useParent()} {...props} />
+);

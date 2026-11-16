@@ -15,7 +15,9 @@ type Action =
   | 'pos_cover.view'
   | 'pos_cover.manage'
   | 'ebarimt.view'
-  | 'ebarimt.manage';
+  | 'ebarimt.manage'
+  | 'erkhet.view'
+  | 'erkhet.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {
