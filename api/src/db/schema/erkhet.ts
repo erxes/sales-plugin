@@ -44,7 +44,13 @@ export const ERKHET_PAY_FIELDS = [
   'insuranceAmount',
 ] as const;
 
-export const ERKHET_CONTENT_TYPES = ['deal', 'pos_order', 'product', 'company'] as const;
+export const ERKHET_CONTENT_TYPES = [
+  'deal',
+  'pos_order',
+  'product',
+  'customer',
+  'company',
+] as const;
 
 export const ERKHET_SYNC_STATUSES = ['pending', 'success', 'failed'] as const;
 
@@ -81,6 +87,10 @@ export const erkhetSettings = table('erkhet_settings', {
   productCategoryCode: text().notNull().default(''),
   /** The customer code a stock move without one uses. */
   defaultCustomer: text().notNull().default(''),
+  /** Erkhet's categories for the customers and companies sent to it, and the name of a nameless one. */
+  customerCategoryCode: text().notNull().default(''),
+  companyCategoryCode: text().notNull().default(''),
+  customerDefaultName: text().notNull().default(''),
   updatedBy: text().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

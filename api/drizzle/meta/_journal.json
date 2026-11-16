@@ -64,6 +64,13 @@
       "when": 1794832194210,
       "tag": "0008_unit_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794853112352,
+      "tag": "0009_erkhet_contacts",
+      "breakpoints": true
     }
   ]
 }
