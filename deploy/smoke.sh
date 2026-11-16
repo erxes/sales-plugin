@@ -36,7 +36,7 @@ curl -fsS -c "$JAR" -H "$H" -H 'content-type: application/json' "$CORE/core/v1/s
 
 step "core lists sales as installed"
 i=0
-until curl -fsS -b "$JAR" "$CORE/core/v1/plugins" | jq -e '.data[] | select(.name == "sales" and .installed)' >/dev/null; do
+until curl -fsS -b "$JAR" "$CORE/core/v1/plugins" | jq -e '.data[] | select(.name == "sales" and .installation.status == "active")' >/dev/null; do
   i=$((i + 1)); [ "$i" -gt 60 ] && fail "sales is not installed after 120s"
   sleep 2
 done
