@@ -1,4 +1,4 @@
-import type { PluginManifest } from '@erxes/core-contract';
+import type { DataField, PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
 import { config, PLUGIN } from '#/config.ts';
 
@@ -113,6 +113,9 @@ export const ACTIONS = {
   checklistCreate: 'sales.checklist.create',
 } as const;
 
+/** What an action's `plugin_record` inputs pick: `GET <api>/automations/records/<type>`. */
+export const RECORD_TYPES = { pipeline: 'pipeline', stage: 'stage' } as const;
+
 // The colours of sales entries on a timeline.
 const BLUE = '#3B85F4';
 const GREEN = '#27AE60';
@@ -126,6 +129,33 @@ const PRIORITY_OPTIONS = [
   { value: 'high', label: 'High' },
   { value: 'normal', label: 'Normal' },
   { value: 'low', label: 'Low' },
+];
+
+// What deal and POS events carry (`modules/deals/activity.ts`, `modules/pos/client/sync.ts`),
+// for later automation steps to insert: "Add a checklist" to the deal that was created.
+const DEAL_DATA: DataField[] = [
+  { key: 'dealId', label: 'Deal', type: 'text' },
+  { key: 'name', label: 'Deal name', type: 'text' },
+];
+
+const STAGE_DATA: DataField[] = [
+  ...DEAL_DATA,
+  { key: 'stageName', label: 'Stage', type: 'text' },
+  { key: 'pipelineId', label: 'Pipeline', type: 'text' },
+];
+
+const MOVE_DATA: DataField[] = [
+  ...STAGE_DATA,
+  { key: 'fromStageName', label: 'Previous stage', type: 'text' },
+  { key: 'totalAmount', label: 'Amount', type: 'number' },
+  { key: 'currency', label: 'Currency', type: 'text' },
+];
+
+const POS_ORDER_DATA: DataField[] = [
+  { key: 'orderId', label: 'POS order', type: 'text' },
+  { key: 'number', label: 'Order number', type: 'text' },
+  { key: 'totalAmount', label: 'Amount', type: 'number' },
+  { key: 'currency', label: 'Currency', type: 'text' },
 ];
 
 /**
@@ -147,23 +177,52 @@ export const manifest = {
     group,
   })),
   events: [
-    { type: EVENTS.dealCreated, label: 'Deal created', subject: 'customer' },
-    { type: EVENTS.dealChanged, label: 'Deal field changed' },
-    { type: EVENTS.dealMoved, label: 'Deal moved to another stage', subject: 'customer' },
-    { type: EVENTS.dealWon, label: 'Deal won', subject: 'customer' },
-    { type: EVENTS.dealLost, label: 'Deal lost', subject: 'customer' },
-    { type: EVENTS.dealAssigned, label: 'Deal assigned' },
-    { type: EVENTS.dealUnassigned, label: 'Deal unassigned' },
-    { type: EVENTS.dealLinked, label: 'Customer or company linked to a deal', subject: 'customer' },
-    { type: EVENTS.dealUnlinked, label: 'Customer or company unlinked from a deal' },
-    { type: EVENTS.dealProductsChanged, label: 'Deal products changed' },
-    { type: EVENTS.dealChecklistChecked, label: 'Deal checklist item checked' },
-    { type: EVENTS.dealArchived, label: 'Deal archived' },
-    { type: EVENTS.dealRestored, label: 'Deal restored' },
-    { type: EVENTS.dealCopied, label: 'Deal copied' },
-    { type: EVENTS.posOrderCreated, label: 'POS order taken', subject: 'customer' },
-    { type: EVENTS.posOrderPaid, label: 'POS order paid', subject: 'customer' },
-    { type: EVENTS.posOrderReturned, label: 'POS order returned', subject: 'customer' },
+    { type: EVENTS.dealCreated, label: 'Deal created', subject: 'customer', fields: STAGE_DATA },
+    { type: EVENTS.dealChanged, label: 'Deal field changed', fields: DEAL_DATA },
+    {
+      type: EVENTS.dealMoved,
+      label: 'Deal moved to another stage',
+      subject: 'customer',
+      fields: MOVE_DATA,
+    },
+    { type: EVENTS.dealWon, label: 'Deal won', subject: 'customer', fields: MOVE_DATA },
+    { type: EVENTS.dealLost, label: 'Deal lost', subject: 'customer', fields: MOVE_DATA },
+    { type: EVENTS.dealAssigned, label: 'Deal assigned', fields: DEAL_DATA },
+    { type: EVENTS.dealUnassigned, label: 'Deal unassigned', fields: DEAL_DATA },
+    {
+      type: EVENTS.dealLinked,
+      label: 'Customer or company linked to a deal',
+      subject: 'customer',
+      fields: DEAL_DATA,
+    },
+    {
+      type: EVENTS.dealUnlinked,
+      label: 'Customer or company unlinked from a deal',
+      fields: DEAL_DATA,
+    },
+    { type: EVENTS.dealProductsChanged, label: 'Deal products changed', fields: DEAL_DATA },
+    { type: EVENTS.dealChecklistChecked, label: 'Deal checklist item checked', fields: DEAL_DATA },
+    { type: EVENTS.dealArchived, label: 'Deal archived', fields: DEAL_DATA },
+    { type: EVENTS.dealRestored, label: 'Deal restored', fields: DEAL_DATA },
+    { type: EVENTS.dealCopied, label: 'Deal copied', fields: DEAL_DATA },
+    {
+      type: EVENTS.posOrderCreated,
+      label: 'POS order taken',
+      subject: 'customer',
+      fields: POS_ORDER_DATA,
+    },
+    {
+      type: EVENTS.posOrderPaid,
+      label: 'POS order paid',
+      subject: 'customer',
+      fields: POS_ORDER_DATA,
+    },
+    {
+      type: EVENTS.posOrderReturned,
+      label: 'POS order returned',
+      subject: 'customer',
+      fields: POS_ORDER_DATA,
+    },
     { type: EVENTS.posOrderPaymentsChanged, label: 'POS order payments changed' },
     { type: EVENTS.posCoverCreated, label: 'Cash-up sent' },
     { type: EVENTS.posCoverClosed, label: 'Cash-up confirmed' },
@@ -179,11 +238,25 @@ export const manifest = {
     {
       type: ACTIONS.dealCreate,
       label: 'Create a deal',
-      description: 'For the run’s customer or company, in the stage given',
+      description: 'A deal for the run’s customer or company',
       subject: 'any',
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true },
-        { key: 'stageId', label: 'Stage id', type: 'text', required: true },
+        {
+          key: 'pipelineId',
+          label: 'Pipeline',
+          type: 'plugin_record',
+          recordType: RECORD_TYPES.pipeline,
+          required: true,
+        },
+        {
+          key: 'stageId',
+          label: 'Stage',
+          type: 'plugin_record',
+          recordType: RECORD_TYPES.stage,
+          dependsOn: 'pipelineId',
+          required: true,
+        },
         { key: 'description', label: 'Description', type: 'longtext', required: false },
         { key: 'assignedUserIds', label: 'Assignees', type: 'members', required: false },
         {
@@ -195,15 +268,29 @@ export const manifest = {
         },
         { key: 'closeDate', label: 'Close date', type: 'date', required: false },
       ],
+      // `modules/automations/actions.ts` answers these.
+      outputs: [...DEAL_DATA, { key: 'number', label: 'Deal number', type: 'text' }],
     },
     {
       type: ACTIONS.checklistCreate,
       label: 'Add a checklist to a deal',
+      description: 'To a deal from the trigger or an earlier “Create a deal” step',
       subject: 'any',
       fields: [
-        { key: 'dealId', label: 'Deal id', type: 'text', required: true },
+        {
+          key: 'dealId',
+          label: 'Deal',
+          type: 'text',
+          required: true,
+          placeholder: 'Insert data → Deal',
+          description: 'Use { } to insert the deal from the trigger or an earlier step',
+        },
         { key: 'title', label: 'Title', type: 'text', required: true },
         { key: 'items', label: 'Items, one per line', type: 'longtext', required: false },
+      ],
+      outputs: [
+        { key: 'checklistId', label: 'Checklist', type: 'text' },
+        { key: 'items', label: 'Items added', type: 'number' },
       ],
     },
   ],

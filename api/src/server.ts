@@ -8,6 +8,7 @@ import { z, ZodError } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
 import { logger } from '#/logger.ts';
 import { isAction, runAction } from '#/modules/automations/actions.ts';
+import { automationRecords, isRecordType } from '#/modules/automations/records.ts';
 import { posClientRoutes } from '#/modules/pos/client/routes.ts';
 import { jobsRouter } from '#/modules/leads/jobs.ts';
 import { router } from '#/router.ts';
@@ -84,6 +85,28 @@ export const createApp = () => {
       if (!message) logger.error({ err: error, type }, 'automation action failed');
       res.status(message ? 400 : 500).json({ message: message ?? 'The action failed' });
     }
+  });
+
+  // The choices of an action's pipeline and stage inputs, for the member building an automation.
+  app.get('/api/automations/records/:recordType', async (req, res) => {
+    const member = await memberOf(req.headers.authorization);
+    const { recordType } = req.params;
+
+    if (!member) {
+      res.status(401).json({ message: 'Open this plugin inside erxes to sign in' });
+
+      return;
+    }
+
+    if (!isRecordType(recordType)) {
+      res.status(404).json({ message: `No records of type ${recordType}` });
+
+      return;
+    }
+
+    const parent = typeof req.query.parent === 'string' ? req.query.parent : '';
+
+    res.json(await automationRecords(member, recordType, parent));
   });
 
   // erxes-ui's pluginFetch adds a 5-minute session token core issued for this member and plugin.
