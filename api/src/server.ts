@@ -35,6 +35,8 @@ const memberDoc = pluginOpenApi(router, {
   prefix: '/v1',
 });
 
+const anyOrigin = cors({ origin: true, credentials: false, maxAge: 600 });
+
 /** The member behind a request from the plugin UI, or null without a valid session token. */
 const memberOf = async (authorization: string | undefined) => {
   const token = bearerOf(authorization);
@@ -51,22 +53,21 @@ export const createApp = () => {
   app.use(pinoHttp({ logger }));
   // Core's API reference fetches the documents from web at the organisation's own address.
   // They hold no secrets, so any origin may read them.
-  app.get(
-    '/api/openapi/member.json',
-    cors({ origin: true, credentials: false, maxAge: 600 }),
-    async (_req, res) => {
-      res.json(await memberDoc);
-    },
-  );
-  // The plugin UI runs inside web and calls this API from web's origin.
-  app.use(cors({ origin: config.coreUiOrigin, maxAge: 600 }));
+  app.get('/api/openapi/member.json', anyOrigin, async (_req, res) => {
+    res.json(await memberDoc);
+  });
+  // The plugin UI calls this API from web, at whatever address the organisation
+  // uses (acme.os.erxes.io, its own domain). Any origin may: access is the
+  // Bearer session token core issues, never a cookie, so CORS guards nothing here.
+  // Routes for websites (an API key, customer tokens) set their own CORS.
+  app.use(['/api/rpc', '/api/v1', '/ui', '/api/automations/records'], anyOrigin);
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
 
   // The POS client app signs in with its POS's token, not a member's session.
-  app.use('/pos-client', posClientRoutes());
+  app.use('/pos-client', cors({ origin: config.coreUiOrigin, maxAge: 600 }), posClientRoutes());
 
   // Core delivers the plugin's jobs and the events it subscribes to, signed with its keys.
   app.use('/api', deliveryRouter());

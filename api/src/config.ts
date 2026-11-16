@@ -18,7 +18,7 @@ const Env = z.object({
   UI_ENTRY_URL: z.url().optional(),
   /** The built UI to serve at `/ui` (the image sets it). */
   UI_DIR: z.string().optional(),
-  /** web's origin, which calls this API from the browser. Defaults to CORE_URL's origin. */
+  /** web's origin allowed by the POS client API. Defaults to CORE_URL's origin. */
   CORE_UI_URL: z.url().optional(),
   /** Deal numbers' {year}{month}{day} and day-based reports use this IANA time zone. */
   TIMEZONE: z.string().default('UTC'),

@@ -72,17 +72,35 @@ describe('server', () => {
     ).toBe(401);
   });
 
-  it('lets web call it from the browser', async () => {
-    const response = await fetch(`${base}/api/rpc/boards/list`, {
+  it.each(['/api/rpc', '/api/v1', '/ui', '/api/automations/records'])(
+    'allows a workspace origin to preflight %s',
+    async (path) => {
+      const origin = 'https://acme.os.erxes.io';
+
+      const response = await fetch(`${base}${path}`, {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'authorization,content-type',
+        },
+      });
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get('access-control-allow-origin')).toBe(origin);
+      expect(response.headers.get('access-control-allow-headers')).toContain('authorization');
+      expect(response.headers.get('access-control-allow-credentials')).toBeNull();
+      expect(response.headers.get('access-control-max-age')).toBe('600');
+    },
+  );
+
+  it('keeps the POS client CORS origin', async () => {
+    const response = await fetch(`${base}/pos-client/config`, {
       method: 'OPTIONS',
-      headers: {
-        origin: config.coreUiOrigin,
-        'access-control-request-method': 'POST',
-        'access-control-request-headers': 'authorization,content-type',
-      },
+      headers: { origin: config.coreUiOrigin, 'access-control-request-method': 'GET' },
     });
 
+    expect(response.status).toBe(204);
     expect(response.headers.get('access-control-allow-origin')).toBe(config.coreUiOrigin);
-    expect(response.headers.get('access-control-allow-headers')).toContain('authorization');
   });
 });
