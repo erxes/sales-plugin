@@ -22,10 +22,11 @@ const When = ({ date }: { date: Date | string | null }) => (
   <TextCell>{useDates().dateTime(date)}</TextCell>
 );
 
-const Cashier = ({ order }: { order: PosOrder }) => {
-  const cashiers = useMembers([order.userId]);
+/** The cashier's name, from core's members. */
+export const Cashier = ({ userId }: { userId: string | null }) => {
+  const cashiers = useMembers([userId]);
 
-  return <TextCell>{nameOf(order.userId ? cashiers.get(order.userId) : undefined)}</TextCell>;
+  return <TextCell>{nameOf(userId ? cashiers.get(userId) : undefined)}</TextCell>;
 };
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosOrder>[] => {
@@ -52,7 +53,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosOrder
       <TextCell>{types[order.type]}</TextCell>
     )),
     column<PosOrder>('cashier', t('cashier', 'Cashier'), FIELD_ICONS.cashier, 160, (order) => (
-      <Cashier order={order} />
+      <Cashier userId={order.userId} />
     )),
     column<PosOrder>('buyer', t('buyer', 'Buyer'), FIELD_ICONS.customer, 160, (order) => (
       <span className="flex h-8 min-w-0 items-center px-2">

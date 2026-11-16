@@ -34,6 +34,15 @@ export type PosDetail = Output<Client['pos']['get']>;
 
 export type PosOrder = Output<Client['posOrders']['list']>['items'][number];
 
+/** The POS reports' rows: a product's sales, an order's line, a buyer's orders, a day or hour. */
+export type PosProductSale = Output<Client['posOrders']['products']>['items'][number];
+
+export type PosSoldLine = Output<Client['posOrders']['lines']>['items'][number];
+
+export type PosBuyerOrders = Output<Client['posOrders']['byBuyer']>['items'][number];
+
+export type PosPeriod = Output<Client['posOrders']['summaryByPeriod']>['periods'][number];
+
 export type PosOrderDetail = Output<Client['posOrders']['get']>;
 
 export type PosCover = Output<Client['posCovers']['get']>;

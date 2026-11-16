@@ -137,6 +137,7 @@ const lines = reads(view)
           buyerType: true,
           buyerId: true,
           paidAt: true,
+          currency: true,
         }).shape,
         posName: z.string(),
         orderedAt: z.date(),
@@ -158,6 +159,7 @@ const lines = reads(view)
         buyerType: posOrders.buyerType,
         buyerId: posOrders.buyerId,
         paidAt: posOrders.paidAt,
+        currency: posOrders.currency,
         orderedAt: posOrders.createdAt,
       })
       .from(posOrderLines)

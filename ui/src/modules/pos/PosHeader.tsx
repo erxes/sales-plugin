@@ -6,7 +6,7 @@ import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 
 /**
- * Sales › the POS › Orders or Covers. Orders and covers are separate routes in
+ * Sales › the POS › Orders, Covers or a report. Each is a separate route in
  * the sidebar; the POS's name opens its settings for members who may change them.
  */
 export const PosHeader = ({
