@@ -17,24 +17,22 @@ type Column = InfiniteData<Page>;
 const columnKey = (stageId?: string) =>
   orpc.deals.list.key({ type: 'infinite', input: stageId ? { stageId } : {} });
 
-/** A deal some loaded column holds, such as the card being dragged. */
-export const findCachedDeal = (client: QueryClient, id: string) =>
+/** The pages of the columns on screen: one stage, or all of them. */
+const shownPages = (client: QueryClient, stageId?: string) =>
   client
-    .getQueriesData<Column>({ queryKey: columnKey() })
-    .flatMap(([, cache]) => cache?.pages ?? [])
+    .getQueriesData<Column>({ queryKey: columnKey(stageId), type: 'active' })
+    .flatMap(([, cache]) => cache?.pages ?? []);
+
+/** A deal a column on screen holds, such as the card being dragged. */
+export const findCachedDeal = (client: QueryClient, id: string) =>
+  shownPages(client)
     .flatMap((page) => page.items)
     .find((deal) => deal.id === id);
 
-/** The deals loaded in a stage, in the board's order. */
-const loadedIn = (client: QueryClient, stageId: string) =>
-  client
-    .getQueriesData<Column>({ queryKey: columnKey(stageId) })
-    .flatMap(([, cache]) => cache?.pages ?? [])
-    .flatMap((page) => page.items);
-
 /**
  * Where a card dropped on `beforeId` goes: halfway between that card and the
- * one above it. Dropped on the column itself: last.
+ * one above it. Dropped on the column itself: after its last card, or, while
+ * the column has more to load, wherever the API puts a deal entering the stage.
  */
 export const orderFor = (
   client: QueryClient,
@@ -42,8 +40,16 @@ export const orderFor = (
   dealId: string,
   beforeId?: string,
 ) => {
-  const deals = loadedIn(client, stageId).filter((deal) => deal.id !== dealId);
-  const at = beforeId ? deals.findIndex((deal) => deal.id === beforeId) : -1;
+  const pages = shownPages(client, stageId);
+  const deals = pages.flatMap((page) => page.items).filter((deal) => deal.id !== dealId);
+
+  if (!beforeId) {
+    const last = deals.at(-1);
+
+    return last && !pages.at(-1)?.nextCursor ? last.order + 1 : undefined;
+  }
+
+  const at = deals.findIndex((deal) => deal.id === beforeId);
   const target = deals[at];
 
   if (!target) return undefined;
@@ -57,26 +63,29 @@ const moveInCache = async (client: QueryClient, deal: Deal, stageId: string, ord
   const moved = { ...deal, stageId, order: order ?? Number.MAX_SAFE_INTEGER };
 
   await client.cancelQueries({ queryKey: columnKey() }, { revert: false });
-  client.setQueriesData<Column>({ queryKey: columnKey() }, (cache) => {
-    if (!cache) return cache;
+  client.setQueriesData<Column>({ queryKey: columnKey() }, (cache) =>
+    cache
+      ? {
+          ...cache,
+          pages: cache.pages.map((page) => ({
+            ...page,
+            items: page.items.filter((item) => item.id !== deal.id),
+          })),
+        }
+      : cache,
+  );
+  client.setQueriesData<Column>({ queryKey: columnKey(stageId) }, (cache) => {
+    const last = cache?.pages.at(-1);
 
-    const pages = cache.pages.map((page) => ({
-      ...page,
-      items: page.items.filter((item) => item.id !== deal.id),
-    }));
+    if (!cache || !last || (last.nextCursor && order === undefined)) return cache;
 
-    const inTarget = cache.pages.some((page) =>
-      page.items.some((item) => item.stageId === stageId),
-    );
-
-    const last = pages.at(-1);
-
-    if (!inTarget || !last || (last.nextCursor && order === undefined)) return { ...cache, pages };
+    const home =
+      cache.pages.find((page) => (page.items.at(-1)?.order ?? -Infinity) >= moved.order) ?? last;
 
     return {
       ...cache,
-      pages: pages.map((page, index) =>
-        index === pages.length - 1
+      pages: cache.pages.map((page) =>
+        page === home
           ? { ...page, items: [...page.items, moved].toSorted((a, b) => a.order - b.order) }
           : page,
       ),

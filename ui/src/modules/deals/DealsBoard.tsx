@@ -1,11 +1,10 @@
 import {
-  closestCorners,
   DndContext,
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
@@ -17,13 +16,14 @@ import { ErrorState } from '~/components/States.tsx';
 import type { Deal, DealListInput, Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { CARD, CardBody, CardContacts } from './DealCard.tsx';
+import { glideToCard, pointerSlot } from './boardDrag.ts';
 import { StageColumn } from './StageColumn.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
 
 const useBoardSensors = () =>
   useSensors(
     // A click opens the deal; only a real drag moves it.
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
     useSensor(KeyboardSensor),
   );
@@ -32,9 +32,50 @@ const useBoardSensors = () =>
 const targetOf = (overId: string) =>
   overId.startsWith('before:') ? { beforeId: overId.slice('before:'.length) } : { stageId: overId };
 
+/** The card being dragged, and the move its drop makes. */
+const useCardDrag = () => {
+  const client = useQueryClient();
+  const move = useBoardMove();
+  const [dragging, setDragging] = useState<Deal | null>(null);
+
+  const onDragStart = ({ active }: DragStartEvent) =>
+    setDragging(findCachedDeal(client, String(active.id)) ?? null);
+
+  const onDragEnd = ({ over }: DragEndEvent) => {
+    setDragging(null);
+
+    if (!dragging || !over) return;
+
+    const target = targetOf(String(over.id));
+
+    if (target.beforeId === dragging.id) return;
+
+    const beforeDeal = target.beforeId ? findCachedDeal(client, target.beforeId) : undefined;
+    const stageId = target.stageId ?? beforeDeal?.stageId;
+
+    if (!stageId) return;
+
+    const order = orderFor(client, stageId, dragging.id, target.beforeId);
+
+    if (order === undefined && stageId === dragging.stageId) return;
+
+    move.mutate({ id: dragging.id, stageId, ...(order === undefined ? {} : { order }) });
+  };
+
+  return {
+    dragging,
+    dropAnimation: glideToCard(
+      () => client.isMutating({ mutationKey: orpc.deals.move.mutationKey() }) > 0,
+    ),
+    onDragStart,
+    onDragEnd,
+    onDragCancel: () => setDragging(null),
+  };
+};
+
 /**
- * A pipeline's deals as a board, one column per stage: drag a card to another
- * stage, or above another card to reorder. The card lands at once.
+ * A pipeline's deals as a board, one column per stage: drag a card to where it
+ * goes, in its own stage or another. The card lands at once.
  */
 export const DealsBoard = ({
   pipelineId,
@@ -50,31 +91,8 @@ export const DealsBoard = ({
   onAdd?: (stageId: string) => void;
 }) => {
   const stages = useQuery(orpc.stages.list.queryOptions({ input: { pipelineId } }));
-  const client = useQueryClient();
-  const move = useBoardMove();
   const sensors = useBoardSensors();
-  const [dragging, setDragging] = useState<Deal | null>(null);
-
-  const onDragStart = ({ active }: DragStartEvent) =>
-    setDragging(findCachedDeal(client, String(active.id)) ?? null);
-
-  const onDragEnd = ({ over }: DragEndEvent) => {
-    setDragging(null);
-
-    if (!dragging || !over) return;
-
-    const target = targetOf(String(over.id));
-    const beforeDeal = target.beforeId ? findCachedDeal(client, target.beforeId) : undefined;
-    const stageId = target.stageId ?? beforeDeal?.stageId;
-
-    if (!stageId || target.beforeId === dragging.id) return;
-
-    if (!beforeDeal && stageId === dragging.stageId) return;
-
-    const order = orderFor(client, stageId, dragging.id, target.beforeId);
-
-    move.mutate({ id: dragging.id, stageId, ...(order === undefined ? {} : { order }) });
-  };
+  const { dragging, dropAnimation, ...handlers } = useCardDrag();
 
   if (stages.error) return <ErrorState error={stages.error} retry={() => void stages.refetch()} />;
 
@@ -89,13 +107,7 @@ export const DealsBoard = ({
   }
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCorners}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragCancel={() => setDragging(null)}
-    >
+    <DndContext sensors={sensors} collisionDetection={pointerSlot} {...handlers}>
       <div
         className={cn(
           'flex min-h-0 flex-1 gap-3 overflow-x-auto p-3',
@@ -113,7 +125,7 @@ export const DealsBoard = ({
           />
         ))}
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={dropAnimation}>
         {dragging && (
           <div
             className={cn(CARD, 'w-68 rotate-2 cursor-grabbing shadow-lg ring-1 ring-primary/20')}
