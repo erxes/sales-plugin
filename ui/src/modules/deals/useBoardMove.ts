@@ -59,9 +59,8 @@ export const orderFor = (
   return above ? (above.order + target.order) / 2 : target.order - 1;
 };
 
+/** Without an order the card goes last, after the column's last card, as the API places it. */
 const moveInCache = async (client: QueryClient, deal: Deal, stageId: string, order?: number) => {
-  const moved = { ...deal, stageId, order: order ?? Number.MAX_SAFE_INTEGER };
-
   await client.cancelQueries({ queryKey: columnKey() }, { revert: false });
   client.setQueriesData<Column>({ queryKey: columnKey() }, (cache) =>
     cache
@@ -78,6 +77,9 @@ const moveInCache = async (client: QueryClient, deal: Deal, stageId: string, ord
     const last = cache?.pages.at(-1);
 
     if (!cache || !last || (last.nextCursor && order === undefined)) return cache;
+
+    const lastOrder = cache.pages.flatMap((page) => page.items).at(-1)?.order ?? 0;
+    const moved = { ...deal, stageId, order: order ?? lastOrder + 1 };
 
     const home =
       cache.pages.find((page) => (page.items.at(-1)?.order ?? -Infinity) >= moved.order) ?? last;

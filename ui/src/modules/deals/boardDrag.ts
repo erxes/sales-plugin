@@ -17,7 +17,8 @@ const holds = (rect: ClientRect, { x, y }: Point) =>
 /**
  * The board's drop target is where the pointer is: the column under it takes the card, above
  * the first card whose middle is below the pointer, or last. A drop that leaves the card where
- * it is targets the card itself. A keyboard drag goes by the dragged card's middle.
+ * it is targets the card itself. A keyboard drag goes by the dragged card's middle, in the
+ * nearest column.
  */
 export const pointerSlot: CollisionDetection = ({
   active,
@@ -34,7 +35,13 @@ export const pointerSlot: CollisionDetection = ({
     return rect ? [{ id: String(id), rect }] : [];
   });
 
-  const column = rects.find(({ id, rect }) => !id.startsWith('before:') && holds(rect, point));
+  const columns = rects.filter(({ id }) => !id.startsWith('before:'));
+
+  const column = pointerCoordinates
+    ? columns.find(({ rect }) => holds(rect, point))
+    : columns.toSorted(
+        (a, b) => Math.abs(middle(a.rect).x - point.x) - Math.abs(middle(b.rect).x - point.x),
+      )[0];
 
   if (!column) return [];
 
@@ -73,6 +80,8 @@ export const glideToCard =
 
       await nextFrame();
     }
+
+    if (!card.isConnected) return;
 
     const to = card.getBoundingClientRect();
     const x = transform.x + to.left - dragOverlay.rect.left;
