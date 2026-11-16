@@ -121,8 +121,6 @@ export const SettingsRoutes = () => {
         <Route path="pipelines/:pipelineId" element={<PipelinePage />} />
         <Route path="pos" element={<PosListPage />} />
         <Route path="pos/:posId" element={<PosPage />} />
-        {/* Old links to the departments and branches sales kept: core has them now. */}
-        <Route path="teams/*" element={<Navigate to={paths.coreStructure} replace />} />
         <Route path="places" element={<PlacesPage />} />
         <Route path="places/:id" element={<PlacePage />} />
         <Route path="ebarimt/general" element={<EbarimtGeneralPage />} />
