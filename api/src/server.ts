@@ -24,12 +24,14 @@ const logFailure = (error: unknown) => {
 const rpc = new RPCHandler(router, { interceptors: [onError(logFailure)] });
 const rest = new OpenAPIHandler(router, { interceptors: [onError(logFailure)] });
 
-/** Settings › Developer › API reference in core shows it (the manifest's `api.openapi`). */
-const openApi = pluginOpenApi(router, {
+/** Settings › Developer › API reference in core shows it (the manifest's `api.docs`). */
+const memberDoc = pluginOpenApi(router, {
   plugin: PLUGIN,
+  audience: 'member',
   title: manifest.title,
   version: manifest.version,
   description: manifest.description,
+  server: `${config.publicUrl}/api`,
   prefix: '/v1',
 });
 
@@ -47,6 +49,15 @@ export const createApp = () => {
 
   app.disable('x-powered-by');
   app.use(pinoHttp({ logger }));
+  // Core's API reference fetches the documents from web at the organisation's own address.
+  // They hold no secrets, so any origin may read them.
+  app.get(
+    '/api/openapi/member.json',
+    cors({ origin: true, credentials: false, maxAge: 600 }),
+    async (_req, res) => {
+      res.json(await memberDoc);
+    },
+  );
   // The plugin UI runs inside web and calls this API from web's origin.
   app.use(cors({ origin: config.coreUiOrigin, maxAge: 600 }));
 
@@ -119,10 +130,6 @@ export const createApp = () => {
     const parent = typeof req.query.parent === 'string' ? req.query.parent : '';
 
     res.json(await automationRecords(member, recordType, parent));
-  });
-
-  app.get('/api/openapi.json', async (_req, res) => {
-    res.json(await openApi);
   });
 
   // A 5-minute session token core issued for this member and plugin: erxes-ui's pluginFetch

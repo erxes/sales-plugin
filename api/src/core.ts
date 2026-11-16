@@ -169,7 +169,10 @@ export const manifest = {
   version: config.version,
   ui: { remote: 'sales_ui', entry: config.uiEntryUrl },
   // `server.ts` serves the procedures as REST at /api/v1 and their document here.
-  api: { url: `${config.publicUrl}/api`, openapi: '/openapi.json' },
+  api: {
+    url: `${config.publicUrl}/api`,
+    docs: [{ audience: 'member', path: '/openapi/member.json' }],
+  },
   // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
   scopes: [
