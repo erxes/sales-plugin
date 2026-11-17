@@ -51,9 +51,13 @@ describe('automation records', () => {
     );
     // A pipeline the member can't see has no stages for them.
     expect(await automationRecords(outsider, RECORD_TYPES.stage, secret.id)).toEqual([]);
-    // No parent (automation conditions): every stage they can see, named with its pipeline.
+    // No parent (automation conditions): every stage they can see, named with its board and
+    // pipeline, so stages of same-named pipelines on two boards read apart.
     expect(await automationRecords(outsider, RECORD_TYPES.stage)).toEqual(
-      stages.map((stage) => ({ value: stage.id, label: `Pipeline · ${stage.name}` })),
+      stages.map((stage) => ({
+        value: stage.id,
+        label: `${board.name} · Pipeline · ${stage.name}`,
+      })),
     );
     // Another organisation sees none of them.
     expect(
