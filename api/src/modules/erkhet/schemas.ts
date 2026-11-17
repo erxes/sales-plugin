@@ -13,7 +13,7 @@ import {
   erkhetSyncLogs,
   type MoveRule,
 } from '#/db/schema/erkhet.ts';
-import { ListFilterParam } from '#/modules/listFilter.ts';
+import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 /** The settings as members see them: the secret and token stay on the server. */
@@ -100,7 +100,7 @@ export const SyncLogFilters = z.object({
   /** Matches the error, the action and what went and came back. */
   search: z.string().trim().max(100).optional(),
   /** The filter bar's conditions on the fields in `syncLogFilterFields`. */
-  filter: ListFilterParam.optional(),
+  filter: FilterParam.optional(),
 });
 
 export type SyncLogFilters = z.infer<typeof SyncLogFilters>;

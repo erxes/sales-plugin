@@ -151,7 +151,7 @@ describe('pos orders', () => {
       client.posOrders.list({
         filter: listFilter([{ path: 'subject.buyerId', op: 'eq', value: 'x' }]),
       }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
   });
 
   it('sums amounts and payment types, overall and per hour', async () => {

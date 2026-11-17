@@ -4,8 +4,9 @@ import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posCovers } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
-import { type FilterFields, filterSql, ListFilterParam } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, escapeLike, found, Id, Removed } from '#/modules/shared.ts';
+import { escapeLike, FilterParam } from '@erxes/plugin-sdk/filter';
+import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
+import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { PosCover } from './schemas.ts';
 
 const columns = columnsOf(posCovers);
@@ -14,12 +15,12 @@ const view = permission('pos_cover.view');
 const manage = permission('pos_cover.manage');
 
 /** What the covers' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
-const coverFilterFields: FilterFields = {
-  'subject.status': { column: posCovers.status, type: 'select' },
-  'subject.userId': { column: posCovers.userId, type: 'member' },
-  'subject.beginAt': { column: posCovers.beginAt, type: 'date' },
-  'subject.endAt': { column: posCovers.endAt, type: 'date' },
-  'subject.note': { column: posCovers.note, type: 'text' },
+const coverFilterFields: ListFields = {
+  'subject.status': { expr: posCovers.status, type: 'select' },
+  'subject.userId': { expr: posCovers.userId, type: 'member' },
+  'subject.beginAt': { expr: posCovers.beginAt, type: 'date' },
+  'subject.endAt': { expr: posCovers.endAt, type: 'date' },
+  'subject.note': { expr: posCovers.note, type: 'text' },
 };
 
 /** Newest first, narrowed by the filter bar's conditions. */
@@ -29,7 +30,7 @@ const list = reads(view)
       posId: Id.optional(),
       /** The description or the office's note. */
       search: z.string().trim().max(200).optional(),
-      filter: ListFilterParam.optional(),
+      filter: FilterParam.optional(),
       cursor: Id.optional(),
       limit: z.int().min(1).max(100).default(30),
     }),
@@ -49,7 +50,7 @@ const list = reads(view)
                 ilike(posCovers.note, `%${escapeLike(input.search)}%`),
               )
             : undefined,
-          input.filter ? filterSql(input.filter, coverFilterFields, member.userId) : undefined,
+          compileListFilter(coverFilterFields, input.filter, member.userId),
           input.cursor
             ? sql`(${posCovers.createdAt}, ${posCovers.id}) < (select created_at, id from ${posCovers} where id = ${input.cursor})`
             : undefined,

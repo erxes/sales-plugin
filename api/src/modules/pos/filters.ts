@@ -1,8 +1,8 @@
+import { escapeLike } from '@erxes/plugin-sdk/filter';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, gte, ilike, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm';
 import { posOrders } from '#/db/schema/pos.ts';
-import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
-import { escapeLike } from '#/modules/shared.ts';
+import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { subteams } from '#/modules/teams/teams.service.ts';
 import type { OrderFilters } from './schemas.ts';
 
@@ -21,18 +21,18 @@ const paid = (wanted: boolean | undefined) => {
 };
 
 /** What the orders' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
-const orderFilterFields: FilterFields = {
-  'subject.number': { column: posOrders.number, type: 'text' },
-  'subject.status': { column: posOrders.status, type: 'select' },
-  'subject.type': { column: posOrders.type, type: 'select' },
-  'subject.origin': { column: posOrders.origin, type: 'text' },
-  'subject.slotCode': { column: posOrders.slotCode, type: 'text' },
-  'subject.userId': { column: posOrders.userId, type: 'member' },
-  'subject.branchId': { column: posOrders.branchId, type: 'select', widen: subteams },
-  'subject.departmentId': { column: posOrders.departmentId, type: 'select', widen: subteams },
-  'subject.totalAmount': { column: posOrders.totalAmount, type: 'number' },
-  'subject.createdAt': { column: posOrders.createdAt, type: 'date' },
-  'subject.paidAt': { column: posOrders.paidAt, type: 'date' },
+const orderFilterFields: ListFields = {
+  'subject.number': { expr: posOrders.number, type: 'text' },
+  'subject.status': { expr: posOrders.status, type: 'select' },
+  'subject.type': { expr: posOrders.type, type: 'select' },
+  'subject.origin': { expr: posOrders.origin, type: 'text' },
+  'subject.slotCode': { expr: posOrders.slotCode, type: 'text' },
+  'subject.userId': { expr: posOrders.userId, type: 'member' },
+  'subject.branchId': { expr: posOrders.branchId, type: 'select', teams: true },
+  'subject.departmentId': { expr: posOrders.departmentId, type: 'select', teams: true },
+  'subject.totalAmount': { expr: posOrders.totalAmount, type: 'number' },
+  'subject.createdAt': { expr: posOrders.createdAt, type: 'date' },
+  'subject.paidAt': { expr: posOrders.paidAt, type: 'date' },
 };
 
 /** Orders the customers or the companies bought. */
@@ -68,7 +68,7 @@ export const orderConditions = (member: PluginMember, filters: OrderFilters) => 
     paid(filters.paid),
     cashier(member, filters.userId),
     bought(filters),
-    filters.filter ? filterSql(filters.filter, orderFilterFields, member.userId) : undefined,
+    compileListFilter(orderFilterFields, filters.filter, member.userId),
     filters.types?.length ? inArray(posOrders.type, filters.types) : undefined,
     filters.statuses?.length ? inArray(posOrders.status, filters.statuses) : undefined,
     filters.excludeStatuses?.length

@@ -1,3 +1,4 @@
+import { escapeLike } from '@erxes/plugin-sdk/filter';
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
@@ -7,8 +8,8 @@ import { deals } from '#/db/schema/deals.ts';
 import { erkhetStageConfigs, erkhetSyncLogs } from '#/db/schema/erkhet.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
-import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, escapeLike, found, Id } from '#/modules/shared.ts';
+import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
+import { columnsOf, CursorPage, found, Id } from '#/modules/shared.ts';
 import { ACTIONS } from './documents.ts';
 import { type QueuedLog, queueAll, runSync } from './sync.ts';
 import { checkSynced, remainders } from './stock.ts';
@@ -20,12 +21,12 @@ const columns = columnsOf(erkhetSyncLogs);
 const DealIds = z.array(Id).min(1).max(100);
 
 /** What the sync history's filter bar narrows by: `subject.<column>` as the UI's fields name them. */
-const syncLogFilterFields: FilterFields = {
-  'subject.status': { column: erkhetSyncLogs.status, type: 'select' },
-  'subject.contentType': { column: erkhetSyncLogs.contentType, type: 'select' },
-  'subject.action': { column: erkhetSyncLogs.action, type: 'text' },
-  'subject.error': { column: erkhetSyncLogs.error, type: 'text' },
-  'subject.createdAt': { column: erkhetSyncLogs.createdAt, type: 'date' },
+const syncLogFilterFields: ListFields = {
+  'subject.status': { expr: erkhetSyncLogs.status, type: 'select' },
+  'subject.contentType': { expr: erkhetSyncLogs.contentType, type: 'select' },
+  'subject.action': { expr: erkhetSyncLogs.action, type: 'text' },
+  'subject.error': { expr: erkhetSyncLogs.error, type: 'text' },
+  'subject.createdAt': { expr: erkhetSyncLogs.createdAt, type: 'date' },
 };
 
 const conditions = (filters: SyncLogFilters, userId: string) => {
@@ -44,7 +45,7 @@ const conditions = (filters: SyncLogFilters, userId: string) => {
           ilike(sql`${erkhetSyncLogs.response}::text`, search),
         )
       : undefined,
-    filters.filter ? filterSql(filters.filter, syncLogFilterFields, userId) : undefined,
+    compileListFilter(syncLogFilterFields, filters.filter, userId),
   );
 };
 

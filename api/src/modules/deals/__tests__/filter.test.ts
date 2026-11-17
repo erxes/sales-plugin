@@ -120,12 +120,12 @@ describe("the deals' filter bar", () => {
 
     await expect(
       client.deals.list({ filter: listFilter([{ path: 'subject.orgId', op: 'eq', value: 'x' }]) }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(
       client.deals.list({
         filter: listFilter([{ path: 'subject.totalAmount', op: 'contains', value: 'x' }]),
       }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(client.deals.list({ filter: 'not json' })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });

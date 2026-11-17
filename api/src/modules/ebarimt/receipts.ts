@@ -1,11 +1,12 @@
+import { escapeLike } from '@erxes/plugin-sdk/filter';
 import { ORPCError } from '@orpc/server';
 import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
 import { callsCore, reads } from '#/orpc.ts';
-import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, escapeLike, found, Id, notFound } from '#/modules/shared.ts';
+import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
+import { columnsOf, CursorPage, found, Id, notFound } from '#/modules/shared.ts';
 import { issueDealReceipt } from './deal-receipts.ts';
 import { issuePosReceipt } from './pos-receipts.ts';
 import { findCompany } from './posapi.ts';
@@ -18,16 +19,16 @@ const columns = columnsOf(ebarimtReceipts);
 const one = found('receipt');
 
 /** What the receipts' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
-const receiptFilterFields: FilterFields = {
-  'subject.status': { column: ebarimtReceipts.status, type: 'select' },
-  'subject.contentType': { column: ebarimtReceipts.contentType, type: 'select' },
-  'subject.kind': { column: ebarimtReceipts.kind, type: 'select' },
-  'subject.type': { column: ebarimtReceipts.type, type: 'select' },
-  'subject.number': { column: ebarimtReceipts.number, type: 'text' },
-  'subject.customerTin': { column: ebarimtReceipts.customerTin, type: 'text' },
-  'subject.customerName': { column: ebarimtReceipts.customerName, type: 'text' },
-  'subject.totalAmount': { column: ebarimtReceipts.totalAmount, type: 'number' },
-  'subject.createdAt': { column: ebarimtReceipts.createdAt, type: 'date' },
+const receiptFilterFields: ListFields = {
+  'subject.status': { expr: ebarimtReceipts.status, type: 'select' },
+  'subject.contentType': { expr: ebarimtReceipts.contentType, type: 'select' },
+  'subject.kind': { expr: ebarimtReceipts.kind, type: 'select' },
+  'subject.type': { expr: ebarimtReceipts.type, type: 'select' },
+  'subject.number': { expr: ebarimtReceipts.number, type: 'text' },
+  'subject.customerTin': { expr: ebarimtReceipts.customerTin, type: 'text' },
+  'subject.customerName': { expr: ebarimtReceipts.customerName, type: 'text' },
+  'subject.totalAmount': { expr: ebarimtReceipts.totalAmount, type: 'number' },
+  'subject.createdAt': { expr: ebarimtReceipts.createdAt, type: 'date' },
 };
 
 const conditions = (filters: ReceiptFilters, userId: string) => {
@@ -51,7 +52,7 @@ const conditions = (filters: ReceiptFilters, userId: string) => {
           ilike(ebarimtReceipts.customerName, search),
         )
       : undefined,
-    filters.filter ? filterSql(filters.filter, receiptFilterFields, userId) : undefined,
+    compileListFilter(receiptFilterFields, filters.filter, userId),
   );
 };
 

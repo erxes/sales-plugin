@@ -1,37 +1,36 @@
+import { escapeLike } from '@erxes/plugin-sdk/filter';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { visibleDeals } from '#/modules/pipelines/visibility.ts';
-import { type FilterFields, filterSql } from '#/modules/listFilter.ts';
-import { escapeLike } from '#/modules/shared.ts';
-import { subteams } from '#/modules/teams/teams.service.ts';
+import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { dealColumns } from './deals.service.ts';
 import type { DealFilters } from './schemas.ts';
 
 /** What the deals' filter bar narrows by: `subject.<column>` as the UI's fields name them. */
-const dealFilterFields: FilterFields = {
-  'subject.name': { column: deals.name, type: 'text' },
-  'subject.number': { column: deals.number, type: 'text' },
-  'subject.stageId': { column: deals.stageId, type: 'select' },
-  'subject.priority': { column: deals.priority, type: 'select' },
-  'subject.labelIds': { column: deals.labelIds, type: 'select', array: true },
-  'subject.assignedUserIds': { column: deals.assignedUserIds, type: 'member', array: true },
-  'subject.watcherIds': { column: deals.watcherIds, type: 'member', array: true },
-  'subject.createdBy': { column: deals.createdBy, type: 'member' },
+const dealFilterFields: ListFields = {
+  'subject.name': { expr: deals.name, type: 'text' },
+  'subject.number': { expr: deals.number, type: 'text' },
+  'subject.stageId': { expr: deals.stageId, type: 'select' },
+  'subject.priority': { expr: deals.priority, type: 'select' },
+  'subject.labelIds': { expr: deals.labelIds, type: 'select', array: true },
+  'subject.assignedUserIds': { expr: deals.assignedUserIds, type: 'member', array: true },
+  'subject.watcherIds': { expr: deals.watcherIds, type: 'member', array: true },
+  'subject.createdBy': { expr: deals.createdBy, type: 'member' },
   'subject.departmentIds': {
-    column: deals.departmentIds,
+    expr: deals.departmentIds,
     type: 'select',
     array: true,
-    widen: subteams,
+    teams: true,
   },
-  'subject.branchIds': { column: deals.branchIds, type: 'select', array: true, widen: subteams },
-  'subject.totalAmount': { column: deals.totalAmount, type: 'number' },
-  'subject.startDate': { column: deals.startDate, type: 'date' },
-  'subject.closeDate': { column: deals.closeDate, type: 'date' },
-  'subject.createdAt': { column: deals.createdAt, type: 'date' },
-  'subject.isComplete': { column: deals.isComplete, type: 'boolean' },
+  'subject.branchIds': { expr: deals.branchIds, type: 'select', array: true, teams: true },
+  'subject.totalAmount': { expr: deals.totalAmount, type: 'number' },
+  'subject.startDate': { expr: deals.startDate, type: 'date' },
+  'subject.closeDate': { expr: deals.closeDate, type: 'date' },
+  'subject.createdAt': { expr: deals.createdAt, type: 'date' },
+  'subject.isComplete': { expr: deals.isComplete, type: 'boolean' },
 };
 
 /** Deals of the customers or of the companies. */
@@ -54,7 +53,7 @@ export const dealConditions = (member: PluginMember, filters: DealFilters) => {
     filters.stageId ? eq(deals.stageId, filters.stageId) : undefined,
     search ? or(ilike(deals.name, search), ilike(deals.number, search)) : undefined,
     ofContacts(filters),
-    filters.filter ? filterSql(filters.filter, dealFilterFields, member.userId) : undefined,
+    compileListFilter(dealFilterFields, filters.filter, member.userId),
   );
 };
 

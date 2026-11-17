@@ -36,8 +36,6 @@ export const found =
     return row;
   };
 
-export const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, '\\$&');
-
 export const Id = z.string().trim().min(1).max(64);
 export const Ids = z.array(Id).max(500);
 export const Name = z.string().trim().min(1).max(200);

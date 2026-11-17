@@ -1,3 +1,4 @@
+import { escapeLike } from '@erxes/plugin-sdk/filter';
 import { ORPCError } from '@orpc/server';
 import { and, asc, eq, ilike } from 'drizzle-orm';
 import { z } from 'zod';
@@ -6,7 +7,7 @@ import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
-import { columnsOf, escapeLike, found, Id, Removed } from '#/modules/shared.ts';
+import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
