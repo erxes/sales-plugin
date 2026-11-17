@@ -44,7 +44,8 @@ describe('deal order', () => {
   });
 
   it('renumbers the stage once deals dropped at one spot leave no room between them', async () => {
-    const dropped = Array.from({ length: 30 }, (_, index) => `x${index}`);
+    // The gap halves with each drop and falls under the minimum at the 20th.
+    const dropped = Array.from({ length: 24 }, (_, index) => `x${index}`);
     const { client, open, id } = await setUp('org-r2', ['a', 'b', ...dropped]);
 
     // Each lands just above `b`, halving the gap there every time.
