@@ -33,7 +33,7 @@ const allow = (member: PluginMember, actions: Permission[], change: boolean) => 
     throw new ORPCError('FORBIDDEN', { message: 'Other plugins may only read sales' });
   }
 
-  if (actions.length && !actions.some((action) => member.can(action))) {
+  if (!actions.some((action) => member.can(action))) {
     throw new ORPCError('FORBIDDEN', {
       message: `You need the ${actions.join(' or ')} permission`,
     });
@@ -53,11 +53,11 @@ const inOrg = (actions: Permission[], change: boolean) =>
     );
   });
 
-/**
- * A read: the member holds one of `actions` (none: any member); `context.tx` is their
- * organisation's transaction.
- */
-export const reads = (...actions: Permission[]) => base.use(inOrg(actions, false));
+/** At least one permission: a procedure no permission guards is open to every member. */
+type Actions = [Permission, ...Permission[]];
+
+/** A read: the member holds one of `actions`; `context.tx` is their organisation's transaction. */
+export const reads = (...actions: Actions) => base.use(inOrg(actions, false));
 
 const withCore = (actions: Permission[], change: boolean) =>
   base.use(async ({ context: { member }, next }) => {
@@ -76,13 +76,13 @@ const withCore = (actions: Permission[], change: boolean) =>
  * while core answers. `context.inOrg(fn)` runs the plugin's own writes in one;
  * `afterCommit` work queued there runs once it commits.
  */
-export const callsCore = (...actions: Permission[]) => withCore(actions, true);
+export const callsCore = (...actions: Actions) => withCore(actions, true);
 
 /** A read that also asks core: like `callsCore`, and open to read-only organisations. */
-export const readsCore = (...actions: Permission[]) => withCore(actions, false);
+export const readsCore = (...actions: Actions) => withCore(actions, false);
 
 /**
  * A change: like `reads`, and refused while the organisation is read-only.
  * `context.afterCommit(work)` runs `work` once the transaction has committed.
  */
-export const writes = (...actions: Permission[]) => base.use(inOrg(actions, true));
+export const writes = (...actions: Actions) => base.use(inOrg(actions, true));
