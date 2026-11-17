@@ -99,13 +99,6 @@
       "when": 1794908097636,
       "tag": "0013_quantity_numeric",
       "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1794908149915,
-      "tag": "0014_deals_created_index",
-      "breakpoints": true
     }
   ]
 }
