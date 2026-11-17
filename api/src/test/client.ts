@@ -7,25 +7,25 @@ import { resyncUnits } from '#/modules/teams/sync.ts';
 import { router } from '#/router.ts';
 import { addUnit } from './fake-units.ts';
 
-/** The typed client the UI uses, served in-process as this member. */
-export const clientAs = (
+/** A member of `orgId` holding `permissions`, as core's session check hands them over. */
+export const memberOf = (
   orgId: string,
   permissions: string[] = ALL_PERMISSIONS,
   userId = `user-${orgId}`,
-) => {
-  const member: PluginMember = {
-    userId,
-    orgId,
-    role: 'member',
-    permissions,
-    can: (action) => permissions.includes(action),
-    tier: 'pro',
-    access: 'full',
-    canChange: () => true,
-  };
+): PluginMember => ({
+  userId,
+  orgId,
+  role: 'member',
+  permissions,
+  can: (action) => permissions.includes(action),
+  tier: 'pro',
+  access: 'full',
+  canChange: () => true,
+});
 
-  return createRouterClient(router, { context: { member } });
-};
+/** The typed client the UI uses, served in-process as this member. */
+export const clientAs = (...member: Parameters<typeof memberOf>) =>
+  createRouterClient(router, { context: { member: memberOf(...member) } });
 
 /** What the plugin published through core_publish_event in an organisation, oldest first. */
 export const eventsOf = async (orgId: string) => {
