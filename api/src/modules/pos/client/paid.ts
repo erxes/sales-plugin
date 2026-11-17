@@ -5,8 +5,9 @@ import type { ClientOrder } from './schemas.ts';
 
 // A paid order is a sale: eBarimt and Erkhet have it as it was paid. A POS client pushing it
 // again may move it along (status, kitchen and delivery details) or return it, but never
-// change what was sold, for how much, to whom or when. Its payments are the office's to
-// correct (`posOrders.changePayments`), so a push leaves them as they are.
+// change what was sold, for how much, to whom or when, and a returned order stays returned.
+// Its payments are the office's to correct (`posOrders.changePayments`), so a push leaves
+// them as they are; a field the push leaves out keeps its value.
 
 /** A push may change these on a paid order; the rest of the order stays as paid. */
 export const AFTER_PAID = [
@@ -24,7 +25,7 @@ export const AFTER_PAID = [
 
 type Stored = Pick<
   typeof posOrders.$inferSelect,
-  'id' | 'number' | 'paidAt' | 'totalAmount' | 'buyerType' | 'buyerId' | 'billTo'
+  'id' | 'number' | 'status' | 'paidAt' | 'buyerType' | 'buyerId' | 'billTo'
 >;
 
 type PricedLine = { productId: string; quantity: number; unitPrice: number; discount: number };
@@ -54,8 +55,12 @@ export const paidChange = async (
   tx: Tx,
   stored: Stored,
   order: ClientOrder,
-  priced: { lines: PricedLine[]; total: number },
+  priced: { lines: PricedLine[] },
 ) => {
+  if (stored.status === 'return' && order.status !== 'return') {
+    return `Order ${stored.number} was returned, and stays returned`;
+  }
+
   const lines = await tx
     .select({
       productId: posOrderLines.productId,
@@ -70,7 +75,7 @@ export const paidChange = async (
   const changed = [
     stored.number !== order.number && 'number',
     stored.paidAt?.getTime() !== order.paidAt?.getTime() && 'payment time',
-    (stored.totalAmount !== priced.total || !sameLines(lines, priced.lines)) && 'lines',
+    !sameLines(lines, priced.lines) && 'lines',
     ((stored.buyerType ?? null) !== (order.buyerType ?? null) ||
       (stored.buyerId ?? null) !== (order.buyerId ?? null)) &&
       'buyer',

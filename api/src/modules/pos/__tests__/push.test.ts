@@ -109,6 +109,25 @@ describe('pos push', () => {
     await expect(client.posOrders.get({ id })).resolves.toMatchObject({ status: 'return' });
   });
 
+  it('keeps a returned order returned, with its return details', async () => {
+    const { client, push } = await setUp('org-p5');
+    const returnInfo = { cashAmount: 11_000, returnedAt: '2026-11-14T03:00:00Z' };
+    const [first] = await push(paidOrder('a', { status: 'return', returnInfo }));
+    const id = first?.id ?? '';
+
+    // An older push arriving late, then the return pushed again without its details.
+    await expect(push(paidOrder('a'))).resolves.toEqual([
+      { clientId: 'a', error: 'Order N-a was returned, and stays returned' },
+    ]);
+    await expect(push(paidOrder('a', { status: 'return' }))).resolves.toEqual([
+      { clientId: 'a', id },
+    ]);
+    await expect(client.posOrders.get({ id })).resolves.toMatchObject({
+      status: 'return',
+      returnInfo: { cashAmount: 11_000 },
+    });
+  });
+
   it('keeps quantities to four decimal places, so a paid order pushed again still matches', async () => {
     const { client, push } = await setUp('org-p4');
 

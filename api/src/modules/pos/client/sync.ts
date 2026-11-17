@@ -58,7 +58,13 @@ const writeOrder = async (
   const [saved] = paid
     ? await tx
         .update(posOrders)
-        .set(Object.fromEntries(AFTER_PAID.map((field) => [field, values[field] ?? null])))
+        .set(
+          Object.fromEntries(
+            AFTER_PAID.flatMap((field) =>
+              values[field] === undefined ? [] : [[field, values[field]]],
+            ),
+          ),
+        )
         .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)))
         .returning({ id: posOrders.id, number: posOrders.number })
     : await tx
@@ -130,7 +136,13 @@ const upsertOrder = async (
     ...(await orderEffects(
       tx,
       ref,
-      { id: saved.id, number: saved.number, totalAmount: prices.total, currency },
+      // A paid order keeps the total it was paid with.
+      {
+        id: saved.id,
+        number: saved.number,
+        totalAmount: paid && before ? before.totalAmount : prices.total,
+        currency,
+      },
       order,
       before,
     )),
