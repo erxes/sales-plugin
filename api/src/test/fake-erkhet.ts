@@ -32,11 +32,11 @@ const textOf = async (request: IncomingMessage) => {
 /**
  * Erkhet in process: it takes documents at `/api/message/` and answers
  * `/get-api/` from `stock`. `refuse` answers documents with an error message;
- * `down` answers 503, as when Erkhet is unreachable.
+ * `down` answers 503, as when Erkhet is unreachable; `delayMs` answers documents that much later.
  */
 export const startErkhet = async () => {
   const received: Received[] = [];
-  const control = { refuse: null as string | null, down: false };
+  const control = { refuse: null as string | null, down: false, delayMs: 0 };
   /** Stock by account, location and product code. */
   const stock: Record<string, Record<string, Record<string, number>>> = {};
 
@@ -81,6 +81,8 @@ export const startErkhet = async () => {
 
         return reply(200, { status: 'success', data: JSON.stringify(data) });
       }
+
+      if (control.delayMs) await new Promise((resolve) => setTimeout(resolve, control.delayMs));
 
       if (control.refuse) return reply(200, { message: control.refuse });
 
