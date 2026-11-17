@@ -100,6 +100,8 @@ export const deals = table(
   (t) => [
     uniqueIndex('sales_deals_org_id_key').on(t.orgId, t.id),
     index('sales_deals_org_stage_idx').on(t.orgId, t.stageId, t.order),
+    // Read backwards for the newest first: created_at desc, id desc.
+    index('sales_deals_org_created_idx').on(t.orgId, t.createdAt, t.id),
     index('sales_deals_org_customer_idx').on(t.orgId, t.customerId),
     index('sales_deals_org_company_idx').on(t.orgId, t.companyId),
     index('sales_deals_org_close_idx').on(t.orgId, t.closeDate),

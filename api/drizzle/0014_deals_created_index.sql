@@ -1,0 +1,1 @@
+CREATE INDEX "sales_deals_org_created_idx" ON "sales_deals" USING btree ("org_id","created_at","id");
