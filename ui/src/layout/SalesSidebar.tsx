@@ -7,7 +7,7 @@ import {
   IconReceiptTax,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { cn, Sidebar, Skeleton } from 'erxes-ui';
+import { cn, Sidebar } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -58,12 +58,19 @@ const BoardsSidebar = () => {
       <Sidebar.GroupLabel>{t('boards', 'Boards')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {boards.isPending && [0, 1].map((index) => <Skeleton key={index} className="my-1 h-6" />)}
+          {boards.isPending &&
+            [0, 1].map((index) => (
+              <Sidebar.MenuItem key={index}>
+                <Sidebar.MenuSkeleton />
+              </Sidebar.MenuItem>
+            ))}
           {boards.error && (
-            <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive-text">
-              <IconAlertTriangle className="size-4" />
-              {t('boards-failed', 'Boards did not load')}
-            </p>
+            <Sidebar.MenuItem>
+              <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive-text">
+                <IconAlertTriangle className="size-4" />
+                {t('boards-failed', 'Boards did not load')}
+              </p>
+            </Sidebar.MenuItem>
           )}
           {boards.data?.map((board) => (
             <BoardGroup key={board.id} board={board} />
