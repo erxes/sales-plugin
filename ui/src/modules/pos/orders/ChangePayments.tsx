@@ -1,9 +1,16 @@
 import { IconCash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, InputGroup, PanelFormRow, Spinner } from 'erxes-ui';
+import {
+  Button,
+  fromAmountInput,
+  InputGroup,
+  PanelFormRow,
+  Spinner,
+  toAmountInput,
+  useMoney,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toMajor, toMinor, useMoney } from '~/lib/format.ts';
 import { patched } from '~/lib/list.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PaymentType, PosOrderDetail } from '~/lib/types.ts';
@@ -17,7 +24,7 @@ const partsOf = (order: PosOrderDetail, cash: string, card: string, types: Payme
   const titles = new Map(types.map((type) => [type.type, type.title]));
   const paid = new Map(order.paidAmounts.map((part) => [part.type, part.amount]));
   const keys = [...new Set([...titles.keys(), ...paid.keys()])];
-  const text = (amount: number) => String(toMajor(amount, order.currency));
+  const text = (amount: number) => toAmountInput(amount, order.currency);
 
   return [
     { key: 'cash', label: cash, text: text(order.cashAmount) },
@@ -28,9 +35,10 @@ const partsOf = (order: PosOrderDetail, cash: string, card: string, types: Payme
 
 /** A typed amount in the smallest unit; empty is nothing, and a typo is null. */
 const amountOf = (text: string, currency: string) => {
-  const value = Number(text.trim() || '0');
+  const typed = text.trim() || '0';
+  const value = Number(typed);
 
-  return Number.isFinite(value) && value >= 0 ? toMinor(value, currency) : null;
+  return Number.isFinite(value) && value >= 0 ? fromAmountInput(typed, currency) : null;
 };
 
 const PartRow = ({

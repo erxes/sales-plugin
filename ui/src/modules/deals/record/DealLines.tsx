@@ -1,11 +1,19 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, InputGroup, Label, PanelSection, Popover } from 'erxes-ui';
+import {
+  Button,
+  fromAmountInput,
+  InputGroup,
+  Label,
+  PanelSection,
+  Popover,
+  toAmountInput,
+  useMoney,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProductPicker } from '~/components/ProductPicker.tsx';
 import { TeamSelect, useTeamOptions } from '~/components/teamPickers.tsx';
-import { toMajor, toMinor, useMoney } from '~/lib/format.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { DealDetail, DealLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
@@ -131,7 +139,7 @@ const LineEditor = ({
 }) => {
   const { t } = useTranslation('sales');
   const [quantity, setQuantity] = useState(String(line.quantity));
-  const [price, setPrice] = useState(String(toMajor(line.unitPrice, currency)));
+  const [price, setPrice] = useState(toAmountInput(line.unitPrice, currency));
   const [discount, setDiscount] = useState(String(line.discountPercent));
   const [branchId, setBranchId] = useState(line.branchId);
   const parsed = { quantity: parse(quantity), price: parse(price), discount: parse(discount, 100) };
@@ -148,7 +156,7 @@ const LineEditor = ({
 
         onSave({
           quantity: parsed.quantity ?? line.quantity,
-          unitPrice: toMinor(parsed.price ?? 0, currency),
+          unitPrice: fromAmountInput(String(parsed.price ?? 0), currency),
           discountPercent: parsed.discount ?? 0,
           branchId,
         });

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Sheet } from 'erxes-ui';
+import { Sheet, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
@@ -7,7 +7,7 @@ import { FormSection } from '~/components/FormSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { paths } from '~/layout/paths.ts';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import type { ReceiptDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { MNT } from '@/ebarimt/labels.ts';

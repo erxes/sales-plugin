@@ -1,10 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, type RecordTableColumnDef } from 'erxes-ui';
+import { Badge, type RecordTableColumnDef, useMoney } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { ListParams, PosOrder } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';

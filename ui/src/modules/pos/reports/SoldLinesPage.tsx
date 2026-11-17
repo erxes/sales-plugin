@@ -1,11 +1,11 @@
 import { IconListDetails } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, type RecordTableColumnDef, useFormat, useOpenRecord } from 'erxes-ui';
+import { Badge, type RecordTableColumnDef, useFormat, useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import type { PosSoldLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { BuyerName } from '@/pos/BuyerName.tsx';

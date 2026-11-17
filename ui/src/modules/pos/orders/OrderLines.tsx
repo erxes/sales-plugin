@@ -1,6 +1,5 @@
-import { Table } from 'erxes-ui';
+import { Table, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useMoney } from '~/lib/format.ts';
 import type { PosOrderDetail } from '~/lib/types.ts';
 
 /** What the order sold, as the till priced it. */

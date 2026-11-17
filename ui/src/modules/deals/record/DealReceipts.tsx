@@ -1,3 +1,4 @@
+import { useMoney } from 'erxes-ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -5,7 +6,7 @@ import { RecordRows } from '~/components/RecordRows.tsx';
 import { MNT } from '@/ebarimt/labels.ts';
 import { StatusBadge } from '@/ebarimt/StatusBadge.tsx';
 import { paths } from '~/layout/paths.ts';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { orpc } from '~/orpc.ts';
 

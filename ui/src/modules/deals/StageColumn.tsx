@@ -1,11 +1,10 @@
 import { useDroppable } from '@dnd-kit/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Button, cn, Skeleton } from 'erxes-ui';
+import { Button, cn, Skeleton, useMoney } from 'erxes-ui';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StageDot } from '~/components/StageDot.tsx';
-import { useMoney } from '~/lib/format.ts';
 import type { DealListInput, Label, Stage } from '~/lib/types.ts';
 import { noCursor, useLoadMore } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';

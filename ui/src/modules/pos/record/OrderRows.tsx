@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { useOpenRecord } from 'erxes-ui';
+import { useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { RecordRow, RecordRows } from '~/components/RecordRows.tsx';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import type { OrderListInput } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';

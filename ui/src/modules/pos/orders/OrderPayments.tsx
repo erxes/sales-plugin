@@ -1,10 +1,10 @@
 import { IconPencil } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
+import { Button, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow } from '~/components/DetailRow.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import type { PaymentType, PosOrderDetail } from '~/lib/types.ts';
 import { ChangePayments } from './ChangePayments.tsx';

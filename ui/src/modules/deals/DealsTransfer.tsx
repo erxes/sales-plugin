@@ -1,10 +1,9 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import { IconDownload, IconFileImport } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, toast, useConfirm } from 'erxes-ui';
+import { Button, toAmountInput, toast, useConfirm } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toMajor } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { nameOf } from '~/lib/people.ts';
 import type { Deal, DealListInput, PipelineDetail } from '~/lib/types.ts';
@@ -76,7 +75,7 @@ const exportRows = async (deals: Deal[], pipeline: PipelineDetail) => {
       Priority: deal.priority ?? '',
       'Start date': dayOf(deal.startDate),
       'Close date': dayOf(deal.closeDate),
-      Amount: toMajor(deal.totalAmount, deal.currency),
+      Amount: Number(toAmountInput(deal.totalAmount, deal.currency)),
       Currency: deal.currency,
       Assignees: deal.assignedUserIds
         .map((id) => members.get(id)?.email ?? '')
