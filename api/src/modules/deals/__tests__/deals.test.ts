@@ -267,6 +267,9 @@ describe('deals', () => {
     const [first] = await client.checklists.addItems({ checklistId: list.id, content: 'One\nTwo' });
 
     await client.checklists.updateItem({ id: first?.id ?? '', checked: true });
+    await expect(client.checklists.updateItem({ id: first?.id ?? '' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
     await expect(client.checklists.list({ dealId: deal.id })).resolves.toMatchObject([
       { title: 'Steps', checked: 1, items: [{ content: 'One' }, { content: 'Two' }] },
     ]);

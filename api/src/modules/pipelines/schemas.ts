@@ -37,8 +37,15 @@ export const StageInput = z.object({
   defaultTick: stageFields.defaultTick.default(false),
 });
 
-/** Only the fields sent change. */
-export const StageChanges = z.object(stageFields).partial().extend({ id: Id });
+/** Only the fields sent change; at least one is sent. */
+export const StageChanges = z
+  .object(stageFields)
+  .partial()
+  .extend({ id: Id })
+  .refine(
+    ({ id: _id, ...fields }) => Object.values(fields).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 
 export type StageInput = z.infer<typeof StageInput>;
 

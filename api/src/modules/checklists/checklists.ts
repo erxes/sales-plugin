@@ -125,11 +125,16 @@ const addItems = writes(manage)
 
 const updateItem = writes(manage)
   .input(
-    z.object({
-      id: Id,
-      content: z.string().trim().min(1).max(2000).optional(),
-      checked: z.boolean().optional(),
-    }),
+    z
+      .object({
+        id: Id,
+        content: z.string().trim().min(1).max(2000).optional(),
+        checked: z.boolean().optional(),
+      })
+      .refine(
+        (item) => item.content !== undefined || item.checked !== undefined,
+        'Nothing to change',
+      ),
   )
   .output(ChecklistItem)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
