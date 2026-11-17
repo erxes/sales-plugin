@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
@@ -6,7 +6,7 @@ import { pos, posCovers } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
 import { escapeLike, FilterParam } from '@erxes/plugin-sdk/filter';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { columnsOf, CountedCursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { PosCover } from './schemas.ts';
 
 const columns = columnsOf(posCovers);
@@ -23,7 +23,7 @@ const coverFilterFields: ListFields = {
   'subject.note': { expr: posCovers.note, type: 'text' },
 };
 
-/** Newest first, narrowed by the filter bar's conditions. */
+/** Newest first, narrowed by the filter bar's conditions; `totalCount` counts every match. */
 const list = reads(view)
   .input(
     z.object({
@@ -35,33 +35,39 @@ const list = reads(view)
       limit: z.int().min(1).max(100).default(30),
     }),
   )
-  .output(CursorPage(PosCover.extend({ posName: z.string() })))
+  .output(CountedCursorPage(PosCover.extend({ posName: z.string() })))
   .handler(async ({ input, context: { tx, member } }) => {
+    const where = and(
+      input.posId ? eq(posCovers.posId, input.posId) : undefined,
+      input.search
+        ? or(
+            ilike(posCovers.description, `%${escapeLike(input.search)}%`),
+            ilike(posCovers.note, `%${escapeLike(input.search)}%`),
+          )
+        : undefined,
+      compileListFilter(coverFilterFields, input.filter, member.userId),
+    );
+
+    const after = input.cursor
+      ? sql`(${posCovers.createdAt}, ${posCovers.id}) < (select created_at, id from ${posCovers} where id = ${input.cursor})`
+      : undefined;
+
     const rows = await tx
       .select({ ...columns, posName: pos.name })
       .from(posCovers)
       .innerJoin(pos, eq(pos.id, posCovers.posId))
-      .where(
-        and(
-          input.posId ? eq(posCovers.posId, input.posId) : undefined,
-          input.search
-            ? or(
-                ilike(posCovers.description, `%${escapeLike(input.search)}%`),
-                ilike(posCovers.note, `%${escapeLike(input.search)}%`),
-              )
-            : undefined,
-          compileListFilter(coverFilterFields, input.filter, member.userId),
-          input.cursor
-            ? sql`(${posCovers.createdAt}, ${posCovers.id}) < (select created_at, id from ${posCovers} where id = ${input.cursor})`
-            : undefined,
-        ),
-      )
+      .where(and(where, after))
       .orderBy(desc(posCovers.createdAt), desc(posCovers.id))
       .limit(input.limit + 1);
 
+    const [total] = await tx.select({ count: count() }).from(posCovers).where(where);
     const items = rows.slice(0, input.limit);
 
-    return { items, nextCursor: rows.length > input.limit ? (items.at(-1)?.id ?? null) : null };
+    return {
+      items,
+      nextCursor: rows.length > input.limit ? (items.at(-1)?.id ?? null) : null,
+      totalCount: total?.count ?? 0,
+    };
   });
 
 const get = reads(view)

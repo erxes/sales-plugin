@@ -200,6 +200,7 @@ describe('pos client', () => {
     });
     await expect(client.posCovers.list({ posId })).resolves.toMatchObject({
       items: [{ id: coverId }],
+      totalCount: 1,
     });
 
     // The filter bar's conditions: the status, and a note it doesn't have.
@@ -215,7 +216,7 @@ describe('pos client', () => {
         posId,
         filter: listFilter([{ path: 'subject.note', op: 'contains', value: 'once' }]),
       }),
-    ).resolves.toMatchObject({ items: [] });
+    ).resolves.toMatchObject({ items: [], totalCount: 0 });
     await expect(client.posCovers.remove({ id: coverId })).resolves.toEqual({
       id: coverId,
     });

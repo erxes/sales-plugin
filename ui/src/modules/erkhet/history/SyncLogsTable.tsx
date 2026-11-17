@@ -52,6 +52,16 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<SyncLog>
   ];
 };
 
+/** What went to Erkhet matching the filters, a page at a time; the page and its table share it. */
+export const useSyncLogs = (filters: ListParams) =>
+  useInfiniteQuery(
+    orpc.erkhet.syncLogs.infiniteOptions({
+      input: (cursor) => ({ ...filters, limit: PAGE, cursor }),
+      initialPageParam: noCursor(),
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
+
 /** What went to Erkhet, matching the filters, newest first. */
 export const SyncLogsTable = ({
   filters,
@@ -64,13 +74,7 @@ export const SyncLogsTable = ({
   empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
-  const query = useInfiniteQuery(
-    orpc.erkhet.syncLogs.infiniteOptions({
-      input: (cursor) => ({ ...filters, limit: PAGE, cursor }),
-      initialPageParam: noCursor(),
-      getNextPageParam: (page) => page.nextCursor ?? undefined,
-    }),
-  );
+  const query = useSyncLogs(filters);
 
   return (
     <CursorTable

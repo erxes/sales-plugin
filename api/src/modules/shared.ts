@@ -18,6 +18,10 @@ export const Removed = z.object({ id: z.string() });
 export const CursorPage = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() });
 
+/** A cursor page with the count of every match, which the filter bar shows. */
+export const CountedCursorPage = <T extends z.ZodType>(item: T) =>
+  CursorPage(item).extend({ totalCount: z.number() });
+
 /** An offset page with the count of every match. */
 export const CountedPage = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), totalCount: z.number() });

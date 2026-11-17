@@ -1,7 +1,7 @@
 import { escapeLike } from '@erxes/plugin-sdk/filter';
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
-import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { deals } from '#/db/schema/deals.ts';
@@ -9,7 +9,7 @@ import { erkhetStageConfigs, erkhetSyncLogs } from '#/db/schema/erkhet.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, found, Id } from '#/modules/shared.ts';
+import { columnsOf, CountedCursorPage, found, Id } from '#/modules/shared.ts';
 import { ACTIONS } from './documents.ts';
 import { type QueuedLog, queueAll, runSync } from './sync.ts';
 import { checkSynced, remainders } from './stock.ts';
@@ -49,13 +49,18 @@ const conditions = (filters: SyncLogFilters, userId: string) => {
   );
 };
 
-/** What went to Erkhet, newest first; `nextCursor` is the id to pass for the next page. */
+/**
+ * What went to Erkhet, newest first; `nextCursor` is the id to pass for the next page, and
+ * `totalCount` counts every match.
+ */
 const list = reads(view)
   .input(
     SyncLogFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
-  .output(CursorPage(SyncLogRow))
+  .output(CountedCursorPage(SyncLogRow))
   .handler(async ({ input: { cursor, limit, ...filters }, context: { tx, member } }) => {
+    const where = conditions(filters, member.userId);
+
     const after = cursor
       ? sql`(${erkhetSyncLogs.createdAt}, ${erkhetSyncLogs.id}) < (select created_at, id from ${erkhetSyncLogs} where id = ${cursor})`
       : undefined;
@@ -63,13 +68,18 @@ const list = reads(view)
     const rows = await tx
       .select(columns)
       .from(erkhetSyncLogs)
-      .where(and(conditions(filters, member.userId), after))
+      .where(and(where, after))
       .orderBy(desc(erkhetSyncLogs.createdAt), desc(erkhetSyncLogs.id))
       .limit(limit + 1);
 
+    const [total] = await tx.select({ count: count() }).from(erkhetSyncLogs).where(where);
     const items = rows.slice(0, limit);
 
-    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+    return {
+      items,
+      nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null,
+      totalCount: total?.count ?? 0,
+    };
   });
 
 const get = reads(view)
