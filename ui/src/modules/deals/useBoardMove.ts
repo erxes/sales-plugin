@@ -30,9 +30,9 @@ export const findCachedDeal = (client: QueryClient, id: string) =>
     .find((deal) => deal.id === id);
 
 /**
- * Where a card dropped on `beforeId` goes: halfway between that card and the
- * one above it. Dropped on the column itself: after its last card, or, while
- * the column has more to load, wherever the API puts a deal entering the stage.
+ * Where a card dropped on `beforeId` shows until the API places it: halfway
+ * between that card and the one above it. Dropped on the column itself: after
+ * its last card, or undefined while the column has more to load.
  */
 export const orderFor = (
   client: QueryClient,
@@ -102,10 +102,12 @@ export const useBoardMove = () => {
 
   return useMutation(
     orpc.deals.move.mutationOptions({
-      onMutate: async ({ id, stageId, order }) => {
+      onMutate: async ({ id, stageId, beforeId }) => {
         const deal = findCachedDeal(client, id);
 
-        if (deal) await moveInCache(client, deal, stageId, order);
+        if (deal) {
+          await moveInCache(client, deal, stageId, orderFor(client, stageId, id, beforeId));
+        }
       },
       onError: (error) =>
         toast({

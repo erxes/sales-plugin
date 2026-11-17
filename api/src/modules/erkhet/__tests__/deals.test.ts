@@ -77,7 +77,7 @@ describe('erkhet for deals', () => {
 
     await client.deals.move({ id: deal.id, stageId: sold });
     // Moving within the stage sends nothing new.
-    await client.deals.move({ id: deal.id, stageId: sold, order: 3 });
+    await client.deals.move({ id: deal.id, stageId: sold });
 
     expect(erkhet.received.length).toBe(before + 1);
 

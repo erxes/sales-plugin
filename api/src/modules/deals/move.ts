@@ -10,9 +10,10 @@ import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/conver
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
-import { applyDefaultTick, dealColumns, dealFor, lastOrder } from './deals.service.ts';
+import { applyDefaultTick, dealColumns, dealFor } from './deals.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
+import { lastOrder, placeDeal } from './ranking.ts';
 
 /** A deal entering a won stage makes its leads customers, once it commits. */
 export const convertWhenWon = async (
@@ -31,15 +32,14 @@ export const convertWhenWon = async (
 };
 
 /**
- * Moves a deal to `stageId` at `order` (the UI sends the midpoint of its new
- * neighbours; none: last). Entering another stage publishes moved, won or lost,
- * splits and places its lines when the stage has product places, and issues or
- * returns eBarimt receipts when the stage is set up for it.
+ * Moves a deal to `stageId`, just before `beforeId` or last without it. Entering another
+ * stage publishes moved, won or lost, splits and places its lines when the stage has product
+ * places, and issues or returns eBarimt receipts when the stage is set up for it.
  */
 export const moveDeal = async (
   tx: Tx,
   member: PluginMember,
-  input: { id: string; stageId: string; order?: number },
+  input: { id: string; stageId: string; beforeId?: string },
   afterCommit: (work: FollowUp) => void,
 ) => {
   const { deal, stage: from } = await dealFor(tx, member, input.id);
@@ -52,7 +52,7 @@ export const moveDeal = async (
     .update(deals)
     .set({
       stageId: to.id,
-      order: input.order ?? (changesStage ? await lastOrder(tx, to.id) : deal.order),
+      order: await placeDeal(tx, to.id, deal.id, input.beforeId),
       ...(changesStage && { stageChangedAt: sql`clock_timestamp()` }),
       updatedBy: member.userId,
     })

@@ -55,11 +55,19 @@ const useCardDrag = () => {
 
     if (!stageId) return;
 
-    const order = orderFor(client, stageId, dragging.id, target.beforeId);
+    // Dropped on its own column while more is to load: the card has nowhere to show.
+    if (
+      stageId === dragging.stageId &&
+      orderFor(client, stageId, dragging.id, target.beforeId) === undefined
+    ) {
+      return;
+    }
 
-    if (order === undefined && stageId === dragging.stageId) return;
-
-    move.mutate({ id: dragging.id, stageId, ...(order === undefined ? {} : { order }) });
+    move.mutate({
+      id: dragging.id,
+      stageId,
+      ...(target.beforeId && { beforeId: target.beforeId }),
+    });
   };
 
   return {
