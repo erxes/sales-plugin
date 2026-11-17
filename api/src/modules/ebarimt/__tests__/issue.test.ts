@@ -83,7 +83,7 @@ describe('ebarimt receipts', () => {
         totalAmount: 220_000,
         totalVat: 20_000,
         totalCityTax: 0,
-        billId: `bill-${before + 1}`,
+        billId: posApi.bills.at(-1),
         lottery: 'AB 12345678',
       },
     ]);

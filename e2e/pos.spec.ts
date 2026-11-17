@@ -93,7 +93,7 @@ test('an order the till pushed shows in the orders table and its sheet', async (
   await page.goto(`/sales/pos/${pos.id}/orders`);
   await expect(page.getByRole('cell', { name: number })).toBeVisible();
   await expect(page.getByLabel('Orders summary').getByRole('definition').first()).toHaveText(
-    '$5,000.00',
+    'MNT 5,000.00',
   );
   await expectAccessible(page);
 

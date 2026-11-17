@@ -123,7 +123,7 @@ jobs:
         run: |
           deploy/make-secrets.sh
           deploy/make-env.sh
-          docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+          docker compose -f deploy/docker-compose.yml -f e2e/compose.yml --env-file deploy/.env up -d
       - name: Smoke test
         run: deploy/smoke.sh http://localhost:8080 http://localhost:3399
       - name: Chromium (headless shell) and its system libraries
@@ -141,7 +141,7 @@ jobs:
           retention-days: 14
       - name: Stack logs
         if: always()
-        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
+        run: docker compose -f deploy/docker-compose.yml -f e2e/compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
 
   check:
     # The job to require. It fails when any job above failed, was cancelled or was skipped.
