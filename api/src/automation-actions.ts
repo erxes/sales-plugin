@@ -25,13 +25,16 @@ export const DEAL_DATA: DataField[] = [
 
 export const STAGE_DATA: DataField[] = [
   ...DEAL_DATA,
-  { key: 'stageName', label: 'Stage', type: 'text' },
-  { key: 'pipelineId', label: 'Pipeline', type: 'text' },
+  // Ids name their records, so conditions pick "Sales · Won" instead of typing an id.
+  { key: 'stageId', label: 'Stage', type: 'text', recordType: RECORD_TYPES.stage },
+  { key: 'stageName', label: 'Stage name', type: 'text' },
+  { key: 'pipelineId', label: 'Pipeline', type: 'text', recordType: RECORD_TYPES.pipeline },
 ];
 
 export const MOVE_DATA: DataField[] = [
   ...STAGE_DATA,
-  { key: 'fromStageName', label: 'Previous stage', type: 'text' },
+  { key: 'fromStageId', label: 'Previous stage', type: 'text', recordType: RECORD_TYPES.stage },
+  { key: 'fromStageName', label: 'Previous stage name', type: 'text' },
   { key: 'totalAmount', label: 'Amount', type: 'number' },
   { key: 'currency', label: 'Currency', type: 'text' },
 ];

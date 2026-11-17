@@ -82,11 +82,11 @@ importers:
   api:
     dependencies:
       '@erxes/core-contract':
-        specifier: 0.1.0-v2.25
-        version: 0.1.0-v2.25(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+        specifier: 0.1.0-v2.26
+        version: 0.1.0-v2.26(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@erxes/plugin-sdk':
-        specifier: 0.1.0-v2.24
-        version: 0.1.0-v2.24(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)
+        specifier: 0.1.0-v2.25
+        version: 0.1.0-v2.25(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)
       '@opentelemetry/instrumentation-express':
         specifier: ^0.73.0
         version: 0.73.0(@opentelemetry/api@1.10.0)
@@ -599,8 +599,8 @@ packages:
   '@erxes/core-contract@0.1.0-v2.21':
     resolution: {integrity: sha512-3eeuAHK3vYEh3NbnMRiE+2HCurn8nCg0b1BmeMj2nYjkNTjDcOSQMVfMtISarKcpJW2GZuHXk60L08BuGZBgeQ==}
 
-  '@erxes/core-contract@0.1.0-v2.25':
-    resolution: {integrity: sha512-R0YGF57wctXWasSOhk2J3FprOvFrIQes9SjFsmOnKZu9YhR3yfj3U5DE/7nccNjyx5TDDk3bI9z6dOCdkELHiw==}
+  '@erxes/core-contract@0.1.0-v2.26':
+    resolution: {integrity: sha512-XKort9lmE2rbgrrCe8n5cDSoXGQ5ymZqP+nome18b4gJtAnpygpuOMFppfhbGDHQN0ONrdew5iX6W6FuywglJg==}
 
   '@erxes/lint@0.1.1':
     resolution: {integrity: sha512-gBYV436cbTiat/Y5DhFYG1gdPFfq/xDbwDTn/7DnR+i/uoqNskkAQ5csVLdwDHJ5EcQaFxY7/PICQVf5VaP/cQ==}
@@ -608,8 +608,8 @@ packages:
     peerDependencies:
       vite-plus: ^1.6.0
 
-  '@erxes/plugin-sdk@0.1.0-v2.24':
-    resolution: {integrity: sha512-biL6w91bC809EGcUz8BKncx55sG2NzSNx9pkfpss1jMvKeRmT36R1JUIngjg1dJRuC84VHXjJsno9VrcardTzg==}
+  '@erxes/plugin-sdk@0.1.0-v2.25':
+    resolution: {integrity: sha512-QTiVrpPcIlvCVPWqwky3yvcuXhPyOeAdQ1WyO3pUPerM9U9O8DMufJy3AN+gsTW4bU01mvN5w44fokN8f6Tlng==}
     peerDependencies:
       drizzle-orm: 0.45.4
 
@@ -5727,7 +5727,7 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@erxes/core-contract@0.1.0-v2.25(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)':
+  '@erxes/core-contract@0.1.0-v2.26(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)':
     dependencies:
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
@@ -5779,9 +5779,9 @@ snapshots:
       - '@typescript-eslint/parser'
       - eslint
 
-  '@erxes/plugin-sdk@0.1.0-v2.24(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)':
+  '@erxes/plugin-sdk@0.1.0-v2.25(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)':
     dependencies:
-      '@erxes/core-contract': 0.1.0-v2.25(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/core-contract': 0.1.0-v2.26(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/openapi': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)

@@ -49,9 +49,12 @@ describe('automation records', () => {
     expect(await automationRecords(outsider, RECORD_TYPES.stage, pipeline.id)).toEqual(
       stages.map((stage) => ({ value: stage.id, label: stage.name })),
     );
-    // A pipeline the member can't see has no stages for them, and no parent means none.
+    // A pipeline the member can't see has no stages for them.
     expect(await automationRecords(outsider, RECORD_TYPES.stage, secret.id)).toEqual([]);
-    expect(await automationRecords(outsider, RECORD_TYPES.stage)).toEqual([]);
+    // No parent (automation conditions): every stage they can see, named with its pipeline.
+    expect(await automationRecords(outsider, RECORD_TYPES.stage)).toEqual(
+      stages.map((stage) => ({ value: stage.id, label: `Pipeline · ${stage.name}` })),
+    );
     // Another organisation sees none of them.
     expect(
       await automationRecords(memberOf('org-r2', 'outsider', seller), RECORD_TYPES.pipeline),

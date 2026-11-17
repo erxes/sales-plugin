@@ -14,9 +14,17 @@ type RecordType = (typeof RECORD_TYPES)[keyof typeof RECORD_TYPES];
 export const isRecordType = (type: string): type is RecordType =>
   Object.values<string>(RECORD_TYPES).includes(type);
 
+/** A stage the member can see, in a pipeline they can see, neither archived. */
+const visibleStage = (member: PluginMember) => [
+  isNull(stages.archivedAt),
+  visiblePipelines(member),
+  visibleStages(member),
+];
+
 /**
- * The pipelines the member can see, as "Board · Pipeline" in the boards' order, or a
- * pipeline's stages (`parent`) in their order. Archived ones are left out.
+ * The pipelines the member can see, as "Board · Pipeline" in the boards' order; a
+ * pipeline's stages (`parent`) in their order; or, with no `parent` (automation
+ * conditions), every stage as "Pipeline · Stage". Archived ones are left out.
  */
 export const automationRecords = (member: PluginMember, type: RecordType, parent = '') =>
   member.can(permission('deal.view'))
@@ -37,18 +45,34 @@ export const automationRecords = (member: PluginMember, type: RecordType, parent
                 ),
               )
               .orderBy(asc(boards.order), asc(boards.createdAt), asc(pipelines.order))
-          : tx
-              .select({ value: stages.id, label: stages.name })
-              .from(stages)
-              .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
-              .where(
-                and(
-                  eq(stages.pipelineId, parent),
-                  isNull(stages.archivedAt),
-                  visiblePipelines(member),
-                  visibleStages(member),
+          : parent
+            ? tx
+                .select({ value: stages.id, label: stages.name })
+                .from(stages)
+                .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
+                .where(and(eq(stages.pipelineId, parent), ...visibleStage(member)))
+                .orderBy(asc(stages.order), asc(stages.createdAt))
+            : tx
+                .select({
+                  value: stages.id,
+                  label: sql<string>`${pipelines.name} || ' · ' || ${stages.name}`,
+                })
+                .from(stages)
+                .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
+                .innerJoin(boards, eq(boards.id, pipelines.boardId))
+                .where(
+                  and(
+                    isNull(pipelines.archivedAt),
+                    isNull(boards.archivedAt),
+                    ...visibleStage(member),
+                  ),
+                )
+                .orderBy(
+                  asc(boards.order),
+                  asc(boards.createdAt),
+                  asc(pipelines.order),
+                  asc(stages.order),
+                  asc(stages.createdAt),
                 ),
-              )
-              .orderBy(asc(stages.order), asc(stages.createdAt)),
       )
     : Promise.resolve([]);
