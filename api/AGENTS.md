@@ -8,9 +8,11 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - `src/core.ts` holds the core client and the manifest. Every permission, event
   and kind in the manifest starts with `sales.`. A new scope waits for the
   owner's approval, so ask for one only when a procedure needs it.
-- `src/server.ts` verifies the session token on `/api/rpc/*` and hands
+- `src/server.ts` verifies the session token, or another plugin's call token
+  (`verifyPluginCall`, from `core.fetchPlugin`), on `/api/rpc/*` and `/api/v1/*` and hands
   procedures `context.member` (`PluginMember`: `orgId`, `userId`, `can()`,
-  `canChange()`).
+  `canChange()`). A plugin call's `userId` is `plugin:<name>`: it holds the reads the owner
+  approved, sees every pipeline and deal they cover, and `writes`/`callsCore` refuse it.
 - `src/orpc.ts`: build every procedure on `reads(...)`, `writes(...)` or
   `callsCore(...)` with `permission('<record>.<verb>')` from `src/core.ts`.
   `callsCore` opens no transaction: call core first, then write in

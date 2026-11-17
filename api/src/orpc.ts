@@ -23,17 +23,30 @@ export const runInOrg = async <T>(
   return result;
 };
 
+/** Another plugin reading through `core.fetchPlugin` (accounting), not a member. */
+export const isPluginCall = (member: PluginMember) => member.userId.startsWith('plugin:');
+
+/** Refuses a caller without one of `actions`, and a change the caller may not make. */
+const allow = (member: PluginMember, actions: Permission[], change: boolean) => {
+  // Plugins only read: the owner approved reads, never changes.
+  if (change && isPluginCall(member)) {
+    throw new ORPCError('FORBIDDEN', { message: 'Other plugins may only read sales' });
+  }
+
+  if (actions.length && !actions.some((action) => member.can(action))) {
+    throw new ORPCError('FORBIDDEN', {
+      message: `You need the ${actions.join(' or ')} permission`,
+    });
+  }
+
+  if (change && !member.canChange()) {
+    throw new ORPCError('FORBIDDEN', { message: 'Read-only: this plugin left your plan' });
+  }
+};
+
 const inOrg = (actions: Permission[], change: boolean) =>
   base.middleware(async ({ context: { member }, next }) => {
-    if (actions.length && !actions.some((action) => member.can(action))) {
-      throw new ORPCError('FORBIDDEN', {
-        message: `You need the ${actions.join(' or ')} permission`,
-      });
-    }
-
-    if (change && !member.canChange()) {
-      throw new ORPCError('FORBIDDEN', { message: 'Read-only: this plugin left your plan' });
-    }
+    allow(member, actions, change);
 
     return runInOrg(member.orgId, async (tx, afterCommit) =>
       next({ context: { tx, afterCommit } }),
@@ -48,15 +61,7 @@ export const reads = (...actions: Permission[]) => base.use(inOrg(actions, false
 
 const withCore = (actions: Permission[], change: boolean) =>
   base.use(async ({ context: { member }, next }) => {
-    if (actions.length && !actions.some((action) => member.can(action))) {
-      throw new ORPCError('FORBIDDEN', {
-        message: `You need the ${actions.join(' or ')} permission`,
-      });
-    }
-
-    if (change && !member.canChange()) {
-      throw new ORPCError('FORBIDDEN', { message: 'Read-only: this plugin left your plan' });
-    }
+    allow(member, actions, change);
 
     return next({
       context: {

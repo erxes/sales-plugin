@@ -3,12 +3,18 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import { ORPCError } from '@orpc/server';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
+import { isPluginCall } from '#/orpc.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { columnsOf, notFound } from '#/modules/shared.ts';
 import { colleaguesDeal, inTeams } from '#/modules/teams/teams.service.ts';
 
-const managesPipelines = (member: PluginMember) => member.can(permission('pipeline.manage'));
+/**
+ * Pipeline managers see every pipeline, stage and deal; so does another plugin reading for the
+ * organisation (accounting posts every won deal), with the read permission the owner approved.
+ */
+const managesPipelines = (member: PluginMember) =>
+  isPluginCall(member) || member.can(permission('pipeline.manage'));
 
 /**
  * Public pipelines; private ones the member is listed on or is in (or

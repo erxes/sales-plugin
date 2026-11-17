@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { blankCustomer } from './fake-customer.ts';
 import { fakeUnits } from './fake-units.ts';
 
 /**
@@ -94,6 +95,9 @@ const products = (data: OrgData) => ({
       customFields: {},
       archivedAt: null,
       ...input,
+      parentId: input.parentId ?? null,
+      variantOptions: input.variantOptions ?? {},
+      tagIds: input.tagIds ?? [],
       createdAt: now(),
       updatedAt: now(),
     };
@@ -191,39 +195,6 @@ const productCategories = (data: OrgData) => ({
 
     return { ok: true as const };
   },
-});
-
-/** A customer as core would return it; tests add them with `addCustomer`. */
-const blankCustomer = (fields: Partial<Customer>): Customer => ({
-  id: randomUUID(),
-  firstName: null,
-  middleName: null,
-  lastName: null,
-  avatarUrl: null,
-  primaryEmail: null,
-  emails: [],
-  primaryPhone: null,
-  phones: [],
-  sex: null,
-  birthDate: null,
-  position: null,
-  department: null,
-  code: null,
-  description: null,
-  ownerId: null,
-  state: 'customer',
-  leadStageId: null,
-  leadStageChangedAt: null,
-  disqualifyReason: null,
-  source: 'manual',
-  sourceDetails: {},
-  convertedAt: null,
-  lastActivityAt: now(),
-  tagIds: [],
-  customFields: {},
-  createdAt: now(),
-  updatedAt: now(),
-  ...fields,
 });
 
 const assertUp = (data: OrgData) => {

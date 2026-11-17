@@ -1,4 +1,4 @@
-import { bearerOf, verifyCoreCall, verifyPluginSession } from '@erxes/plugin-sdk';
+import { bearerOf, verifyCoreCall, verifyPluginCall, verifyPluginSession } from '@erxes/plugin-sdk';
 import { pluginOpenApi } from '@erxes/plugin-sdk/openapi';
 import { OpenAPIHandler } from '@orpc/openapi/node';
 import { onError, ORPCError } from '@orpc/server';
@@ -37,13 +37,21 @@ const memberDoc = pluginOpenApi(router, {
 
 const anyOrigin = cors({ origin: true, credentials: false, maxAge: 600 });
 
-/** The member behind a request from the plugin UI, or null without a valid session token. */
+/**
+ * Who is calling: the member behind a request from the plugin UI (a session token), or another
+ * plugin reading for an organisation (a plugin call token from `core.fetchPlugin`, `userId`
+ * `plugin:<name>`, with the reads the owner approved). Null without a valid token of either kind.
+ */
 const memberOf = async (authorization: string | undefined) => {
   const token = bearerOf(authorization);
 
   if (!token) return null;
 
-  return verifyPluginSession(token, { coreUrl: config.coreUrl, plugin: PLUGIN }).catch(() => null);
+  const options = { coreUrl: config.coreUrl, plugin: PLUGIN };
+
+  return verifyPluginSession(token, options)
+    .catch(() => verifyPluginCall(token, options))
+    .catch(() => null);
 };
 
 export const createApp = () => {
