@@ -86,8 +86,16 @@ export const lineValues = (input: LineInput, product: Product | undefined, curre
   };
 };
 
+/**
+ * Holds the deal until the transaction ends, so changes to its lines go one at a time. A
+ * statement after it sees every line the changes before it committed.
+ */
+export const lockDeal = (tx: Tx, dealId: string) =>
+  tx.select({ id: deals.id }).from(deals).where(eq(deals.id, dealId)).for('no key update');
+
 /** Recomputes the deal's totals from its lines, in the same transaction. */
 export const refreshTotals = async (tx: Tx, dealId: string) => {
+  await lockDeal(tx, dealId);
   await tx
     .update(deals)
     .set({

@@ -10,7 +10,7 @@ import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
-import { refreshTotals } from './lines.service.ts';
+import { lockDeal, refreshTotals } from './lines.service.ts';
 import { prepareLines } from './prepare.ts';
 import { DealLine, LineInput } from './schemas.ts';
 
@@ -41,6 +41,7 @@ const add = callsCore(manage)
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, ...prepared);
+      await lockDeal(tx, deal.id);
 
       const [last] = await tx
         .select({ order: sql<number>`coalesce(max(${dealLines.order}), -1)` })
