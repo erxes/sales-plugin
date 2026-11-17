@@ -78,6 +78,13 @@
       "when": 1794864969530,
       "tag": "0010_stage_colors",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794875295947,
+      "tag": "0011_customer_relations",
+      "breakpoints": true
     }
   ]
 }

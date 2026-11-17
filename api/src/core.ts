@@ -8,6 +8,7 @@ import {
   STAGE_DATA,
 } from '#/automation-actions.ts';
 import { config, PLUGIN } from '#/config.ts';
+import { RELATIONS } from '#/relations.ts';
 
 /**
  * Core, called as this plugin: `core.forOrg(orgId).products.lookup({ ids })`.
@@ -170,6 +171,8 @@ export const manifest = {
     { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
     { name: ERKHET_JOB },
   ],
+  // Deals and POS orders in core's customer filter (`relations.ts`).
+  relations: RELATIONS,
   permissions: CATALOG.map(([action, label, group]) => ({
     action: permission(action),
     label,
