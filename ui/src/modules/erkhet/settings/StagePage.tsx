@@ -15,7 +15,7 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { ErkhetStageConfig, ErkhetStageInput } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { useErkhetLabels } from '@/erkhet/labels.ts';
-import { ChoiceSetting, InheritedSwitch, PayFieldsSection, RulesSetting } from './ErkhetFields.tsx';
+import { ChoiceSetting, OverrideSections } from './ErkhetFields.tsx';
 import { ErkhetPage } from './ErkhetHeader.tsx';
 import { MoveRules } from './MoveRules.tsx';
 
@@ -117,7 +117,6 @@ const Basics = () => {
 
 /** A sale's taxes and payments; a move's rules; a return needs neither. */
 const ByKind = () => {
-  const { t } = useTranslation('sales');
   const { control } = useFormContext<Values>();
   const [kind, pipelineId] = useWatch({ control, name: ['kind', 'pipelineId'] });
 
@@ -130,25 +129,7 @@ const ByKind = () => {
 
   if (kind === 'move') return <MoveRules />;
 
-  return (
-    <>
-      <SettingsSection
-        title={t('taxes', 'Taxes')}
-        description={t('stage-overrides-hint', 'Left empty, a field keeps the General settings.')}
-      >
-        <FieldGrid>
-          <InheritedSwitch control={control} name="hasVat" label={t('has-vat', 'VAT')} />
-          <InheritedSwitch
-            control={control}
-            name="hasCityTax"
-            label={t('has-city-tax', 'City tax')}
-          />
-        </FieldGrid>
-        <RulesSetting />
-      </SettingsSection>
-      <PayFieldsSection types={pipeline.data?.paymentTypes ?? []} inheritDefault />
-    </>
-  );
+  return <OverrideSections types={pipeline.data?.paymentTypes ?? []} />;
 };
 
 const Editor = ({ config, canChange }: { config?: ErkhetStageConfig; canChange: boolean }) => {

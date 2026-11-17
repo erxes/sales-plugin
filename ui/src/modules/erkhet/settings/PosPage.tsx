@@ -19,7 +19,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { ErkhetPosConfig, ErkhetPosInput } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
-import { InheritedSwitch, PayFieldsSection, RulesSetting } from './ErkhetFields.tsx';
+import { OverrideSections } from './ErkhetFields.tsx';
 import { ErkhetPage } from './ErkhetHeader.tsx';
 
 type Values = Required<Omit<ErkhetPosInput, 'userEmail'>> & { userEmail: string };
@@ -101,7 +101,6 @@ const Basics = () => {
 };
 
 const Taxes = () => {
-  const { t } = useTranslation('sales');
   const { control } = useFormContext<Values>();
   const posId = useWatch({ control, name: 'posId' });
 
@@ -110,25 +109,7 @@ const Taxes = () => {
     enabled: Boolean(posId),
   });
 
-  return (
-    <>
-      <SettingsSection
-        title={t('taxes', 'Taxes')}
-        description={t('stage-overrides-hint', 'Left empty, a field keeps the General settings.')}
-      >
-        <FieldGrid>
-          <InheritedSwitch control={control} name="hasVat" label={t('has-vat', 'VAT')} />
-          <InheritedSwitch
-            control={control}
-            name="hasCityTax"
-            label={t('has-city-tax', 'City tax')}
-          />
-        </FieldGrid>
-        <RulesSetting />
-      </SettingsSection>
-      <PayFieldsSection types={pos.data?.paymentTypes ?? []} inheritDefault />
-    </>
-  );
+  return <OverrideSections types={pos.data?.paymentTypes ?? []} />;
 };
 
 const Editor = ({ config, canChange }: { config?: ErkhetPosConfig; canChange: boolean }) => {
