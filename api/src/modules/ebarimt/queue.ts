@@ -1,5 +1,5 @@
 import { enqueueJob } from '@erxes/plugin-sdk';
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { EBARIMT_JOB } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { type CONTENT_TYPES, ebarimtReceipts } from '#/db/schema/ebarimt.ts';
@@ -20,6 +20,26 @@ interface Sale {
   key: string;
   userId: string | null;
 }
+
+/**
+ * Cancels the receipts `which` that PosAPI never issued, so no retry issues them: the sale was
+ * returned or has a later receipt. Returns their ids.
+ */
+export const cancelUnissued = (tx: Tx, which: SQL | undefined, reason: string) =>
+  tx
+    .update(ebarimtReceipts)
+    .set({ inactiveAt: sql`now()`, error: reason, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(ebarimtReceipts.kind, 'put'),
+        eq(ebarimtReceipts.status, 'failed'),
+        isNull(ebarimtReceipts.inactiveAt),
+        which,
+      ),
+    )
+    .returning({ id: ebarimtReceipts.id });
+
+export const RETURNED_FIRST = 'The sale was returned before its receipt was issued';
 
 /** Queues the job that sends the receipt; one per receipt. */
 const queueJob = (tx: Tx, orgId: string, receiptId: string) =>
@@ -64,10 +84,21 @@ export const queueReceipt = async (
 
 /**
  * Makes a pending return for each of the sale's receipts that is issued or still being issued
- * (only `receiptId`, when given), and queues their jobs. Returns the returns' ids, those made
- * before under the same key too. Call it in the transaction of the change that returns the sale.
+ * (only `receiptId`, when given), and queues their jobs; one that failed is cancelled instead.
+ * Returns the returns' ids, those made before under the same key too. Call it in the
+ * transaction of the change that returns the sale.
  */
 export const queueReturns = async (tx: Tx, orgId: string, sale: Sale & { receiptId?: string }) => {
+  await cancelUnissued(
+    tx,
+    and(
+      eq(ebarimtReceipts.contentType, sale.contentType),
+      eq(ebarimtReceipts.contentId, sale.contentId),
+      sale.receiptId ? eq(ebarimtReceipts.id, sale.receiptId) : undefined,
+    ),
+    RETURNED_FIRST,
+  );
+
   if (!(await enabledSettings(tx))) return [];
 
   const originals = await tx

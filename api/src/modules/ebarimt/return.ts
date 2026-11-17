@@ -6,6 +6,7 @@ import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { logger } from '#/logger.ts';
 import { enabledSettings } from './config.ts';
 import { type Outcome, type Receipt, update } from './issue.ts';
+import { cancelUnissued, RETURNED_FIRST } from './queue.ts';
 import { deleteReceipt } from './posapi.ts';
 
 /** The receipt being returned and where PosAPI is; null settings when eBarimt is off. */
@@ -51,7 +52,15 @@ export const returnReceipt = async (orgId: string, giveBack: Receipt): Promise<O
     };
   }
 
-  if (original?.status === 'pending') {
+  // A receipt that failed may still be retried: cancel it, or wait when a retry took it first.
+  const unissued =
+    original?.status === 'failed' && !original.inactiveAt
+      ? await withOrg(orgId, (tx) =>
+          cancelUnissued(tx, eq(ebarimtReceipts.id, original.id), RETURNED_FIRST),
+        )
+      : null;
+
+  if (original?.status === 'pending' || unissued?.length === 0) {
     return { receipt: await settle({ sentAt: null }), retryable: true };
   }
 

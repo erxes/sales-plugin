@@ -225,4 +225,77 @@ describe('eBarimt receipts outlive failures', () => {
       items: [{ status: 'success', totalAmount: 110_000 }],
     });
   });
+
+  it('cancels a receipt PosAPI never issued once its sale is returned', async () => {
+    const { push, paidOrder, receipts } = await setUp('org-d7');
+
+    posApi.control.down = true;
+    await push(paidOrder('o1'));
+    await push(
+      paidOrder('o1', {
+        status: 'return',
+        returnInfo: { cashAmount: 11_000, returnedAt: '2026-11-14T03:00:00Z' },
+      }),
+    );
+    posApi.control.down = false;
+
+    const before = posApi.puts.length;
+
+    // The job finds the receipt cancelled: nothing goes to PosAPI, nothing comes back.
+    expect(await deliverJobs(app, 'org-d7', JOB)).toEqual([204]);
+    expect(posApi.puts.length).toBe(before);
+    expect(await receipts()).toMatchObject([
+      {
+        kind: 'put',
+        status: 'failed',
+        error: 'The sale was returned before its receipt was issued',
+      },
+    ]);
+    expect((await receipts())[0]?.inactiveAt).toBeInstanceOf(Date);
+  });
+
+  it('leaves a receipt PosAPI refused for a member to send again', async () => {
+    const { push, paidOrder, receipts } = await setUp('org-d8');
+
+    posApi.control.refuse = true;
+    await push(paidOrder('o1'));
+    posApi.control.refuse = false;
+
+    const before = posApi.puts.length;
+
+    expect(await deliverJobs(app, 'org-d8', JOB)).toEqual([204]);
+    expect(posApi.puts.length).toBe(before);
+    expect(await receipts()).toMatchObject([{ status: 'failed' }]);
+  });
+
+  it('issues only the later stage’s receipt when the earlier one never reached PosAPI', async () => {
+    const { client } = await setUp('org-d9');
+    const { stages } = await pipelineWith(client, ['New', 'Paid', 'Delivered']);
+    const [open = '', paid = '', delivered = ''] = stages.map((stage) => stage.id);
+    const phone = await addProduct('org-d9', { name: 'Phone', price: 110_000 });
+
+    await client.ebarimt.saveStageConfig({ stageId: paid, kind: 'put', title: 'Paid' });
+    await client.ebarimt.saveStageConfig({ stageId: delivered, kind: 'put', title: 'Delivered' });
+
+    const deal = await client.deals.create({
+      stageId: open,
+      name: 'Phone sale',
+      lines: [{ productId: phone.id, quantity: 1 }],
+    });
+
+    posApi.control.down = true;
+    await client.deals.move({ id: deal.id, stageId: paid });
+    posApi.control.down = false;
+    await client.deals.move({ id: deal.id, stageId: delivered });
+
+    const before = posApi.puts.length;
+
+    await deliverJobs(app, 'org-d9', JOB);
+    expect(posApi.puts.length).toBe(before);
+
+    const { items } = await client.ebarimt.receipts({ contentId: deal.id });
+    const active = items.filter((receipt) => !receipt.inactiveAt);
+
+    expect(active).toMatchObject([{ status: 'success', stageId: delivered }]);
+  });
 });

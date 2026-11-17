@@ -1,16 +1,18 @@
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { logger } from '#/logger.ts';
 import { issueReceipt, type Outcome } from './issue.ts';
 import { returnReceipt } from './return.ts';
+import { cancelUnissued } from './queue.ts';
 
 /** A receipt being sent for this long was interrupted, and may be taken again. */
 const STUCK = sql`now() - interval '2 minutes'`;
 
 /**
  * Who may take a receipt: `send` a new or interrupted one, right after its sale commits;
- * `retry` (a member sending it again) and `job` (core's retry) also a failed one.
+ * `retry` (a member sending it again) also a failed one; `job` (core's retry) also one PosAPI
+ * never answered. A cancelled receipt is never taken.
  */
 export type SendMode = 'send' | 'retry' | 'job';
 
@@ -20,16 +22,46 @@ const claimable = (mode: SendMode) => {
     or(isNull(ebarimtReceipts.sentAt), lt(ebarimtReceipts.sentAt, STUCK)),
   );
 
-  return mode === 'send' ? fresh : or(fresh, eq(ebarimtReceipts.status, 'failed'));
+  const failed = eq(ebarimtReceipts.status, 'failed');
+
+  const taken =
+    mode === 'send'
+      ? fresh
+      : or(fresh, mode === 'retry' ? failed : and(failed, isNull(ebarimtReceipts.response)));
+
+  return and(isNull(ebarimtReceipts.inactiveAt), taken);
 };
+
+/** A sale's receipts go to PosAPI in the order made: a later one waits for the earlier ones. */
+const earlierUnsettled = sql`exists (
+  select 1 from ${ebarimtReceipts} earlier
+  where earlier.content_type = ${ebarimtReceipts.contentType}
+    and earlier.content_id = ${ebarimtReceipts.contentId}
+    and earlier.kind = 'put' and earlier.status in ('pending', 'failed')
+    and earlier.inactive_at is null and earlier.created_at < ${ebarimtReceipts.createdAt})`;
+
+/** The sale's earlier receipts that failed: the later one replaces them. */
+const replacedBy = (
+  id: string,
+) => sql`(${ebarimtReceipts.contentType}, ${ebarimtReceipts.contentId}) =
+  (select content_type, content_id from ${ebarimtReceipts} later where later.id = ${id} and later.kind = 'put')
+  and ${ebarimtReceipts.createdAt} < (select created_at from ${ebarimtReceipts} later where later.id = ${id})`;
 
 /** Takes the receipt for one send, so two never send it at once; null when it isn't free. */
 const claim = (orgId: string, id: string, mode: SendMode) =>
   withOrg(orgId, async (tx) => {
+    await cancelUnissued(tx, replacedBy(id), 'Replaced by a later receipt before it was issued');
+
     const [receipt] = await tx
       .update(ebarimtReceipts)
       .set({ status: 'pending', error: null, sentAt: sql`now()`, updatedAt: sql`now()` })
-      .where(and(eq(ebarimtReceipts.id, id), claimable(mode)))
+      .where(
+        and(
+          eq(ebarimtReceipts.id, id),
+          claimable(mode),
+          or(ne(ebarimtReceipts.kind, 'put'), sql`not ${earlierUnsettled}`),
+        ),
+      )
       .returning();
 
     return receipt ?? null;
