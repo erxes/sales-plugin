@@ -8,6 +8,7 @@ import {
   addCustomer,
   contactUpdates,
   coreContact,
+  removeContact,
   setContactsDown,
 } from '#/test/fake-core.ts';
 
@@ -119,6 +120,27 @@ describe('a won deal makes its leads customers', () => {
 
     expect(await runJobs(orgId)).toEqual([204]);
     expect(coreContact(orgId, 'customer', lead.id)?.state).toBe('lead');
+  });
+
+  it('converts the company when the customer was deleted in core before the job ran', async () => {
+    const { orgId, client, newId, wonId, lead, company } = await setUp();
+
+    const deal = await client.deals.create({
+      stageId: newId,
+      name: 'Fleet',
+      customerId: lead.id,
+      companyId: company.id,
+    });
+
+    setContactsDown(orgId, true);
+    await client.deals.move({ id: deal.id, stageId: wonId });
+    setContactsDown(orgId, false);
+    removeContact(orgId, 'customer', lead.id);
+
+    // Core can never convert a contact it no longer has: the job is done, not retried.
+    expect(await runJobs(orgId)).toEqual([204]);
+    expect(coreContact(orgId, 'company', company.id)?.state).toBe('customer');
+    expect(await converted(orgId)).toMatchObject([{ subjectId: company.id }]);
   });
 });
 

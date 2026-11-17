@@ -36,6 +36,13 @@ export const found =
     return row;
   };
 
+/** For a core call's `.catch`: null when core no longer has the record, else the error. */
+export const goneFromCore = (error: unknown) => {
+  if (error instanceof ORPCError && error.status === 404) return null;
+
+  throw error;
+};
+
 export const Id = z.string().trim().min(1).max(64);
 export const Ids = z.array(Id).max(500);
 export const Name = z.string().trim().min(1).max(200);
