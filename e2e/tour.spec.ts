@@ -12,8 +12,6 @@ const visit = async (page: Page, path: string) => {
 };
 
 test('the deal pages load, empty and with deals', async ({ page, sales, errors }) => {
-  test.setTimeout(90_000);
-
   const board = await sales.boards.create({ name: `Board ${unique()}` });
   const empty = await sales.pipelines.create({ boardId: board.id, name: 'Empty', stages: [] });
 
@@ -39,7 +37,8 @@ test('the deal pages load, empty and with deals', async ({ page, sales, errors }
 });
 
 test('the settings pages load, lists and blank forms', async ({ page, sales, errors }) => {
-  test.setTimeout(120_000);
+  // A page at a time, each checked with axe.
+  test.setTimeout(240_000);
 
   const board = await sales.boards.create({ name: `Board ${unique()}` });
 
@@ -78,7 +77,8 @@ test('the settings pages load, lists and blank forms', async ({ page, sales, err
 });
 
 test('the POS pages load, before and after a sale', async ({ page, sales, pluginURL, errors }) => {
-  test.setTimeout(120_000);
+  // A page at a time, each checked with axe.
+  test.setTimeout(240_000);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}` });
   const reports = ['orders', 'covers', 'products', 'lines', 'summary', 'buyers'];

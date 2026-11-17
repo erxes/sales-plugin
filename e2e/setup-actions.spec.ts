@@ -14,10 +14,7 @@ import {
 // once and after a reload, and a refused one says why. Adding a board, a place and a POS is in
 // deals, places and pos.spec.ts; the POS pages are in setup-actions-pos.spec.ts.
 
-// Each flow takes several saves and axe runs: on a busy shared stack a page can take seconds to
-// answer, and a flow up to a minute.
-test.describe.configure({ timeout: 60_000 });
-
+// On a busy stack a page can take seconds to answer.
 const expect = baseExpect.configure({ timeout: 10_000 });
 
 const button = (on: Page | Locator, name: string | RegExp) =>
@@ -287,8 +284,6 @@ test('each section of a POS saves, and shows after a reload', async ({
   sales,
   errors,
 }) => {
-  test.setTimeout(90_000);
-
   const branch = await unitIn(api, sales, { kind: 'branch', name: `Branch ${unique()}` });
   const team = await unitIn(api, sales, { kind: 'department', name: `Dept ${unique()}` });
   const category = await api.productCategories.create({ name: `Drinks ${unique()}` });

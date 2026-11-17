@@ -68,7 +68,6 @@ test('views and filters show the deals', async ({ page, sales, api, pipe, goods,
 });
 
 test('Add deal from a column and the table', async ({ page, sales, api, pipe, errors }) => {
-  test.setTimeout(120_000);
   const { tag } = pipe;
   const { id: customerId } = await api.customers.create({ firstName: 'Nina', lastName: tag });
   const [panel, name] = [panelOf(page), panelOf(page).getByRole('textbox', { name: 'Name' })];

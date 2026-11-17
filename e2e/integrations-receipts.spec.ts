@@ -22,7 +22,6 @@ test('a refused receipt shows why, and sending it again tries once more', async 
   fakes,
   errors,
 }) => {
-  test.setTimeout(60_000);
   await ebarimtOn(sales, fakes.posApi);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}`, issueEbarimt: true });
@@ -74,7 +73,6 @@ test('the receipts list narrows by status, source and date', async ({
   fakes,
   errors,
 }) => {
-  test.setTimeout(60_000);
   await ebarimtOn(sales, fakes.posApi);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}`, issueEbarimt: true });
@@ -122,7 +120,6 @@ test('a paid POS order gets a receipt, which is opened and returned', async ({
   fakes,
   errors,
 }) => {
-  test.setTimeout(60_000);
   await expectMnt(api);
   await ebarimtOn(sales, fakes.posApi);
 
@@ -184,7 +181,6 @@ test('a receipt PosAPI missed is sent again once it is back', async ({
   fakes,
   errors,
 }) => {
-  test.setTimeout(60_000);
   await expectMnt(api);
   await ebarimtOn(sales, fakes.posApi);
 
@@ -239,7 +235,6 @@ test("a deal entering an eBarimt stage gets a receipt, shown on the deal's eBari
   fakes,
   errors,
 }) => {
-  test.setTimeout(90_000);
   await ebarimtOn(sales, fakes.posApi);
 
   const { stage } = await pipelineWith(sales, ['New', 'Paid']);

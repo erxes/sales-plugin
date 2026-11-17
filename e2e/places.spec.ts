@@ -7,8 +7,6 @@ test('a stage places lines in a branch and prints its slip', async ({
   errors,
 }) => {
   // Settings, a deal and its slip with three axe runs: on CI's shared runner it takes about 30 s.
-  test.setTimeout(60_000);
-
   const board = `Board ${unique()}`;
   const branch = await unitIn(api, sales, { kind: 'branch', name: `Kitchen ${unique()}` });
 

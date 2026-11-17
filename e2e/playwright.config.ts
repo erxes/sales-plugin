@@ -17,6 +17,8 @@ export default defineConfig<PluginOptions>({
   fullyParallel: true,
   forbidOnly: Boolean(CI),
   workers: CI ? 4 : 2,
+  // A flow loads several pages and runs axe on each, which takes seconds on a busy CI runner.
+  timeout: 120_000,
   reporter: CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: E2E_BASE_URL ?? 'http://localhost:8080',

@@ -22,7 +22,6 @@ test('Erkhet general settings are checked, saved and kept', async ({
   fakes,
   errors,
 }) => {
-  test.setTimeout(60_000);
   await page.goto('/sales/settings/erkhet/general');
   await page.getByLabel('Address').fill(fakes.erkhet.url);
   await page.getByLabel('API key').fill('e2e-key');
@@ -61,8 +60,6 @@ test('Erkhet general settings are checked, saved and kept', async ({
 });
 
 test('Erkhet stages are added, edited and deleted', async ({ page, sales, errors }) => {
-  test.setTimeout(60_000);
-
   const { board } = await pipelineWith(sales, ['New', 'Won']);
   const title = `Sale ${unique()}`;
 
@@ -111,8 +108,6 @@ test('Erkhet stages are added, edited and deleted', async ({ page, sales, errors
 });
 
 test('Erkhet POS settings are added, edited and deleted', async ({ page, sales, errors }) => {
-  test.setTimeout(60_000);
-
   const pos = await sales.pos.create({ name: `Till ${unique()}` });
 
   await page.goto('/sales/settings/erkhet/pos');
@@ -177,7 +172,6 @@ test('a failed Erkhet sync shows why, and sending it again tries once more', asy
   fakes,
   errors,
 }) => {
-  test.setTimeout(90_000);
   await erkhetOn(sales, fakes.erkhet);
   fakes.erkhet.control.refuse = `No such account ${unique()}`;
 
@@ -217,7 +211,6 @@ test('a deal Erkhet refused is sent again once Erkhet takes it', async ({
   fakes,
   errors,
 }) => {
-  test.setTimeout(90_000);
   await expectMnt(api);
   await erkhetOn(sales, fakes.erkhet);
 
@@ -257,7 +250,6 @@ test('a deal Erkhet refused is sent again once Erkhet takes it', async ({
 });
 
 test('the stock page shows what Erkhet counts', async ({ page, api, sales, fakes, errors }) => {
-  test.setTimeout(60_000);
   await erkhetOn(sales, fakes.erkhet);
 
   const counted = await productIn(api, 'Lamp');

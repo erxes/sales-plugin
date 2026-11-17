@@ -84,7 +84,6 @@ test('product lines and totals agree', async ({ page, sales, pipe, goods, errors
 });
 
 test('archive, restore, copy and delete', async ({ page, sales, pipe, goods, errors }) => {
-  test.setTimeout(120_000);
   const sofa = await goods(`Sofa ${pipe.tag}`, 40_000);
   const [name, stageId, lead] = [`Binned ${pipe.tag}`, pipe.stage('Lead'), column(page, 'Lead')];
   const lines = [{ productId: sofa.id, quantity: 1 }];
@@ -126,7 +125,6 @@ test('archive, restore, copy and delete', async ({ page, sales, pipe, goods, err
 });
 
 test('contacts list their deals and orders', async ({ page, sales, api, pipe, errors }) => {
-  test.setTimeout(120_000);
   const { id: customerId } = await api.customers.create({ firstName: 'Dana', lastName: pipe.tag });
   const { id: companyId } = await api.companies.create({ primaryName: `Initech ${pipe.tag}` });
   const [name, panel] = [`For contacts ${pipe.tag}`, panelOf(page)];

@@ -9,8 +9,6 @@ test("an automation on a deal's move is conditioned on its stage", async ({
   sales,
   errors,
 }) => {
-  test.setTimeout(90_000);
-
   const pipelineName = `Pipe ${unique()}`;
   const board = await sales.boards.create({ name: `Board ${unique()}` });
 
@@ -97,11 +95,14 @@ test("an automation on a deal's move is conditioned on its stage", async ({
     `${pipelineName} · Won`,
   );
   await expect(inspector.getByRole('button', { name: 'Field: Stage' })).toBeVisible();
-  await api.automations.remove({ id: automationId });
-  expect(errors).toEqual([]);
 
   // The list of fields a rule picks from is a named dialog.
   await inspector.getByRole('button', { name: 'Add filter rule' }).click();
   await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible();
   await expectAccessible(page);
+
+  // The builder asks for its automation's runs while open, so it closes before the delete.
+  await page.goto('about:blank');
+  await api.automations.remove({ id: automationId });
+  expect(errors).toEqual([]);
 });

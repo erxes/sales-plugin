@@ -21,7 +21,6 @@ test('eBarimt general settings are checked, saved and kept', async ({
   fakes,
   errors,
 }) => {
-  test.setTimeout(60_000);
   await page.goto('/sales/settings/ebarimt/general');
   await page.getByLabel('PosAPI address').fill(fakes.posApi.url);
   await page.getByLabel('Taxpayer lookup address').fill(fakes.posApi.checkTaxpayerUrl);
@@ -102,8 +101,6 @@ test('eBarimt general settings are checked, saved and kept', async ({
 });
 
 test('eBarimt stages are added, edited and deleted', async ({ page, sales, errors }) => {
-  test.setTimeout(60_000);
-
   const { board } = await pipelineWith(sales, ['New', 'Paid', 'Refunded']);
   const title = `Paid ${unique()}`;
 
@@ -154,8 +151,6 @@ test('eBarimt stages are added, edited and deleted', async ({ page, sales, error
 });
 
 test('eBarimt tax rules are added, edited and deleted', async ({ page, api, sales, errors }) => {
-  test.setTimeout(60_000);
-
   const { stage } = await pipelineWith(sales, ['Paid']);
 
   const config = await sales.ebarimt.saveStageConfig({
@@ -228,8 +223,6 @@ test('eBarimt product groups are added, edited and deleted', async ({
   sales,
   errors,
 }) => {
-  test.setTimeout(60_000);
-
   const main = await productIn(api, 'Phone');
   const sub = await productIn(api, 'Charger');
   const title = `${main.name} + ${sub.name}`;

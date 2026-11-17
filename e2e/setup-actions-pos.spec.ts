@@ -5,10 +5,7 @@ import { expect as baseExpect, expectAccessible, openRow, test, unique } from '.
 // sums, an order's and a cover's panel, the reports, and a long list. The till's orders are
 // pushed to /pos-client, as the POS app sends them. The settings are in setup-actions.spec.ts.
 
-// Each flow takes several saves and axe runs: on a busy shared stack a page can take seconds to
-// answer, and a flow up to a minute.
-test.describe.configure({ timeout: 60_000 });
-
+// On a busy stack a page can take seconds to answer.
 const expect = baseExpect.configure({ timeout: 10_000 });
 
 const button = (on: Page | Locator, name: string | RegExp) =>
