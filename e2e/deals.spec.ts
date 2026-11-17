@@ -103,7 +103,13 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   const card = page.getByRole('region', { name: 'Lead' }).getByRole('button', { name });
   const offer = await boxOf(page.getByRole('region', { name: 'Offer' }));
 
+  // The card lands at once; the API has the deal there once the move answers.
+  const moved = page.waitForResponse(
+    (response) => response.url().endsWith('/deals/move') && response.request().method() === 'POST',
+  );
+
   await drag(page, card, offer.x + offer.width / 2, offer.y + 60);
+  expect((await moved).ok()).toBe(true);
   await expect(
     page.getByRole('region', { name: 'Offer' }).getByRole('button', { name }),
   ).toBeVisible();
