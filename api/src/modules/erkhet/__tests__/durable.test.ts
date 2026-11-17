@@ -57,7 +57,7 @@ const soldDeal = async (orgId: string, down: boolean) => {
   const logs = async () => (await client.erkhet.syncLogs({ contentId: deal.id })).items;
   const [log] = await logs();
 
-  return { logs, logId: log?.id ?? '' };
+  return { logs, logId: log?.id ?? '', dealId: deal.id };
 };
 
 /** Puts the log back where a crash leaves it: pending, sent `sentAgo` ago or never. */
@@ -104,6 +104,17 @@ describe('Erkhet documents outlive failures', () => {
     expect(statuses.flat().toSorted((a, b) => a - b)).toEqual([204, 500, 500]);
     expect(erkhet.received.length).toBe(before + 1);
     expect(await logs()).toMatchObject([{ status: 'success' }]);
+  });
+
+  it('fails, without retrying, a document whose deal was deleted before the job ran', async () => {
+    const orgId = 'org-ek4';
+    const client = await connect(orgId, erkhet);
+    const { logs, dealId } = await soldDeal(orgId, true);
+
+    await client.deals.remove({ id: dealId });
+
+    expect(await runErkhetJobs(app, orgId)).toEqual([204]);
+    expect(await logs()).toMatchObject([{ status: 'failed' }]);
   });
 
   it('keeps a refused document refused when core delivers its job', async () => {
