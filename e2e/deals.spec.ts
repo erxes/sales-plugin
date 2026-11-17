@@ -51,6 +51,9 @@ test('a board and pipeline are set up in settings', async ({ page, errors }) => 
 });
 
 test('a deal is added, edited and dragged to the next stage', async ({ page, sales, errors }) => {
+  // The whole board flow with two axe runs: on CI's shared runner it takes about 30 s.
+  test.setTimeout(60_000);
+
   const board = await sales.boards.create({ name: `Board ${unique()}` });
 
   const pipeline = await sales.pipelines.create({
