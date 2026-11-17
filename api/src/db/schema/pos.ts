@@ -9,7 +9,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { createdAt, emptyTextArray, id, money, orgId, updatedAt } from '../columns.ts';
+import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import type { PaymentType } from './pipelines.ts';
 
@@ -280,7 +280,7 @@ export const posOrderLines = table(
     /** Core's product, and its name when sold. */
     productId: text().notNull(),
     name: text().notNull(),
-    quantity: doublePrecision().notNull(),
+    quantity: quantity().notNull(),
     unitPrice: money().notNull(),
     discountPercent: doublePrecision().notNull().default(0),
     discount: money().notNull().default(0),

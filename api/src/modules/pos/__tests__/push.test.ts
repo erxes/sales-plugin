@@ -26,6 +26,13 @@ const paidOrder = (id: string, fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
+/** A paid order of `quantity` of a product at 10,000. */
+const weighed = (quantity: number) =>
+  paidOrder('a', {
+    cashAmount: 3_000,
+    lines: [{ productId: 'p-tea', name: 'Tea', quantity, unitPrice: 10_000 }],
+  });
+
 const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
   const { id: posId, token } = await client.pos.create({ name: 'Till' });
@@ -100,6 +107,17 @@ describe('pos push', () => {
       ),
     ).resolves.toEqual([{ clientId: 'a', id }]);
     await expect(client.posOrders.get({ id })).resolves.toMatchObject({ status: 'return' });
+  });
+
+  it('keeps quantities to four decimal places, so a paid order pushed again still matches', async () => {
+    const { client, push } = await setUp('org-p4');
+
+    const [first] = await push(weighed(0.1 + 0.2));
+
+    await expect(push(weighed(0.3))).resolves.toEqual([{ clientId: 'a', id: first?.id }]);
+    await expect(client.posOrders.get({ id: first?.id ?? '' })).resolves.toMatchObject({
+      lines: [{ quantity: 0.3, amount: 3_000 }],
+    });
   });
 
   it('saves an order once when the till pushes it several times at once', async () => {

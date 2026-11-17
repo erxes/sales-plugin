@@ -10,7 +10,16 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { createdAt, emptyTextArray, id, money, orgId, sortOrder, updatedAt } from '../columns.ts';
+import {
+  createdAt,
+  emptyTextArray,
+  id,
+  money,
+  orgId,
+  quantity,
+  sortOrder,
+  updatedAt,
+} from '../columns.ts';
 import { table } from '../table.ts';
 import { stages } from './pipelines.ts';
 
@@ -117,7 +126,7 @@ export const dealLines = table(
     productId: text(),
     name: text().notNull(),
     unit: text(),
-    quantity: doublePrecision().notNull(),
+    quantity: quantity().notNull(),
     unitPrice: money().notNull(),
     discountPercent: doublePrecision().notNull().default(0),
     discount: money().notNull().default(0),

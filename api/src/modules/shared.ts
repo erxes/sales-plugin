@@ -39,6 +39,14 @@ export const found =
 export const Id = z.string().trim().min(1).max(64);
 export const Ids = z.array(Id).max(500);
 export const Name = z.string().trim().min(1).max(200);
+
+/** A quantity rounded to the four decimal places its column keeps (0.1 + 0.2 → 0.3). */
+export const Quantity = (max: number) =>
+  z
+    .number()
+    .transform((value) => Math.round(value * 10_000) / 10_000)
+    .pipe(z.number().positive().max(max));
+
 export const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** New positions for rows the member dragged: the list's ids in their new order. */
