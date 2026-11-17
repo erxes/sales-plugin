@@ -52,8 +52,8 @@ export const teamMembers = table(
 );
 
 /**
- * Where an organisation's copy stands: `adoptedAt` once its own teams went to core (cleared when
- * `scripts/import-mongo.ts` brings more), `syncedAt` at the last copy from core.
+ * Where an organisation's copy stands: `adoptedAt` once its own teams went to core, `syncedAt` at
+ * the last copy from core.
  */
 export const unitSync = table('unit_sync', {
   orgId: text().primaryKey(),

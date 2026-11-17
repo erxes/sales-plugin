@@ -16,7 +16,6 @@
     "image:context": "pnpm build && rm -rf .runtime && pnpm --filter @sales/api deploy --prod .runtime",
     "migrate:inventory": "node migration/inventory.ts",
     "migrate:checklist": "node migration/checklist.ts && vp fmt MIGRATION.md migration",
-    "migrate:import": "node --env-file-if-exists=.env scripts/import-mongo.ts",
     "check:generated": "node tools/check-generated.ts"
   },
   "devDependencies": {
@@ -34,7 +33,6 @@
     "drizzle-orm": "0.45.4",
     "happy-dom": "21.0.4",
     "knip": "^6.45.1",
-    "mongodb": "^7.8.0",
     "pg": "^8.23.1",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.0.2",

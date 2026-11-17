@@ -16,7 +16,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 
 ### Tables
 
-- [x] `sales_teams` and `sales_team_members` from old core's `departments`, `branches` and the members' `departmentIds` and `branchIds` (imported by scripts/import-mongo.ts, then sent to core once with `units.import`): a read-only copy of core's branches and departments
+- [x] `sales_teams` and `sales_team_members` from old core's `departments`, `branches` and the members' `departmentIds` and `branchIds` (sent to core once with `units.import`): a read-only copy of core's branches and departments
 - [x] pipelines `departmentIds`, `branchIds`, `isCheckDepartment` → `only_team_deals`; stages `departmentIds`; deals `departmentIds`, `branchIds`; deal lines, POS and POS orders `branchId`, `departmentId`: ids in `sales_teams`, unchanged by the import
 
 ### Core calls

@@ -20,8 +20,7 @@ data only. The inventory reads code, never a database.
    types while moving: whole numbers become `integer()`, fixed string sets
    become `text({ enum })`, required ids stay `text().notNull()`, and a value
    the old code kept unique by checking first gets a unique index. Drop
-   columns nothing reads. Update the table's entry in
-   `migration/import-map.ts` to match.
+   columns nothing reads.
 3. Procedures. One per GraphQL operation listed, following the `endpoint`
    skill and shaped like `api/src/modules/teams`. Name it after what it does
    (`tasks.list`, not `getTasks`), and fold operations that only differ by
@@ -44,8 +43,6 @@ data only. The inventory reads code, never a database.
    end its line with `(filed <issue url>)`. The feature waits for core.
 8. Commit the module: schema, migration, procedures, page and the ticks
    together.
-9. Copy data once all modules are in: `pnpm migrate:import` with `MONGO_URL`,
-   `DATA_URL` and `ORG_ID` set. Its `Skipped` list must be empty or explained.
 
 Rerun `pnpm migrate:inventory` and `pnpm migrate:checklist` only to pick up
 new old-side code; ticks survive the rerun.

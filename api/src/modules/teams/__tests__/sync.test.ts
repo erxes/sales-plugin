@@ -1,5 +1,4 @@
 import type * as Sdk from '@erxes/plugin-sdk';
-import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
 import { teamMembers, teams } from '#/db/schema/teams.ts';
@@ -71,7 +70,7 @@ const unitEvent = (orgId: string, type: string, unitId: string) => {
 const names = async (orgId: string) =>
   (await clientAs(orgId).teams.list({})).map((team) => team.name);
 
-/** Teams sales had before core kept them: made in sales, or imported from old erxes. */
+/** Teams sales had before core kept them: made in sales. */
 const ownTeams = (
   orgId: string,
   rows: {
@@ -222,20 +221,5 @@ describe('the copy of core’s branches and departments', () => {
     await resyncUnits(orgId);
 
     expect(unitImports(orgId)).toHaveLength(1);
-  });
-
-  it('sends teams the import brought later before it copies core again', async () => {
-    const orgId = 'org-sync4';
-
-    await unitIn(orgId, { kind: 'branch', name: 'Shop' });
-    await ownTeams(orgId, [{ id: 'imported', kind: 'branch', name: 'Imported' }]);
-    // What scripts/import-mongo.ts does with the teams it copies.
-    await withOrg(orgId, (tx) => tx.execute(sql`delete from sales_unit_sync`));
-    await resyncUnits(orgId);
-
-    expect(await names(orgId)).toEqual(['Imported', 'Shop']);
-    expect(unitImports(orgId).map((sent) => sent.map((unit) => unit.name).toSorted())).toEqual([
-      ['Imported', 'Shop'],
-    ]);
   });
 });
