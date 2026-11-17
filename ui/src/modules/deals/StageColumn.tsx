@@ -77,7 +77,7 @@ export const StageColumn = memo(function StageColumn({
       <div className="styled-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {query.isPending &&
           [0, 1, 2].map((key) => <Skeleton key={key} radius="lg" className="h-20 shrink-0" />)}
-        {query.error && <p className="p-2 text-xs text-destructive">{query.error.message}</p>}
+        {query.error && <p className="p-2 text-xs text-destructive-text">{query.error.message}</p>}
         {deals.map((deal) => (
           <DealCard key={deal.id} deal={deal} labels={labels} onOpen={onOpen} />
         ))}

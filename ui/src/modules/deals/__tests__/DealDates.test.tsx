@@ -43,11 +43,11 @@ describe('DealDates', () => {
   it('marks a passed close date overdue, and a done deal not', async () => {
     const overdue = await renderDates({ closeDate: new Date(2026, 10, 10) });
 
-    expect(overdue.querySelector('.text-destructive')).not.toBeNull();
+    expect(overdue.querySelector('.text-destructive-text')).not.toBeNull();
 
     const done = await renderDates({ closeDate: new Date(2026, 10, 10), isComplete: true });
 
-    expect(done.querySelector('.text-destructive')).toBeNull();
+    expect(done.querySelector('.text-destructive-text')).toBeNull();
     expect(done.querySelector('.line-through')).not.toBeNull();
   });
 

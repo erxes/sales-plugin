@@ -20,8 +20,10 @@ const MemberAvatar = ({ member, size = 'sm' }: { member: Person; size?: 'xs' | '
         <Tooltip.Trigger render={<span className="shrink-0" />}>
           <Avatar size={size}>
             {member.avatarUrl && <Avatar.Image src={member.avatarUrl} alt="" />}
-            <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
+            <Avatar.Fallback aria-hidden>{initials(name)}</Avatar.Fallback>
           </Avatar>
+          {/* Screen readers get the name, not the initials. */}
+          <span className="sr-only">{name}</span>
         </Tooltip.Trigger>
         <Tooltip.Content>{name}</Tooltip.Content>
       </Tooltip>

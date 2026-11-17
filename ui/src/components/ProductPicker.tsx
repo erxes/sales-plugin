@@ -30,7 +30,7 @@ export const ProductPicker = ({
         <IconPlus />
         {t('add-product', 'Add product')}
       </Popover.Trigger>
-      <Combobox.Content className="w-80">
+      <Combobox.Content className="w-80" aria-label={t('add-product', 'Add product')}>
         <Command shouldFilter={false}>
           <Command.Input
             placeholder={t('search-products', 'Search products')}

@@ -10,7 +10,7 @@ import type { Deal, Label } from '~/lib/types.ts';
 import { DealDates } from './DealDates.tsx';
 
 const PRIORITY_COLORS = {
-  critical: 'text-destructive',
+  critical: 'text-destructive-text',
   high: 'text-warning',
   normal: 'text-muted-foreground',
   low: 'text-muted-foreground/60',

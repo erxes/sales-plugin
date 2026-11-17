@@ -95,7 +95,7 @@ const NumberBox = ({
       )}
     </InputGroup>
     {error && (
-      <span role="alert" className="text-xs text-destructive">
+      <span role="alert" className="text-xs text-destructive-text">
         {error}
       </span>
     )}
@@ -232,6 +232,7 @@ const LineRow = ({
   onSave: (change: LineChange) => void;
   onRemove: () => void;
 }) => {
+  const title = useTranslation('sales').t('edit-line', 'Edit {{name}}', { name: line.name });
   const money = useMoney();
   const branches = useTeamOptions('branch');
   const [open, setOpen] = useState(false);
@@ -257,7 +258,7 @@ const LineRow = ({
         </span>
         <span className="shrink-0 tabular-nums">{money(line.amount, currency)}</span>
       </Popover.Trigger>
-      <Popover.Content variant="flush" align="end" className="w-80">
+      <Popover.Content variant="flush" align="end" className="w-80" aria-label={title}>
         <LineEditor
           line={line}
           currency={currency}

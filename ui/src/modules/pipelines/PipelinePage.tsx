@@ -10,7 +10,7 @@ import { SettingsForm, SettingsPage, SettingsSection } from '~/components/Settin
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
-import { useMutationHandlers } from '~/lib/mutations.ts';
+import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
 import type { PipelineDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { LabelsEditor } from './LabelsEditor.tsx';
@@ -100,14 +100,17 @@ const DeleteSection = ({ pipeline }: { pipeline: PipelineDetail }) => {
 
   const remove = useMutation(
     orpc.pipelines.remove.mutationOptions(
-      useMutationHandlers(KEYS, () => void navigate(paths.settingsBoards)),
+      useRemoveHandlers(KEYS, orpc.pipelines.get, () => void navigate(paths.settingsBoards)),
     ),
   );
 
   return (
     <SettingsSection
       title={t('delete-pipeline', 'Delete pipeline')}
-      description={t('delete-pipeline-hint', 'Its stages and deals go with it.')}
+      description={t(
+        'delete-pipeline-hint',
+        'Its stages go with it. A pipeline with deals stays: move or delete them first.',
+      )}
     >
       <Button
         type="button"

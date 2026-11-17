@@ -19,9 +19,13 @@ const useDetail = () => {
     [
       config.split && t('splits-packages', 'Splits packages'),
       config.places.length > 0 &&
-        t('place-rules-count', '{{count}} place rules', { count: config.places.length }),
+        t('place-rules-count', '{{count}} place rules', {
+          count: config.places.length,
+          defaultValue_one: '{{count}} place rule',
+        }),
       config.print &&
         t('slip-groups-count', 'Prints {{count}} slips', {
+          defaultValue_one: 'Prints {{count}} slip',
           count: Math.max(1, config.print.groups.length),
         }),
     ]
@@ -69,7 +73,10 @@ export const PlacesPage = () => {
       <SettingsTable
         tableId="sales_places"
         rows={rows}
-        count={t('stage-count', '{{count}} stages', { count: rows.length })}
+        count={t('stage-count', '{{count}} stages', {
+          count: rows.length,
+          defaultValue_one: '{{count}} stage',
+        })}
         canChange={canChange}
         nameLabel={t('stage', 'Stage')}
         detailLabel={t('details', 'Details')}

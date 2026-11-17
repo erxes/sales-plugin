@@ -25,7 +25,7 @@ const statusOf = (deal: Dated, now: number) => {
 
 const STATUS_COLORS = {
   complete: 'text-muted-foreground line-through',
-  overdue: 'bg-destructive/10 text-destructive',
+  overdue: 'bg-destructive/10 text-destructive-text',
   soon: 'bg-warning/10 text-warning',
   open: 'text-muted-foreground',
 };

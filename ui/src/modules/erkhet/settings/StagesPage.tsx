@@ -54,7 +54,10 @@ export const ErkhetStagesPage = () => {
       <SettingsTable
         tableId="sales_erkhet_stages"
         rows={rows}
-        count={t('stage-count', '{{count}} stages', { count: rows.length })}
+        count={t('stage-count', '{{count}} stages', {
+          count: rows.length,
+          defaultValue_one: '{{count}} stage',
+        })}
         canChange={canChange}
         nameLabel={t('title', 'Title')}
         detailLabel={t('stage', 'Stage')}

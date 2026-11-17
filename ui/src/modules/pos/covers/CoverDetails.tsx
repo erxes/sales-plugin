@@ -47,6 +47,7 @@ const DetailTable = ({ detail, title }: { detail: Detail; title: string }) => {
       {detail.terminalResults && detail.terminalResults.length > 0 && (
         <p className="text-xs text-muted-foreground">
           {t('terminal-results', '{{count}} card terminal settlements', {
+            defaultValue_one: '{{count}} card terminal settlement',
             count: detail.terminalResults.length,
           })}
         </p>

@@ -60,7 +60,7 @@ const BoardsSidebar = () => {
         <Sidebar.Menu>
           {boards.isPending && [0, 1].map((index) => <Skeleton key={index} className="my-1 h-6" />)}
           {boards.error && (
-            <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive">
+            <p className="flex items-center gap-2 px-2 py-1 text-xs text-destructive-text">
               <IconAlertTriangle className="size-4" />
               {t('boards-failed', 'Boards did not load')}
             </p>

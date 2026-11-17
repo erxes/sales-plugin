@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
 import { FormSection } from '~/components/FormSection.tsx';
+import { JsonSection } from '~/components/JsonSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { paths } from '~/layout/paths.ts';
@@ -100,22 +101,6 @@ const Returns = ({ receipt }: { receipt: ReceiptDetail }) => {
   );
 };
 
-/** What PosAPI answered, as it sent it. */
-const Response = ({ receipt }: { receipt: ReceiptDetail }) => {
-  const { t } = useTranslation('sales');
-
-  return (
-    <FormSection title={t('posapi-response', 'PosAPI response')}>
-      {receipt.error && <p className="text-xs text-destructive">{receipt.error}</p>}
-      <pre className="styled-scroll max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs">
-        {receipt.response === null || receipt.response === undefined
-          ? t('no-response', 'No response yet')
-          : JSON.stringify(receipt.response, null, 2)}
-      </pre>
-    </FormSection>
-  );
-};
-
 /** One receipt opened from the list (`?receipt=<id>`). */
 export const ReceiptSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const { t } = useTranslation('sales');
@@ -144,7 +129,11 @@ export const ReceiptSheet = ({ id, onClose }: { id: string; onClose: () => void 
               <>
                 <Properties receipt={receipt.data} />
                 <Returns receipt={receipt.data} />
-                <Response receipt={receipt.data} />
+                <JsonSection
+                  title={t('posapi-response', 'PosAPI response')}
+                  value={receipt.data.response}
+                  error={receipt.data.error}
+                />
               </>
             )}
           </div>

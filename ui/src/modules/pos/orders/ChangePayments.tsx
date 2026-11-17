@@ -75,7 +75,9 @@ const Balance = ({ left, currency }: { left: number; currency: string }) => {
   const money = useMoney();
 
   return (
-    <output className={left === 0 ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>
+    <output
+      className={left === 0 ? 'text-xs text-muted-foreground' : 'text-xs text-destructive-text'}
+    >
       {left === 0
         ? t('payments-match', 'The payments add up to the total.')
         : left > 0

@@ -1,6 +1,6 @@
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { TextSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
@@ -11,6 +11,8 @@ export const SlotsEditor = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
   const slots = useFieldArray({ control, name: 'slots' });
+  // What the rows hold now: a row's remove button is named after what was typed in it.
+  const rows = useWatch({ control, name: 'slots' });
 
   return (
     <SettingsSection
@@ -54,7 +56,9 @@ export const SlotsEditor = () => {
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={t('remove-slot', 'Remove {{name}}', { name: slot.code })}
+            aria-label={t('remove-slot', 'Remove {{name}}', {
+              name: rows[index]?.code || t('slot-n', 'Table {{n}}', { n: index + 1 }),
+            })}
             onClick={() => slots.remove(index)}
           >
             <IconTrash className="size-4" />

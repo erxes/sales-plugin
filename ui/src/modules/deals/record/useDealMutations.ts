@@ -1,8 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { useMutationHandlers } from '~/lib/mutations.ts';
+import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
 import { orpc } from '~/orpc.ts';
 
-/** What changes a deal, each refetching the board, its totals and the open deal. */
+/**
+ * What changes a deal, each refetching the board, its totals and the open deal; `onRemoved`
+ * runs once a deleted deal's lists are fresh.
+ */
 export const useDealMutations = (onRemoved?: () => void) => {
   const keys = [orpc.deals.key(), orpc.stages.key()];
   const handlers = useMutationHandlers(keys);
@@ -14,6 +17,8 @@ export const useDealMutations = (onRemoved?: () => void) => {
     copy: useMutation(orpc.deals.copy.mutationOptions(handlers)),
     archive: useMutation(orpc.deals.archive.mutationOptions(handlers)),
     restore: useMutation(orpc.deals.restore.mutationOptions(handlers)),
-    remove: useMutation(orpc.deals.remove.mutationOptions(useMutationHandlers(keys, onRemoved))),
+    remove: useMutation(
+      orpc.deals.remove.mutationOptions(useRemoveHandlers(keys, orpc.deals.get, onRemoved)),
+    ),
   };
 };

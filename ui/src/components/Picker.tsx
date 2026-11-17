@@ -83,18 +83,25 @@ export const PickerTrigger = ({
   );
 };
 
-/** The list's popover: over the value in a panel row, as core's cells open; else below it. */
+/**
+ * The list's popover, named by the picker's label: over the value in a panel row, as core's
+ * cells open; else below it.
+ */
 const PickerContent = ({
   variant,
+  label,
   children,
 }: {
   variant: Common['variant'];
+  label: string;
   children: ReactNode;
 }) =>
   variant === 'field' ? (
-    <RecordTableInlineCell.Content>{children}</RecordTableInlineCell.Content>
+    <RecordTableInlineCell.Content aria-label={label}>{children}</RecordTableInlineCell.Content>
   ) : (
-    <Combobox.Content className="w-64">{children}</Combobox.Content>
+    <Combobox.Content className="w-64" aria-label={label}>
+      {children}
+    </Combobox.Content>
   );
 
 const List = ({
@@ -175,7 +182,7 @@ export const Picker = ({
             <Empty variant={common.variant} text={none ?? common.placeholder} />
           ))}
       </PickerTrigger>
-      <PickerContent variant={common.variant}>
+      <PickerContent variant={common.variant} label={common.label}>
         <List
           {...common}
           none={none}
@@ -213,7 +220,7 @@ export const MultiPicker = ({
             <Empty variant={common.variant} text={common.placeholder} />
           ))}
       </PickerTrigger>
-      <PickerContent variant={common.variant}>
+      <PickerContent variant={common.variant} label={common.label}>
         <List
           {...common}
           selected={(candidate) => values.includes(candidate)}

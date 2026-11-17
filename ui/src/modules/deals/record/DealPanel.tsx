@@ -15,6 +15,7 @@ import {
   type TRecordSlotProps,
   useConfirm,
   useOpenRecord,
+  useRecordPanel,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +61,9 @@ const DealMenuItems = ({ deal, close }: { deal: Deal; close: () => void }) => {
   const me = useMe();
   const { confirm } = useConfirm();
   const { open } = useOpenRecord();
-  const mutations = useDealMutations();
+  const panel = useRecordPanel();
+  // Deleted, the deal leaves the panel (or its own page).
+  const mutations = useDealMutations(() => panel?.dismiss());
   const { id, name, watcherIds, archivedAt } = deal;
   const watching = Boolean(me.userId && watcherIds.includes(me.userId));
 
@@ -69,10 +72,12 @@ const DealMenuItems = ({ deal, close }: { deal: Deal; close: () => void }) => {
     action();
   };
 
+  // The menu has closed by the time the copy is made, so its promise opens it: a mutate
+  // callback doesn't run once its component is gone. A failure shows in the hook's toast.
   const copy = () =>
-    mutations.copy.mutate(
-      { id },
-      { onSuccess: (created) => open({ contentType: DEAL_TYPE, contentId: created.id }) },
+    void mutations.copy.mutateAsync({ id }).then(
+      (created) => open({ contentType: DEAL_TYPE, contentId: created.id }),
+      () => undefined,
     );
 
   const remove = () =>
@@ -135,6 +140,7 @@ export const DealActions = ({ contentId }: TRecordSlotProps) => {
       </Popover.Trigger>
       <Popover.Content
         variant="flush"
+        aria-label={t('deal-actions', 'Deal actions')}
         className="min-w-70"
         align="end"
         side="bottom"

@@ -52,7 +52,10 @@ export const RulesPage = () => {
       <SettingsTable
         tableId="sales_ebarimt_rules"
         rows={rows}
-        count={t('rule-count', '{{count}} rules', { count: rows.length })}
+        count={t('rule-count', '{{count}} rules', {
+          count: rows.length,
+          defaultValue_one: '{{count}} rule',
+        })}
         canChange={canChange}
         nameLabel={t('title', 'Title')}
         detailLabel={t('tax', 'Tax')}

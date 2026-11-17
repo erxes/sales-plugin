@@ -80,7 +80,7 @@ const EditSpent = ({ spent, onSave }: { spent: number; onSave: (seconds: number)
       >
         <IconPencil />
       </Popover.Trigger>
-      <Popover.Content className="w-56">
+      <Popover.Content className="w-56" aria-label={t('edit-time-spent', 'Edit time spent')}>
         <div className="flex flex-col gap-2">
           <Input
             aria-label={t('time-spent-hours', 'Time spent (h:mm)')}
