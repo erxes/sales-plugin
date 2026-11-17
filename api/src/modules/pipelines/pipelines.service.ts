@@ -16,6 +16,19 @@ export const stagesOf = (tx: Tx, pipelineId: string) =>
     .where(eq(stages.pipelineId, pipelineId))
     .orderBy(asc(stages.order), asc(stages.createdAt));
 
+/** Refuses ids that aren't stages of this organisation. */
+export const assertStages = async (tx: Tx, ids: string[]) => {
+  const wanted = [...new Set(ids)];
+
+  if (!wanted.length) return;
+
+  const rows = await tx.select({ id: stages.id }).from(stages).where(inArray(stages.id, wanted));
+
+  if (rows.length !== wanted.length) {
+    throw new ORPCError('BAD_REQUEST', { message: 'No such stage' });
+  }
+};
+
 /** Fails when any of the stages still has deals, archived ones included. */
 export const assertNoDeals = async (tx: Tx, stageIds: string[], what: string) => {
   if (!stageIds.length) return;
