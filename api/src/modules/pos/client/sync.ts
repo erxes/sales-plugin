@@ -1,5 +1,4 @@
 import { and, eq, sql } from 'drizzle-orm';
-import pMap from 'p-map';
 import type { z } from 'zod';
 import { EVENTS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -149,9 +148,6 @@ const upsertOrder = async (
   };
 };
 
-/** Orders of one push saved at once; the rest wait, so a push leaves the pool to others. */
-const AT_ONCE = 4;
-
 /** One order: saved in its own transaction, then its receipts, Erkhet and leads sent. */
 const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
   const prices = priced(order);
@@ -181,14 +177,14 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
 };
 
 /**
- * Saves the orders a POS client pushed, each in its own transaction and a few at a time, so one
+ * Saves the orders a POS client pushed, each in its own transaction, so one
  * bad order doesn't hold back the rest. Pushing an unpaid order again replaces it and its lines;
  * a paid one only moves along (`paid.ts`). Returns each order's outcome in the order sent.
  */
 export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
   const currency = await orgCurrency(ref.orgId);
 
-  return pMap(orders, (order) => saveOrder(ref, currency, order), { concurrency: AT_ONCE });
+  return Promise.all(orders.map((order) => saveOrder(ref, currency, order)));
 };
 
 /** Saves a cash-up the POS client confirmed; the office's note is kept. */
