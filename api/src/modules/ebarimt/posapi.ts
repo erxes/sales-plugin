@@ -67,8 +67,17 @@ export const putReceipt = async (url: string, receipt: unknown): Promise<PutResu
   }
 };
 
-/** Returns (cancels) an issued receipt; null when PosAPI took it, else the reason. */
-export const deleteReceipt = async (url: string, bill: { id: string; date: string }) => {
+/** Why a return failed, and whether PosAPI answered at all. */
+export interface ReturnFailure {
+  error: string;
+  reached: boolean;
+}
+
+/** Returns (cancels) an issued receipt; null when PosAPI took it. */
+export const deleteReceipt = async (
+  url: string,
+  bill: { id: string; date: string },
+): Promise<ReturnFailure | null> => {
   try {
     const response = await send(url, 'DELETE', bill);
 
@@ -76,9 +85,12 @@ export const deleteReceipt = async (url: string, bill: { id: string; date: strin
 
     const body: unknown = await response.json().catch(() => null);
 
-    return ErrorAnswer.safeParse(body).data?.message ?? 'PosAPI refused the return';
+    return {
+      error: ErrorAnswer.safeParse(body).data?.message ?? 'PosAPI refused the return',
+      reached: true,
+    };
   } catch (error) {
-    return describe(error);
+    return { error: describe(error), reached: false };
   }
 };
 

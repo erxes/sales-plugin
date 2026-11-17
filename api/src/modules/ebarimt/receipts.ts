@@ -6,11 +6,10 @@ import { permission } from '#/core.ts';
 import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
-import { columnsOf, CursorPage, found, Id, notFound } from '#/modules/shared.ts';
-import { issueDealReceipt } from './deal-receipts.ts';
-import { issuePosReceipt } from './pos-receipts.ts';
+import { columnsOf, CursorPage, found, Id } from '#/modules/shared.ts';
 import { findCompany } from './posapi.ts';
-import { returnReceipts } from './return.ts';
+import { queueReturns } from './queue.ts';
+import { sendReceipt } from './send.ts';
 import { ReceiptFilters, ReceiptRow, TAXPAYER_URL } from './schemas.ts';
 
 const view = permission('ebarimt.view');
@@ -140,56 +139,41 @@ const resend = callsCore(manage)
       throw new ORPCError('CONFLICT', { message: 'Only a failed receipt can be sent again' });
     }
 
-    const sent =
-      receipt.contentType === 'pos_order'
-        ? await issuePosReceipt(member.orgId, {
-            orderId: receipt.contentId,
-            key: receipt.key,
-            userId: member.userId,
-          })
-        : receipt.stageId &&
-          (await issueDealReceipt(member.orgId, {
-            dealId: receipt.contentId,
-            stageId: receipt.stageId,
-            key: receipt.key,
-            userId: member.userId,
-          }));
+    const sent = await sendReceipt(member.orgId, receipt.id, 'retry');
 
-    if (!sent) {
-      throw new ORPCError('BAD_REQUEST', { message: 'eBarimt is off for this sale' });
-    }
-
-    return sent;
+    return one(sent.receipt ? [sent.receipt] : []);
   });
 
-/** Returns (cancels) an issued receipt at PosAPI. */
+/** Returns (cancels) an issued receipt at PosAPI; a failed return is tried again. */
 const returnOne = callsCore(manage)
   .input(z.object({ id: Id }))
   .output(ReceiptRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const receipt = one(
-      await inOrg((tx) =>
-        tx.select().from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
-      ),
-    );
+    const [returnId] = await inOrg(async (tx) => {
+      const receipt = one(
+        await tx.select().from(ebarimtReceipts).where(eq(ebarimtReceipts.id, input.id)),
+      );
 
-    if (receipt.kind !== 'put' || receipt.status !== 'success' || receipt.inactiveAt) {
-      throw new ORPCError('CONFLICT', {
-        message: 'Only an issued, active receipt can be returned',
+      if (receipt.kind !== 'put' || receipt.status !== 'success' || receipt.inactiveAt) {
+        throw new ORPCError('CONFLICT', {
+          message: 'Only an issued, active receipt can be returned',
+        });
+      }
+
+      return queueReturns(tx, member.orgId, {
+        contentType: receipt.contentType,
+        contentId: receipt.contentId,
+        key: 'manual',
+        userId: member.userId,
+        receiptId: receipt.id,
       });
-    }
-
-    const [returned] = await returnReceipts(member.orgId, {
-      contentType: receipt.contentType,
-      contentId: receipt.contentId,
-      key: 'manual',
-      userId: member.userId,
-      receiptId: receipt.id,
     });
 
-    if (!returned) throw notFound('receipt to return');
+    if (!returnId) throw new ORPCError('BAD_REQUEST', { message: 'eBarimt is off' });
 
-    return returned;
+    const { receipt } = await sendReceipt(member.orgId, returnId, 'retry');
+
+    return one(receipt ? [receipt] : []);
   });
 
 /** A company's tax number and name from its registration or tax number. */

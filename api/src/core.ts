@@ -112,6 +112,9 @@ export const UNIT_EVENTS = 'core.unit.';
 /** `<api>/jobs/erkhet.sync`: sends a document Erkhet has not answered yet (`modules/erkhet/jobs.ts`). */
 export const ERKHET_JOB = 'erkhet.sync';
 
+/** `<api>/jobs/ebarimt.send`: sends a receipt or return the first try missed (`modules/ebarimt/jobs.ts`). */
+export const EBARIMT_JOB = 'ebarimt.send';
+
 /** Core's catalog and contact events Erkhet gets a copy of (`modules/erkhet/catalog.ts`). */
 export const CATALOG_EVENTS = ['core.product.', 'core.customer.', 'core.company.'] as const;
 
@@ -170,6 +173,7 @@ export const manifest = {
     // On install, on approving these scopes, and nightly (03:00 in Ulaanbaatar).
     { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
     { name: ERKHET_JOB },
+    { name: EBARIMT_JOB },
   ],
   // Deals and POS orders in core's customer filter (`relations.ts`).
   relations: RELATIONS,

@@ -2,7 +2,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { paymentsOf } from '#/modules/ebarimt/pos-receipts.ts';
+import { paymentsOf } from '#/modules/ebarimt/content.ts';
 import { posConfigOf, stageConfigOf } from './config.ts';
 import type { Credentials } from './erkhet-api.ts';
 import { buyerOf, emailsOf, otherCode, productsFor, rulesOf, teamCodes } from './lookups.ts';

@@ -1,8 +1,6 @@
-import { PluginJobDelivery } from '@erxes/core-contract';
-import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { withOrg } from '#/db/client.ts';
 import type { startApp } from '#/test/app.ts';
+import { deliverJobs } from '#/test/jobs.ts';
 import type { startErkhet } from '#/test/fake-erkhet.ts';
 import { clientAs } from '#/test/client.ts';
 
@@ -15,40 +13,8 @@ const post = (app: App, path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-const Job = z.object({
-  id: z.number(),
-  name: z.string(),
-  payload: z.record(z.string(), z.unknown()),
-});
-
 /** Core delivering each Erkhet job the plugin queued, once; the statuses it got back. */
-export const runErkhetJobs = async (app: App, orgId: string) => {
-  const jobs = await withOrg(orgId, async (tx) =>
-    z
-      .array(Job)
-      .parse(
-        (
-          await tx.execute(
-            sql`select id, name, payload from test_core_jobs where name = 'erkhet.sync' order by id`,
-          )
-        ).rows,
-      ),
-  );
-
-  return Promise.all(
-    jobs.map(async (job) => {
-      const delivery = PluginJobDelivery.parse({
-        jobId: String(job.id),
-        orgId,
-        name: job.name,
-        attempt: 2,
-        payload: job.payload,
-      });
-
-      return (await post(app, `/jobs/${job.name}`, delivery)).status;
-    }),
-  );
-};
+export const runErkhetJobs = (app: App, orgId: string) => deliverJobs(app, orgId, 'erkhet.sync', 2);
 
 /** A core event as core delivers it to `/api/events`. */
 export const deliverEvent = (

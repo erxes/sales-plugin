@@ -4,13 +4,13 @@ import { EVENTS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { pos, posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { type PosReceiptAction, runPosReceipt } from '#/modules/ebarimt/pos-receipts.ts';
-import { queuePosErkhet } from '#/modules/erkhet/hooks.ts';
+import { sendQuietly as sendReceipts } from '#/modules/ebarimt/send.ts';
 import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
-import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
+import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
 import { paidTotal } from '../schemas.ts';
-import { coverEntity, orderEntity } from '../activity.ts';
+import { coverEntity } from '../activity.ts';
+import { orderEffects } from './effects.ts';
 import type { PosRef } from './config.ts';
 import type { ClientOrder, PushCover } from './schemas.ts';
 
@@ -37,30 +37,6 @@ const priced = (order: ClientOrder) => {
 };
 
 type Priced = Extract<ReturnType<typeof priced>, { total: number }>;
-
-const subjectOf = (order: ClientOrder) =>
-  order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
-    ? { subjectType: order.buyerType, subjectId: order.buyerId }
-    : { subjectType: null, subjectId: null };
-
-/** A receipt when the order is first paid and the POS issues them; a return when first returned. */
-const receiptAction = async (
-  tx: Tx,
-  posId: string,
-  order: ClientOrder,
-  before: { paidAt: Date | null; status: string } | undefined,
-): Promise<PosReceiptAction | null> => {
-  if (order.status === 'return') return before && before.status !== 'return' ? 'return' : null;
-
-  if (!order.paidAt || before?.paidAt) return null;
-
-  const [settings] = await tx
-    .select({ issueEbarimt: pos.issueEbarimt })
-    .from(pos)
-    .where(eq(pos.id, posId));
-
-  return settings?.issueEbarimt ? 'put' : null;
-};
 
 const upsertOrder = async (
   tx: Tx,
@@ -106,55 +82,15 @@ const upsertOrder = async (
       .values(lines.map((line) => ({ ...line, orgId, orderId: saved.id })));
   }
 
-  const payload = { orderId: saved.id, posId, number: saved.number, totalAmount: total, currency };
-  const event = { payload, ...subjectOf(order), ...orderEntity(saved.id) };
-
-  if (!before) {
-    await publishEvent(tx, {
-      ...event,
-      type: EVENTS.posOrderCreated,
-      summary: `POS order ${saved.number} taken`,
-      dedupeKey: `pos_order.created:${saved.id}`,
-    });
-  }
-
-  if (order.paidAt && !before?.paidAt) {
-    await publishEvent(tx, {
-      ...event,
-      type: EVENTS.posOrderPaid,
-      summary: `POS order ${saved.number} paid`,
-      dedupeKey: `pos_order.paid:${saved.id}`,
-    });
-
-    if (order.buyerId) await queueLeadConversion(tx, { kind: 'pos_order', id: saved.id });
-  }
-
-  if (order.status === 'return' && before?.status !== 'return') {
-    // What went back to the buyer; a return refunds through returnInfo.
-    const refund = order.returnInfo ? paidTotal({ mobileAmount: 0, ...order.returnInfo }) : 0;
-
-    await publishEvent(tx, {
-      ...event,
-      payload: { ...payload, refundAmount: refund },
-      type: EVENTS.posOrderReturned,
-      summary: `POS order ${saved.number} returned`,
-      dedupeKey: `pos_order.returned:${saved.id}`,
-    });
-  }
-
-  const erkhet =
-    order.status === 'return' && before && before.status !== 'return'
-      ? 'returned'
-      : order.paidAt && !before?.paidAt && order.status !== 'return'
-        ? 'paid'
-        : null;
-
   return {
     id: saved.id,
-    receipt: await receiptAction(tx, posId, order, before),
-    erkhetLogId:
-      erkhet && (await queuePosErkhet(tx, posId, saved.id, erkhet, order.userId ?? null)),
-    paid: Boolean(order.paidAt && !before?.paidAt && order.buyerId),
+    ...(await orderEffects(
+      tx,
+      { orgId, posId },
+      { id: saved.id, number: saved.number, totalAmount: total, currency },
+      order,
+      before,
+    )),
   };
 };
 
@@ -172,15 +108,15 @@ export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
 
       if ('error' in prices) return { clientId: order.id, error: prices.error };
 
-      const { id, receipt, paid, erkhetLogId } = await withOrg(ref.orgId, (tx) =>
+      const { id, receiptIds, converts, erkhetLogId } = await withOrg(ref.orgId, (tx) =>
         upsertOrder(tx, ref, currency, order, prices),
       );
 
-      if (receipt) await runPosReceipt(ref.orgId, id, receipt, order.userId ?? null);
+      await sendReceipts(ref.orgId, receiptIds);
 
       if (erkhetLogId) await sendQuietly(ref.orgId, erkhetLogId);
 
-      if (paid) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id });
+      if (converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id });
 
       return { clientId: order.id, id };
     }),

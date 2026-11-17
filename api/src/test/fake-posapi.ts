@@ -36,12 +36,13 @@ const bodyOf = async (request: IncomingMessage) => {
 const TAXPAYERS = new Map([['1234567', '10000000001']]);
 
 /**
- * The merchant's PosAPI and the tax office's lookup, in process. `refuse`
- * makes the next receipts fail until set back to false.
+ * The merchant's PosAPI and the tax office's lookup, in process. `refuse` makes the next
+ * receipts fail until set back to false; `down` drops every connection unanswered, as an
+ * unreachable PosAPI; `delayMs` answers receipts that much later.
  */
 export const startPosApi = async () => {
   const state = { puts: [] as z.infer<typeof Put>[], returns: [] as z.infer<typeof Bill>[] };
-  const control = { refuse: false };
+  const control = { refuse: false, down: false, delayMs: 0 };
 
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://posapi');
@@ -50,6 +51,16 @@ export const startPosApi = async () => {
       response.writeHead(status, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(body));
     };
+
+    if (control.down) {
+      request.socket.destroy();
+
+      return undefined;
+    }
+
+    if (url.pathname === '/rest/receipt' && control.delayMs) {
+      await new Promise((resolve) => setTimeout(resolve, control.delayMs));
+    }
 
     if (url.pathname === '/rest/receipt' && request.method === 'POST') {
       if (control.refuse)

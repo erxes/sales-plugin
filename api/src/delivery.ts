@@ -2,8 +2,16 @@ import type { PluginJobDelivery } from '@erxes/core-contract';
 import { verifyCoreEvent, verifyCoreJob } from '@erxes/plugin-sdk';
 import express, { type Router } from 'express';
 import { config, PLUGIN } from '#/config.ts';
-import { CATALOG_EVENTS, ERKHET_JOB, LEAD_JOB, UNITS_JOB, UNIT_EVENTS } from '#/core.ts';
+import {
+  CATALOG_EVENTS,
+  EBARIMT_JOB,
+  ERKHET_JOB,
+  LEAD_JOB,
+  UNITS_JOB,
+  UNIT_EVENTS,
+} from '#/core.ts';
 import { logger } from '#/logger.ts';
+import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
 import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
@@ -16,6 +24,7 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [LEAD_JOB, runLeadJob],
   [UNITS_JOB, (job) => resyncUnits(job.orgId)],
   [ERKHET_JOB, runErkhetJob],
+  [EBARIMT_JOB, runEbarimtJob],
 ]);
 
 /** The raw body text: core signs it, so it is checked before it is parsed. */
