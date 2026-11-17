@@ -34,6 +34,7 @@
     "happy-dom": "21.0.4",
     "knip": "^6.45.1",
     "pg": "^8.23.1",
+    "react-doctor": "0.9.23",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.0.2",
     "vite-plus": "catalog:",
