@@ -160,13 +160,33 @@ export const test = base.extend<
   sales: async ({ page, baseURL, pluginURL }, use) => {
     await use(await pluginClient(page.request, baseURL, pluginURL));
   },
-  // Uncaught errors in the page: a spec that ends with any fails.
+  // What went wrong in the page: uncaught errors, console errors and warnings (React's too),
+  // failed requests and error answers. A spec that ends with any fails. A query the page
+  // cancels on purpose ends ERR_ABORTED, which is not a failure.
   errors: async ({ page }, use) => {
     const errors: string[] = [];
 
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') {
+        errors.push(`console ${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on('requestfailed', (request) => {
+      const reason = request.failure()?.errorText ?? 'failed';
+
+      if (reason !== 'net::ERR_ABORTED')
+        errors.push(`${reason}: ${request.method()} ${request.url()}`);
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        errors.push(
+          `${String(response.status())}: ${response.request().method()} ${response.url()}`,
+        );
+      }
+    });
     await use(errors);
-    expect(errors, 'uncaught errors in the page').toEqual([]);
+    expect(errors, 'what went wrong in the page').toEqual([]);
   },
 });
 
