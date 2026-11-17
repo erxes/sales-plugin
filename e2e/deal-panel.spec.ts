@@ -41,8 +41,11 @@ test('product lines and totals agree', async ({ page, sales, pipe, goods, errors
   const edit = async (name: string, fields: Record<string, string>) => {
     await line(name).click();
 
-    for (const [box, value] of Object.entries(fields)) await page.getByLabel(box).fill(value);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // The editor this line opened: the last one may still be closing.
+    const editor = page.getByRole('dialog', { name: `Edit ${name}` });
+
+    for (const [box, value] of Object.entries(fields)) await editor.getByLabel(box).fill(value);
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
   };
 
   await openIn(page, pipe.id, 'Board');

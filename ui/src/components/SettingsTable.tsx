@@ -14,7 +14,7 @@ import {
   type RecordTableColumnDef,
   useConfirm,
 } from 'erxes-ui';
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode, use, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/layout/paths.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -183,6 +183,8 @@ export const SettingsTable = ({
   /** What the list is for, and the add button. */
   empty: ReactNode;
 }) => {
+  const handlers = useMemo(() => ({ onOpen, onRemove }), [onOpen, onRemove]);
+
   const columns: RecordTableColumnDef<SettingsRow>[] = [
     ...(canChange ? [MORE_COLUMN] : []),
     column<SettingsRow>('name', nameLabel, FIELD_ICONS.name, 320, (row) => <NameOf row={row} />),
@@ -192,7 +194,7 @@ export const SettingsTable = ({
   ];
 
   return (
-    <RowHandlers value={{ onOpen, onRemove }}>
+    <RowHandlers value={handlers}>
       <PageSubHeader className="items-center">
         <span className="text-sm font-medium text-muted-foreground">{loading ? '' : count}</span>
       </PageSubHeader>
