@@ -95,6 +95,8 @@ const update = callsCore(manage)
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, input.line);
+      // The deal before its lines, as a move takes them: two changes never wait on each other.
+      await lockDeal(tx, dealId);
 
       const line = one(
         await tx
@@ -125,6 +127,7 @@ const remove = writes(manage)
     const { deal, stage } = await dealFor(tx, member, dealId);
 
     assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+    await lockDeal(tx, dealId);
 
     const removed = await tx
       .delete(dealLines)

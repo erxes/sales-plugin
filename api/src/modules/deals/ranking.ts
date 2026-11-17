@@ -84,7 +84,12 @@ export const placeDeal = async (tx: Tx, stageId: string, dealId: string, beforeI
 
   const spot = await neighbours(tx, stageId, dealId, beforeId);
 
-  if (spot.below - spot.above >= MIN_GAP) return (spot.above + spot.below) / 2;
+  const middle = (spot.above + spot.below) / 2;
+
+  // Far from zero, doubles too close to split round the midpoint onto a neighbour.
+  if (spot.below - spot.above >= MIN_GAP && middle > spot.above && middle < spot.below) {
+    return middle;
+  }
 
   await renumber(tx, stageId);
 
