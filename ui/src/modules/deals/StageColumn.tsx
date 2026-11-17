@@ -37,9 +37,10 @@ export const StageColumn = memo(function StageColumn({
     }),
   );
 
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id, data: { stageId: stage.id } });
+  const { setNodeRef, isOver, over } = useDroppable({ id: stage.id });
   const deals = query.data?.pages.flatMap((page) => page.items) ?? [];
   const sentinel = useLoadMore(query);
+  const target = isOver || deals.some((deal) => over?.id === `before:${deal.id}`);
 
   return (
     <section
@@ -47,7 +48,7 @@ export const StageColumn = memo(function StageColumn({
       aria-label={stage.name}
       className={cn(
         'flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-xl border-t-3 border-t-(--stage-color) bg-muted/40 transition duration-150',
-        isOver && 'bg-primary/5 inset-ring-2 inset-ring-primary/30',
+        target && 'bg-primary/5 inset-ring-2 inset-ring-primary/30',
       )}
       style={{ '--stage-color': stage.color }}
     >
@@ -81,6 +82,7 @@ export const StageColumn = memo(function StageColumn({
         {deals.map((deal) => (
           <DealCard key={deal.id} deal={deal} labels={labels} onOpen={onOpen} />
         ))}
+        {isOver && deals.length > 0 && <span className="h-0.5 shrink-0 rounded bg-primary" />}
         {!query.isPending && !deals.length && (
           <div className="flex h-20 shrink-0 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
             {isOver ? t('drop-here', 'Drop here') : t('no-deals', 'No deals')}

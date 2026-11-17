@@ -1,17 +1,22 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, openPanelTab, test, unique } from './fixtures.ts';
 
-/** Drags `from` onto `to` the way a pointer does: dnd-kit starts after a few pixels. */
-const drag = async (page: Page, from: Locator, to: Locator) => {
-  const start = await from.boundingBox();
-  const end = await to.boundingBox();
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
 
-  if (!start || !end) throw new Error('nothing to drag');
+  if (!box) throw new Error('not on screen');
 
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  return { ...box, middle: box.y + box.height / 2 };
+};
+
+/** Drags `from` the way a pointer does and lets go at `x`, `y`: dnd-kit starts after a few pixels. */
+const drag = async (page: Page, from: Locator, x: number, y: number) => {
+  const start = await boxOf(from);
+
+  await page.mouse.move(start.x + start.width / 2, start.middle);
   await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2 + 10, start.y + start.height / 2, { steps: 4 });
-  await page.mouse.move(end.x + end.width / 2, end.y + 60, { steps: 12 });
+  await page.mouse.move(start.x + start.width / 2 + 10, start.middle, { steps: 4 });
+  await page.mouse.move(x, y, { steps: 12 });
   await page.mouse.up();
 };
 
@@ -93,8 +98,9 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   await panel.getByRole('button', { name: 'Close' }).click();
 
   const card = page.getByRole('region', { name: 'Lead' }).getByRole('button', { name });
+  const offer = await boxOf(page.getByRole('region', { name: 'Offer' }));
 
-  await drag(page, card, page.getByRole('region', { name: 'Offer' }));
+  await drag(page, card, offer.x + offer.width / 2, offer.y + 60);
   await expect(
     page.getByRole('region', { name: 'Offer' }).getByRole('button', { name }),
   ).toBeVisible();
@@ -106,6 +112,59 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   );
 
   expect(items).toMatchObject([{ name, description: '<p>Two pallets</p>', stageId: stage?.id }]);
+  expect(errors).toEqual([]);
+});
+
+test('a dragged card lands where the pointer lets go', async ({ page, sales, errors }) => {
+  const board = await sales.boards.create({ name: `Board ${unique()}` });
+
+  const pipeline = await sales.pipelines.create({
+    boardId: board.id,
+    name: 'Orders',
+    stages: [{ name: 'New' }, { name: 'Offer' }, { name: 'Later' }],
+  });
+
+  const [first, offer, later] = (await sales.pipelines.get({ id: pipeline.id })).stages;
+  const tag = unique();
+
+  await sales.deals.create({ stageId: first?.id ?? '', name: `A1 ${tag}` });
+
+  for (const name of ['B1', 'B2', 'B3']) {
+    await sales.deals.create({ stageId: offer?.id ?? '', name: `${name} ${tag}` });
+  }
+
+  const saved = async (stageId: string | undefined) =>
+    (await sales.deals.list({ pipelineId: pipeline.id, stageId })).items.map((deal) =>
+      deal.name.replace(` ${tag}`, ''),
+    );
+
+  const cardOf = (name: string) => page.getByRole('button', { name: `${name} ${tag}` });
+
+  await page.goto(`/sales/deals/${pipeline.id}`);
+  await showAs(page, 'Board');
+
+  // Between two cards of another column.
+  const column = await boxOf(page.getByRole('region', { name: 'Offer' }));
+  const [b2, b3] = [await boxOf(cardOf('B2')), await boxOf(cardOf('B3'))];
+
+  await drag(page, cardOf('A1'), column.x + column.width / 2, (b2.middle + b3.middle) / 2);
+  await expect.poll(() => saved(offer?.id)).toEqual(['B1', 'B2', 'A1', 'B3']);
+
+  // Just inside an empty column's edge.
+  const empty = await boxOf(page.getByRole('region', { name: 'Later' }));
+
+  await drag(page, cardOf('B1'), empty.x + 16, empty.middle);
+  await expect.poll(() => saved(later?.id)).toEqual(['B1']);
+
+  // Up its own column, above the first card.
+  await drag(page, cardOf('B3'), column.x + column.width / 2, (await boxOf(cardOf('B2'))).y - 4);
+  await expect.poll(() => saved(offer?.id)).toEqual(['B3', 'B2', 'A1']);
+
+  await page.reload();
+
+  const shown = page.getByRole('region', { name: 'Offer' }).getByRole('button', { name: tag });
+
+  await expect(shown).toHaveText([/B3/, /B2/, /A1/]);
   expect(errors).toEqual([]);
 });
 
