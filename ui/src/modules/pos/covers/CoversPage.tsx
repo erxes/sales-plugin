@@ -1,3 +1,4 @@
+import { memberQueries } from '@erxes/core-contract/client';
 import { IconCashRegister } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -70,6 +71,7 @@ export const CoversPage = () => {
           id="sales-pos-covers"
           recordType="sales:pos_cover"
           fields={useCoverFields()}
+          members={memberQueries}
           totalCount={covers.data?.pages[0]?.totalCount}
         />
       </ViewBar>

@@ -133,7 +133,7 @@ const convertContact = async (orgId: string, contact: Converting['contacts'][num
     contact.type === 'customer'
       ? client.customers.get({ id: contact.id })
       : client.companies.get({ id: contact.id })
-  ).catch(goneFromCore);
+  ).catch(goneFromCore('contacts'));
 
   if (current?.state !== 'lead') return null;
 

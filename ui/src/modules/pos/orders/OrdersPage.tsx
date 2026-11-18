@@ -1,3 +1,4 @@
+import { memberQueries } from '@erxes/core-contract/client';
 import { IconReceipt } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { ListFilter, PageContainer, useListFilterParams, useOpenRecord, ViewBar } from 'erxes-ui';
@@ -30,6 +31,7 @@ export const OrdersPage = () => {
           id="sales-pos-orders"
           recordType={POS_ORDER_TYPE}
           fields={useOrderFields()}
+          members={memberQueries}
           totalCount={summary.data?.count}
         />
       </ViewBar>

@@ -1,3 +1,4 @@
+import { memberQueries } from '@erxes/core-contract/client';
 import { IconTimelineEvent } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { DisplayMenu, ListFilter, type TListFilterField } from 'erxes-ui';
@@ -143,6 +144,7 @@ export const DealsFilter = ({
     <ListFilter
       id="sales-deals"
       recordType={DEAL_TYPE}
+      members={memberQueries}
       fields={useDealFields(pipeline)}
       totalCount={totals.data?.reduce((all, total) => all + total.deals, 0)}
     >

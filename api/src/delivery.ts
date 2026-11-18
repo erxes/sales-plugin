@@ -11,6 +11,7 @@ import {
   UNIT_EVENTS,
 } from '#/core.ts';
 import { logger } from '#/logger.ts';
+import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
 import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
 import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
@@ -84,6 +85,9 @@ export const deliveryRouter = (): Router => {
     try {
       // Any change to a branch or department: the copy follows core's whole list.
       if (event.type.startsWith(UNIT_EVENTS)) await resyncUnits(event.organizationId);
+
+      // A deleted customer or company: deals and POS orders drop the link.
+      await forgetDeletedContact(event);
 
       // A product, customer or company changed: Erkhet gets the change when it is on.
       if (CATALOG_EVENTS.some((prefix) => event.type.startsWith(prefix))) {

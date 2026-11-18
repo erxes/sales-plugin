@@ -1,19 +1,12 @@
 import type { Product } from '@erxes/core-contract';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { core } from '#/core.ts';
 import { logger } from '#/logger.ts';
+import { goneFromCore } from '#/modules/shared.ts';
 
 // What deals read from core: the organisation's currency, products, customers
 // and companies. Call these before the transaction opens (`callsCore`).
-
-const unavailable = (what: string) => (error: unknown) => {
-  if (error instanceof ORPCError && error.status === 404) return null;
-
-  throw new ORPCError('SERVICE_UNAVAILABLE', {
-    message: `erxes ${what} could not be reached. Try again shortly.`,
-    cause: error,
-  });
-};
 
 const currencies = new Map<string, { currency: string; until: number }>();
 
@@ -26,9 +19,9 @@ export const orgCurrency = async (orgId: string) => {
   const organization = await core
     .forOrg(orgId)
     .organizations.current()
-    .catch(unavailable('settings'));
+    .catch(passCoreError('settings'));
 
-  const currency = organization?.currency ?? 'MNT';
+  const currency = organization.currency ?? 'MNT';
 
   currencies.set(orgId, { currency, until: Date.now() + 5 * 60_000 });
 
@@ -51,19 +44,22 @@ export const lookupProducts = async (orgId: string, ids: string[]) => {
       core
         .forOrg(orgId)
         .products.lookup({ ids: page.join(',') })
-        .catch(unavailable('products')),
+        .catch(passCoreError('products')),
     ),
   );
 
   return new Map<string, Product>(
-    pages.flatMap((page) => page?.data ?? []).map((product) => [product.id, product]),
+    pages.flatMap((page) => page.data).map((product) => [product.id, product]),
   );
 };
 
 const categoryParents = async (orgId: string) => {
-  const result = await core.forOrg(orgId).productCategories.list().catch(unavailable('categories'));
+  const result = await core
+    .forOrg(orgId)
+    .productCategories.list()
+    .catch(passCoreError('categories'));
 
-  return new Map((result?.data ?? []).map((category) => [category.id, category.parentId]));
+  return new Map(result.data.map((category) => [category.id, category.parentId]));
 };
 
 const pathIn = (parents: Map<string, string | null>) => (categoryId: string | null) => {
@@ -97,11 +93,11 @@ export const productsInCategory = async (
   const page = await core
     .forOrg(orgId)
     .products.list({ categoryId, all: true, limit: 100, cursor })
-    .catch(unavailable('products'));
+    .catch(passCoreError('products'));
 
-  const products = page?.data ?? [];
+  const products = page.data;
 
-  if (!page?.pageInfo.hasNextPage || !page.pageInfo.endCursor) return products;
+  if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return products;
 
   return [...products, ...(await productsInCategory(orgId, categoryId, page.pageInfo.endCursor))];
 };
@@ -116,7 +112,7 @@ export const assertContacts = async (
   if (contacts.customerId) {
     const customer = await client.customers
       .get({ id: contacts.customerId })
-      .catch(unavailable('customers'));
+      .catch(goneFromCore('customers'));
 
     if (!customer) throw new ORPCError('BAD_REQUEST', { message: 'No such customer' });
   }
@@ -124,7 +120,7 @@ export const assertContacts = async (
   if (contacts.companyId) {
     const company = await client.companies
       .get({ id: contacts.companyId })
-      .catch(unavailable('companies'));
+      .catch(goneFromCore('companies'));
 
     if (!company) throw new ORPCError('BAD_REQUEST', { message: 'No such company' });
   }

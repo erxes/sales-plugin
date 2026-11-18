@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/server';
 import { inArray } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
@@ -7,6 +6,7 @@ import { teams } from '#/db/schema/teams.ts';
 import { logger } from '#/logger.ts';
 import { categoryTree, lookupProducts } from '#/modules/deals/catalog.ts';
 import { looksLikeCompanyNo } from '#/modules/ebarimt/posapi.ts';
+import { goneFromCore } from '#/modules/shared.ts';
 import { ruleCovers } from '#/modules/ebarimt/lines.ts';
 import type { TaxRule } from './payloads.ts';
 
@@ -78,15 +78,6 @@ export const productsFor = async (
   );
 };
 
-const missing = (error: unknown) => {
-  if (error instanceof ORPCError && error.status === 404) return null;
-
-  throw new ORPCError('SERVICE_UNAVAILABLE', {
-    message: 'erxes contacts could not be reached. Try again shortly.',
-    cause: error,
-  });
-};
-
 /** The buyer's code, and whether it is a company with a registration number (bill type 3). */
 export const buyerOf = async (
   orgId: string,
@@ -95,7 +86,7 @@ export const buyerOf = async (
   const client = core.forOrg(orgId);
 
   const company = buyer.companyId
-    ? await client.companies.get({ id: buyer.companyId }).catch(missing)
+    ? await client.companies.get({ id: buyer.companyId }).catch(goneFromCore('contacts'))
     : null;
 
   const companyCode = buyer.regNo ?? company?.code ?? null;
@@ -105,7 +96,7 @@ export const buyerOf = async (
   }
 
   const customer = buyer.customerId
-    ? await client.customers.get({ id: buyer.customerId }).catch(missing)
+    ? await client.customers.get({ id: buyer.customerId }).catch(goneFromCore('contacts'))
     : null;
 
   return { billType: 1 as const, customerCode: customer?.code ?? companyCode ?? '' };

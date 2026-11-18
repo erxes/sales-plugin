@@ -1,3 +1,4 @@
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { getTableColumns, sql, type Table } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -40,11 +41,15 @@ export const found =
     return row;
   };
 
-/** For a core call's `.catch`: null when core no longer has the record, else the error. */
-export const goneFromCore = (error: unknown) => {
+/**
+ * For a core call's `.catch`: null when core no longer has the record. Core's other refusals
+ * (a 4xx) reach the caller with their code and data; no answer, a 5xx or a refused plugin token
+ * is 503, naming `what` could not be reached (`passCoreError`).
+ */
+export const goneFromCore = (what: string) => (error: unknown) => {
   if (error instanceof ORPCError && error.status === 404) return null;
 
-  throw error;
+  return passCoreError(what)(error);
 };
 
 export const Id = z.string().trim().min(1).max(64);

@@ -79,7 +79,7 @@ const objectOf = async (orgId: string, kind: Kind, id: string, settings: ErkhetS
   }
 
   if (kind === 'customer') {
-    const customer = await client.customers.get({ id }).catch(goneFromCore);
+    const customer = await client.customers.get({ id }).catch(goneFromCore('customers'));
     const name = [customer?.firstName, customer?.lastName].filter(Boolean).join(' ');
 
     return customer?.code
@@ -93,7 +93,7 @@ const objectOf = async (orgId: string, kind: Kind, id: string, settings: ErkhetS
       : null;
   }
 
-  const company = await client.companies.get({ id }).catch(goneFromCore);
+  const company = await client.companies.get({ id }).catch(goneFromCore('companies'));
 
   return company?.code
     ? {

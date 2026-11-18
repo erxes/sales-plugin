@@ -54,11 +54,12 @@ const memberOf = async (authorization: string | undefined) => {
     .catch(() => null);
 };
 
-export const createApp = () => {
+/** The API; requests log to `log` (tests pass their own). */
+export const createApp = (log = logger) => {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger: log }));
   // Core's API reference fetches the documents from web at the organisation's own address.
   // They hold no secrets, so any origin may read them.
   app.get('/api/openapi/member.json', anyOrigin, async (_req, res) => {
