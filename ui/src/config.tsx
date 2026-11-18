@@ -28,10 +28,14 @@ getI18n().addResourceBundle(
   PLUGIN,
   {
     Sales: 'Борлуулалт',
+    Deal: 'Хэлцэл',
     Deals: 'Хэлцэл',
     Products: 'Бүтээгдэхүүн',
     Checklists: 'Шалгах жагсаалт',
+    'POS order': 'POS захиалга',
     'POS orders': 'POS захиалга',
+    'POS cover': 'Хаалт',
+    eBarimt: 'eBarimt',
     Payments: 'Төлбөр',
   },
   true,
@@ -74,6 +78,9 @@ const CoverActions = lazy(async () => ({ default: (await coverPanel()).CoverActi
 const CoverDetail = lazy(async () => ({ default: (await coverPanel()).CoverDetail }));
 const DealsTab = lazy(async () => ({ default: (await relationTabs()).DealsTab }));
 const PosOrdersTab = lazy(async () => ({ default: (await relationTabs()).PosOrdersTab }));
+
+/** Core's customers and companies, as relation tabs name the records they show on. */
+const CONTACT_TYPES = ['core:customer', 'core:company'];
 
 /**
  * What web reads from `./config`: the app tab, the page module under `/sales/*`, the records
@@ -139,7 +146,20 @@ export const CONFIG: IUIConfig = {
     },
   ],
   relationTabs: [
-    { name: 'deals', title: 'Deals', icon: IconBriefcase2, component: DealsTab },
-    { name: 'pos-orders', title: 'POS orders', icon: IconReceipt, component: PosOrdersTab },
+    // A customer's or company's deals and POS orders: both are bought by either.
+    {
+      name: 'deals',
+      title: 'Deals',
+      icon: IconBriefcase2,
+      hosts: CONTACT_TYPES,
+      component: DealsTab,
+    },
+    {
+      name: 'pos-orders',
+      title: 'POS orders',
+      icon: IconReceipt,
+      hosts: CONTACT_TYPES,
+      component: PosOrdersTab,
+    },
   ],
 };
