@@ -1,13 +1,9 @@
-import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { ORPCError } from '@orpc/server';
+import { and, asc, desc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import { EVENTS, TIMELINE_OF } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent, subjectOf } from '#/db/core-functions.ts';
-import {
-  type CONTENT_TYPES,
-  ebarimtProductGroups,
-  ebarimtProductRules,
-  ebarimtReceipts,
-} from '#/db/schema/ebarimt.ts';
+import { ebarimtProductGroups, ebarimtProductRules, ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { categoryTree, lookupProducts } from '#/modules/deals/catalog.ts';
 import { logger } from '#/logger.ts';
 import {
@@ -17,95 +13,71 @@ import {
   type ProductInfo,
   type ReceiptContent,
 } from './build.ts';
-import { type BuyerSource, findBuyer } from './buyer.ts';
+import { findBuyer } from './buyer.ts';
 import { type ReceiptConfig, receiptConfig } from './config.ts';
+import { type Sale, saleOf } from './content.ts';
 import { putReceipt } from './posapi.ts';
 
 export type Receipt = typeof ebarimtReceipts.$inferSelect;
 
-/** A sale to issue a receipt for. `key` names the sale event: the same key issues once. */
-export interface IssueRequest {
-  contentType: (typeof CONTENT_TYPES)[number];
-  contentId: string;
-  key: string;
-  /** The deal stage that issues it; null: the organisation's settings alone. */
-  stageId: string | null;
-  userId: string | null;
-  currency: string;
-  content: ReceiptContent & BuyerSource;
+/** What one attempt left: the receipt, and whether another try may go better. */
+export interface Outcome {
+  receipt: Receipt | null;
+  /** PosAPI or core was not reached. */
+  retryable: boolean;
 }
-
-/** A receipt still pending after this long was interrupted, and may be claimed again. */
-const STUCK = sql`now() - interval '2 minutes'`;
 
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : 'The receipt could not be built';
 
+/** Core did not answer: the catalog or a company lookup can be tried again. */
+const unreachable = (error: unknown) =>
+  error instanceof ORPCError && error.code === 'SERVICE_UNAVAILABLE';
+
+export const update = async (tx: Tx, id: string, fields: Partial<Receipt>) => {
+  const [row] = await tx
+    .update(ebarimtReceipts)
+    .set({ ...fields, updatedAt: new Date() })
+    .where(eq(ebarimtReceipts.id, id))
+    .returning();
+
+  return row ?? null;
+};
+
+/** Stores why the receipt failed. */
+const fail = async (orgId: string, id: string, error: string, retryable: boolean) => ({
+  receipt: await withOrg(orgId, (tx) => update(tx, id, { status: 'failed', error })),
+  retryable,
+});
+
 /** Active: issued, and not returned or replaced since. */
-export const activeReceipts = (contentType: Receipt['contentType'], contentId: string) =>
+const activeReceipts = (receipt: Receipt) =>
   and(
-    eq(ebarimtReceipts.contentType, contentType),
-    eq(ebarimtReceipts.contentId, contentId),
+    eq(ebarimtReceipts.contentType, receipt.contentType),
+    eq(ebarimtReceipts.contentId, receipt.contentId),
     eq(ebarimtReceipts.kind, 'put'),
     eq(ebarimtReceipts.status, 'success'),
     isNotNull(ebarimtReceipts.billId),
     isNull(ebarimtReceipts.inactiveAt),
+    ne(ebarimtReceipts.id, receipt.id),
   );
 
-/** On a key taken before: take a failed or stuck receipt back as pending, else leave it. */
-export const retry = {
-  set: { status: 'pending' as const, error: null, updatedAt: sql`now()` },
-  setWhere: or(
-    eq(ebarimtReceipts.status, 'failed'),
-    and(eq(ebarimtReceipts.status, 'pending'), lt(ebarimtReceipts.updatedAt, STUCK)),
-  ),
-};
-
-/** Inserts the receipt as pending, or takes back a failed or stuck one; null when it is taken. */
-const claim = async (tx: Tx, orgId: string, request: IssueRequest) => {
-  const [claimed] = await tx
-    .insert(ebarimtReceipts)
-    .values({
-      orgId,
-      key: request.key,
-      kind: 'put',
-      contentType: request.contentType,
-      contentId: request.contentId,
-      stageId: request.stageId,
-      number: request.content.number,
-      createdBy: request.userId,
-    })
-    .onConflictDoUpdate({
-      target: [ebarimtReceipts.orgId, ebarimtReceipts.key],
-      ...retry,
-    })
-    .returning();
-
-  return claimed ?? null;
-};
-
-const prepare = (orgId: string, request: IssueRequest) =>
+/** The settings, rules and groups the receipt is built with; null when eBarimt is off for it. */
+const prepare = (orgId: string, receipt: Receipt) =>
   withOrg(orgId, async (tx) => {
-    const config = await receiptConfig(tx, request.stageId);
-    const claimed = config && (await claim(tx, orgId, request));
+    const config = await receiptConfig(tx, receipt.stageId);
 
-    if (!config || !claimed) return null;
+    if (!config) return null;
 
     const [previous] = await tx
       .select()
       .from(ebarimtReceipts)
-      .where(
-        and(
-          activeReceipts(request.contentType, request.contentId),
-          ne(ebarimtReceipts.id, claimed.id),
-        ),
-      )
+      .where(activeReceipts(receipt))
       .orderBy(desc(ebarimtReceipts.createdAt))
       .limit(1);
 
     return {
       config,
-      claimed,
       previous: previous ?? null,
       rules: await tx
         .select()
@@ -118,6 +90,8 @@ const prepare = (orgId: string, request: IssueRequest) =>
         .orderBy(asc(ebarimtProductGroups.order)),
     };
   });
+
+type Prepared = NonNullable<Awaited<ReturnType<typeof prepare>>>;
 
 /** Core's products on the lines, with each one's category and its ancestors. */
 const productsOf = async (orgId: string, lines: ReceiptContent['lines'], categories: boolean) => {
@@ -140,101 +114,98 @@ const productsOf = async (orgId: string, lines: ReceiptContent['lines'], categor
 
 const fieldsOf = (built: BuiltReceipt) => ({ ...built.totals, request: built.request });
 
-const update = (tx: Tx, id: string, fields: Partial<Receipt>) =>
-  tx
-    .update(ebarimtReceipts)
-    .set({ ...fields, updatedAt: new Date() })
-    .where(eq(ebarimtReceipts.id, id))
-    .returning();
-
-/** Sends the receipt and stores the answer; a replaced receipt stops counting. */
-const send = async (
-  orgId: string,
-  request: IssueRequest,
-  config: ReceiptConfig,
-  receipt: { id: string; previous: Receipt | null; sent: BuiltReceipt; buyer: Buyer },
-) => {
-  const result = await putReceipt(config.posApiUrl, receipt.sent.request);
-
-  return withOrg(orgId, async (tx) => {
-    if (!result.ok) {
-      logger.warn({ orgId, receiptId: receipt.id, error: result.error }, 'eBarimt receipt failed');
-
-      return update(tx, receipt.id, {
-        ...receipt.buyer,
-        ...fieldsOf(receipt.sent),
-        status: 'failed',
-        error: result.error,
-        response: result.response,
-      });
-    }
-
-    const { ok: _ok, response, ...bill } = result;
-
-    const rows = await update(tx, receipt.id, {
-      ...receipt.buyer,
-      ...fieldsOf(receipt.sent),
-      ...bill,
-      status: 'success',
-      response,
-      replacesId: receipt.previous?.id ?? null,
-    });
-
-    if (receipt.previous) {
-      await update(tx, receipt.previous.id, { inactiveAt: new Date() });
-    }
-
-    await publishEvent(tx, {
-      type: EVENTS.ebarimtIssued,
-      payload: {
-        receiptId: receipt.id,
-        contentType: request.contentType,
-        contentId: request.contentId,
-        billId: bill.billId,
-        totalAmount: receipt.sent.totals.totalAmount,
-        sendEmail: config.sendEmail,
-      },
-      ...subjectOf(request.content),
-      summary: `eBarimt receipt ${bill.billId ?? ''} issued`,
-      entityType: TIMELINE_OF[request.contentType],
-      entityId: request.contentId,
-      ...(request.userId && { actorUserId: request.userId }),
-    });
-
-    return rows;
-  });
-};
-
-type Prepared = NonNullable<Awaited<ReturnType<typeof prepare>>>;
-
 /** Who it is for and what it holds; throws when it can't be built. */
-const build = async (orgId: string, request: IssueRequest, prepared: Prepared) => {
-  if (request.currency !== 'MNT') throw new Error('eBarimt takes receipts in MNT only');
+const build = async (orgId: string, receipt: Receipt, sale: Sale, prepared: Prepared) => {
+  if (sale.currency !== 'MNT') throw new Error('eBarimt takes receipts in MNT only');
 
   const { config, rules } = prepared;
 
   const products = await productsOf(
     orgId,
-    request.content.lines,
+    sale.content.lines,
     rules.some((rule) => rule.categoryIds.length || rule.excludeCategoryIds.length),
   );
 
-  const buyer = await findBuyer(orgId, config, request.content);
+  const buyer = await findBuyer(orgId, config, sale.content);
 
   const built = buildReceipts({
     ...prepared,
-    content: request.content,
+    content: sale.content,
     products,
     buyer,
-    stageId: request.stageId,
+    stageId: receipt.stageId,
     inactiveId: prepared.previous?.billId ?? null,
   });
 
   return { ...built, buyer };
 };
 
+/** Sends the receipt and stores the answer; a replaced receipt stops counting. */
+const send = async (
+  orgId: string,
+  receipt: Receipt,
+  sale: Sale,
+  config: ReceiptConfig,
+  built: { previous: Receipt | null; sent: BuiltReceipt; buyer: Buyer },
+): Promise<Outcome> => {
+  const result = await putReceipt(config.posApiUrl, built.sent.request);
+  const fields = { ...built.buyer, ...fieldsOf(built.sent) };
+
+  if (!result.ok) {
+    logger.warn({ orgId, receiptId: receipt.id, error: result.error }, 'eBarimt receipt failed');
+
+    return {
+      receipt: await withOrg(orgId, (tx) =>
+        update(tx, receipt.id, {
+          ...fields,
+          status: 'failed',
+          error: result.error,
+          response: result.response,
+        }),
+      ),
+      // No answer at all: PosAPI was not reached.
+      retryable: result.response === null,
+    };
+  }
+
+  const { ok: _ok, response, ...bill } = result;
+
+  const row = await withOrg(orgId, async (tx) => {
+    const issued = await update(tx, receipt.id, {
+      ...fields,
+      ...bill,
+      status: 'success',
+      response,
+      replacesId: built.previous?.id ?? null,
+    });
+
+    if (built.previous) await update(tx, built.previous.id, { inactiveAt: new Date() });
+
+    await publishEvent(tx, {
+      type: EVENTS.ebarimtIssued,
+      payload: {
+        receiptId: receipt.id,
+        contentType: receipt.contentType,
+        contentId: receipt.contentId,
+        billId: bill.billId,
+        totalAmount: built.sent.totals.totalAmount,
+        sendEmail: config.sendEmail,
+      },
+      ...subjectOf(sale.content),
+      summary: `eBarimt receipt ${bill.billId ?? ''} issued`,
+      entityType: TIMELINE_OF[receipt.contentType],
+      entityId: receipt.contentId,
+      ...(receipt.createdBy && { actorUserId: receipt.createdBy }),
+    });
+
+    return issued;
+  });
+
+  return { receipt: row, retryable: false };
+};
+
 /** Lines kept off PosAPI (NOT_SEND) next to sent ones: an unsent receipt of their own. */
-const keepUnsent = (orgId: string, request: IssueRequest, unsent: BuiltReceipt, buyer: Buyer) =>
+const keepUnsent = (orgId: string, receipt: Receipt, unsent: BuiltReceipt, buyer: Buyer) =>
   withOrg(orgId, (tx) =>
     tx
       .insert(ebarimtReceipts)
@@ -242,55 +213,55 @@ const keepUnsent = (orgId: string, request: IssueRequest, unsent: BuiltReceipt, 
         ...buyer,
         ...fieldsOf(unsent),
         orgId,
-        key: `${request.key}:unsent`,
+        key: `${receipt.key}:unsent`,
         kind: 'put',
-        contentType: request.contentType,
-        contentId: request.contentId,
-        stageId: request.stageId,
-        number: request.content.number,
-        createdBy: request.userId,
+        contentType: receipt.contentType,
+        contentId: receipt.contentId,
+        stageId: receipt.stageId,
+        number: receipt.number,
+        createdBy: receipt.createdBy,
         status: 'unsent',
       })
       .onConflictDoNothing(),
   );
 
 /**
- * Issues the sale's receipt through PosAPI, once per `key`. Call it after the
- * sale has committed, never inside a transaction. A problem with the receipt
- * never throws: it is stored on the receipt and logged, and the receipt can be
- * sent again. Returns the receipt, or null when eBarimt is off or the key is taken.
+ * Builds a claimed receipt from its sale as it is now and issues it through PosAPI. Call it
+ * outside a transaction. A problem never throws: it is stored on the receipt and logged.
  */
-export const issueReceipt = async (orgId: string, request: IssueRequest) => {
-  const prepared = await prepare(orgId, request);
-
-  if (!prepared) return null;
-
-  const { config, claimed, previous } = prepared;
-
+export const issueReceipt = async (orgId: string, receipt: Receipt): Promise<Outcome> => {
   try {
-    const { sent, unsent, buyer } = await build(orgId, request, prepared);
+    const [sale, prepared] = await Promise.all([saleOf(orgId, receipt), prepare(orgId, receipt)]);
 
-    if (sent && unsent) await keepUnsent(orgId, request, unsent, buyer);
+    if (!sale) return await fail(orgId, receipt.id, 'The sale is gone', false);
 
-    const receipt = sent ?? unsent;
+    if (!prepared) return await fail(orgId, receipt.id, 'eBarimt is off for this sale', false);
 
-    if (!receipt) throw new Error('The sale has no lines to put on a receipt');
+    const { sent, unsent, buyer } = await build(orgId, receipt, sale, prepared);
 
-    const [row] =
-      config.skip || !sent
-        ? await withOrg(orgId, (tx) =>
-            update(tx, claimed.id, { ...buyer, ...fieldsOf(receipt), status: 'unsent' }),
-          )
-        : await send(orgId, request, config, { id: claimed.id, previous, sent, buyer });
+    if (sent && unsent) await keepUnsent(orgId, receipt, unsent, buyer);
 
-    return row ?? null;
+    const built = sent ?? unsent;
+
+    if (!built) throw new Error('The sale has no lines to put on a receipt');
+
+    if (prepared.config.skip || !sent) {
+      return {
+        receipt: await withOrg(orgId, (tx) =>
+          update(tx, receipt.id, { ...buyer, ...fieldsOf(built), status: 'unsent' }),
+        ),
+        retryable: false,
+      };
+    }
+
+    return await send(orgId, receipt, sale, prepared.config, {
+      previous: prepared.previous,
+      sent,
+      buyer,
+    });
   } catch (error) {
-    logger.warn({ err: error, orgId, receiptId: claimed.id }, 'eBarimt receipt failed');
+    logger.warn({ err: error, orgId, receiptId: receipt.id }, 'eBarimt receipt failed');
 
-    const [row] = await withOrg(orgId, (tx) =>
-      update(tx, claimed.id, { status: 'failed', error: describe(error) }),
-    );
-
-    return row ?? null;
+    return fail(orgId, receipt.id, describe(error), unreachable(error));
   }
 };

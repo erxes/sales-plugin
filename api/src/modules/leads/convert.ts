@@ -9,6 +9,7 @@ import { stages } from '#/db/schema/pipelines.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
 import { dealLink } from '#/modules/deals/activity.ts';
+import { goneFromCore } from '#/modules/shared.ts';
 import { orderEntity } from '#/modules/pos/activity.ts';
 
 // A won deal's customer and company, and a paid POS order's buyer, become
@@ -121,16 +122,20 @@ const fromPosOrder = async (orgId: string, id: string): Promise<Converting | nul
   };
 };
 
-/** The contact's name in core, converted if it was a lead; null when it already was a customer. */
+/**
+ * The contact's name in core, converted if it was a lead; null when it already was a
+ * customer, or core no longer has it.
+ */
 const convertContact = async (orgId: string, contact: Converting['contacts'][number]) => {
   const client = core.forOrg(orgId);
 
-  const current =
+  const current = await (
     contact.type === 'customer'
-      ? await client.customers.get({ id: contact.id })
-      : await client.companies.get({ id: contact.id });
+      ? client.customers.get({ id: contact.id })
+      : client.companies.get({ id: contact.id })
+  ).catch(goneFromCore);
 
-  if (current.state !== 'lead') return null;
+  if (current?.state !== 'lead') return null;
 
   if (contact.type === 'customer') {
     await client.customers.update({ id: contact.id, state: 'customer' });

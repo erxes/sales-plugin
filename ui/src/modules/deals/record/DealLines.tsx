@@ -1,11 +1,19 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, InputGroup, Label, PanelSection, Popover } from 'erxes-ui';
+import {
+  Button,
+  fromAmountInput,
+  InputGroup,
+  Label,
+  PanelSection,
+  Popover,
+  toAmountInput,
+  useMoney,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProductPicker } from '~/components/ProductPicker.tsx';
 import { TeamSelect, useTeamOptions } from '~/components/teamPickers.tsx';
-import { toMajor, toMinor, useMoney } from '~/lib/format.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { DealDetail, DealLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
@@ -35,6 +43,16 @@ const lineInput = (line: DealLine, change: LineChange) => ({
   assignedUserId: line.assignedUserId,
   branchId: change.branchId,
   departmentId: line.departmentId,
+});
+
+/** What the editor shows: the line's numbers as typed text, and its branch. */
+type Draft = { quantity: string; price: string; discount: string; branchId: string | null };
+
+const draftOf = (line: DealLine, currency: string): Draft => ({
+  quantity: String(line.quantity),
+  price: toAmountInput(line.unitPrice, currency),
+  discount: String(line.discountPercent),
+  branchId: line.branchId,
 });
 
 /** A number typed in the editor, or null while it is not one the line can take. */
@@ -77,7 +95,7 @@ const NumberBox = ({
       )}
     </InputGroup>
     {error && (
-      <span role="alert" className="text-xs text-destructive">
+      <span role="alert" className="text-xs text-destructive-text">
         {error}
       </span>
     )}
@@ -130,10 +148,13 @@ const LineEditor = ({
   onRemove: () => void;
 }) => {
   const { t } = useTranslation('sales');
-  const [quantity, setQuantity] = useState(String(line.quantity));
-  const [price, setPrice] = useState(String(toMajor(line.unitPrice, currency)));
-  const [discount, setDiscount] = useState(String(line.discountPercent));
-  const [branchId, setBranchId] = useState(line.branchId);
+  // A draft of the line as it was when the editor opened; Save sends it, Cancel drops it.
+  const [draft, setDraft] = useState(() => draftOf(line, currency));
+
+  const change = (field: keyof Draft) => (value: Draft[typeof field]) =>
+    setDraft((current) => ({ ...current, [field]: value }));
+
+  const { quantity, price, discount, branchId } = draft;
   const parsed = { quantity: parse(quantity), price: parse(price), discount: parse(discount, 100) };
   const errors = useLineErrors(parsed.quantity, parsed.price, parsed.discount);
 
@@ -148,7 +169,7 @@ const LineEditor = ({
 
         onSave({
           quantity: parsed.quantity ?? line.quantity,
-          unitPrice: toMinor(parsed.price ?? 0, currency),
+          unitPrice: fromAmountInput(String(parsed.price ?? 0), currency),
           discountPercent: parsed.discount ?? 0,
           branchId,
         });
@@ -162,7 +183,7 @@ const LineEditor = ({
           unit={line.unit ?? undefined}
           value={quantity}
           error={errors.quantity}
-          onChange={setQuantity}
+          onChange={change('quantity')}
         />
         <NumberBox
           id={`${line.id}-price`}
@@ -170,7 +191,7 @@ const LineEditor = ({
           unit={currency}
           value={price}
           error={errors.price}
-          onChange={setPrice}
+          onChange={change('price')}
         />
         <NumberBox
           id={`${line.id}-discount`}
@@ -178,7 +199,7 @@ const LineEditor = ({
           unit="%"
           value={discount}
           error={errors.discount}
-          onChange={setDiscount}
+          onChange={change('discount')}
         />
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label>{t('branch', 'Branch')}</Label>
@@ -188,7 +209,7 @@ const LineEditor = ({
             label={t('line-branch', 'Branch of {{name}}', { name: line.name })}
             empty={t('none', 'None')}
             value={branchId}
-            onChange={setBranchId}
+            onChange={change('branchId')}
           />
         </div>
       </div>
@@ -211,6 +232,7 @@ const LineRow = ({
   onSave: (change: LineChange) => void;
   onRemove: () => void;
 }) => {
+  const title = useTranslation('sales').t('edit-line', 'Edit {{name}}', { name: line.name });
   const money = useMoney();
   const branches = useTeamOptions('branch');
   const [open, setOpen] = useState(false);
@@ -236,7 +258,7 @@ const LineRow = ({
         </span>
         <span className="shrink-0 tabular-nums">{money(line.amount, currency)}</span>
       </Popover.Trigger>
-      <Popover.Content variant="flush" align="end" className="w-80">
+      <Popover.Content variant="flush" align="end" className="w-80" aria-label={title}>
         <LineEditor
           line={line}
           currency={currency}

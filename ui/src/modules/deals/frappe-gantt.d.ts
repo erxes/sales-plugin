@@ -37,5 +37,7 @@ declare module 'frappe-gantt' {
     constructor(wrapper: HTMLElement | string, tasks: GanttTask[], options?: GanttOptions);
     refresh(tasks: GanttTask[]): void;
     change_view_mode(mode?: GanttViewMode, maintainPosition?: boolean): void;
+    /** Scrolls to today. */
+    scroll_current(): void;
   }
 }

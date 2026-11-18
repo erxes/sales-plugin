@@ -3,10 +3,11 @@ import type { KnipConfig } from 'knip';
 const config: KnipConfig = {
   workspaces: {
     '.': {
-      entry: ['{tools,migration,scripts}/*.ts', 'e2e/*.{spec,setup}.ts'],
-      project: ['*.ts', '{tools,migration,scripts,e2e}/**/*.ts'],
-      // Oxlint runs tsrs-lint through OXLINT_TSGOLINT_PATH in the check task.
-      ignoreDependencies: ['tsrs'],
+      entry: ['{tools,migration}/*.ts', 'e2e/*.{spec,setup}.ts'],
+      project: ['*.ts', '{tools,migration,e2e}/**/*.ts'],
+      // The check task runs these: oxlint calls tsrs-lint through OXLINT_TSGOLINT_PATH, and
+      // react-doctor reads doctor.config.jsonc.
+      ignoreDependencies: ['tsrs', 'react-doctor'],
     },
     api: {
       // drizzle-kit reads every file in the schema folder (drizzle.config.ts).

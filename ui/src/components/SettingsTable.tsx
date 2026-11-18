@@ -14,7 +14,7 @@ import {
   type RecordTableColumnDef,
   useConfirm,
 } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, use, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/layout/paths.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -114,22 +114,40 @@ const RowMenu = ({
   );
 };
 
-/** The row menu's column, first as in core's tables. */
-const moreColumn = (
-  onOpen: (id: string) => void,
-  onRemove: (id: string) => void,
-): RecordTableColumnDef<SettingsRow> => ({
-  id: 'more',
-  header: NoHeader,
-  size: 36,
-  cell: ({ row }) => (
+/**
+ * The list's handlers, which its cells read: a page passes new ones on each render, and a column
+ * built from them would be a new cell each time, which would close an open row menu.
+ */
+const RowHandlers = createContext<{
+  onOpen: (id: string) => void;
+  onRemove: (id: string) => void;
+}>({ onOpen: () => undefined, onRemove: () => undefined });
+
+const MoreCell = ({ row }: { row: { original: SettingsRow } }) => {
+  const { onOpen, onRemove } = use(RowHandlers);
+
+  return (
     <RowMenu
       row={row.original}
       onEdit={() => onOpen(row.original.id)}
       onRemove={() => onRemove(row.original.id)}
     />
-  ),
-});
+  );
+};
+
+const NameOf = ({ row }: { row: SettingsRow }) => {
+  const { onOpen } = use(RowHandlers);
+
+  return <NameCell onOpen={() => onOpen(row.id)}>{row.title}</NameCell>;
+};
+
+/** The row menu's column, first as in core's tables. */
+const MORE_COLUMN: RecordTableColumnDef<SettingsRow> = {
+  id: 'more',
+  header: NoHeader,
+  size: 36,
+  cell: MoreCell,
+};
 
 /**
  * A settings list as core's settings show one: the count above, then a
@@ -165,18 +183,18 @@ export const SettingsTable = ({
   /** What the list is for, and the add button. */
   empty: ReactNode;
 }) => {
+  const handlers = useMemo(() => ({ onOpen, onRemove }), [onOpen, onRemove]);
+
   const columns: RecordTableColumnDef<SettingsRow>[] = [
-    ...(canChange ? [moreColumn(onOpen, onRemove)] : []),
-    column<SettingsRow>('name', nameLabel, FIELD_ICONS.name, 320, (row) => (
-      <NameCell onOpen={() => onOpen(row.id)}>{row.title}</NameCell>
-    )),
+    ...(canChange ? [MORE_COLUMN] : []),
+    column<SettingsRow>('name', nameLabel, FIELD_ICONS.name, 320, (row) => <NameOf row={row} />),
     column<SettingsRow>('detail', detailLabel, FIELD_ICONS.description, 420, (row) => (
       <TextCell>{row.detail}</TextCell>
     )),
   ];
 
   return (
-    <>
+    <RowHandlers value={handlers}>
       <PageSubHeader className="items-center">
         <span className="text-sm font-medium text-muted-foreground">{loading ? '' : count}</span>
       </PageSubHeader>
@@ -190,6 +208,6 @@ export const SettingsTable = ({
         filtered={false}
         empty={empty}
       />
-    </>
+    </RowHandlers>
   );
 };

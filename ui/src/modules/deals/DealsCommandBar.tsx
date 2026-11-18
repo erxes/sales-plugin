@@ -25,6 +25,7 @@ export const DealsCommandBar = ({ rows }: { rows: Deal[] }) => {
   const archiveSelected = () =>
     void confirm({
       message: t('confirm-archive-selected', 'Archive {{count}} deals?', {
+        defaultValue_one: 'Archive {{count}} deal?',
         count: selected.length,
       }),
     }).then(() => archive.mutate(selected.map((deal) => deal.id)));

@@ -77,7 +77,7 @@ describe('erkhet for deals', () => {
 
     await client.deals.move({ id: deal.id, stageId: sold });
     // Moving within the stage sends nothing new.
-    await client.deals.move({ id: deal.id, stageId: sold, order: 3 });
+    await client.deals.move({ id: deal.id, stageId: sold });
 
     expect(erkhet.received.length).toBe(before + 1);
 
@@ -126,6 +126,10 @@ describe('erkhet for deals', () => {
     expect(JSON.stringify(items[0]?.request)).not.toContain('secret');
     await expect(clientAs('org-ed1-other').erkhet.syncLogs({})).resolves.toMatchObject({
       items: [],
+      totalCount: 0,
+    });
+    await expect(client.erkhet.syncLogs({ contentId: deal.id })).resolves.toMatchObject({
+      totalCount: 1,
     });
   });
 

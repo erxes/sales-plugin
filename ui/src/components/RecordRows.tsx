@@ -49,19 +49,18 @@ export const RecordRow = ({
   date: string;
 }) => (
   <li>
+    {/* The spaces between the parts keep them apart in the name screen readers read out. */}
     <button
       type="button"
-      aria-label={name}
       onClick={onOpen}
       className="flex w-full flex-col gap-0.5 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex w-full min-w-0 items-center gap-2">
-        <span className="truncate font-medium">{name}</span>
+        <span className="truncate font-medium">{name}</span>{' '}
         <span className="ml-auto flex-none tabular-nums">{amount}</span>
-      </span>
+      </span>{' '}
       <span className="flex w-full min-w-0 items-center gap-2 text-muted-foreground">
-        <span className="truncate">{status}</span>
-        <span className="ml-auto flex-none">{date}</span>
+        <span className="truncate">{status}</span> <span className="ml-auto flex-none">{date}</span>
       </span>
     </button>
   </li>

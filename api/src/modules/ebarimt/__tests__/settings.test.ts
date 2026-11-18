@@ -126,6 +126,24 @@ describe('ebarimt settings', () => {
     await expect(client.ebarimtGroups.list()).resolves.toEqual([]);
   });
 
+  it("refuses a rule for a stage the organisation doesn't have", async () => {
+    const { stages } = await pipelineWith(clientAs('org-e5-other'));
+    const client = clientAs('org-e5');
+    const rule = { title: 'Books', kind: 'ctax' as const, taxPercent: 1, categoryIds: ['books'] };
+
+    // The rule would apply only in that stage, so it would never apply.
+    await expect(
+      client.ebarimtRules.create({ ...rule, stageIds: [stages[0]?.id ?? ''] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'No such stage' });
+
+    const { stages: own } = await pipelineWith(client);
+    const saved = await client.ebarimtRules.create({ ...rule, stageIds: [own[0]?.id ?? ''] });
+
+    await expect(
+      client.ebarimtRules.update({ id: saved.id, rule: { ...rule, stageIds: ['gone'] } }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'No such stage' });
+  });
+
   it('needs ebarimt.view to read and ebarimt.manage to change', async () => {
     const nobody = clientAs('org-e5', [permission('deal.view')]);
     const viewer = clientAs('org-e5', [permission('ebarimt.view')]);

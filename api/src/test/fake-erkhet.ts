@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
+import { close, listen } from './serve.ts';
 
 /** A document Erkhet got: its action and payload, with the JSON fields parsed. */
 export interface Received {
@@ -32,11 +32,12 @@ const textOf = async (request: IncomingMessage) => {
 /**
  * Erkhet in process: it takes documents at `/api/message/` and answers
  * `/get-api/` from `stock`. `refuse` answers documents with an error message;
- * `down` answers 503, as when Erkhet is unreachable.
+ * `down` answers 503, as when Erkhet is unreachable; `delayMs` answers documents that much later.
+ * `host` is as `startPosApi` takes it.
  */
-export const startErkhet = async () => {
+export const startErkhet = async (host = '127.0.0.1') => {
   const received: Received[] = [];
-  const control = { refuse: null as string | null, down: false };
+  const control = { refuse: null as string | null, down: false, delayMs: 0 };
   /** Stock by account, location and product code. */
   const stock: Record<string, Record<string, Record<string, number>>> = {};
 
@@ -82,6 +83,8 @@ export const startErkhet = async () => {
         return reply(200, { status: 'success', data: JSON.stringify(data) });
       }
 
+      if (control.delayMs) await new Promise((resolve) => setTimeout(resolve, control.delayMs));
+
       if (control.refuse) return reply(200, { message: control.refuse });
 
       received.push({ action: form.action, payload });
@@ -123,16 +126,5 @@ export const startErkhet = async () => {
     });
   });
 
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-
-  const address: AddressInfo | string | null = server.address();
-  const port = typeof address === 'object' && address ? address.port : 0;
-
-  return {
-    received,
-    control,
-    stock,
-    url: `http://127.0.0.1:${port}`,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
+  return { received, control, stock, url: await listen(server, host), close: () => close(server) };
 };

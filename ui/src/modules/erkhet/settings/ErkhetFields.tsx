@@ -55,7 +55,7 @@ export const ChoiceSetting = <T extends FieldValues, V extends string>({
 };
 
 /** On, off, or as the General settings say (null). */
-export const InheritedSwitch = <T extends FieldValues>({
+const InheritedSwitch = <T extends FieldValues>({
   control,
   name,
   label,
@@ -90,7 +90,7 @@ export const InheritedSwitch = <T extends FieldValues>({
 };
 
 /** The eBarimt tax rules whose products this sends with their tax. */
-export const RulesSetting = () => {
+const RulesSetting = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<{ ruleIds: string[] }>();
   const rules = useQuery(orpc.ebarimtRules.list.queryOptions());
@@ -127,7 +127,7 @@ type Payments = { payFields: Record<string, PayField>; defaultPay?: PayField | n
 const BY_DEFAULT = 'default';
 
 /** Which Erkhet field each payment type fills; the rest, and what is unpaid, go to `defaultPay`. */
-export const PayFieldsSection = ({
+const PayFieldsSection = ({
   types,
   inheritDefault,
 }: {
@@ -190,5 +190,33 @@ export const PayFieldsSection = ({
         ))}
       </FieldGrid>
     </SettingsSection>
+  );
+};
+
+type Taxes = { hasVat: boolean | null; hasCityTax: boolean | null; ruleIds: string[] };
+
+/** A POS's or stage's taxes and payment fields; left empty, each keeps the General settings. */
+export const OverrideSections = ({ types }: { types: { type: string; title: string }[] }) => {
+  const { t } = useTranslation('sales');
+  const { control } = useFormContext<Taxes>();
+
+  return (
+    <>
+      <SettingsSection
+        title={t('taxes', 'Taxes')}
+        description={t('stage-overrides-hint', 'Left empty, a field keeps the General settings.')}
+      >
+        <FieldGrid>
+          <InheritedSwitch control={control} name="hasVat" label={t('has-vat', 'VAT')} />
+          <InheritedSwitch
+            control={control}
+            name="hasCityTax"
+            label={t('has-city-tax', 'City tax')}
+          />
+        </FieldGrid>
+        <RulesSetting />
+      </SettingsSection>
+      <PayFieldsSection types={types} inheritDefault />
+    </>
   );
 };

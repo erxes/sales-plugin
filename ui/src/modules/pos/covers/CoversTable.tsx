@@ -67,6 +67,16 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosCover
 };
 
 /** The POS's cash-ups, newest first, a page at a time as the list scrolls. */
+/** The POS's covers matching the filters, a page at a time; the page and its table share it. */
+export const useCovers = (posId: string, filters: ListParams) =>
+  useInfiniteQuery(
+    orpc.posCovers.list.infiniteOptions({
+      input: (cursor) => ({ ...filters, posId, limit: PAGE, cursor }),
+      initialPageParam: noCursor(),
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
+
 export const CoversTable = ({
   posId,
   filters,
@@ -80,13 +90,7 @@ export const CoversTable = ({
   empty: ReactNode;
   onOpen: (id: string) => void;
 }) => {
-  const query = useInfiniteQuery(
-    orpc.posCovers.list.infiniteOptions({
-      input: (cursor) => ({ ...filters, posId, limit: PAGE, cursor }),
-      initialPageParam: noCursor(),
-      getNextPageParam: (page) => page.nextCursor ?? undefined,
-    }),
-  );
+  const query = useCovers(posId, filters);
 
   return (
     <CursorTable

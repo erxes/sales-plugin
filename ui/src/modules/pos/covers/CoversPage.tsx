@@ -16,7 +16,7 @@ import { orpc } from '~/orpc.ts';
 import { COVER_STATUSES, useCoverStatusLabels } from '@/pos/labels.ts';
 import { PosHeader } from '@/pos/PosHeader.tsx';
 import { POS_COVER_TYPE } from '@/pos/record/posRecords.ts';
-import { CoversTable } from './CoversTable.tsx';
+import { CoversTable, useCovers } from './CoversTable.tsx';
 
 /** Every field the covers narrow by; the API applies them (`api/src/modules/pos/covers.ts`). */
 const useCoverFields = (): TListFilterField[] => {
@@ -60,12 +60,18 @@ export const CoversPage = () => {
   const { open } = useOpenRecord();
   const filters = useListFilterParams();
   const pos = useQuery(orpc.pos.get.queryOptions({ input: { id: posId } }));
+  const covers = useCovers(posId, filters);
 
   return (
     <PageContainer>
       <PosHeader posId={posId} name={pos.data?.name} page={t('covers', 'Covers')} />
       <ViewBar recordType="sales:pos_cover" allLabel={t('all-covers', 'All covers')}>
-        <ListFilter id="sales-pos-covers" recordType="sales:pos_cover" fields={useCoverFields()} />
+        <ListFilter
+          id="sales-pos-covers"
+          recordType="sales:pos_cover"
+          fields={useCoverFields()}
+          totalCount={covers.data?.pages[0]?.totalCount}
+        />
       </ViewBar>
       <CoversTable
         posId={posId}

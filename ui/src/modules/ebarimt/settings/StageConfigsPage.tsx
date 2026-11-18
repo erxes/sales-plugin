@@ -54,7 +54,10 @@ export const StageConfigsPage = () => {
       <SettingsTable
         tableId="sales_ebarimt_stages"
         rows={rows}
-        count={t('stage-count', '{{count}} stages', { count: rows.length })}
+        count={t('stage-count', '{{count}} stages', {
+          count: rows.length,
+          defaultValue_one: '{{count}} stage',
+        })}
         canChange={canChange}
         nameLabel={t('title', 'Title')}
         detailLabel={t('stage', 'Stage')}

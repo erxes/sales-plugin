@@ -114,33 +114,89 @@ export const openRow = (within: Page | Locator, name: string | RegExp) =>
   within.getByRole('cell', { name }).getByText(name).click();
 
 /**
+ * Axe violations in elements core or erxes-ui draws, which the plugin can't fix. Each is a core
+ * gap in the PR's report; remove a line when core fixes it.
+ */
+const CORE_GAPS: Partial<Record<string, { css: string; page?: RegExp }>> = {
+  // erxes-ui's Combobox.Trigger passes `aria-required` on to its button.
+  'aria-allowed-attr': { css: 'button[aria-required]' },
+  // erxes-ui draws form messages, an invalid field's label, Button tone="destructive" and
+  // Command.Item variant="destructive" in `text-destructive`, too light on white.
+  'color-contrast': {
+    css: '.text-destructive:is([id$="-form-item-message"], label[for$="-form-item"], button, [cmdk-item])',
+  },
+  // The automation builder's field picker opens as a dialog with no name.
+  'aria-dialog-name': { css: '[role="dialog"][data-side]', page: /\/automations\// },
+};
+
+/** Whether the element axe found breaking `rule` is one of core's in CORE_GAPS. */
+const isCoreGap = async (page: Page, rule: string, target: string) => {
+  const gap = CORE_GAPS[rule];
+
+  if (!gap || (gap.page && !gap.page.test(page.url()))) return false;
+
+  return page
+    .locator(target)
+    .first()
+    .evaluate((element, selector) => element.matches(selector), gap.css);
+};
+
+/**
  * Fails on serious or critical axe violations on the page as it is now, listing
  * each rule with the elements that break it.
  */
 export const expectAccessible = async (page: Page) => {
-  // Colours are checked at rest; spinners loop forever, so only animations that end are waited for.
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (animation) =>
-          animation.playState !== 'running' ||
-          animation.effect?.getTiming().iterations === Infinity,
-      ),
+  // The page is checked at rest: loaded, with no loading skeletons but a long table's rows still
+  // to load, and its animations over; spinners loop forever, so only animations that end count.
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('.animate-pulse:not(tbody .animate-pulse)') &&
+      document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== 'running' ||
+            animation.effect?.getTiming().iterations === Infinity,
+        ),
   );
 
   const { violations } = await new AxeBuilder({ page }).analyze();
 
-  const blocking = violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map(
-      (violation) =>
-        `${violation.id} (${violation.impact}): ${violation.help}\n${violation.nodes
-          .map((node) => `  ${node.target.join(' ')}\n    ${node.html.slice(0, 200)}`)
-          .join('\n')}`,
-    );
+  const blocking: string[] = [];
+
+  for (const violation of violations) {
+    if (violation.impact !== 'serious' && violation.impact !== 'critical') continue;
+
+    const nodes = [];
+
+    for (const node of violation.nodes) {
+      const target = node.target.join(' ');
+
+      if (!(await isCoreGap(page, violation.id, target))) {
+        nodes.push(`  ${target}\n    ${node.html.slice(0, 200)}`);
+      }
+    }
+
+    if (nodes.length) {
+      blocking.push(
+        `${violation.id} (${violation.impact}): ${violation.help}\n${nodes.join('\n')}`,
+      );
+    }
+  }
 
   expect(blocking, `axe on ${page.url()}`).toEqual([]);
+};
+
+/**
+ * Takes out of `errors` what a spec caused on purpose, such as the 400 of a refused save and
+ * the console line the browser logs for it; fails when nothing matched.
+ */
+export const expectError = (errors: string[], pattern: RegExp) => {
+  const before = errors.length;
+  const kept = errors.filter((error) => !pattern.test(error));
+
+  expect(before - kept.length, `an error matching ${String(pattern)}`).toBeGreaterThan(0);
+  errors.splice(0, before, ...kept);
 };
 
 /** Where this host reaches the plugin's API; the config sets it from E2E_PLUGIN_URL. */
@@ -160,13 +216,33 @@ export const test = base.extend<
   sales: async ({ page, baseURL, pluginURL }, use) => {
     await use(await pluginClient(page.request, baseURL, pluginURL));
   },
-  // Uncaught errors in the page: a spec that ends with any fails.
+  // What went wrong in the page: uncaught errors, console errors and warnings (React's too),
+  // failed requests and error answers. A spec that ends with any fails. A query the page
+  // cancels on purpose ends ERR_ABORTED, which is not a failure.
   errors: async ({ page }, use) => {
     const errors: string[] = [];
 
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') {
+        errors.push(`console ${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on('requestfailed', (request) => {
+      const reason = request.failure()?.errorText ?? 'failed';
+
+      if (reason !== 'net::ERR_ABORTED')
+        errors.push(`${reason}: ${request.method()} ${request.url()}`);
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        errors.push(
+          `${String(response.status())}: ${response.request().method()} ${response.url()}`,
+        );
+      }
+    });
     await use(errors);
-    expect(errors, 'uncaught errors in the page').toEqual([]);
+    expect(errors, 'what went wrong in the page').toEqual([]);
   },
 });
 

@@ -95,6 +95,10 @@ describe('erkhet for POS orders', () => {
     await expect(client.erkhet.syncLogs({ contentType: 'pos_order' })).resolves.toMatchObject({
       items: [{ status: 'success', action: 'get-response-return-order' }, { status: 'success' }],
     });
+    // The count is of every match, past the page: the filter bar shows it.
+    await expect(
+      client.erkhet.syncLogs({ contentType: 'pos_order', limit: 1 }),
+    ).resolves.toMatchObject({ items: [{ action: 'get-response-return-order' }], totalCount: 2 });
   });
 
   it('sends nothing for a POS without an Erkhet config', async () => {

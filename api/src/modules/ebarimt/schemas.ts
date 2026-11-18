@@ -15,7 +15,7 @@ import {
   type BuyerRules,
   type ReceiptOverrides,
 } from '#/db/schema/ebarimt.ts';
-import { ListFilterParam } from '#/modules/listFilter.ts';
+import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 export const SettingsRow = createSelectSchema(ebarimtSettings).omit({ orgId: true });
@@ -144,7 +144,7 @@ export const ReceiptFilters = z.object({
   active: z.boolean().optional(),
   search: z.string().trim().max(100).optional(),
   /** The filter bar's conditions on the fields in `receiptFilterFields`. */
-  filter: ListFilterParam.optional(),
+  filter: FilterParam.optional(),
 });
 
 export type ReceiptFilters = z.infer<typeof ReceiptFilters>;

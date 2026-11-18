@@ -1,6 +1,6 @@
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { CategoriesPicker, ProductsPicker } from '~/components/catalogPickers.tsx';
 import { FieldGrid, SettingField, TextSetting } from '~/components/SettingsFields.tsx';
@@ -115,6 +115,8 @@ export const ProductGroupsEditor = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
   const groups = useFieldArray({ control, name: 'productGroups' });
+  // What the groups hold now: a group's legend and buttons are named after what was typed.
+  const rows = useWatch({ control, name: 'productGroups' });
 
   return (
     <SettingsSection
@@ -139,7 +141,7 @@ export const ProductGroupsEditor = () => {
         <GroupCard
           key={group.id}
           index={index}
-          name={group.name}
+          name={rows[index]?.name || t('group-n', 'Group {{n}}', { n: index + 1 })}
           first={index === 0}
           last={index === groups.fields.length - 1}
           onMove={(by) => groups.swap(index, index + by)}

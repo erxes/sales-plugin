@@ -10,6 +10,7 @@ import {
   Textarea,
   type TRecordSlotProps,
   useConfirm,
+  useRecordPanel,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,7 @@ import { ErrorState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
-import { useMutationHandlers } from '~/lib/mutations.ts';
+import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosCover } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
@@ -53,8 +54,13 @@ export const CoverActions = ({ contentId }: TRecordSlotProps) => {
   const me = useMe();
   const { confirm } = useConfirm();
 
+  const panel = useRecordPanel();
+
+  // Deleted, the cover leaves the panel (or its own page).
   const remove = useMutation(
-    orpc.posCovers.remove.mutationOptions(useMutationHandlers([orpc.posCovers.key()])),
+    orpc.posCovers.remove.mutationOptions(
+      useRemoveHandlers([orpc.posCovers.key()], orpc.posCovers.get, () => panel?.dismiss()),
+    ),
   );
 
   if (!me.can('pos_cover.manage')) return null;

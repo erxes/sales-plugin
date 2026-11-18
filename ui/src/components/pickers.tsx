@@ -62,10 +62,16 @@ export const MembersPicker = ({
         display ??
         (current.length ? (
           <>
-            <MemberAvatars members={current} />
             {/* A panel row names them, as core's owner field does; a table cell has no room. */}
-            {rest.variant === 'field' && (
-              <span className="truncate">{current.map(nameOf).join(', ')}</span>
+            {rest.variant === 'field' ? (
+              <>
+                <span aria-hidden>
+                  <MemberAvatars members={current} />
+                </span>
+                <span className="truncate">{current.map(nameOf).join(', ')}</span>
+              </>
+            ) : (
+              <MemberAvatars members={current} />
             )}
           </>
         ) : undefined)
@@ -258,7 +264,7 @@ export const DateField = ({
           <span className="truncate text-muted-foreground">{placeholder}</span>
         )}
       </PickerTrigger>
-      <Content align="start" variant="flush" className="w-auto">
+      <Content align="start" variant="flush" className="w-auto" aria-label={label}>
         <DatePicker
           inline
           value={value ?? undefined}

@@ -17,7 +17,7 @@ let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => {
-    server = createApp().listen(0, () => resolve());
+    server = createApp().listen(0, '127.0.0.1', () => resolve());
   });
 
   const address = server.address();

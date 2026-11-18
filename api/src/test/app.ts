@@ -4,7 +4,7 @@ import { createApp } from '#/server.ts';
 export const startApp = async () => {
   const server = await new Promise<ReturnType<ReturnType<typeof createApp>['listen']>>(
     (resolve) => {
-      const listening = createApp().listen(0, () => resolve(listening));
+      const listening = createApp().listen(0, '127.0.0.1', () => resolve(listening));
     },
   );
 

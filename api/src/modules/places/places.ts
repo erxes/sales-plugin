@@ -13,8 +13,8 @@ import { slipsFor } from './slips.ts';
 const manage = permission('pipeline.manage');
 const columns = columnsOf(stagePlaces);
 
-/** Every stage's product places, with where the stage sits. Any member may read them. */
-const list = reads()
+/** Every stage's product places, with where the stage sits, for deals and their setup. */
+const list = reads(permission('deal.view'), manage)
   .output(z.array(StagePlacesRow.extend({ stageName: z.string(), pipelineId: z.string() })))
   .handler(({ context: { tx } }) =>
     tx

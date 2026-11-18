@@ -17,6 +17,7 @@ import type { Deal, DealListInput, Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { CARD, CardBody, CardContacts } from './DealCard.tsx';
 import { glideToCard, pointerSlot } from './boardDrag.ts';
+import { useBoardSpeech } from './boardSpeech.ts';
 import { StageColumn } from './StageColumn.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
 
@@ -55,11 +56,19 @@ const useCardDrag = () => {
 
     if (!stageId) return;
 
-    const order = orderFor(client, stageId, dragging.id, target.beforeId);
+    // Dropped on its own column while more is to load: the card has nowhere to show.
+    if (
+      stageId === dragging.stageId &&
+      orderFor(client, stageId, dragging.id, target.beforeId) === undefined
+    ) {
+      return;
+    }
 
-    if (order === undefined && stageId === dragging.stageId) return;
-
-    move.mutate({ id: dragging.id, stageId, ...(order === undefined ? {} : { order }) });
+    move.mutate({
+      id: dragging.id,
+      stageId,
+      ...(target.beforeId && { beforeId: target.beforeId }),
+    });
   };
 
   return {
@@ -93,6 +102,7 @@ export const DealsBoard = ({
   const stages = useQuery(orpc.stages.list.queryOptions({ input: { pipelineId } }));
   const sensors = useBoardSensors();
   const { dragging, dropAnimation, ...handlers } = useCardDrag();
+  const accessibility = useBoardSpeech(stages.data ?? []);
 
   if (stages.error) return <ErrorState error={stages.error} retry={() => void stages.refetch()} />;
 
@@ -107,7 +117,15 @@ export const DealsBoard = ({
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={pointerSlot} {...handlers}>
+    <DndContext
+      // Core's tab bar bundles its own dnd-kit, counting the same ids from 0; without its own
+      // id, the cards would be described by core's instructions.
+      id="sales-deals-board"
+      sensors={sensors}
+      collisionDetection={pointerSlot}
+      accessibility={accessibility}
+      {...handlers}
+    >
       <div
         className={cn(
           'flex min-h-0 flex-1 gap-3 overflow-x-auto p-3',

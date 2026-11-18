@@ -6,7 +6,7 @@ import { deals, TIME_TRACK_STATUSES, type TimeTrack } from '#/db/schema/deals.ts
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertStageAllows, visibleDeals } from '#/modules/pipelines/visibility.ts';
-import { found, Id } from '#/modules/shared.ts';
+import { found, Id, notFound } from '#/modules/shared.ts';
 import { dealColumns, dealFor } from './deals.service.ts';
 import { dealConditions } from './list.ts';
 import { Deal, DealFilters } from './schemas.ts';
@@ -93,7 +93,7 @@ const saveTimeline = writes(permission('deal.manage'))
     const seen = new Map(editable.map((row) => [row.id, row.canEdit]));
 
     for (const id of [...ids, ...linked]) {
-      if (!seen.has(id)) throw new ORPCError('NOT_FOUND', { message: 'Deal not found' });
+      if (!seen.has(id)) throw notFound('deal');
     }
 
     for (const id of ids) assertStageAllows(member, seen.get(id) ?? [], 'edit deals in');

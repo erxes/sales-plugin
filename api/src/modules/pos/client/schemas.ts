@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BUYER_TYPES, COVER_STATUSES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
 import { Amount, PaidAmount, Payments } from '#/modules/pos/schemas.ts';
-import { Id, Name } from '#/modules/shared.ts';
+import { Id, Name, Quantity } from '#/modules/shared.ts';
 
 // What a POS client sends. Every body is parsed here before anything is written.
 
@@ -11,7 +11,7 @@ const When = z.coerce.date();
 const ClientLine = z.object({
   productId: Id,
   name: Name,
-  quantity: z.number().positive().max(1_000_000),
+  quantity: Quantity(1_000_000),
   unitPrice: Amount,
   discountPercent: z.number().min(0).max(100).default(0),
   discount: Amount.default(0),

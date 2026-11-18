@@ -35,7 +35,7 @@ export const PageBreadcrumb = ({ items }: { items: Crumb[] }) => {
           );
 
           return (
-            <Fragment key={`${crumb.label}-${String(index)}`}>
+            <Fragment key={`${crumb.to ?? pathname}:${crumb.label}`}>
               {index > 0 && <Breadcrumb.Separator />}
               <Breadcrumb.Item>
                 {index === crumbs.length - 1 ? <Breadcrumb.Page>{link}</Breadcrumb.Page> : link}

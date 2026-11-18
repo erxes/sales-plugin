@@ -1,8 +1,7 @@
 // Turns migration/inventory.json into the port's checklist: MIGRATION.md (one
 // section per module), migration/schema-draft.ts (draft Drizzle tables from the
-// Mongoose schemas) and migration/import-map.ts (collection → table, for
-// scripts/import-mongo.ts). Rerun after `pnpm migrate:inventory`; ticks in an
-// existing MIGRATION.md are kept.
+// Mongoose schemas). Rerun after `pnpm migrate:inventory`; ticks in an existing
+// MIGRATION.md are kept.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type * as pg from 'drizzle-orm/pg-core';
@@ -308,7 +307,7 @@ for (const module of order) {
 
 writeFileSync(markdown, lines.join('\n'));
 
-// schema-draft.ts and import-map.ts ------------------------------------------------
+// schema-draft.ts -------------------------------------------------------------------
 
 const COLUMN: Record<string, `${keyof typeof pg}(${string})`> = {
   String: 'text()',
@@ -330,10 +329,8 @@ const columnOf = (type: string) => {
 const identifier = (name: string) =>
   /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
 
-const snake = (name: string) => name.replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 const drafted = new Set<string>();
 const tables: string[] = [];
-const imports: string[] = [];
 
 for (const collection of inventory.collections) {
   const schema = collection.schema ? schemaByRef.get(collection.schema) : undefined;
@@ -384,26 +381,6 @@ for (const collection of inventory.collections) {
       ');',
     ].join('\n'),
   );
-
-  const columnMap = [
-    "      _id: 'id',",
-    ...fields.map((entry) => `      ${identifier(entry.name)}: '${snake(entry.name)}',`),
-    ...(schema.timestamps
-      ? ["      createdAt: 'created_at',", "      updatedAt: 'updated_at',"]
-      : []),
-  ];
-
-  imports.push(
-    [
-      `  {`,
-      `    collection: '${collection.collection}',`,
-      `    table: '${table}',`,
-      '    columns: {',
-      ...columnMap,
-      '    },',
-      '  },',
-    ].join('\n'),
-  );
 }
 
 writeFileSync(
@@ -417,18 +394,6 @@ writeFileSync(
     "import { table } from '../api/src/db/table.ts';",
     '',
     tables.join('\n\n'),
-    '',
-  ].join('\n'),
-);
-
-writeFileSync(
-  resolve(here, 'import-map.ts'),
-  [
-    '// Which Mongo field goes to which column, per collection, for scripts/import-mongo.ts.',
-    '// Written by migration/checklist.ts; edit it as the tables in api/src/db/schema.ts change.',
-    'export const IMPORT_MAP: { collection: string; table: string; columns: Record<string, string> }[] = [',
-    ...imports,
-    '];',
     '',
   ].join('\n'),
 );

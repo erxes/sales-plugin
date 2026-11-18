@@ -85,6 +85,14 @@ describe('boards, pipelines and stages', () => {
     expect(after.boardId).toBe(board.id);
   });
 
+  it('refuses a stage edit that changes nothing', async () => {
+    const { stages } = await pipelineWith(clientAs('org-p3'));
+
+    await expect(
+      clientAs('org-p3').stages.update({ id: stages[0]?.id ?? '' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('refuses to remove a stage, pipeline or board that has deals', async () => {
     const client = clientAs('org-p3');
     const { board, pipeline, stages } = await pipelineWith(client, ['Open']);

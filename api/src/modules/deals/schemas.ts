@@ -1,8 +1,8 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { BROKER_TYPES, dealLines, deals, PRIORITIES } from '#/db/schema/deals.ts';
-import { ListFilterParam } from '#/modules/listFilter.ts';
-import { Id, Ids, Name } from '#/modules/shared.ts';
+import { FilterParam } from '@erxes/plugin-sdk/filter';
+import { Id, Ids, Name, Quantity } from '#/modules/shared.ts';
 
 export const Deal = createSelectSchema(deals).omit({ orgId: true });
 export const DealLine = createSelectSchema(dealLines).omit({ orgId: true });
@@ -16,7 +16,7 @@ export const LineInput = z.object({
   productId: Id.nullish(),
   name: Name.optional(),
   unit: z.string().trim().min(1).max(20).nullish(),
-  quantity: z.number().positive().max(1_000_000_000),
+  quantity: Quantity(1_000_000_000),
   /** In the smallest unit; defaults to the product's price. */
   unitPrice: Money.optional(),
   /** A fixed discount wins over a percent. */
@@ -86,7 +86,7 @@ export const DealFilters = z.object({
   /** Name or number. */
   search: z.string().trim().max(200).optional(),
   /** The filter bar's conditions on the fields in `dealFilterFields`. */
-  filter: ListFilterParam.optional(),
+  filter: FilterParam.optional(),
   /**
    * Deals of these customers or companies: one whose customer is in `customerIds` or whose
    * company is in `companyIds` (a relation tab's contacts).

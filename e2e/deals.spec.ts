@@ -52,8 +52,6 @@ test('a board and pipeline are set up in settings', async ({ page, errors }) => 
 
 test('a deal is added, edited and dragged to the next stage', async ({ page, sales, errors }) => {
   // The whole board flow with two axe runs: on CI's shared runner it takes about 30 s.
-  test.setTimeout(60_000);
-
   const board = await sales.boards.create({ name: `Board ${unique()}` });
 
   const pipeline = await sales.pipelines.create({
@@ -103,7 +101,13 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   const card = page.getByRole('region', { name: 'Lead' }).getByRole('button', { name });
   const offer = await boxOf(page.getByRole('region', { name: 'Offer' }));
 
+  // The card lands at once; the API has the deal there once the move answers.
+  const moved = page.waitForResponse(
+    (response) => response.url().endsWith('/deals/move') && response.request().method() === 'POST',
+  );
+
   await drag(page, card, offer.x + offer.width / 2, offer.y + 60);
+  expect((await moved).ok()).toBe(true);
   await expect(
     page.getByRole('region', { name: 'Offer' }).getByRole('button', { name }),
   ).toBeVisible();

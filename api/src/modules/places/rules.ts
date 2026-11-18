@@ -33,7 +33,7 @@ export const splitQuantity = (quantity: number, size: number) => {
   if (quantity < size) return null;
 
   const whole = Math.floor(quantity / size) * size;
-  const rest = Math.round((quantity - whole) * 1e6) / 1e6;
+  const rest = Math.round((quantity - whole) * 10_000) / 10_000;
 
   return rest > 0 ? { whole, rest } : null;
 };

@@ -1,0 +1,7 @@
+# The e2e stack on top of deploy/docker-compose.yml: the plugin reaches the fake PosAPI and
+# Erkhet that the Playwright workers serve on this host. Docker Desktop knows the name; Linux
+# needs it mapped.
+services:
+  sales:
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'

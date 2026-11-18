@@ -108,7 +108,7 @@ const MoreCell = ({ onOpen }: { onOpen: () => void }) => {
   return (
     <Popover>
       <Popover.Trigger render={<RecordTable.MoreButton className="h-full w-full" />} />
-      <Combobox.Content>
+      <Combobox.Content aria-label={t('row-menu', 'Row actions')}>
         <Command shouldFilter={false}>
           <Command.List>
             <Command.Item value="open" onSelect={onOpen}>

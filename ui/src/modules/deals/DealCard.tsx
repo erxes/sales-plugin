@@ -1,17 +1,16 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { IconFlag, IconPaperclip } from '@tabler/icons-react';
-import { cn } from 'erxes-ui';
+import { cn, useMoney } from 'erxes-ui';
 import { memo } from 'react';
 import { Contact } from '~/components/Contact.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
-import { useMoney } from '~/lib/format.ts';
 import { useMembers } from '~/lib/people.ts';
 import type { Deal, Label } from '~/lib/types.ts';
 import { DealDates } from './DealDates.tsx';
 
 const PRIORITY_COLORS = {
-  critical: 'text-destructive',
+  critical: 'text-destructive-text',
   high: 'text-warning',
   normal: 'text-muted-foreground',
   low: 'text-muted-foreground/60',

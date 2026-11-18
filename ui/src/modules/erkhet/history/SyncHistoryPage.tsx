@@ -14,7 +14,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { usePanel } from '~/lib/panel.ts';
 import { SYNC_CONTENT_TYPES, SYNC_STATUSES, useErkhetLabels } from '@/erkhet/labels.ts';
 import { SyncLogSheet } from './SyncLogSheet.tsx';
-import { SyncLogsTable } from './SyncLogsTable.tsx';
+import { SyncLogsTable, useSyncLogs } from './SyncLogsTable.tsx';
 
 /** Every field the history narrows by; the API applies them (`api/src/modules/erkhet/history.ts`). */
 const useSyncFields = (): TListFilterField[] => {
@@ -57,6 +57,7 @@ export const SyncHistoryPage = () => {
   const { t } = useTranslation('sales');
   const filters = useListFilterParams();
   const panel = usePanel('log');
+  const logs = useSyncLogs(filters);
 
   return (
     <PageContainer>
@@ -75,6 +76,7 @@ export const SyncHistoryPage = () => {
           id="sales-erkhet-syncs"
           recordType="sales:erkhet_sync"
           fields={useSyncFields()}
+          totalCount={logs.data?.pages[0]?.totalCount}
         />
       </ViewBar>
       <SyncLogsTable

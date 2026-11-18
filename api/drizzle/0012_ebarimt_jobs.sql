@@ -1,0 +1,1 @@
+ALTER TABLE "sales_ebarimt_receipts" ADD COLUMN "sent_at" timestamp with time zone;

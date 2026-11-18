@@ -46,7 +46,10 @@ export const GroupsPage = () => {
       <SettingsTable
         tableId="sales_ebarimt_groups"
         rows={rows}
-        count={t('group-count', '{{count}} groups', { count: rows.length })}
+        count={t('group-count', '{{count}} groups', {
+          count: rows.length,
+          defaultValue_one: '{{count}} group',
+        })}
         canChange={canChange}
         nameLabel={t('products', 'Products')}
         detailLabel={t('status', 'Status')}

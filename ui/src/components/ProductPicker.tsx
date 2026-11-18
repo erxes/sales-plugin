@@ -1,8 +1,7 @@
 import { IconPlus } from '@tabler/icons-react';
-import { Button, Combobox, Command, Popover } from 'erxes-ui';
+import { Button, Combobox, Command, Popover, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMoney } from '~/lib/format.ts';
 import { useProductSearch } from '~/lib/people.ts';
 
 /** Picks a product from core's shared catalog; `onPick` gets its id. */
@@ -31,7 +30,7 @@ export const ProductPicker = ({
         <IconPlus />
         {t('add-product', 'Add product')}
       </Popover.Trigger>
-      <Combobox.Content className="w-80">
+      <Combobox.Content className="w-80" aria-label={t('add-product', 'Add product')}>
         <Command shouldFilter={false}>
           <Command.Input
             placeholder={t('search-products', 'Search products')}

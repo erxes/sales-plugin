@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { uniqueViolation } from '#/db/client.ts';
 import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
+import { assertStages } from '#/modules/pipelines/pipelines.service.ts';
 import { reads, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
 import { GroupRow, ProductGroup, ProductRule, RuleRow } from './schemas.ts';
@@ -30,27 +31,31 @@ const listRules = reads(view)
 const createRule = writes(manage)
   .input(ProductRule)
   .output(RuleRow)
-  .handler(async ({ input, context: { tx, member } }) =>
-    oneRule(
+  .handler(async ({ input, context: { tx, member } }) => {
+    await assertStages(tx, input.stageIds);
+
+    return oneRule(
       await tx
         .insert(ebarimtProductRules)
         .values({ ...ruleFields(input), orgId: member.orgId, createdBy: member.userId })
         .returning(ruleColumns),
-    ),
-  );
+    );
+  });
 
 const updateRule = writes(manage)
   .input(z.object({ id: Id, rule: ProductRule }))
   .output(RuleRow)
-  .handler(async ({ input, context: { tx } }) =>
-    oneRule(
+  .handler(async ({ input, context: { tx } }) => {
+    await assertStages(tx, input.rule.stageIds);
+
+    return oneRule(
       await tx
         .update(ebarimtProductRules)
         .set(ruleFields(input.rule))
         .where(eq(ebarimtProductRules.id, input.id))
         .returning(ruleColumns),
-    ),
-  );
+    );
+  });
 
 const removeRule = writes(manage)
   .input(z.object({ id: Id }))

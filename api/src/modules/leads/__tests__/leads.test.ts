@@ -1,16 +1,14 @@
 import type * as Sdk from '@erxes/plugin-sdk';
-import { PluginJobDelivery } from '@erxes/core-contract';
-import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
-import { withOrg } from '#/db/client.ts';
 import { startApp } from '#/test/app.ts';
+import { deliverJobs } from '#/test/jobs.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import {
   addCompany,
   addCustomer,
   contactUpdates,
   coreContact,
+  removeContact,
   setContactsDown,
 } from '#/test/fake-core.ts';
 
@@ -33,44 +31,8 @@ const app = await startApp();
 
 afterAll(app.close);
 
-const Job = z.object({
-  id: z.number(),
-  name: z.string(),
-  payload: z.record(z.string(), z.unknown()),
-});
-
 /** Core delivering each job the plugin queued, once; the statuses it got back. */
-const runJobs = async (orgId: string, attempt = 1) => {
-  const jobs = await withOrg(orgId, async (tx) =>
-    z
-      .array(Job)
-      .parse(
-        (await tx.execute(sql`select id, name, payload from test_core_jobs order by id`)).rows,
-      ),
-  );
-
-  const statuses: number[] = [];
-
-  for (const job of jobs) {
-    const delivery = PluginJobDelivery.parse({
-      jobId: String(job.id),
-      orgId,
-      name: job.name,
-      attempt,
-      payload: job.payload,
-    });
-
-    const response = await fetch(`${app.url}/api/jobs/${job.name}`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer core', 'content-type': 'application/json' },
-      body: JSON.stringify(delivery),
-    });
-
-    statuses.push(response.status);
-  }
-
-  return statuses;
-};
+const runJobs = (orgId: string, attempt = 1) => deliverJobs(app, orgId, undefined, attempt);
 
 const converted = async (orgId: string) =>
   (await eventsOf(orgId)).filter((event) => event.type === 'sales.lead.converted');
@@ -158,6 +120,27 @@ describe('a won deal makes its leads customers', () => {
 
     expect(await runJobs(orgId)).toEqual([204]);
     expect(coreContact(orgId, 'customer', lead.id)?.state).toBe('lead');
+  });
+
+  it('converts the company when the customer was deleted in core before the job ran', async () => {
+    const { orgId, client, newId, wonId, lead, company } = await setUp();
+
+    const deal = await client.deals.create({
+      stageId: newId,
+      name: 'Fleet',
+      customerId: lead.id,
+      companyId: company.id,
+    });
+
+    setContactsDown(orgId, true);
+    await client.deals.move({ id: deal.id, stageId: wonId });
+    setContactsDown(orgId, false);
+    removeContact(orgId, 'customer', lead.id);
+
+    // Core can never convert a contact it no longer has: the job is done, not retried.
+    expect(await runJobs(orgId)).toEqual([204]);
+    expect(coreContact(orgId, 'company', company.id)?.state).toBe('customer');
+    expect(await converted(orgId)).toMatchObject([{ subjectId: company.id }]);
   });
 });
 

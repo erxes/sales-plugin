@@ -329,6 +329,14 @@ export const editCustomer = (orgId: string, id: string, fields: Partial<Customer
   return updated;
 };
 
+/** Deletes a customer or company in core, as a member removing it there would. */
+export const removeContact = (orgId: string, type: 'customer' | 'company', id: string) => {
+  const data = dataOf(orgId);
+
+  if (type === 'customer') data.customers.delete(id);
+  else data.companies.delete(id);
+};
+
 /** Puts a company in core; `code` is its registration number. */
 export const addCompany = (
   orgId: string,

@@ -10,7 +10,7 @@ import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
-import { refreshTotals } from './lines.service.ts';
+import { lockDeal, refreshTotals } from './lines.service.ts';
 import { prepareLines } from './prepare.ts';
 import { DealLine, LineInput } from './schemas.ts';
 
@@ -41,6 +41,7 @@ const add = callsCore(manage)
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, ...prepared);
+      await lockDeal(tx, deal.id);
 
       const [last] = await tx
         .select({ order: sql<number>`coalesce(max(${dealLines.order}), -1)` })
@@ -94,6 +95,8 @@ const update = callsCore(manage)
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, input.line);
+      // The deal before its lines, as a move takes them: two changes never wait on each other.
+      await lockDeal(tx, dealId);
 
       const line = one(
         await tx
@@ -124,6 +127,7 @@ const remove = writes(manage)
     const { deal, stage } = await dealFor(tx, member, dealId);
 
     assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+    await lockDeal(tx, dealId);
 
     const removed = await tx
       .delete(dealLines)

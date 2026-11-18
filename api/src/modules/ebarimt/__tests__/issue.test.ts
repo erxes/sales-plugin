@@ -1,12 +1,33 @@
-import { afterAll, describe, expect, it } from 'vite-plus/test';
+import type * as Sdk from '@erxes/plugin-sdk';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { addCompany, addProduct } from '#/test/fake-core.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
-import { issueDealReceipt } from '../deal-receipts.ts';
+import { deliverJobs } from '#/test/jobs.ts';
+
+// Core signs each job; here the token `core` stands for a valid signature.
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof Sdk>();
+  const contract = await import('@erxes/core-contract');
+
+  return {
+    ...sdk,
+    verifyCoreJob: async (authorization: string | undefined, body: string) => {
+      if (authorization !== 'Bearer core') throw new Error('invalid signature');
+
+      return contract.PluginJobDelivery.parse(JSON.parse(body));
+    },
+  };
+});
 
 const posApi = await startPosApi();
+const app = await startApp();
 
-afterAll(posApi.close);
+afterAll(async () => {
+  app.close();
+  await posApi.close();
+});
 
 /** eBarimt on, a pipeline whose Paid stage issues receipts and Returned stage returns them. */
 const setUp = async (orgId: string) => {
@@ -62,7 +83,7 @@ describe('ebarimt receipts', () => {
         totalAmount: 220_000,
         totalVat: 20_000,
         totalCityTax: 0,
-        billId: `bill-${before + 1}`,
+        billId: posApi.bills.at(-1),
         lottery: 'AB 12345678',
       },
     ]);
@@ -74,16 +95,9 @@ describe('ebarimt receipts', () => {
       payments: [{ code: 'CASH', paidAmount: 2200 }],
     });
 
-    // Moving within the stage, or the same stage entry acting again, issues nothing new.
-    await client.deals.move({ id: deal.id, stageId: paid, order: 5 });
-    await expect(
-      issueDealReceipt('org-r1', {
-        dealId: deal.id,
-        stageId: paid,
-        key: items[0]?.key ?? '',
-        userId: null,
-      }),
-    ).resolves.toBeNull();
+    // Moving within the stage, or the receipt's job coming after it went, issues nothing new.
+    await client.deals.move({ id: deal.id, stageId: paid });
+    expect(await deliverJobs(app, 'org-r1', 'ebarimt.send')).toEqual([204]);
     await expect(client.ebarimt.resend({ id: items[0]?.id ?? '' })).rejects.toMatchObject({
       code: 'CONFLICT',
     });

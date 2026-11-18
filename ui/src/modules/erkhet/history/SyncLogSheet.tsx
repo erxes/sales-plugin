@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Sheet, Spinner, toast, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
-import { FormSection } from '~/components/FormSection.tsx';
+import { JsonSection } from '~/components/JsonSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
@@ -97,29 +97,6 @@ const Actions = ({ log }: { log: SyncLog }) => {
   );
 };
 
-const Json = ({
-  title,
-  value,
-  error,
-}: {
-  title: string;
-  value: unknown;
-  error?: string | null;
-}) => {
-  const { t } = useTranslation('sales');
-
-  return (
-    <FormSection title={title}>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      <pre className="styled-scroll max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs">
-        {value === null || value === undefined
-          ? t('no-response', 'No response yet')
-          : JSON.stringify(value, null, 2)}
-      </pre>
-    </FormSection>
-  );
-};
-
 const Details = ({ log }: { log: SyncLog }) => {
   const { t } = useTranslation('sales');
   const dates = useDates();
@@ -143,8 +120,8 @@ const Details = ({ log }: { log: SyncLog }) => {
           {log.sentAt ? dates.dateTime(log.sentAt) : ''}
         </Row>
       </div>
-      <Json title={t('erkhet-request', 'Sent')} value={log.request} />
-      <Json
+      <JsonSection title={t('erkhet-request', 'Sent')} value={log.request} />
+      <JsonSection
         title={t('erkhet-response', 'Erkhet answered')}
         value={log.response}
         error={log.error}

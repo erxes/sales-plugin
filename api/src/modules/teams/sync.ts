@@ -9,10 +9,10 @@ import { remapTeams } from './remap.ts';
 
 // Branches and departments are core's. Sales keeps a read-only copy in `sales_teams` and
 // `sales_team_members`, so its visibility queries join them as before. Each organisation's own
-// teams (made in sales, or imported from old erxes) go to core once, before the first copy
+// teams (made in sales before core kept them) go to core once, before the first copy
 // replaces them; then every `core.unit.*` event, the install job and a nightly job copy core's.
 
-/** One organisation's copy changes in one transaction at a time; the import script takes it too. */
+/** One organisation's copy changes in one transaction at a time. */
 const lock = (tx: Tx, orgId: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`sales.units:${orgId}`}, 0))`);
 
@@ -45,11 +45,7 @@ const ownTeams = (tx: Tx) =>
     })
     .from(teams);
 
-/**
- * Sends the organisation's teams to core and points its records at the units they merged
- * into. Leaves the organisation unadopted when teams arrived while core answered: the next
- * run sends those too.
- */
+/** Sends the organisation's teams to core and points its records at the units they merged into. */
 const adopt = async (orgId: string) => {
   const local = await withOrg(orgId, async (tx) => ((await adoptedAt(tx)) ? null : ownTeams(tx)));
 
@@ -64,19 +60,8 @@ const adopt = async (orgId: string) => {
   await withOrg(orgId, async (tx) => {
     await lock(tx, orgId);
 
-    const arrived = await tx
-      .select({ id: teams.id })
-      .from(teams)
-      .where(
-        local.length
-          ? notInArray(
-              teams.id,
-              local.map((team) => team.id),
-            )
-          : undefined,
-      );
-
-    if (arrived.length) return;
+    // Another run adopted them while core answered.
+    if (await adoptedAt(tx)) return;
 
     await remapTeams(tx, moves);
     await markAdopted(tx, orgId);
@@ -89,9 +74,6 @@ const adopt = async (orgId: string) => {
 const copy = (orgId: string, units: Unit[]) =>
   withOrg(orgId, async (tx) => {
     await lock(tx, orgId);
-
-    // The import script brought teams core hasn't got yet: they go there first.
-    if (!(await adoptedAt(tx))) return false;
 
     const ids = units.map((unit) => unit.id);
 
@@ -145,27 +127,16 @@ const copy = (orgId: string, units: Unit[]) =>
     if (members.length) await tx.insert(teamMembers).values(members);
 
     await tx.update(unitSync).set({ syncedAt: new Date() });
-
-    return true;
   });
-
-/** Tries before giving up when the import script keeps bringing teams mid-sync. */
-const ATTEMPTS = 3;
 
 /**
  * Makes `sales_teams` core's branches and departments: the organisation's own go to core first,
  * once. Safe to run any number of times, at once too.
  */
-export const resyncUnits = async (orgId: string, attempt = 1): Promise<void> => {
+export const resyncUnits = async (orgId: string) => {
   await adopt(orgId);
 
   const { data } = await core.forOrg(orgId).units.list({});
 
-  if (await copy(orgId, data)) return;
-
-  if (attempt >= ATTEMPTS) {
-    throw new Error(`sales teams of ${orgId} kept changing while they went to core`);
-  }
-
-  await resyncUnits(orgId, attempt + 1);
+  await copy(orgId, data);
 };

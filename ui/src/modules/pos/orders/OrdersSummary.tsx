@@ -1,6 +1,6 @@
+import { useMoney } from 'erxes-ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useMoney } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import type { ListParams } from '~/lib/types.ts';
 

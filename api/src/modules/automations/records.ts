@@ -55,7 +55,7 @@ export const automationRecords = (member: PluginMember, type: RecordType, parent
             : tx
                 .select({
                   value: stages.id,
-                  label: sql<string>`${pipelines.name} || ' · ' || ${stages.name}`,
+                  label: sql<string>`${boards.name} || ' · ' || ${pipelines.name} || ' · ' || ${stages.name}`,
                 })
                 .from(stages)
                 .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))

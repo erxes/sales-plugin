@@ -71,8 +71,8 @@ const ChecklistBlock = ({ checklist, disabled }: { checklist: Checklist; disable
       {total > 0 && (
         <span className="h-1 overflow-hidden rounded-full bg-muted">
           <span
-            className="block h-full w-(--done) bg-primary transition-all"
-            style={{ '--done': `${(checklist.checked / total) * 100}%` }}
+            className="block h-full w-full origin-left scale-x-(--done) bg-primary transition-transform"
+            style={{ '--done': String(checklist.checked / total) }}
           />
         </span>
       )}

@@ -161,8 +161,9 @@ export const ebarimtProductGroups = table(
 );
 
 /**
- * A receipt sent to PosAPI, or its return. Amounts are in the smallest unit.
- * `key` makes one sale event issue once: a deal entering a stage, a POS order paid.
+ * A receipt sent to PosAPI, or its return. Amounts are in the smallest unit. The sale's own
+ * transaction makes it pending (`modules/ebarimt/queue.ts`), so it outlives a crash; `key` makes
+ * one sale event issue once: a deal entering a stage, a POS order paid.
  */
 export const ebarimtReceipts = table(
   'ebarimt_receipts',
@@ -198,6 +199,8 @@ export const ebarimtReceipts = table(
     replacesId: text(),
     /** Returned or replaced: no longer counts. */
     inactiveAt: timestamp({ withTimezone: true }),
+    /** When a send last took it; a pending one taken over two minutes ago was interrupted. */
+    sentAt: timestamp({ withTimezone: true }),
     createdBy: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

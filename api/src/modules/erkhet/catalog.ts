@@ -1,11 +1,11 @@
 import type { DeliveredEvent } from '@erxes/plugin-sdk';
-import { ORPCError } from '@orpc/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { CATALOG_EVENTS, core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { erkhetSyncLogs } from '#/db/schema/erkhet.ts';
 import { lookupProducts } from '#/modules/deals/catalog.ts';
+import { goneFromCore } from '#/modules/shared.ts';
 import { enabledSettings, type ErkhetSettings } from './config.ts';
 import { ACTIONS } from './documents.ts';
 import { queueSync, sendQuietly } from './sync.ts';
@@ -54,12 +54,6 @@ const lastCode = (orgId: string, kind: Kind, id: string) =>
     return Sent.safeParse(log?.request).data?.orderInfos.object.code ?? null;
   });
 
-const gone = (error: unknown) => {
-  if (error instanceof ORPCError && error.status === 404) return null;
-
-  throw error;
-};
-
 /** The record as Erkhet takes it; null when it has no code. */
 const objectOf = async (orgId: string, kind: Kind, id: string, settings: ErkhetSettings) => {
   const client = core.forOrg(orgId);
@@ -85,7 +79,7 @@ const objectOf = async (orgId: string, kind: Kind, id: string, settings: ErkhetS
   }
 
   if (kind === 'customer') {
-    const customer = await client.customers.get({ id }).catch(gone);
+    const customer = await client.customers.get({ id }).catch(goneFromCore);
     const name = [customer?.firstName, customer?.lastName].filter(Boolean).join(' ');
 
     return customer?.code
@@ -99,7 +93,7 @@ const objectOf = async (orgId: string, kind: Kind, id: string, settings: ErkhetS
       : null;
   }
 
-  const company = await client.companies.get({ id }).catch(gone);
+  const company = await client.companies.get({ id }).catch(goneFromCore);
 
   return company?.code
     ? {

@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { type RecordTableColumnDef, RecordTableInlineCell } from 'erxes-ui';
+import { RecordTableInlineCell, type RecordTableColumnDef, useMoney } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StageDot } from '~/components/StageDot.tsx';
@@ -14,7 +14,7 @@ import {
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
 import { usePriorityLabels } from '~/components/pickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import { useMembers } from '~/lib/people.ts';
 import type { Deal, DealListInput, Stage } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';

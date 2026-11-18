@@ -1,9 +1,9 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, type TRelationTabProps, useOpenRecord } from 'erxes-ui';
+import { Button, type TRelationTabProps, useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { RecordRow, RecordRows } from '~/components/RecordRows.tsx';
-import { useDates, useMoney } from '~/lib/format.ts';
+import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { orpc } from '~/orpc.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';

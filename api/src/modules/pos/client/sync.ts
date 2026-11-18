@@ -4,13 +4,15 @@ import { EVENTS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { pos, posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { type PosReceiptAction, runPosReceipt } from '#/modules/ebarimt/pos-receipts.ts';
-import { queuePosErkhet } from '#/modules/erkhet/hooks.ts';
+import { sendQuietly as sendReceipts } from '#/modules/ebarimt/send.ts';
 import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
-import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
+import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
+import { logger } from '#/logger.ts';
 import { paidTotal } from '../schemas.ts';
-import { coverEntity, orderEntity } from '../activity.ts';
+import { coverEntity } from '../activity.ts';
+import { orderEffects } from './effects.ts';
+import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
 import type { ClientOrder, PushCover } from './schemas.ts';
 
@@ -38,153 +40,151 @@ const priced = (order: ClientOrder) => {
 
 type Priced = Extract<ReturnType<typeof priced>, { total: number }>;
 
-const subjectOf = (order: ClientOrder) =>
-  order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
-    ? { subjectType: order.buyerType, subjectId: order.buyerId }
-    : { subjectType: null, subjectId: null };
+/** One push of an order at a time: the next reads what the last one saved. */
+const lockOrder = (tx: Tx, posId: string, clientId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`sales.pos_order:${posId}:${clientId}`}, 0))`,
+  );
 
-/** A receipt when the order is first paid and the POS issues them; a return when first returned. */
-const receiptAction = async (
-  tx: Tx,
-  posId: string,
-  order: ClientOrder,
-  before: { paidAt: Date | null; status: string } | undefined,
-): Promise<PosReceiptAction | null> => {
-  if (order.status === 'return') return before && before.status !== 'return' ? 'return' : null;
-
-  if (!order.paidAt || before?.paidAt) return null;
-
-  const [settings] = await tx
-    .select({ issueEbarimt: pos.issueEbarimt })
-    .from(pos)
-    .where(eq(pos.id, posId));
-
-  return settings?.issueEbarimt ? 'put' : null;
-};
-
-const upsertOrder = async (
+/** The order's row with the push applied: all of it while unpaid, only `AFTER_PAID` once paid. */
+const writeOrder = async (
   tx: Tx,
   { orgId, posId }: PosRef,
-  currency: string,
-  order: ClientOrder,
-  { lines, total }: Priced,
+  values: Omit<ClientOrder, 'id' | 'lines'> & { totalAmount: number; currency: string },
+  clientId: string,
+  paid: boolean,
 ) => {
-  const { id: clientId, lines: _lines, ...fields } = order;
-
-  const [before] = await tx
-    .select({ paidAt: posOrders.paidAt, status: posOrders.status })
-    .from(posOrders)
-    .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)))
-    .for('update');
-
-  const values = { ...fields, totalAmount: total, currency };
-
-  const [saved] = await tx
-    .insert(posOrders)
-    // A new order takes its POS's branch and department; an update keeps the ones it came with.
-    .values({
-      ...values,
-      orgId,
-      posId,
-      clientId,
-      branchId: sql`(select ${pos.branchId} from ${pos} where ${pos.id} = ${posId})`,
-      departmentId: sql`(select ${pos.departmentId} from ${pos} where ${pos.id} = ${posId})`,
-    })
-    .onConflictDoUpdate({
-      target: [posOrders.orgId, posOrders.posId, posOrders.clientId],
-      set: values,
-    })
-    .returning({ id: posOrders.id, number: posOrders.number });
+  const [saved] = paid
+    ? await tx
+        .update(posOrders)
+        .set(
+          Object.fromEntries(
+            AFTER_PAID.flatMap((field) =>
+              values[field] === undefined ? [] : [[field, values[field]]],
+            ),
+          ),
+        )
+        .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)))
+        .returning({ id: posOrders.id, number: posOrders.number })
+    : await tx
+        .insert(posOrders)
+        // A new order takes its POS's branch and department; an update keeps the ones it came with.
+        .values({
+          ...values,
+          orgId,
+          posId,
+          clientId,
+          branchId: sql`(select ${pos.branchId} from ${pos} where ${pos.id} = ${posId})`,
+          departmentId: sql`(select ${pos.departmentId} from ${pos} where ${pos.id} = ${posId})`,
+        })
+        .onConflictDoUpdate({
+          target: [posOrders.orgId, posOrders.posId, posOrders.clientId],
+          set: values,
+        })
+        .returning({ id: posOrders.id, number: posOrders.number });
 
   if (!saved) throw new Error(`POS order ${clientId} was not saved`);
 
-  await tx.delete(posOrderLines).where(eq(posOrderLines.orderId, saved.id));
+  return saved;
+};
 
-  if (lines.length) {
-    await tx
-      .insert(posOrderLines)
-      .values(lines.map((line) => ({ ...line, orgId, orderId: saved.id })));
+/** Saves the pushed order, or says why it can't change; queues what follows from it. */
+const upsertOrder = async (
+  tx: Tx,
+  ref: PosRef,
+  currency: string,
+  order: ClientOrder,
+  prices: Priced,
+) => {
+  const { id: clientId, lines: _lines, ...fields } = order;
+
+  await lockOrder(tx, ref.posId, clientId);
+
+  const [before] = await tx
+    .select()
+    .from(posOrders)
+    .where(and(eq(posOrders.posId, ref.posId), eq(posOrders.clientId, clientId)));
+
+  const refused = before?.paidAt ? await paidChange(tx, before, order, prices) : null;
+
+  if (refused) return { error: refused } as const;
+
+  const paid = Boolean(before?.paidAt);
+
+  const saved = await writeOrder(
+    tx,
+    ref,
+    { ...fields, totalAmount: prices.total, currency },
+    clientId,
+    paid,
+  );
+
+  // A paid order's lines are the ones it was paid with.
+  if (!paid) {
+    await tx.delete(posOrderLines).where(eq(posOrderLines.orderId, saved.id));
+
+    if (prices.lines.length) {
+      await tx
+        .insert(posOrderLines)
+        .values(prices.lines.map((line) => ({ ...line, orgId: ref.orgId, orderId: saved.id })));
+    }
   }
-
-  const payload = { orderId: saved.id, posId, number: saved.number, totalAmount: total, currency };
-  const event = { payload, ...subjectOf(order), ...orderEntity(saved.id) };
-
-  if (!before) {
-    await publishEvent(tx, {
-      ...event,
-      type: EVENTS.posOrderCreated,
-      summary: `POS order ${saved.number} taken`,
-      dedupeKey: `pos_order.created:${saved.id}`,
-    });
-  }
-
-  if (order.paidAt && !before?.paidAt) {
-    await publishEvent(tx, {
-      ...event,
-      type: EVENTS.posOrderPaid,
-      summary: `POS order ${saved.number} paid`,
-      dedupeKey: `pos_order.paid:${saved.id}`,
-    });
-
-    if (order.buyerId) await queueLeadConversion(tx, { kind: 'pos_order', id: saved.id });
-  }
-
-  if (order.status === 'return' && before?.status !== 'return') {
-    // What went back to the buyer; a return refunds through returnInfo.
-    const refund = order.returnInfo ? paidTotal({ mobileAmount: 0, ...order.returnInfo }) : 0;
-
-    await publishEvent(tx, {
-      ...event,
-      payload: { ...payload, refundAmount: refund },
-      type: EVENTS.posOrderReturned,
-      summary: `POS order ${saved.number} returned`,
-      dedupeKey: `pos_order.returned:${saved.id}`,
-    });
-  }
-
-  const erkhet =
-    order.status === 'return' && before && before.status !== 'return'
-      ? 'returned'
-      : order.paidAt && !before?.paidAt && order.status !== 'return'
-        ? 'paid'
-        : null;
 
   return {
     id: saved.id,
-    receipt: await receiptAction(tx, posId, order, before),
-    erkhetLogId:
-      erkhet && (await queuePosErkhet(tx, posId, saved.id, erkhet, order.userId ?? null)),
-    paid: Boolean(order.paidAt && !before?.paidAt && order.buyerId),
+    ...(await orderEffects(
+      tx,
+      ref,
+      // A paid order keeps the total it was paid with.
+      {
+        id: saved.id,
+        number: saved.number,
+        totalAmount: paid && before ? before.totalAmount : prices.total,
+        currency,
+      },
+      order,
+      before,
+    )),
   };
+};
+
+/** One order: saved in its own transaction, then its receipts, Erkhet and leads sent. */
+const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
+  const prices = priced(order);
+
+  if ('error' in prices) return { clientId: order.id, error: prices.error };
+
+  try {
+    const saved = await withOrg(ref.orgId, (tx) => upsertOrder(tx, ref, currency, order, prices));
+
+    if ('error' in saved) return { clientId: order.id, error: saved.error };
+
+    await sendReceipts(ref.orgId, saved.receiptIds);
+
+    if (saved.erkhetLogId) await sendQuietly(ref.orgId, saved.erkhetLogId);
+
+    if (saved.converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id: saved.id });
+
+    return { clientId: order.id, id: saved.id };
+  } catch (error) {
+    logger.error(
+      { err: error, orgId: ref.orgId, posId: ref.posId, clientId: order.id },
+      'POS order not saved',
+    );
+
+    return { clientId: order.id, error: 'The order was not saved: push it again' };
+  }
 };
 
 /**
  * Saves the orders a POS client pushed, each in its own transaction, so one
- * bad order doesn't hold back the rest. Pushing an order again replaces it and
- * its lines. Returns each order's outcome in the order sent.
+ * bad order doesn't hold back the rest. Pushing an unpaid order again replaces it and its lines;
+ * a paid one only moves along (`paid.ts`). Returns each order's outcome in the order sent.
  */
 export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
   const currency = await orgCurrency(ref.orgId);
 
-  return Promise.all(
-    orders.map(async (order) => {
-      const prices = priced(order);
-
-      if ('error' in prices) return { clientId: order.id, error: prices.error };
-
-      const { id, receipt, paid, erkhetLogId } = await withOrg(ref.orgId, (tx) =>
-        upsertOrder(tx, ref, currency, order, prices),
-      );
-
-      if (receipt) await runPosReceipt(ref.orgId, id, receipt, order.userId ?? null);
-
-      if (erkhetLogId) await sendQuietly(ref.orgId, erkhetLogId);
-
-      if (paid) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id });
-
-      return { clientId: order.id, id };
-    }),
-  );
+  return Promise.all(orders.map((order) => saveOrder(ref, currency, order)));
 };
 
 /** Saves a cash-up the POS client confirmed; the office's note is kept. */

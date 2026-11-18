@@ -1,10 +1,9 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import { IconDownload, IconFileImport } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, toast, useConfirm } from 'erxes-ui';
+import { Button, toAmountInput, toast, useConfirm } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toMajor } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { nameOf } from '~/lib/people.ts';
 import type { Deal, DealListInput, PipelineDetail } from '~/lib/types.ts';
@@ -76,7 +75,7 @@ const exportRows = async (deals: Deal[], pipeline: PipelineDetail) => {
       Priority: deal.priority ?? '',
       'Start date': dayOf(deal.startDate),
       'Close date': dayOf(deal.closeDate),
-      Amount: toMajor(deal.totalAmount, deal.currency),
+      Amount: Number(toAmountInput(deal.totalAmount, deal.currency)),
       Currency: deal.currency,
       Assignees: deal.assignedUserIds
         .map((id) => members.get(id)?.email ?? '')
@@ -114,7 +113,12 @@ export const ExportDealsButton = ({
       return deals.length;
     },
     onSuccess: (count) =>
-      toast({ title: t('exported-deals', '{{count}} deals exported', { count }) }),
+      toast({
+        title: t('exported-deals', '{{count}} deals exported', {
+          count,
+          defaultValue_one: '{{count}} deal exported',
+        }),
+      }),
     onError: (error) =>
       toast({
         variant: 'destructive',
@@ -181,9 +185,13 @@ const useImportDeals = (pipeline: PipelineDetail, clear: () => void) => {
       await queryClient.invalidateQueries({ queryKey: orpc.deals.key() });
       toast({
         variant: errors.length ? 'destructive' : 'default',
-        title: t('imported-deals', '{{count}} deals imported', { count: created }),
+        title: t('imported-deals', '{{count}} deals imported', {
+          count: created,
+          defaultValue_one: '{{count}} deal imported',
+        }),
         description: errors.length
           ? t('import-errors', '{{count}} rows were not: see the downloaded file', {
+              defaultValue_one: '{{count}} row was not: see the downloaded file',
               count: errors.length,
             })
           : undefined,
@@ -223,6 +231,7 @@ const useImportDeals = (pipeline: PipelineDetail, clear: () => void) => {
 
     void confirm({
       message: t('confirm-import', 'Import {{count}} deals into {{pipeline}}?', {
+        defaultValue_one: 'Import {{count}} deal into {{pipeline}}?',
         count: read.rows.length,
         pipeline: pipeline.name,
       }),

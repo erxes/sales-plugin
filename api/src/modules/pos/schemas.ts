@@ -11,7 +11,7 @@ import {
   productGroups,
 } from '#/db/schema/pos.ts';
 import { PaymentType } from '#/modules/pipelines/schemas.ts';
-import { ListFilterParam } from '#/modules/listFilter.ts';
+import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
 export const Pos = createSelectSchema(pos).omit({ orgId: true });
@@ -107,7 +107,7 @@ export const OrderFilters = z.object({
   /** A cashier; `me` is the member, `none` orders without one. */
   userId: z.union([z.literal('me'), z.literal('none'), Id]).optional(),
   /** The filter bar's conditions on the fields in `orderFilterFields`. */
-  filter: ListFilterParam.optional(),
+  filter: FilterParam.optional(),
   /** Orders these customers or companies bought (a relation tab's contacts). */
   customerIds: Ids.optional(),
   companyIds: Ids.optional(),
