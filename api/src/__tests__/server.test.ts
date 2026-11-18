@@ -1,7 +1,10 @@
+import { once } from 'node:events';
 import { PLUGIN_SESSION_SCHEME } from '@erxes/core-contract';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { pino } from 'pino';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '#/config.ts';
+import { loggerOptions } from '#/logger.ts';
 import { createApp } from '#/server.ts';
 
 /** The parts of the OpenAPI document these tests read. */
@@ -34,6 +37,27 @@ afterAll(() => {
 describe('server', () => {
   it('answers health checks', async () => {
     expect((await fetch(`${base}/health`)).status).toBe(200);
+  });
+
+  it('keeps credentials out of its request logs', async () => {
+    const lines: string[] = [];
+    const log = pino({ ...loggerOptions, level: 'info' }, { write: (line) => lines.push(line) });
+    const logged = createApp(log).listen(0);
+
+    await once(logged, 'listening');
+
+    const address = logged.address();
+
+    if (!address || typeof address === 'string') throw new Error('not listening on a port');
+
+    await fetch(`http://127.0.0.1:${address.port}/health`, {
+      headers: { authorization: 'Bearer session-secret', cookie: 'sid=cookie-secret' },
+    });
+    logged.close();
+
+    await vi.waitFor(() => expect(lines.join('')).toContain('request completed'));
+    expect(lines.join('')).not.toMatch(/session-secret|cookie-secret/);
+    expect(lines.join('')).toContain('"authorization":"[Redacted]"');
   });
 
   it('refuses procedures without a valid session token', async () => {
