@@ -138,7 +138,7 @@ test('a pipeline’s settings and stages save, and show after a reload', async (
   await textbox(page, 'Stage name').first().fill('Lead in');
   await button(page, 'Move Offer up').click();
   await button(page, 'Stage colour').first().click();
-  await button(page.getByRole('dialog'), 'green').click();
+  await button(page.getByRole('dialog'), 'Green').click();
   await page.keyboard.press('Escape');
   await expectAccessible(page);
   await save(page, 'Pipeline saved');
