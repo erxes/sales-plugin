@@ -1,15 +1,16 @@
 import type { UniqueIdentifier } from '@dnd-kit/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSortAccessibility } from 'erxes-ui';
+import { useSortList } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { Stage } from '~/lib/types.ts';
 import { findCachedDeal } from './useBoardMove.ts';
 
 /**
- * What a screen reader hears as a card moves on the board, in the member's language: erxes-ui's
- * instructions and announcements, naming the deal and where it is by name, not by id.
+ * The board's `DndContext` id and what a screen reader hears as a card moves, in the member's
+ * language: erxes-ui's instructions and announcements, naming the deal and where it is by name,
+ * not by id.
  */
-export const useBoardSpeech = (stages: Stage[]) => {
+export const useBoardSortList = (stages: Stage[]) => {
   const { t } = useTranslation('sales');
   const client = useQueryClient();
 
@@ -29,5 +30,5 @@ export const useBoardSpeech = (stages: Stage[]) => {
     });
   };
 
-  return useSortAccessibility(nameOf);
+  return useSortList(nameOf);
 };

@@ -1,5 +1,7 @@
+import { createRequire } from 'node:module';
+import * as salesDnd from '@dnd-kit/core';
 import { act } from 'react';
-import { setPluginRuntime } from 'erxes-ui';
+import { setPluginRuntime, useSortList, useSortRoleDescription } from 'erxes-ui';
 import { getI18n } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 import { registerTranslations } from '~/i18n/i18n.ts';
@@ -79,6 +81,94 @@ const spoken = () => {
     .join(' ');
 };
 
+/** Web's Mongolian for erxes-ui's sortable lists: keys for Sales' cards, a pointer for core's tabs. */
+const MN_SORT = {
+  instructions:
+    'Зүйлийг авахын тулд Space, зөөхийн тулд сум товч, буулгахын тулд дахин Space, цуцлахын тулд Escape дарна уу.',
+  pointer:
+    'Байрлалыг нь өөрчлөхдөө хулганаар чирэх, эсвэл мэдрэгч дэлгэц дээр удаан дараад чирнэ үү.',
+};
+
+/** Switches the page to Mongolian, as web does for a member who reads it, until the test ends. */
+const speakMongolian = async () => {
+  const i18n = getI18n();
+
+  i18n.addResourceBundle('mn', 'ui', {
+    sort: {
+      instructions: MN_SORT.instructions,
+      'pointer-instructions': MN_SORT.pointer,
+      picked: '{{item}}-г авлаа.',
+      over: '{{item}} {{target}} дээр байна.',
+      role: 'эрэмбэлэгдэх',
+    },
+  });
+  registerTranslations();
+  await i18n.changeLanguage('mn');
+  onTestFinished(async () => {
+    await i18n.changeLanguage('en');
+  });
+};
+
+/** Whether a module has every export `like` has. */
+const hasExportsOf = <T extends object>(like: T, module: unknown): module is T =>
+  typeof module === 'object' && module !== null && Object.keys(like).every((key) => key in module);
+
+/**
+ * Web's copy of dnd-kit. dnd-kit isn't shared, so web and Sales each bundle one, and each counts
+ * its ids from 0. It loads past the module cache; React, which they share, stays one copy.
+ */
+const loadWebDnd = () => {
+  const require = createRequire(import.meta.url);
+  const cached = Object.keys(require.cache).filter((path) => path.includes('/@dnd-kit/'));
+  const kept = cached.map((path) => [path, require.cache[path]] as const);
+
+  for (const path of cached) Reflect.deleteProperty(require.cache, path);
+
+  try {
+    const dnd: unknown = require('@dnd-kit/core');
+
+    if (!hasExportsOf(salesDnd, dnd)) throw new Error('dnd-kit did not load again');
+
+    return dnd;
+  } finally {
+    for (const [path, module] of kept) require.cache[path] = module;
+  }
+};
+
+const webDnd = loadWebDnd();
+
+const CoreTab = ({ id }: { id: string }) => {
+  const { attributes, listeners, setNodeRef } = webDnd.useDraggable({
+    id,
+    attributes: { roleDescription: useSortRoleDescription() },
+  });
+
+  return (
+    <button type="button" ref={setNodeRef} {...attributes} {...listeners}>
+      {id}
+    </button>
+  );
+};
+
+/** Core's tab bar as web draws it: its own dnd-kit, erxes-ui's list hook, moved by pointer. */
+const CoreTabBar = ({ tabs }: { tabs: string[] }) => (
+  <webDnd.DndContext {...useSortList(String, { pointer: true })}>
+    {tabs.map((id) => (
+      <CoreTab key={id} id={id} />
+    ))}
+  </webDnd.DndContext>
+);
+
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(name));
+
+/** The id of what describes an element, and the text a screen reader reads from it. */
+const describedBy = (element: Element | undefined) => {
+  const id = element?.getAttribute('aria-describedby') ?? '';
+
+  return { id, text: document.getElementById(id)?.textContent };
+};
+
 describe('DealsBoard', () => {
   it('tells a screen reader which deal it picked up, by name', async () => {
     await render(
@@ -107,51 +197,34 @@ describe('DealsBoard', () => {
     expect(spoken()).not.toContain('deal-1');
   });
 
-  it("describes its cards with its own instructions, beside core's drag lists", async () => {
-    // Core's tab bar and lists bundle their own dnd-kit, whose ids count from DndDescribedBy-0.
-    for (let index = 0; index < 20; index += 1) {
-      const core = document.createElement('div');
-
-      core.id = `DndDescribedBy-${String(index)}`;
-      core.textContent = 'Core tabs';
-      document.body.append(core);
-    }
+  it("describes its cards with its own Mongolian instructions, beside core's tab bar", async () => {
+    await speakMongolian();
 
     await render(
-      <DealsBoard pipelineId="pipe-1" labels={[]} filters={{}} onOpen={() => undefined} />,
+      <>
+        <CoreTabBar tabs={['Contacts', 'Inbox']} />
+        <DealsBoard pipelineId="pipe-1" labels={[]} filters={{}} onOpen={() => undefined} />
+      </>,
     );
 
     const card = await vi.waitFor(() => {
-      const button = document.querySelector('button[aria-describedby]');
+      const button = buttonNamed('Acme renewal');
 
-      if (!button?.textContent?.includes('Acme renewal')) throw new Error('No card yet');
+      if (!button) throw new Error('No card yet');
 
       return button;
     });
 
-    const description = document.getElementById(card.getAttribute('aria-describedby') ?? '');
+    const tab = describedBy(buttonNamed('Contacts'));
+    const own = describedBy(card);
 
-    expect(description?.textContent).toContain('Press Space to pick up the item');
+    expect(tab.text).toBe(MN_SORT.pointer);
+    expect(own.id).not.toBe(tab.id);
+    expect(own.text).toBe(MN_SORT.instructions);
   });
 
   it("tells a screen reader how to move a card in the member's language", async () => {
-    const i18n = getI18n();
-
-    // Web's Mongolian for erxes-ui's sortable lists.
-    i18n.addResourceBundle('mn', 'ui', {
-      sort: {
-        instructions:
-          'Зүйлийг авахын тулд Space, зөөхийн тулд сум товч, буулгахын тулд дахин Space, цуцлахын тулд Escape дарна уу.',
-        picked: '{{item}}-г авлаа.',
-        over: '{{item}} {{target}} дээр байна.',
-        role: 'эрэмбэлэгдэх',
-      },
-    });
-    registerTranslations();
-    await i18n.changeLanguage('mn');
-    onTestFinished(async () => {
-      await i18n.changeLanguage('en');
-    });
+    await speakMongolian();
 
     await render(
       <DealsBoard pipelineId="pipe-1" labels={[]} filters={{}} onOpen={() => undefined} />,
