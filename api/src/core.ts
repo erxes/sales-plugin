@@ -9,6 +9,7 @@ import {
 } from '#/automation-actions.ts';
 import { config, PLUGIN } from '#/config.ts';
 import { RELATIONS } from '#/relations.ts';
+import { TRANSLATIONS } from '#/translations.ts';
 
 /**
  * Core, called as this plugin: `core.forOrg(orgId).products.lookup({ ids })`.
@@ -280,4 +281,5 @@ export const manifest = {
     { type: EVENTS.ebarimtIssued, label: 'eBarimt issued', icon: 'IconReceipt', color: GREEN },
     { type: EVENTS.ebarimtReturned, label: 'eBarimt returned', icon: 'IconReceipt', color: RED },
   ],
+  translations: TRANSLATIONS,
 } satisfies PluginManifest;
