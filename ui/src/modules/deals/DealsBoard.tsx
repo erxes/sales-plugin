@@ -17,7 +17,7 @@ import type { Deal, DealListInput, Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { CARD, CardBody, CardContacts } from './DealCard.tsx';
 import { glideToCard, pointerSlot } from './boardDrag.ts';
-import { useBoardSpeech } from './boardSpeech.ts';
+import { useBoardSortList } from './boardSpeech.ts';
 import { StageColumn } from './StageColumn.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
 
@@ -102,7 +102,7 @@ export const DealsBoard = ({
   const stages = useQuery(orpc.stages.list.queryOptions({ input: { pipelineId } }));
   const sensors = useBoardSensors();
   const { dragging, dropAnimation, ...handlers } = useCardDrag();
-  const accessibility = useBoardSpeech(stages.data ?? []);
+  const sortList = useBoardSortList(stages.data ?? []);
 
   if (stages.error) return <ErrorState error={stages.error} retry={() => void stages.refetch()} />;
 
@@ -117,15 +117,7 @@ export const DealsBoard = ({
   }
 
   return (
-    <DndContext
-      // Core's tab bar bundles its own dnd-kit, counting the same ids from 0; without its own
-      // id, the cards would be described by core's instructions.
-      id="sales-deals-board"
-      sensors={sensors}
-      collisionDetection={pointerSlot}
-      accessibility={accessibility}
-      {...handlers}
-    >
+    <DndContext {...sortList} sensors={sensors} collisionDetection={pointerSlot} {...handlers}>
       <div
         className={cn(
           'flex min-h-0 flex-1 gap-3 overflow-x-auto p-3',
