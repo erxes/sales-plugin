@@ -1,3 +1,4 @@
+import { memberQueries } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import { ListFilter, PageContainer, useListFilterParams, ViewBar } from 'erxes-ui';
 import type { ReactNode } from 'react';
@@ -47,6 +48,7 @@ export const ReportPage = ({
           id={list}
           recordType={POS_ORDER_TYPE}
           fields={useOrderFields()}
+          members={memberQueries}
           totalCount={totalCount}
         >
           {display}
