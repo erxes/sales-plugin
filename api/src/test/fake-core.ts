@@ -16,8 +16,8 @@ interface OrgData {
   companies: Map<string, FakeCompany>;
   /** Every `customers.update` and `companies.update` the plugin made, oldest first. */
   contactUpdates: { type: 'customer' | 'company'; id: string; state?: string }[];
-  /** While true, every customer and company call fails, as when core is down. */
-  contactsDown: boolean;
+  /** While set, every customer and company call fails with it: core down, or refusing. */
+  contactsError: ORPCError<string, unknown> | null;
   /** Team members' emails by id. */
   users: Map<string, string | null>;
 }
@@ -41,7 +41,7 @@ const dataOf = (orgId: string) => {
       customers: new Map(),
       companies: new Map(),
       contactUpdates: [],
-      contactsDown: false,
+      contactsError: null,
       users: new Map(),
     };
     orgs.set(orgId, data);
@@ -198,7 +198,7 @@ const productCategories = (data: OrgData) => ({
 });
 
 const assertUp = (data: OrgData) => {
-  if (data.contactsDown) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+  if (data.contactsError) throw data.contactsError;
 };
 
 const customers = (data: OrgData) => ({
@@ -302,7 +302,7 @@ export const fakeCore = {
       },
     };
   },
-  registerManifest: async () => ({ ok: true as const }),
+  registerManifest: async () => ({ ok: true as const, warnings: [] }),
   signal: async () => ({ ok: true as const }),
 };
 
@@ -364,7 +364,12 @@ export const contactUpdates = (orgId: string) => dataOf(orgId).contactUpdates;
 
 /** Core's customers and companies stop answering (true) or answer again (false). */
 export const setContactsDown = (orgId: string, down: boolean) => {
-  dataOf(orgId).contactsDown = down;
+  dataOf(orgId).contactsError = down ? new ORPCError('SERVICE_UNAVAILABLE', { status: 503 }) : null;
+};
+
+/** Core answers every customer and company call with `error` (a 4xx), or answers again (null). */
+export const refuseContacts = (orgId: string, error: ORPCError<string, unknown> | null) => {
+  dataOf(orgId).contactsError = error;
 };
 
 /** A customer or company as core has them now. */
