@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { IconFlag, IconPaperclip } from '@tabler/icons-react';
-import { cn, useMoney } from 'erxes-ui';
+import { cn, useMoney, useSortRoleDescription } from 'erxes-ui';
 import { memo } from 'react';
 import { Contact } from '~/components/Contact.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
@@ -96,7 +96,7 @@ export const DealCard = memo(function DealCard({
   onOpen: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging, active } =
-    useDraggable({ id: deal.id });
+    useDraggable({ id: deal.id, attributes: { roleDescription: useSortRoleDescription() } });
 
   const { setNodeRef: dropRef, isOver } = useDroppable({ id: `before:${deal.id}` });
 
