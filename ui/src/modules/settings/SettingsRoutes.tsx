@@ -2,12 +2,14 @@ import {
   IconBoxMultiple,
   IconBuildingBank,
   IconBuildingStore,
+  IconCalendarRepeat,
   IconChevronLeft,
   IconLayoutKanban,
   IconPackages,
   IconPercentage,
   IconReceiptTax,
   IconSitemap,
+  IconWallet,
 } from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +26,9 @@ import { StageConfigPage } from '@/ebarimt/settings/StageConfigPage.tsx';
 import { RulesPage } from '@/ebarimt/settings/RulesPage.tsx';
 import { StageConfigsPage } from '@/ebarimt/settings/StageConfigsPage.tsx';
 import { PipelinePage } from '@/pipelines/PipelinePage.tsx';
+import { RunsPage } from '@/loyalty/settings/RunsPage.tsx';
+import { WalletPage } from '@/loyalty/settings/WalletPage.tsx';
+import { WalletsPage } from '@/loyalty/settings/WalletsPage.tsx';
 import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
@@ -57,6 +62,31 @@ const ErkhetSettingsGroup = () => {
             to={paths.settingsErkhetPosList}
             name={t('pos-list', 'POS')}
             icon={IconBuildingStore}
+          />
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
+/** Loyalty's settings: the wallets, and the hourly run that releases, expires and resets points. */
+const LoyaltySettingsGroup = () => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          <NavigationMenuLinkItem
+            to={paths.settingsLoyaltyWallets}
+            name={t('wallets', 'Wallets')}
+            icon={IconWallet}
+          />
+          <NavigationMenuLinkItem
+            to={paths.settingsLoyaltyRuns}
+            name={t('period-runs', 'Period runs')}
+            icon={IconCalendarRepeat}
           />
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -139,6 +169,7 @@ const SettingsSidebar = () => {
           </Sidebar.Group>
         )}
         {me.sees('erkhet.view') && <ErkhetSettingsGroup />}
+        {(me.sees('loyalty.view') || me.sees('loyalty_wallet.manage')) && <LoyaltySettingsGroup />}
       </Sidebar.Content>
     </>
   );
@@ -172,6 +203,9 @@ export const SettingsRoutes = () => {
         <Route path="erkhet/stages/:id" element={<ErkhetStagePage />} />
         <Route path="erkhet/pos" element={<ErkhetPosListPage />} />
         <Route path="erkhet/pos/:id" element={<ErkhetPosPage />} />
+        <Route path="loyalty/wallets" element={<WalletsPage />} />
+        <Route path="loyalty/wallets/:id" element={<WalletPage />} />
+        <Route path="loyalty/runs" element={<RunsPage />} />
         <Route path="erkhet" element={<Navigate to={paths.settingsErkhet} replace />} />
         <Route path="ebarimt" element={<Navigate to={paths.settingsEbarimt} replace />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />

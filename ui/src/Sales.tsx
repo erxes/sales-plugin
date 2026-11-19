@@ -3,6 +3,8 @@ import { AppLayout, AppLayoutFooterLink, RecordPage } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { DealsPage } from '@/deals/DealsPage.tsx';
+import { AccountsPage } from '@/loyalty/accounts/AccountsPage.tsx';
+import { LOYALTY_ACCOUNT_TYPE } from '@/loyalty/record/accountRecord.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { ReceiptsPage } from '@/ebarimt/receipts/ReceiptsPage.tsx';
 import { SyncHistoryPage } from '@/erkhet/history/SyncHistoryPage.tsx';
@@ -66,6 +68,11 @@ const MainRoutes = () => {
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
         <Route path="erkhet/history" element={<SyncHistoryPage />} />
         <Route path="erkhet/remainders" element={<RemaindersPage />} />
+        <Route path="loyalty/accounts" element={<AccountsPage />} />
+        <Route
+          path="loyalty/account/:id"
+          element={<RecordRoute contentType={LOYALTY_ACCOUNT_TYPE} />}
+        />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>

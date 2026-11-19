@@ -20,7 +20,12 @@ type Action =
   | 'ebarimt.view'
   | 'ebarimt.manage'
   | 'erkhet.view'
-  | 'erkhet.manage';
+  | 'erkhet.manage'
+  | 'loyalty.view'
+  | 'loyalty_wallet.manage'
+  | 'loyalty_account.freeze'
+  | 'loyalty_account.set_tier'
+  | 'loyalty_account.adjust';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

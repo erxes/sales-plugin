@@ -1,4 +1,4 @@
-import { Form, Input, Label, Switch, Textarea } from 'erxes-ui';
+import { Form, Input, Label, Select, Switch, Textarea } from 'erxes-ui';
 import type { ReactElement, ReactNode } from 'react';
 import type {
   Control,
@@ -213,3 +213,48 @@ export const PlainField = ({
     {description && <p className="text-xs text-accent-foreground">{description}</p>}
   </div>
 );
+
+/** What a choice saves as null: left to a broader setting. */
+const INHERIT = 'inherit';
+
+/** One of a fixed set of values; `inherit` names leaving it to a broader setting (null). */
+export const ChoiceSetting = <T extends FieldValues, V extends string>({
+  control,
+  name,
+  label,
+  choices,
+  inherit,
+}: {
+  control: Control<T>;
+  name: FieldPath<T>;
+  label: string;
+  choices: Record<V, string>;
+  inherit?: string;
+}) => {
+  const values = Object.keys(choices).filter((value): value is V => value in choices);
+
+  return (
+    <SettingField control={control} name={name} label={label} controlInside>
+      {(field) => (
+        <Select
+          value={typeof field.value === 'string' ? field.value : INHERIT}
+          onValueChange={(next) => field.onChange(values.find((value) => value === next) ?? null)}
+        >
+          <Form.Control>
+            <Select.Trigger className="h-8">
+              <Select.Value />
+            </Select.Trigger>
+          </Form.Control>
+          <Select.Content>
+            {inherit && <Select.Item value={INHERIT}>{inherit}</Select.Item>}
+            {values.map((value) => (
+              <Select.Item key={value} value={value}>
+                {choices[value]}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      )}
+    </SettingField>
+  );
+};

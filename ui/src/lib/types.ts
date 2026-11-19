@@ -136,3 +136,19 @@ export type OrderListInput = Omit<Parameters<Client['posOrders']['list']>[0], 'l
 
 /** What a list's filter bar holds for its query (erxes-ui's `useListFilterParams()`). */
 export type ListParams = { filter?: string; search?: string };
+
+export type LoyaltyWallet = Output<Client['loyaltyWallets']['list']>[number];
+
+export type WalletInput = Parameters<Client['loyaltyWallets']['create']>[0];
+
+export type WalletPreview = Output<Client['loyaltyWallets']['preview']>;
+
+export type LoyaltyAccountRow = Output<Client['loyaltyAccounts']['list']>['items'][number];
+
+export type LoyaltyAccount = Output<Client['loyaltyAccounts']['get']>;
+
+export type LoyaltyBalance = LoyaltyAccount['balances'][number];
+
+export type LoyaltyEntry = Output<Client['loyaltyAccounts']['entries']>['items'][number];
+
+export type OwnerType = LoyaltyAccount['ownerType'];

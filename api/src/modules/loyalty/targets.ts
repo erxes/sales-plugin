@@ -108,18 +108,10 @@ const replaceEntry = async (
   const replacementId = randomUUID();
   // Each replacement carries the first earning's date on, so its lots keep those dates.
   const earnedAt = change.action === 'add' ? (current.lotDatesFrom ?? current.createdAt) : null;
-
-  const moved = await moveBalance(tx, orgId, {
-    wallet,
-    account,
-    points: difference,
-    entryId: replacementId,
-    preventNegative: false,
-    purchaseEarn: change.action === 'add',
-    sourceEntryId: current.id,
-    lotId: null,
-    lotDatesFrom: earnedAt,
-  });
+  const move = { wallet, account, points: difference, entryId: replacementId, lotId: null };
+  const held = { preventNegative: false, purchaseEarn: change.action === 'add' };
+  const from = { sourceEntryId: current.id, lotDatesFrom: earnedAt };
+  const moved = await moveBalance(tx, orgId, { ...move, ...held, ...from });
 
   await moveLots(tx, current.id, replacementId);
 
@@ -133,8 +125,10 @@ const replaceEntry = async (
     targetType: current.targetType,
     targetId: current.targetId,
     ...viaColumns(change.via),
-    createdAt: new Date(),
   };
+
+  // The replacement follows its reversal in the history, never ties with it.
+  const reversedAt = new Date();
 
   const [, replacement] = await tx
     .insert(loyaltyEntries)
@@ -147,6 +141,7 @@ const replaceEntry = async (
         sourceEntryId: current.id,
         replacedByEntryId: replacementId,
         description: 'Purchase recalculated',
+        createdAt: reversedAt,
       },
       {
         ...common,
@@ -157,6 +152,7 @@ const replaceEntry = async (
         breakdown: change.breakdown ?? current.breakdown,
         lotDatesFrom: earnedAt,
         description: change.description ?? current.description,
+        createdAt: new Date(reversedAt.getTime() + 1),
       },
     ])
     .returning(entryColumns);
