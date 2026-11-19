@@ -3,6 +3,7 @@ import {
   IconBuildingWarehouse,
   IconChevronDown,
   IconAward,
+  IconDiscount,
   IconHistory,
   IconLayoutKanban,
   IconReceiptTax,
@@ -108,6 +109,30 @@ const EbarimtGroup = () => {
   );
 };
 
+/** Pricing plans, for members who may see them. */
+const PricingGroup = () => {
+  const { t } = useTranslation('sales');
+  const { pathname } = useLocation();
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton
+              render={<Link to={paths.pricing} />}
+              isActive={pathname.startsWith(paths.pricing)}
+            >
+              <IconDiscount />
+              <span>{t('pricing', 'Pricing')}</span>
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
 /** What went to Erkhet, and its stock; the history only for members who may see it. */
 const ErkhetGroup = () => {
   const { t } = useTranslation('sales');
@@ -188,7 +213,7 @@ const LoyaltyGroup = () => {
   );
 };
 
-/** Boards with their pipelines, each POS with its orders, covers and reports, then eBarimt and Erkhet. */
+/** Boards with their pipelines, each POS with its orders, covers and reports, then pricing, eBarimt and Erkhet. */
 export const SalesSidebar = () => {
   const me = useMe();
 
@@ -196,6 +221,7 @@ export const SalesSidebar = () => {
     <>
       <BoardsSidebar />
       <PosSidebar />
+      {me.sees('pricing.view') && <PricingGroup />}
       {me.sees('ebarimt.view') && <EbarimtGroup />}
       {(me.sees('erkhet.view') || me.sees('deal.view') || me.sees('pos.view')) && <ErkhetGroup />}
       {(me.sees('loyalty.view') || me.sees('coupon.view')) && <LoyaltyGroup />}

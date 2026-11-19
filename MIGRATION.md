@@ -246,7 +246,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] the deal's branches and departments → merged with its lines' ones, where the old plugin replaced them
 - [x] `handlePrint` and `productPlacesResponded` → `places.slips` and the deal sheet's "Print slips": the member prints when ready instead of a pop-up on the mover's screen; with no print groups, one slip per branch and department the lines went to
 - [ ] place and split conditions by product tags and segments → **gap**: core products have no tags or segments
-- [ ] `handlePricing` (`checkPricing`) → **gap**: no pricing plugin on the new core
+- [x] `handlePricing` (`checkPricing`) → sales prices deal lines itself (`api/src/modules/pricing/deals.ts`, `repriceDeal`)
 - [ ] `dealsProductsDefaultFilter` (a member's default product segments) → **gap**: core products have no segments
 
 ## pos
@@ -383,7 +383,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] mongolian `productRules.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:1011`
 - [x] mongolian `putResponses.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils/cancelOrder.ts:27`
 - [ ] loyalty `score.refund` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/cancelOrder.ts:57`
-- [ ] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/getProductPricing.ts:21`
+- [x] loyalty `pricing.checkPricing` → POS client `POST /pos-client/pricing`; POS base plans baked in at sync (`api/src/modules/pricing/pos.ts`) `sales_api/src/modules/pos/utils/getProductPricing.ts:21`
 - [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:9` → `productCategories.list` (sdk)
 - [x] core `tags.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:25` → product groups pick by category and product only (gap: core products have no tags)
 

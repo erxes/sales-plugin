@@ -8,6 +8,7 @@ import {
   productsInCategory,
   withSubcategories,
 } from '#/modules/deals/catalog.ts';
+import { withPosBase } from '#/modules/pricing/pos.ts';
 import { columnsOf } from '#/modules/shared.ts';
 import { posFor } from '../pos.service.ts';
 
@@ -74,10 +75,14 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
     };
   });
 
+  const currency = await orgCurrency(orgId);
+  // Its POS base pricing plans are in the prices it sells at.
+  const priced = (products: Product[]) => withPosBase(orgId, settings, currency, products);
+
   const menu = await Promise.all(
     groups.map(async ({ orgId: _orgId, ...fields }) => ({
       ...fields,
-      products: await productsOfGroup(orgId, { ...fields, orgId }),
+      products: await priced(await productsOfGroup(orgId, { ...fields, orgId })),
     })),
   );
 
@@ -87,9 +92,11 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
 
   return {
     pos: settings,
-    currency: await orgCurrency(orgId),
+    currency,
     productGroups: menu,
     slots,
-    extraProducts: extraIds.length ? [...(await lookupProducts(orgId, extraIds)).values()] : [],
+    extraProducts: extraIds.length
+      ? await priced([...(await lookupProducts(orgId, extraIds)).values()])
+      : [],
   };
 };

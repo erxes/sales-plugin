@@ -1,0 +1,186 @@
+import { IconTrash } from '@tabler/icons-react';
+import { Button } from 'erxes-ui';
+import { useFormContext, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { ProductSelect } from '~/components/catalogPickers.tsx';
+import { NumberSetting, SettingField, TextSetting } from '~/components/SettingsFields.tsx';
+import type { PlanDraft } from './draft.ts';
+import { ChoiceSetting, MoneyInput } from './fields.tsx';
+import {
+  EXPIRY_TYPES,
+  PRICE_ADJUST_TYPES,
+  RULE_DISCOUNT_TYPES,
+  RULE_TYPES,
+  usePricingLabels,
+} from './labels.ts';
+
+export type RuleList = 'priceRules' | 'quantityRules' | 'expiryRules' | 'conditionRules';
+
+/** When the rule holds: a total, a quantity, an age, or a product condition. */
+const Threshold = ({ list, index }: { list: RuleList; index: number }) => {
+  const { t } = useTranslation('sales');
+  const labels = usePricingLabels();
+  const { control } = useFormContext<PlanDraft>();
+
+  if (list === 'conditionRules') {
+    return (
+      <TextSetting
+        control={control}
+        name={`conditionRules.${index}.conditionCode`}
+        label={t('condition-code', 'Condition code')}
+      />
+    );
+  }
+
+  return (
+    <>
+      {list === 'expiryRules' ? (
+        <ChoiceSetting
+          control={control}
+          name={`expiryRules.${index}.type`}
+          label={t('older-than', 'Older than')}
+          values={EXPIRY_TYPES}
+          labels={labels.expiry}
+        />
+      ) : (
+        <ChoiceSetting
+          control={control}
+          name={`${list}.${index}.type`}
+          label={list === 'priceRules' ? t('total', 'Total') : t('quantity', 'Quantity')}
+          values={RULE_TYPES}
+          labels={labels.threshold}
+        />
+      )}
+      {list === 'priceRules' ? (
+        <SettingField
+          control={control}
+          name={`priceRules.${index}.value`}
+          label={t('amount', 'Amount')}
+        >
+          {(field) => <MoneyInput value={field.value} onChange={field.onChange} />}
+        </SettingField>
+      ) : (
+        <NumberSetting
+          control={control}
+          name={`${list}.${index}.value`}
+          blank="undefined"
+          min={0}
+          step={list === 'quantityRules' ? 'any' : 1}
+          label={t('how-many', 'How many')}
+        />
+      )}
+    </>
+  );
+};
+
+/** What the rule gives once it holds. */
+const Gives = ({ list, index }: { list: RuleList; index: number }) => {
+  const { t } = useTranslation('sales');
+  const labels = usePricingLabels();
+  const { control } = useFormContext<PlanDraft>();
+
+  const [type, adjust] = useWatch({
+    control,
+    name: [`${list}.${index}.discountType`, `${list}.${index}.priceAdjustType`],
+  });
+
+  return (
+    <>
+      <ChoiceSetting
+        control={control}
+        name={`${list}.${index}.discountType`}
+        label={t('gives', 'Gives')}
+        values={RULE_DISCOUNT_TYPES}
+        labels={labels.ruleType}
+      />
+      {type === 'percentage' && (
+        <NumberSetting
+          control={control}
+          name={`${list}.${index}.discountValue`}
+          blank="undefined"
+          min={0}
+          max={100}
+          step="any"
+          label={t('percent', 'Percent')}
+        />
+      )}
+      {type === 'subtraction' && (
+        <SettingField
+          control={control}
+          name={`${list}.${index}.discountValue`}
+          label={t('amount-off', 'Amount off')}
+        >
+          {(field) => <MoneyInput value={field.value} onChange={field.onChange} />}
+        </SettingField>
+      )}
+      {type === 'bonus' && (
+        <SettingField
+          control={control}
+          name={`${list}.${index}.bonusProductId`}
+          label={t('bonus-product', 'Bonus product')}
+          controlInside
+        >
+          {(field) => (
+            <ProductSelect
+              label={t('bonus-product', 'Bonus product')}
+              empty={t('no-product', 'No product')}
+              className="w-full"
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        </SettingField>
+      )}
+      {type !== 'bonus' && (
+        <ChoiceSetting
+          control={control}
+          name={`${list}.${index}.priceAdjustType`}
+          label={t('price-adjust', 'Round the price')}
+          values={PRICE_ADJUST_TYPES}
+          labels={labels.adjust}
+        />
+      )}
+      {type !== 'bonus' && adjust !== 'none' && (
+        <NumberSetting
+          control={control}
+          name={`${list}.${index}.priceAdjustFactor`}
+          blank="undefined"
+          min={0}
+          max={9}
+          label={t('price-adjust-factor', 'To 10 to the power of')}
+        />
+      )}
+    </>
+  );
+};
+
+/** One rule of a list: when it holds and what it gives, and its remove button. */
+export const RuleRow = ({
+  list,
+  index,
+  onRemove,
+}: {
+  list: RuleList;
+  index: number;
+  onRemove: () => void;
+}) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <div className="flex items-start gap-2 rounded-md border p-3">
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+        <Threshold list={list} index={index} />
+        <Gives list={list} index={index} />
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t('remove', 'Remove')}
+        onClick={onRemove}
+      >
+        <IconTrash />
+      </Button>
+    </div>
+  );
+};

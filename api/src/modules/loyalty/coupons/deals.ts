@@ -66,8 +66,17 @@ const round = (percent: number) => Math.round(percent * 1_000_000) / 1_000_000;
 type Line = typeof dealLines.$inferSelect;
 
 /** A line whose discount comes from its percent; a fixed discount is the member's own and stays. */
-const byPercent = (line: Line) =>
-  lineAmounts({ ...line, discount: undefined }).discount === line.discount;
+/** A line's amounts at `percent`, keeping what pricing plans took off on top. */
+const atPercent = (line: Line, percent: number) =>
+  lineAmounts({
+    ...line,
+    discount:
+      Math.round((Math.round(line.quantity * line.unitPrice) * percent) / 100) +
+      line.pricingDiscount,
+    discountPercent: percent,
+  });
+
+const byPercent = (line: Line) => atPercent(line, line.discountPercent).discount === line.discount;
 
 /** Each line with its own percent (without the coupon's) and whether the coupon covers it. */
 const planLines = (lines: Line[], recorded: Record<string, number>, covered: Set<string>) => {
@@ -81,9 +90,7 @@ const planLines = (lines: Line[], recorded: Record<string, number>, covered: Set
   const totalAmount = planned
     .filter(({ line }) => line.used)
     .reduce(
-      (sum, { line, own }) =>
-        sum +
-        (byPercent(line) ? lineAmounts({ ...line, discountPercent: own }).amount : line.amount),
+      (sum, { line, own }) => sum + (byPercent(line) ? atPercent(line, own).amount : line.amount),
       0,
     );
 
@@ -114,7 +121,7 @@ const writeLines = async (
           .update(dealLines)
           .set({
             discountPercent: percent,
-            ...lineAmounts({ ...line, discount: undefined, discountPercent: percent }),
+            ...atPercent(line, percent),
           })
           .where(eq(dealLines.id, line.id)),
       ),
@@ -228,7 +235,7 @@ export const withoutCoupon = async (tx: Tx, dealId: string, lines: Line[]) => {
     return {
       ...line,
       discountPercent,
-      ...lineAmounts({ ...line, discount: undefined, discountPercent }),
+      ...atPercent(line, discountPercent),
     };
   });
 };

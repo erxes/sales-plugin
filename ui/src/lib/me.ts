@@ -28,7 +28,9 @@ type Action =
   | 'loyalty_account.adjust'
   | 'coupon.view'
   | 'coupon.manage'
-  | 'coupon.export';
+  | 'coupon.export'
+  | 'pricing.view'
+  | 'pricing.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

@@ -152,3 +152,11 @@ export type LoyaltyBalance = LoyaltyAccount['balances'][number];
 export type LoyaltyEntry = Output<Client['loyaltyAccounts']['entries']>['items'][number];
 
 export type OwnerType = LoyaltyAccount['ownerType'];
+
+export type PricingPlan = Output<Client['pricing']['get']>;
+
+export type PricingPlanInput = Parameters<Client['pricing']['create']>[0];
+
+export type FixedPriceLine = Output<Client['pricingFixedValues']['page']>['items'][number];
+
+export type ActiveWindow = PricingPlan['activeWindows'][number];

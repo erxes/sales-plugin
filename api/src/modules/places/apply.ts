@@ -13,16 +13,27 @@ type Config = typeof stagePlaces.$inferSelect;
 
 type PathOf = Awaited<ReturnType<typeof categoryTree>>;
 
-/** A line's money for a new quantity; a fixed discount shrinks with it. */
-const amountsFor = (line: Line, quantity: number) =>
-  lineAmounts({
-    quantity,
-    unitPrice: line.unitPrice,
-    discountPercent: line.discountPercent,
-    taxPercent: line.taxPercent,
-    ...(line.discountPercent === 0 &&
-      line.discount > 0 && { discount: Math.round((line.discount * quantity) / line.quantity) }),
-  });
+/** A line's money for a new quantity: a fixed discount and the plans' discount shrink with it. */
+const amountsFor = (line: Line, quantity: number) => {
+  const scaled = (value: number) => Math.round((value * quantity) / line.quantity);
+  const pricingDiscount = scaled(line.pricingDiscount);
+
+  const own =
+    line.discountPercent === 0
+      ? scaled(line.discount - line.pricingDiscount)
+      : Math.round((Math.round(quantity * line.unitPrice) * line.discountPercent) / 100);
+
+  return {
+    pricingDiscount,
+    ...lineAmounts({
+      quantity,
+      unitPrice: line.unitPrice,
+      discountPercent: line.discountPercent,
+      taxPercent: line.taxPercent,
+      discount: own + pricingDiscount,
+    }),
+  };
+};
 
 /** Splits each covered line of whole packages and loose units into two lines, side by side. */
 const splitLines = async (

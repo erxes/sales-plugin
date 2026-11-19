@@ -49,6 +49,50 @@ describe('coupons on deals', () => {
     expect(await couponOf(client, 'TEN')).toMatchObject({ usageCount: 1 });
   });
 
+  it('stacks on a pricing plan without wiping its discount', async () => {
+    const orgId = 'org-cd-pricing';
+    const client = clientAs(orgId);
+    await staticCoupon(client, 'TEN');
+    const { deal, tea } = await dealWith(client, orgId);
+
+    await client.pricing.create({
+      name: 'Ten off',
+      type: 'percentage',
+      value: 10,
+      productIds: [tea.id],
+    });
+    await client.dealLines.update({
+      id: (await client.deals.get({ id: deal.id })).lines[0]?.id ?? '',
+      line: { productId: tea.id, quantity: 2 },
+    });
+    expect((await client.deals.get({ id: deal.id })).totalAmount).toBe(18_000);
+
+    await client.coupons.setOnDeal({ dealId: deal.id, code: 'TEN' });
+    expect((await client.deals.get({ id: deal.id })).lines[0]).toMatchObject({
+      pricingDiscount: 2_000,
+      discountPercent: 10,
+      discount: 4_000,
+      amount: 16_000,
+    });
+
+    await client.dealLines.update({
+      id: (await client.deals.get({ id: deal.id })).lines[0]?.id ?? '',
+      line: { productId: tea.id, quantity: 3, discountPercent: 10 },
+    });
+    expect((await client.deals.get({ id: deal.id })).lines[0]).toMatchObject({
+      pricingDiscount: 3_000,
+      discount: 6_000,
+      amount: 24_000,
+    });
+
+    await client.coupons.setOnDeal({ dealId: deal.id, code: null });
+    expect((await client.deals.get({ id: deal.id })).lines[0]).toMatchObject({
+      discountPercent: 0,
+      discount: 3_000,
+      amount: 27_000,
+    });
+  });
+
   it('spreads an amount over the covered lines and leaves other products alone', async () => {
     const orgId = 'org-cd2';
     const client = clientAs(orgId);

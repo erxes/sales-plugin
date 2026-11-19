@@ -32,6 +32,9 @@ export const paths = {
   settingsErkhetStage: (id: string) => `/sales/settings/erkhet/stages/${id}`,
   settingsErkhetPosList: '/sales/settings/erkhet/pos',
   settingsErkhetPos: (id: string) => `/sales/settings/erkhet/pos/${id}`,
+  pricing: '/sales/pricing',
+  /** A plan's page; `new` for a blank one. */
+  pricingPlan: (id: string) => `/sales/pricing/${id}`,
   settingsPlaces: '/sales/settings/places',
   settingsPlace: (id: string) => `/sales/settings/places/${id}`,
   loyaltyAccounts: '/sales/loyalty/accounts',

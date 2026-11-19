@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/server';
 import { asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
@@ -6,6 +7,7 @@ import { dealLines } from '#/db/schema/deals.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
+import { repriceDeal } from '#/modules/pricing/deals.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { restateDealCouponQuietly } from '#/modules/loyalty/coupons/deals.ts';
 import { publishLines } from './activity.ts';
@@ -26,6 +28,17 @@ const linesOf = (tx: Tx, dealId: string) =>
     .where(eq(dealLines.dealId, dealId))
     .orderBy(asc(dealLines.order), asc(dealLines.createdAt));
 
+/** A plan's free product follows the deal's other lines: it is never changed by hand. */
+const notBonus = <T extends { bonus: boolean }>(line: T) => {
+  if (line.bonus) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: "A pricing plan gives this product: it follows the deal's other lines",
+    });
+  }
+
+  return line;
+};
+
 /** Adds products or typed-in lines to a deal; returns the deal's lines. */
 const add = callsCore(manage)
   .input(z.object({ dealId: Id, lines: z.array(LineInput).min(1).max(200) }))
@@ -37,7 +50,7 @@ const add = callsCore(manage)
 
     const prepared = await prepareLines(member.orgId, pipeline, input.lines, deal.currency);
 
-    return inOrg(async (tx, afterCommit) => {
+    await inOrg(async (tx, afterCommit) => {
       const { stage } = await dealFor(tx, member, input.dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
@@ -69,11 +82,12 @@ const add = callsCore(manage)
       const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
       if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
-
-      afterCommit(() => restateDealCouponQuietly(member.orgId, deal.id));
-
-      return linesOf(tx, deal.id);
     });
+
+    await repriceDeal(member.orgId, deal.id);
+    await restateDealCouponQuietly(member.orgId, deal.id);
+
+    return withOrg(member.orgId, (tx) => linesOf(tx, deal.id));
   });
 
 /** Replaces a line with `line`, re-reading its product from core. */
@@ -82,18 +96,20 @@ const update = callsCore(manage)
   .output(DealLine)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const { dealId } = await withOrg(member.orgId, async (tx) =>
-      one(
-        await tx
-          .select({ dealId: dealLines.dealId })
-          .from(dealLines)
-          .where(eq(dealLines.id, input.id)),
+      notBonus(
+        one(
+          await tx
+            .select({ dealId: dealLines.dealId, bonus: dealLines.bonus })
+            .from(dealLines)
+            .where(eq(dealLines.id, input.id)),
+        ),
       ),
     );
 
     const { deal, pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
     const [prepared] = await prepareLines(member.orgId, pipeline, [input.line], deal.currency);
 
-    return inOrg(async (tx, afterCommit) => {
+    await inOrg(async (tx) => {
       const { deal: current, stage } = await dealFor(tx, member, dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
@@ -111,21 +127,27 @@ const update = callsCore(manage)
 
       await refreshTotals(tx, dealId);
       await publishLines(tx, member, current, 'changed', [line]);
-      afterCommit(() => restateDealCouponQuietly(member.orgId, dealId));
-
-      return line;
     });
+
+    await repriceDeal(member.orgId, dealId);
+    await restateDealCouponQuietly(member.orgId, dealId);
+
+    return withOrg(member.orgId, async (tx) =>
+      one(await tx.select(columns).from(dealLines).where(eq(dealLines.id, input.id))),
+    );
   });
 
 const remove = writes(manage)
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
-    const { dealId } = one(
-      await tx
-        .select({ dealId: dealLines.dealId })
-        .from(dealLines)
-        .where(eq(dealLines.id, input.id)),
+    const { dealId } = notBonus(
+      one(
+        await tx
+          .select({ dealId: dealLines.dealId, bonus: dealLines.bonus })
+          .from(dealLines)
+          .where(eq(dealLines.id, input.id)),
+      ),
     );
 
     const { deal, stage } = await dealFor(tx, member, dealId);
@@ -140,7 +162,10 @@ const remove = writes(manage)
 
     await refreshTotals(tx, dealId);
     await publishLines(tx, member, deal, 'removed', removed);
-    afterCommit(() => restateDealCouponQuietly(member.orgId, dealId));
+    afterCommit(async () => {
+      await repriceDeal(member.orgId, dealId);
+      await restateDealCouponQuietly(member.orgId, dealId);
+    });
 
     return { id: input.id };
   });

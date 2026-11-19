@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
 import { fakeUnits } from './fake-units.ts';
+import { fakeViews, listedProducts, putView, type ProductQuery } from './fake-views.ts';
 
 /**
  * Core's catalog and customers in memory, per organisation: what the plugin
@@ -21,8 +22,6 @@ interface OrgData {
   contactsError: ORPCError<string, unknown> | null;
   /** Team members' emails by id. */
   users: Map<string, string | null>;
-  /** Shared views (segments) and the records each holds. */
-  views: Map<string, Set<string>>;
 }
 
 interface FakeCompany {
@@ -30,6 +29,7 @@ interface FakeCompany {
   primaryName: string;
   code: string | null;
   state: 'lead' | 'customer';
+  tagIds: string[];
 }
 
 const orgs = new Map<string, OrgData>();
@@ -46,7 +46,6 @@ const dataOf = (orgId: string) => {
       contactUpdates: [],
       contactsError: null,
       users: new Map(),
-      views: new Map(),
     };
     orgs.set(orgId, data);
   }
@@ -138,12 +137,8 @@ const products = (data: OrgData) => ({
       return product ? [product] : [];
     }),
   }),
-  list: async ({ search, categoryId }: { search?: string; categoryId?: string }) => {
-    const found = [...data.products.values()].filter(
-      (product) =>
-        (!search || product.name.toLowerCase().includes(search.toLowerCase())) &&
-        (!categoryId || product.categoryId === categoryId),
-    );
+  list: async (query: ProductQuery) => {
+    const found = listedProducts([...data.products.values()], [...data.categories.values()], query);
 
     return {
       data: found,
@@ -276,11 +271,7 @@ export const fakeCore = {
       customers: customers(data),
       companies: companies(data),
       units: fakeUnits(orgId),
-      views: {
-        matches: async ({ viewId, recordIds }: { viewId: string; recordIds: string[] }) => ({
-          recordIds: recordIds.filter((id) => data.views.get(viewId)?.has(id)),
-        }),
-      },
+      views: fakeViews(orgId),
       users: {
         list: async ({ search = '' }: { search?: string; limit?: number }) => ({
           data: [...data.users.entries()]
@@ -341,8 +332,9 @@ export const addCompany = (
   primaryName: string,
   code: string | null = null,
   state: FakeCompany['state'] = 'customer',
+  tagIds: string[] = [],
 ) => {
-  const company: FakeCompany = { id: randomUUID(), primaryName, code, state };
+  const company: FakeCompany = { id: randomUUID(), primaryName, code, state, tagIds };
 
   dataOf(orgId).companies.set(company.id, company);
 
@@ -381,5 +373,5 @@ export const addUser = (orgId: string, id: string, email: string | null) => {
 
 /** A segment (a shared view in core) holding these records. */
 export const addSegment = (orgId: string, viewId: string, recordIds: string[]) => {
-  dataOf(orgId).views.set(viewId, new Set(recordIds));
+  putView(orgId, viewId, recordIds);
 };

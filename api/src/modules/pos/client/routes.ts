@@ -4,6 +4,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { logger } from '#/logger.ts';
 import { checkPosCoupon, PosCouponCheck } from '#/modules/loyalty/coupons/pos.ts';
 import { z } from 'zod';
+import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { posOfToken } from '../tokens.ts';
 import { clientConfig, type PosRef } from './config.ts';
 import { PushCover, PushOrders } from './schemas.ts';
@@ -73,6 +74,26 @@ export const posClientRoutes = () => {
       const body = bodyOf(PosCouponCheck, req, res);
 
       if (body) res.json(await checkPosCoupon(pos, body));
+    }),
+  );
+
+  /** What pricing plans give the order's lines now, beyond the POS base plans in its prices. */
+  router.post(
+    '/pricing',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosCheck, req, res);
+
+      if (body) res.json({ lines: await posCheck(pos.orgId, pos.posId, body) });
+    }),
+  );
+
+  /** The scheduled plans for these products, and when each opens or closes. */
+  router.post(
+    '/pricing/schedule',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosScheduleQuery, req, res);
+
+      if (body) res.json({ plans: await posScheduleStatus(pos.orgId, pos.posId, body) });
     }),
   );
 

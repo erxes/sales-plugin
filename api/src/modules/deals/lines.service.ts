@@ -82,6 +82,8 @@ export const lineValues = (input: LineInput, product: Product | undefined, curre
     departmentId: input.departmentId ?? null,
     startDate: input.startDate ?? null,
     endDate: input.endDate ?? null,
+    // Pricing restates its own discount once the line is saved (`modules/pricing/deals.ts`).
+    pricingDiscount: 0,
     ...lineAmounts({ ...input, unitPrice }),
   };
 };

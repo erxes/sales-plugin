@@ -36,6 +36,7 @@ const GROUPS = {
   ebarimt: 'Sales: eBarimt',
   erkhet: 'Sales: Erkhet',
   loyalty: 'Sales: loyalty',
+  pricing: 'Sales: pricing',
 };
 
 /**
@@ -82,6 +83,12 @@ const CATALOG = [
     GROUPS.loyalty,
   ],
   ['coupon.export', 'Export coupons to a spreadsheet', GROUPS.loyalty],
+  ['pricing.view', 'See pricing plans and check what they give', GROUPS.pricing],
+  [
+    'pricing.manage',
+    'Create, change and remove pricing plans and their fixed prices',
+    GROUPS.pricing,
+  ],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -181,6 +188,7 @@ export const manifest = {
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
   // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
   // views:read: a loyalty wallet lets only a segment's members earn (`modules/loyalty/eligibility.ts`).
+  // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
   scopes: [
     'customers:read',
     'customers:write',
