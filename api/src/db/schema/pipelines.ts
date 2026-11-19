@@ -54,6 +54,8 @@ export interface PaymentType {
   type: string;
   title: string;
   icon?: string;
+  /** A payment with points: this score campaign's spending rules and wallet. */
+  scoreCampaignId?: string | null;
 }
 
 /** A group of pipelines, such as one per sales team. */

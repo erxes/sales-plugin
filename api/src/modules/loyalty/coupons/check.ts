@@ -161,8 +161,9 @@ export const redeemCoupon = async (
     .where(eq(coupons.id, coupon.id));
 };
 
-const hasCategories = (restrictions: CouponRestrictions) =>
-  restrictions.categoryIds.length > 0 || restrictions.excludeCategoryIds.length > 0;
+const hasCategories = (
+  restrictions: Pick<CouponRestrictions, 'categoryIds' | 'excludeCategoryIds'>,
+) => restrictions.categoryIds.length > 0 || restrictions.excludeCategoryIds.length > 0;
 
 /**
  * The sale's products the campaign's restrictions cover: in its products, if it names any, and in
@@ -172,7 +173,10 @@ const hasCategories = (restrictions: CouponRestrictions) =>
  */
 export const coveredProducts = async (
   orgId: string,
-  restrictions: CouponRestrictions,
+  restrictions: Pick<
+    CouponRestrictions,
+    'productIds' | 'excludeProductIds' | 'categoryIds' | 'excludeCategoryIds'
+  >,
   productIds: string[],
 ) => {
   const candidates = productIds.filter(

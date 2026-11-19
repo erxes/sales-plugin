@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { loyaltyBalances, loyaltyTierLogs, type Tier } from '#/db/schema/loyalty.ts';
+import type { TierBand } from '#/db/schema/scores.ts';
 import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
 import { ensureAccount, lockBalance, type LoyaltyAccount } from './accounts.service.ts';
 import { publishAbout, type Via, viaColumns } from './events.ts';
@@ -130,12 +131,6 @@ export const applyOwnerTier = async (
 
   return setAccountTier(tx, orgId, { account, wallet, tier: change.tier, via: change.via });
 };
-
-export interface TierBand {
-  tier: string;
-  min?: number | null;
-  max?: number | null;
-}
 
 export type BandOutcome =
   | { tier: string }

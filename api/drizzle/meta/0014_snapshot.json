@@ -1,5 +1,5 @@
 {
-  "id": "832e1d62-edf6-4318-902c-8b9c3aeffdfa",
+  "id": "3c9524b1-5d14-4d60-8868-5bdf4ac775f5",
   "prevId": "81e8d887-a4af-43f5-9593-096fff1c1bfd",
   "version": "7",
   "dialect": "postgresql",
@@ -140,6 +140,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "buy_wallet_id": {
+          "name": "buy_wallet_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -211,7 +217,23 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "sales_loyalty_coupon_campaigns_buy_wallet_fk": {
+          "name": "sales_loyalty_coupon_campaigns_buy_wallet_fk",
+          "tableFrom": "sales_loyalty_coupon_campaigns",
+          "tableTo": "sales_loyalty_wallets",
+          "columnsFrom": [
+            "org_id",
+            "buy_wallet_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -5268,6 +5290,18 @@
           "notNull": true,
           "default": false
         },
+        "earn_campaign_id": {
+          "name": "earn_campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "earn_tier": {
+          "name": "earn_tier",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "waiting_screen": {
           "name": "waiting_screen",
           "type": "jsonb",
@@ -7010,6 +7044,362 @@
         }
       },
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sales_loyalty_deal_rules": {
+      "name": "sales_loyalty_deal_rules",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reach": {
+          "name": "reach",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "board_id": {
+          "name": "board_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pipeline_id": {
+          "name": "pipeline_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "earn_probability": {
+          "name": "earn_probability",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "earn_stage_ids": {
+          "name": "earn_stage_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "refund_probability": {
+          "name": "refund_probability",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refund_stage_ids": {
+          "name": "refund_stage_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wallet_id": {
+          "name": "wallet_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bands": {
+          "name": "bands",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "only_upgrade": {
+          "name": "only_upgrade",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sales_loyalty_deal_rules_org_created_idx": {
+          "name": "sales_loyalty_deal_rules_org_created_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sales_loyalty_deal_rules_campaign_fk": {
+          "name": "sales_loyalty_deal_rules_campaign_fk",
+          "tableFrom": "sales_loyalty_deal_rules",
+          "tableTo": "sales_loyalty_score_campaigns",
+          "columnsFrom": [
+            "org_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_loyalty_deal_rules_wallet_fk": {
+          "name": "sales_loyalty_deal_rules_wallet_fk",
+          "tableFrom": "sales_loyalty_deal_rules",
+          "tableTo": "sales_loyalty_wallets",
+          "columnsFrom": [
+            "org_id",
+            "wallet_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sales_loyalty_deal_rules_kind_check": {
+          "name": "sales_loyalty_deal_rules_kind_check",
+          "value": "(\"sales_loyalty_deal_rules\".\"campaign_id\" is null) <> (\"sales_loyalty_deal_rules\".\"wallet_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sales_loyalty_score_campaigns": {
+      "name": "sales_loyalty_score_campaigns",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "wallet_id": {
+          "name": "wallet_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "earn_table": {
+          "name": "earn_table",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"amountSource\":\"paid\",\"rounding\":\"none\",\"rows\":[]}'::jsonb"
+        },
+        "spend_rules": {
+          "name": "spend_rules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"minBalance\":null,\"maxShare\":null,\"step\":null}'::jsonb"
+        },
+        "restrictions": {
+          "name": "restrictions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"productIds\":[],\"excludeProductIds\":[],\"categoryIds\":[],\"excludeCategoryIds\":[]}'::jsonb"
+        },
+        "discount_check": {
+          "name": "discount_check",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sales_loyalty_score_campaigns_org_id_key": {
+          "name": "sales_loyalty_score_campaigns_org_id_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_loyalty_score_campaigns_org_order_idx": {
+          "name": "sales_loyalty_score_campaigns_org_order_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sales_loyalty_score_campaigns_wallet_fk": {
+          "name": "sales_loyalty_score_campaigns_wallet_fk",
+          "tableFrom": "sales_loyalty_score_campaigns",
+          "tableTo": "sales_loyalty_wallets",
+          "columnsFrom": [
+            "org_id",
+            "wallet_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

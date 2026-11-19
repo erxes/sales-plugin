@@ -4,10 +4,12 @@ import {
   IconBuildingStore,
   IconCalendarRepeat,
   IconChevronLeft,
+  IconCoins,
   IconLayoutKanban,
   IconPackages,
   IconPercentage,
   IconReceiptTax,
+  IconRoute,
   IconSitemap,
   IconWallet,
   IconTicket,
@@ -32,6 +34,9 @@ import { WalletPage } from '@/loyalty/settings/WalletPage.tsx';
 import { WalletsPage } from '@/loyalty/settings/WalletsPage.tsx';
 import { CampaignPage } from '@/loyalty/coupons/settings/CampaignPage.tsx';
 import { CampaignsPage } from '@/loyalty/coupons/settings/CampaignsPage.tsx';
+import { DealRulesPage } from '@/loyalty/scores/settings/DealRulesPage.tsx';
+import { ScoreCampaignPage } from '@/loyalty/scores/settings/ScoreCampaignPage.tsx';
+import { ScoreCampaignsPage } from '@/loyalty/scores/settings/ScoreCampaignsPage.tsx';
 import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
@@ -94,6 +99,20 @@ const LoyaltySettingsGroup = () => {
                 to={paths.settingsLoyaltyRuns}
                 name={t('period-runs', 'Period runs')}
                 icon={IconCalendarRepeat}
+              />
+            </>
+          )}
+          {wallets && (
+            <>
+              <NavigationMenuLinkItem
+                to={paths.settingsScoreCampaigns}
+                name={t('score-campaigns', 'Score campaigns')}
+                icon={IconCoins}
+              />
+              <NavigationMenuLinkItem
+                to={paths.settingsDealLoyaltyRules}
+                name={t('deal-loyalty-rules', 'Deal points and tiers')}
+                icon={IconRoute}
               />
             </>
           )}
@@ -224,6 +243,9 @@ export const SettingsRoutes = () => {
         <Route path="loyalty/wallets" element={<WalletsPage />} />
         <Route path="loyalty/wallets/:id" element={<WalletPage />} />
         <Route path="loyalty/runs" element={<RunsPage />} />
+        <Route path="loyalty/scores" element={<ScoreCampaignsPage />} />
+        <Route path="loyalty/scores/:id" element={<ScoreCampaignPage />} />
+        <Route path="loyalty/deal-rules" element={<DealRulesPage />} />
         <Route path="loyalty/coupons" element={<CampaignsPage />} />
         <Route path="loyalty/coupons/:id" element={<CampaignPage />} />
         <Route path="erkhet" element={<Navigate to={paths.settingsErkhet} replace />} />

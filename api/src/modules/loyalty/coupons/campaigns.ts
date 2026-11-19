@@ -7,6 +7,8 @@ import { audit } from '#/db/core-functions.ts';
 import { couponCampaigns, coupons } from '#/db/schema/coupons.ts';
 import { reads, writes } from '#/orpc.ts';
 import { columnsOf, CursorPage, found, Id, Ids } from '#/modules/shared.ts';
+import type { Tx } from '#/db/client.ts';
+import { activeWallet } from '../wallets.service.ts';
 import { assertCodeRule } from './codes.ts';
 import {
   CampaignFilters,
@@ -50,7 +52,16 @@ const assertCampaign = (campaign: CampaignInput) => {
     throw refuse('The minimum spend must be under the maximum spend');
   }
 
+  if (campaign.buyScore !== null && !campaign.buyWalletId) {
+    throw refuse('Choose the wallet whose points buy a code');
+  }
+
   assertCodeRule(campaign.codeRule);
+};
+
+/** The wallet that sells codes is a live one of this organisation. */
+const assertBuyWallet = async (tx: Tx, campaign: { buyWalletId: string | null }) => {
+  if (campaign.buyWalletId) await activeWallet(tx, campaign.buyWalletId);
 };
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
@@ -94,6 +105,7 @@ const create = writes(manage)
   .output(CampaignRow)
   .handler(async ({ input, context: { tx, member } }) => {
     assertCampaign(input);
+    await assertBuyWallet(tx, input);
 
     const campaign = one(
       await tx
@@ -126,6 +138,7 @@ const update = writes(manage)
     );
 
     assertCampaign({ ...before, ...changes });
+    await assertBuyWallet(tx, { ...before, ...changes });
 
     const campaign = one(
       await tx

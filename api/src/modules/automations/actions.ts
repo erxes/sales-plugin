@@ -14,6 +14,7 @@ import { CreateDeal } from '#/modules/deals/schemas.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { LOYALTY_HANDLERS } from '#/modules/loyalty/actions.ts';
+import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
 
@@ -95,6 +96,14 @@ const HANDLERS: Record<
 
       await queueDealReceipt(tx, member, deal, afterCommit);
       await queueDealErkhet(tx, member, deal, afterCommit, 'created');
+      await syncDealPoints(
+        tx,
+        caller.orgId,
+        { createdBy: caller.userId },
+        deal.id,
+        undefined,
+        afterCommit,
+      );
 
       return { dealId: deal.id, number: deal.number, name: deal.name };
     });

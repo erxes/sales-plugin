@@ -13,6 +13,7 @@ export type CampaignDraft = {
   kind: CouponCampaign['kind'];
   value: number | null;
   buyScore: number | null;
+  buyWalletId: string | null;
   minimumSpend: number | null;
   maximumSpend: number | null;
   scope: Required<ProductScope>;
@@ -52,6 +53,7 @@ export const campaignDraftOf = (campaign: CouponCampaign | undefined, currency: 
     value:
       campaign?.kind === 'amount' ? toMain(campaign.value, currency) : (campaign?.value ?? null),
     buyScore: campaign?.buyScore ?? null,
+    buyWalletId: campaign?.buyWalletId ?? null,
     minimumSpend: toMain(restrictions?.minimumSpend ?? null, currency),
     maximumSpend: toMain(restrictions?.maximumSpend ?? null, currency),
     scope: {
@@ -84,6 +86,7 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): Campaig
   kind: draft.kind,
   value: (draft.kind === 'amount' ? toSmallest(draft.value, currency) : draft.value) ?? 0,
   buyScore: draft.buyScore,
+  buyWalletId: draft.buyScore === null ? null : draft.buyWalletId,
   restrictions: {
     ...draft.scope,
     minimumSpend: toSmallest(draft.minimumSpend, currency),

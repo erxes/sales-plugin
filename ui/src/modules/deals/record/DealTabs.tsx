@@ -4,6 +4,7 @@ import { ErrorState } from '~/components/States.tsx';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail } from '~/lib/types.ts';
 import { DealCoupon } from '@/loyalty/coupons/DealCoupon.tsx';
+import { DealPayments } from '@/loyalty/scores/DealPayments.tsx';
 import { OrderRows } from '@/pos/record/OrderRows.tsx';
 import { Checklists } from './Checklists.tsx';
 import { DealLines } from './DealLines.tsx';
@@ -38,6 +39,7 @@ export const DealProductsTab = ({ contentId }: TRecordSlotProps) => (
       <>
         <DealLines deal={deal} disabled={disabled} />
         <DealCoupon deal={deal} disabled={disabled} />
+        <DealPayments deal={deal} disabled={disabled} />
         <DealSlips deal={deal} />
       </>
     )}

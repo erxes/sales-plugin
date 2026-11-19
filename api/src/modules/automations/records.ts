@@ -20,6 +20,11 @@ export const isRecordType = (type: string): type is RecordType =>
     type,
   );
 
+const isLoyaltyType = (
+  type: RecordType,
+): type is (typeof LOYALTY_RECORD_TYPES)[keyof typeof LOYALTY_RECORD_TYPES] =>
+  Object.values<string>(LOYALTY_RECORD_TYPES).includes(type);
+
 /** A stage the member can see, in a pipeline they can see, neither archived. */
 const visibleStage = (member: PluginMember) => [
   isNull(stages.archivedAt),
@@ -88,6 +93,4 @@ const salesRecords = (
     : Promise.resolve([]);
 
 export const automationRecords = (member: PluginMember, type: RecordType, parent = '') =>
-  type === LOYALTY_RECORD_TYPES.wallet || type === LOYALTY_RECORD_TYPES.tier
-    ? loyaltyRecords(member, type, parent)
-    : salesRecords(member, type, parent);
+  isLoyaltyType(type) ? loyaltyRecords(member, type, parent) : salesRecords(member, type, parent);

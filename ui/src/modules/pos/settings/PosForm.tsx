@@ -9,7 +9,8 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
-import { PaymentTypesEditor } from './PaymentTypesEditor.tsx';
+import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
+import { PosLoyaltyFields } from './PosLoyaltyFields.tsx';
 import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
 import { PosTeamFields } from './PosTeamFields.tsx';
 import { groupsOf, type PosValues, slotsOf, valuesOf } from './posDraft.ts';
@@ -98,7 +99,13 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
       <GeneralFields />
       <PosTeamFields />
       <TillFields />
-      <PaymentTypesEditor />
+      <PaymentTypesEditor
+        description={t(
+          'pos-payments-hint',
+          'Cash and the card terminal are always offered. Add other ways to pay, such as a bank app or a voucher.',
+        )}
+      />
+      <PosLoyaltyFields />
       <RuleFields />
       <ProductGroupsEditor />
       <SlotsEditor />

@@ -1,0 +1,141 @@
+import { afterAll, describe, expect, it } from 'vite-plus/test';
+import { z } from 'zod';
+import { startApp } from '#/test/app.ts';
+import { clientAs } from '#/test/client.ts';
+import { addProduct } from '#/test/fake-core.ts';
+import { customerIn } from '../../__tests__/helpers.ts';
+import { campaignIn, pointsOf } from './helpers.ts';
+
+const app = await startApp();
+
+afterAll(app.close);
+
+const Saved = z.object({
+  orders: z.array(
+    z.object({ clientId: z.string(), id: z.string().optional(), error: z.string().optional() }),
+  ),
+});
+
+const setUp = async (orgId: string) => {
+  const client = clientAs(orgId);
+
+  const { wallet, campaign } = await campaignIn(client, 10, {
+    spendRules: { minBalance: null, maxShare: 50, step: null },
+  });
+
+  const tea = await addProduct(orgId, { name: 'Tea', price: 5_000 });
+  const customer = customerIn(orgId);
+
+  const { token } = await client.pos.create({
+    name: 'Till',
+    paymentTypes: [{ type: 'points', title: 'Points', scoreCampaignId: campaign.id }],
+    earnCampaignId: campaign.id,
+  });
+
+  await client.loyaltyAccounts.adjust({
+    ownerType: 'customer',
+    ownerId: customer.id,
+    walletId: wallet.id,
+    points: 50,
+    description: 'Start',
+  });
+
+  const push = async (...orders: unknown[]) =>
+    Saved.parse((await app.callPos(token, '/orders', { orders })).json).orders;
+
+  const order = (fields: Record<string, unknown> = {}) => ({
+    id: 'a',
+    number: 'N-1',
+    createdAt: '2026-11-14T02:00:00Z',
+    paidAt: '2026-11-14T02:05:00Z',
+    status: 'complete',
+    cashAmount: 8_000,
+    paidAmounts: [{ type: 'points', amount: 2_000 }],
+    buyerType: 'customer',
+    buyerId: customer.id,
+    lines: [{ productId: tea.id, name: 'Tea', quantity: 2, unitPrice: 5_000 }],
+    ...fields,
+  });
+
+  return { client, wallet, campaign, customer, token, push, order };
+};
+
+describe('POS order points', () => {
+  it('pays with points and earns on the money paid; a repeated push changes nothing', async () => {
+    const { client, wallet, customer, push, order } = await setUp('org-sp1');
+
+    const [saved] = await push(order());
+
+    expect(saved?.error).toBeUndefined();
+    // 2_000 paid with 20 points; 10% of the 8_000 paid with money earns 8.
+    expect(await pointsOf(client, customer.id, wallet.id)).toBe(50 - 20 + 8);
+
+    await push(order({ status: 'done' }));
+    expect(await pointsOf(client, customer.id, wallet.id)).toBe(38);
+
+    // Returned: both are given back.
+    await push(order({ status: 'return' }));
+    expect(await pointsOf(client, customer.id, wallet.id)).toBe(50);
+  });
+
+  it('records the office changing the payments, refusing what the rules forbid', async () => {
+    const { client, wallet, customer, push, order } = await setUp('org-sp2');
+    const [saved] = await push(order());
+    const id = saved?.id ?? '';
+
+    await client.posOrders.changePayments({
+      id,
+      cashAmount: 9_000,
+      mobileAmount: 0,
+      paidAmounts: [{ type: 'points', amount: 1_000 }],
+    });
+
+    // 10 points paid now, and 9 earned on the 9_000 in cash.
+    expect(await pointsOf(client, customer.id, wallet.id)).toBe(50 - 10 + 9);
+
+    await expect(
+      client.posOrders.changePayments({
+        id,
+        cashAmount: 4_000,
+        mobileAmount: 0,
+        paidAmounts: [{ type: 'points', amount: 6_000 }],
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(await pointsOf(client, customer.id, wallet.id)).toBe(49);
+  });
+
+  it('tells the till the buyer’s points and what the order may pay with them', async () => {
+    const { customer, wallet, token } = await setUp('org-sp3');
+
+    const owner = await app.callPos(token, '/loyalty/owner', {
+      ownerType: 'customer',
+      ownerId: customer.id,
+    });
+
+    expect(owner).toMatchObject({
+      status: 200,
+      json: { account: { balances: [{ walletId: wallet.id, balance: 50, pending: 0 }] } },
+    });
+
+    const limit = await app.callPos(token, '/loyalty/spend-limit', {
+      ownerType: 'customer',
+      ownerId: customer.id,
+      paymentType: 'points',
+      totalAmount: 6_000,
+    });
+
+    expect(limit).toEqual({
+      status: 200,
+      json: { balance: 50, pointValue: 100, step: null, maxAmount: 3_000, blocked: null },
+    });
+
+    expect(
+      await app.callPos(token, '/loyalty/spend-limit', {
+        ownerType: 'customer',
+        ownerId: customer.id,
+        paymentType: 'cash',
+        totalAmount: 6_000,
+      }),
+    ).toMatchObject({ status: 400 });
+  });
+});

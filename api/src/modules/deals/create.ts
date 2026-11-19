@@ -18,6 +18,7 @@ import { applyDefaultTick, dealColumns } from './deals.service.ts';
 import { lastOrder } from './ranking.ts';
 import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
+import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
 import type { CreateDeal } from './schemas.ts';
 
@@ -109,6 +110,14 @@ export const createDeal = async (
     await queueDealReceipt(tx, member, deal, afterCommit);
     await queueDealErkhet(tx, member, deal, afterCommit, 'created');
     await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
+    await syncDealPoints(
+      tx,
+      member.orgId,
+      { createdBy: member.userId },
+      deal.id,
+      undefined,
+      afterCommit,
+    );
 
     return deal;
   });

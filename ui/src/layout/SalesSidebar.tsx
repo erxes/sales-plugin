@@ -2,10 +2,12 @@ import {
   IconAlertTriangle,
   IconBuildingWarehouse,
   IconChevronDown,
+  IconCoins,
   IconAward,
   IconDiscount,
   IconHistory,
   IconLayoutKanban,
+  IconReceipt,
   IconReceiptTax,
   IconTicket,
 } from '@tabler/icons-react';
@@ -195,6 +197,34 @@ const LoyaltyGroup = () => {
                 <span>{t('accounts', 'Accounts')}</span>
               </Sidebar.MenuButton>
             </Sidebar.MenuItem>
+          )}
+          {me.sees('loyalty.view') && (
+            <>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton
+                  render={<Link to={paths.dealPoints} />}
+                  isActive={
+                    pathname.startsWith(paths.dealPoints) ||
+                    pathname.startsWith(paths.dealPointInsights)
+                  }
+                >
+                  <IconCoins />
+                  <span>{t('deal-points', 'Deal points')}</span>
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton
+                  render={<Link to={paths.posPoints} />}
+                  isActive={
+                    pathname.startsWith(paths.posPoints) ||
+                    pathname.startsWith(paths.posPointInsights)
+                  }
+                >
+                  <IconReceipt />
+                  <span>{t('pos-points', 'POS points')}</span>
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            </>
           )}
           {me.sees('coupon.view') && (
             <Sidebar.MenuItem>

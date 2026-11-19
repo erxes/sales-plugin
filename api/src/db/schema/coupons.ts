@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
+import { loyaltyWallets } from './loyalty.ts';
 
 // Loyalty coupons: a campaign says what its codes take off a sale and which
 // codes it makes; each code counts its uses, one per deal or POS order.
@@ -80,6 +81,8 @@ export const couponCampaigns = table(
     restrictions: jsonb().$type<CouponRestrictions>().notNull(),
     /** Points a customer pays to buy one of its codes; null: not for sale. */
     buyScore: integer(),
+    /** The wallet whose points buy a code. */
+    buyWalletId: text(),
     createdBy: text().notNull(),
     updatedBy: text(),
     createdAt: createdAt(),
@@ -88,6 +91,11 @@ export const couponCampaigns = table(
   (t) => [
     uniqueIndex('sales_loyalty_coupon_campaigns_org_id_key').on(t.orgId, t.id),
     index('sales_loyalty_coupon_campaigns_org_created_idx').on(t.orgId, t.createdAt),
+    foreignKey({
+      columns: [t.orgId, t.buyWalletId],
+      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
+      name: 'sales_loyalty_coupon_campaigns_buy_wallet_fk',
+    }),
   ],
 );
 

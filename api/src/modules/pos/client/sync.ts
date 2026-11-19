@@ -11,6 +11,7 @@ import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
 import { logger } from '#/logger.ts';
 import { redeemPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
+import { syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity } from '../activity.ts';
 import { orderEffects } from './effects.ts';
@@ -170,6 +171,8 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
     if (saved.erkhetLogId) await sendQuietly(ref.orgId, saved.erkhetLogId);
 
     if (saved.converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id: saved.id });
+
+    await syncOrderPoints(ref.orgId, saved.id);
 
     return { clientId: order.id, id: saved.id };
   } catch (error) {

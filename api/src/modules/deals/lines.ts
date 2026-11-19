@@ -10,6 +10,7 @@ import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#
 import { repriceDeal } from '#/modules/pricing/deals.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { restateDealCouponQuietly } from '#/modules/loyalty/coupons/deals.ts';
+import { restateDealPointsQuietly } from '#/modules/loyalty/scores/selling.ts';
 import { publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
@@ -86,6 +87,7 @@ const add = callsCore(manage)
 
     await repriceDeal(member.orgId, deal.id);
     await restateDealCouponQuietly(member.orgId, deal.id);
+    await restateDealPointsQuietly(member.orgId, deal.id, { createdBy: member.userId });
 
     return withOrg(member.orgId, (tx) => linesOf(tx, deal.id));
   });
@@ -131,6 +133,7 @@ const update = callsCore(manage)
 
     await repriceDeal(member.orgId, dealId);
     await restateDealCouponQuietly(member.orgId, dealId);
+    await restateDealPointsQuietly(member.orgId, dealId, { createdBy: member.userId });
 
     return withOrg(member.orgId, async (tx) =>
       one(await tx.select(columns).from(dealLines).where(eq(dealLines.id, input.id))),
@@ -165,6 +168,7 @@ const remove = writes(manage)
     afterCommit(async () => {
       await repriceDeal(member.orgId, dealId);
       await restateDealCouponQuietly(member.orgId, dealId);
+      await restateDealPointsQuietly(member.orgId, dealId, { createdBy: member.userId });
     });
 
     return { id: input.id };

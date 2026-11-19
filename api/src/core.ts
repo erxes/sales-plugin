@@ -76,6 +76,11 @@ const CATALOG = [
   ['loyalty_account.freeze', 'Freeze and unfreeze loyalty accounts', GROUPS.loyalty],
   ['loyalty_account.set_tier', 'Set a loyalty account’s tier by hand', GROUPS.loyalty],
   ['loyalty_account.adjust', 'Add or take loyalty points by hand', GROUPS.loyalty],
+  [
+    'loyalty_campaign.manage',
+    'Create, change and archive score campaigns, and where deals earn them',
+    GROUPS.loyalty,
+  ],
   ['coupon.view', 'See coupon campaigns and their codes', GROUPS.loyalty],
   [
     'coupon.manage',
