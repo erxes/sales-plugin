@@ -40,8 +40,8 @@ export interface Contacts {
     dealId: string,
     doc: { customerId: string | null; companyId: string | null },
   ) => { customerId: string | null; companyId: string | null; relations: DealRelation[] };
-  /** Reports each pair once the deals are in: copied, or why not. */
-  settle: (dealIds: Set<string>) => void;
+  /** Reports each pair once the deals are in: copied with a deal this run inserted, or why not. */
+  settle: (inserted: Set<string>, dealIds: Set<string>) => void;
 }
 
 const sideOf = (main: string | null, rel: string | null) =>
@@ -169,9 +169,11 @@ export const loadContacts = async (run: Run): Promise<Contacts> => {
     return { customerId, companyId, relations };
   };
 
-  const settle = (dealIds: Set<string>) => {
+  const settle: Contacts['settle'] = (inserted, dealIds) => {
     for (const pair of [...byDeal.values()].flat()) {
       if (!dealIds.has(pair.dealId)) run.report.skip(pair.source, pair.id, 'deal not imported');
+      else if (!inserted.has(pair.dealId))
+        run.report.skip(pair.source, pair.id, 'deal already imported');
       else if (pair.reason) run.report.skip(pair.source, pair.id, pair.reason);
       else run.report.copied(pair.source);
     }

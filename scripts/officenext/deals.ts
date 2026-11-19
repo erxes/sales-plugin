@@ -191,8 +191,9 @@ const flush = async (
   await writeRows(run.tx, run.report, labels, labels.id, [...pending.values()]);
   pending.clear();
 
-  for (const id of await writeRows(run.tx, run.report, deals, deals.id, batch.deals))
-    dealIds.add(id);
+  const inserted = await writeRows(run.tx, run.report, deals, deals.id, batch.deals);
+
+  for (const id of inserted) dealIds.add(id);
 
   const lines = batch.lines.flatMap(({ source, dealId, line }) => {
     if (dealIds.has(dealId))
@@ -206,6 +207,8 @@ const flush = async (
   await writeRows(run.tx, run.report, dealLines, dealLines.id, lines);
   batch.deals = [];
   batch.lines = [];
+
+  return inserted;
 };
 
 const convertOne = (
@@ -257,7 +260,12 @@ export const importDeals = async (run: Run) => {
   const usedTags = new Set<string>();
   const links = linksFor(run, lookups, contacts, pending, usedTags);
   const taken = new Set<string>();
+  const inserted = new Set<string>();
   const batch: Batch = { deals: [], lines: [] };
+
+  const write = async () => {
+    for (const id of await flush(run, batch, pending, dealIds)) inserted.add(id);
+  };
 
   for (const source of DEAL_SOURCES) {
     for await (const document of documents(run, source)) {
@@ -274,12 +282,12 @@ export const importDeals = async (run: Run) => {
       taken.add(idOf(document));
       convertOne(run, source, document, links, lookups, batch);
 
-      if (batch.deals.length >= BATCH) await flush(run, batch, pending, dealIds);
+      if (batch.deals.length >= BATCH) await write();
     }
   }
 
-  await flush(run, batch, pending, dealIds);
-  contacts.settle(dealIds);
+  await write();
+  contacts.settle(inserted, dealIds);
 
   for (const [tagId, tag] of lookups.tags) {
     if (!tag.type || !TAG_TYPES.includes(tag.type)) continue;
