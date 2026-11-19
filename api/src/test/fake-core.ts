@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
+import { productCategories } from './fake-categories.ts';
 import { fakeUnits } from './fake-units.ts';
 
 /**
@@ -20,6 +21,8 @@ interface OrgData {
   contactsError: ORPCError<string, unknown> | null;
   /** Team members' emails by id. */
   users: Map<string, string | null>;
+  /** Shared views (segments) and the records each holds. */
+  views: Map<string, Set<string>>;
 }
 
 interface FakeCompany {
@@ -43,6 +46,7 @@ const dataOf = (orgId: string) => {
       contactUpdates: [],
       contactsError: null,
       users: new Map(),
+      views: new Map(),
     };
     orgs.set(orgId, data);
   }
@@ -156,52 +160,29 @@ const products = (data: OrgData) => ({
   }),
 });
 
-const productCategories = (data: OrgData) => ({
-  list: async () => ({ data: [...data.categories.values()] }),
-  create: async (input: { name: string; parentId?: string }) => {
-    const category: ProductCategory = {
-      id: randomUUID(),
-      name: input.name,
-      parentId: input.parentId ?? null,
-      createdAt: now(),
-    };
-
-    data.categories.set(category.id, category);
-
-    return category;
-  },
-  update: async ({ id, ...input }: { id: string; name?: string; parentId?: string }) => {
-    const category = data.categories.get(id);
-
-    if (!category) throw new ORPCError('NOT_FOUND', { status: 404 });
-
-    const updated = { ...category, ...input };
-
-    data.categories.set(id, updated);
-
-    return updated;
-  },
-  remove: async ({ id }: { id: string }) => {
-    if ([...data.categories.values()].some((category) => category.parentId === id)) {
-      throw new ORPCError('CATEGORY_HAS_CHILDREN', { status: 409 });
-    }
-
-    data.categories.delete(id);
-
-    for (const product of data.products.values()) {
-      if (product.categoryId === id)
-        data.products.set(product.id, { ...product, categoryId: null });
-    }
-
-    return { ok: true as const };
-  },
-});
-
 const assertUp = (data: OrgData) => {
   if (data.contactsError) throw data.contactsError;
 };
 
+const matches = (search: string, ...values: (string | null | undefined)[]) =>
+  values.some((value) => value?.toLowerCase().includes(search.toLowerCase()));
+
 const customers = (data: OrgData) => ({
+  list: async ({ search = '' }: { search?: string; limit?: number }) => {
+    assertUp(data);
+
+    return {
+      data: [...data.customers.values()].filter((customer) =>
+        matches(
+          search,
+          customer.firstName,
+          customer.lastName,
+          customer.primaryEmail,
+          customer.primaryPhone,
+        ),
+      ),
+    };
+  },
   get: async ({ id }: { id: string }) => {
     assertUp(data);
 
@@ -253,6 +234,13 @@ const customers = (data: OrgData) => ({
 });
 
 const companies = (data: OrgData) => ({
+  list: async ({ search = '' }: { search?: string; limit?: number }) => {
+    assertUp(data);
+
+    return {
+      data: [...data.companies.values()].filter((company) => matches(search, company.primaryName)),
+    };
+  },
   get: async ({ id }: { id: string }) => {
     assertUp(data);
 
@@ -288,7 +276,17 @@ export const fakeCore = {
       customers: customers(data),
       companies: companies(data),
       units: fakeUnits(orgId),
+      views: {
+        matches: async ({ viewId, recordIds }: { viewId: string; recordIds: string[] }) => ({
+          recordIds: recordIds.filter((id) => data.views.get(viewId)?.has(id)),
+        }),
+      },
       users: {
+        list: async ({ search = '' }: { search?: string; limit?: number }) => ({
+          data: [...data.users.entries()]
+            .filter(([, email]) => matches(search, email))
+            .map(([id, email]) => ({ id, email })),
+        }),
         get: async ({ id }: { id: string }) => {
           const email = data.users.get(id);
 
@@ -379,4 +377,9 @@ export const coreContact = (orgId: string, type: 'customer' | 'company', id: str
 /** Puts a team member in core, with their email. */
 export const addUser = (orgId: string, id: string, email: string | null) => {
   dataOf(orgId).users.set(id, email);
+};
+
+/** A segment (a shared view in core) holding these records. */
+export const addSegment = (orgId: string, viewId: string, recordIds: string[]) => {
+  dataOf(orgId).views.set(viewId, new Set(recordIds));
 };

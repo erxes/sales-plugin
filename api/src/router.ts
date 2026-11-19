@@ -9,6 +9,8 @@ import { settingsProcedures } from '#/modules/ebarimt/settings.ts';
 import { erkhetSyncProcedures } from '#/modules/erkhet/history.ts';
 import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
+import { loyaltyAccountProcedures } from '#/modules/loyalty/accounts.ts';
+import { loyaltyWalletProcedures } from '#/modules/loyalty/wallets.ts';
 import { me } from '#/modules/me.ts';
 import { posCoverProcedures } from '#/modules/pos/covers.ts';
 import { posOrderProcedures } from '#/modules/pos/orders.ts';
@@ -37,6 +39,8 @@ export const router = {
   ebarimtRules: ruleProcedures,
   ebarimtGroups: groupProcedures,
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
+  loyaltyWallets: loyaltyWalletProcedures,
+  loyaltyAccounts: loyaltyAccountProcedures,
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */
