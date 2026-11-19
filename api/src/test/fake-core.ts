@@ -3,6 +3,7 @@ import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { fakeUnits } from './fake-units.ts';
+import { fakeViews, listedProducts, type ProductQuery } from './fake-views.ts';
 
 /**
  * Core's catalog and customers in memory, per organisation: what the plugin
@@ -27,6 +28,7 @@ interface FakeCompany {
   primaryName: string;
   code: string | null;
   state: 'lead' | 'customer';
+  tagIds: string[];
 }
 
 const orgs = new Map<string, OrgData>();
@@ -134,12 +136,8 @@ const products = (data: OrgData) => ({
       return product ? [product] : [];
     }),
   }),
-  list: async ({ search, categoryId }: { search?: string; categoryId?: string }) => {
-    const found = [...data.products.values()].filter(
-      (product) =>
-        (!search || product.name.toLowerCase().includes(search.toLowerCase())) &&
-        (!categoryId || product.categoryId === categoryId),
-    );
+  list: async (query: ProductQuery) => {
+    const found = listedProducts([...data.products.values()], [...data.categories.values()], query);
 
     return {
       data: found,
@@ -288,6 +286,7 @@ export const fakeCore = {
       customers: customers(data),
       companies: companies(data),
       units: fakeUnits(orgId),
+      views: fakeViews(orgId),
       users: {
         get: async ({ id }: { id: string }) => {
           const email = data.users.get(id);
@@ -343,8 +342,9 @@ export const addCompany = (
   primaryName: string,
   code: string | null = null,
   state: FakeCompany['state'] = 'customer',
+  tagIds: string[] = [],
 ) => {
-  const company: FakeCompany = { id: randomUUID(), primaryName, code, state };
+  const company: FakeCompany = { id: randomUUID(), primaryName, code, state, tagIds };
 
   dataOf(orgId).companies.set(company.id, company);
 

@@ -130,6 +130,8 @@ export const dealLines = table(
     unitPrice: money().notNull(),
     discountPercent: doublePrecision().notNull().default(0),
     discount: money().notNull().default(0),
+    /** What pricing plans took off, part of `discount`; restated whenever the lines change. */
+    pricingDiscount: money().notNull().default(0),
     taxPercent: doublePrecision().notNull().default(0),
     tax: money().notNull().default(0),
     vatApplied: boolean().notNull().default(false),
@@ -137,6 +139,8 @@ export const dealLines = table(
     amount: money().notNull(),
     /** Used lines count in the deal's total; the rest in its unused amount. */
     used: boolean().notNull().default(true),
+    /** A free product a pricing plan gave; replaced whenever the lines change. */
+    bonus: boolean().notNull().default(false),
     assignedUserId: text(),
     /** The `sales_teams` that sells or delivers this line. */
     branchId: text(),

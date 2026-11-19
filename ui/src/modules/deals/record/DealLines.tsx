@@ -7,7 +7,6 @@ import {
   Label,
   PanelSection,
   Popover,
-  toAmountInput,
   useMoney,
 } from 'erxes-ui';
 import { useState } from 'react';
@@ -17,50 +16,7 @@ import { TeamSelect, useTeamOptions } from '~/components/teamPickers.tsx';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { DealDetail, DealLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-
-type LineChange = {
-  quantity: number;
-  unitPrice: number;
-  discountPercent: number;
-  branchId: string | null;
-};
-
-/** The line as the API takes it back, with `change` applied. */
-const lineInput = (line: DealLine, change: LineChange) => ({
-  productId: line.productId,
-  name: line.name,
-  unit: line.unit,
-  quantity: change.quantity,
-  unitPrice: change.unitPrice,
-  // A fixed discount the line was given stays fixed while its percent is unchanged.
-  ...(line.discountPercent === 0 && line.discount > 0 && change.discountPercent === 0
-    ? { discount: line.discount }
-    : {}),
-  discountPercent: change.discountPercent,
-  taxPercent: line.taxPercent,
-  vatApplied: line.vatApplied,
-  used: line.used,
-  assignedUserId: line.assignedUserId,
-  branchId: change.branchId,
-  departmentId: line.departmentId,
-});
-
-/** What the editor shows: the line's numbers as typed text, and its branch. */
-type Draft = { quantity: string; price: string; discount: string; branchId: string | null };
-
-const draftOf = (line: DealLine, currency: string): Draft => ({
-  quantity: String(line.quantity),
-  price: toAmountInput(line.unitPrice, currency),
-  discount: String(line.discountPercent),
-  branchId: line.branchId,
-});
-
-/** A number typed in the editor, or null while it is not one the line can take. */
-const parse = (text: string, max = Number.POSITIVE_INFINITY) => {
-  const value = Number(text);
-
-  return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
-};
+import { draftOf, type Draft, type LineChange, lineInput, parse } from './lineDraft.ts';
 
 /** One number of the line: its label above, the unit inside the box, its error under it. */
 const NumberBox = ({
@@ -232,7 +188,8 @@ const LineRow = ({
   onSave: (change: LineChange) => void;
   onRemove: () => void;
 }) => {
-  const title = useTranslation('sales').t('edit-line', 'Edit {{name}}', { name: line.name });
+  const { t } = useTranslation('sales');
+  const title = t('edit-line', 'Edit {{name}}', { name: line.name });
   const money = useMoney();
   const branches = useTeamOptions('branch');
   const [open, setOpen] = useState(false);
@@ -241,13 +198,16 @@ const LineRow = ({
   const pricing = [
     `${String(line.quantity)} × ${money(line.unitPrice, currency)}`,
     line.discountPercent > 0 && `−${String(line.discountPercent)}%`,
+    line.pricingDiscount > 0 &&
+      t('plan-discount', 'Plans −{{amount}}', { amount: money(line.pricingDiscount, currency) }),
+    line.bonus && t('plan-bonus', 'Given by a pricing plan'),
     branch,
   ].filter(Boolean);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        disabled={disabled}
+        disabled={disabled || line.bonus}
         render={<Button variant="ghost" className="h-auto w-full justify-between text-left" />}
       >
         <span className="flex min-w-0 flex-col">

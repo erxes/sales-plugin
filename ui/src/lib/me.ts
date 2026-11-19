@@ -20,7 +20,9 @@ type Action =
   | 'ebarimt.view'
   | 'ebarimt.manage'
   | 'erkhet.view'
-  | 'erkhet.manage';
+  | 'erkhet.manage'
+  | 'pricing.view'
+  | 'pricing.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

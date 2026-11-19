@@ -136,3 +136,11 @@ export type OrderListInput = Omit<Parameters<Client['posOrders']['list']>[0], 'l
 
 /** What a list's filter bar holds for its query (erxes-ui's `useListFilterParams()`). */
 export type ListParams = { filter?: string; search?: string };
+
+export type PricingPlan = Output<Client['pricing']['get']>;
+
+export type PricingPlanInput = Parameters<Client['pricing']['create']>[0];
+
+export type FixedPriceLine = Output<Client['pricingFixedValues']['page']>['items'][number];
+
+export type ActiveWindow = PricingPlan['activeWindows'][number];

@@ -17,6 +17,8 @@ import { ProductSalesPage } from '@/pos/reports/ProductSalesPage.tsx';
 import { SoldLinesPage } from '@/pos/reports/SoldLinesPage.tsx';
 import { SummaryPage } from '@/pos/reports/SummaryPage.tsx';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
+import { PlanPage } from '@/pricing/PlanPage.tsx';
+import { PlansPage } from '@/pricing/PlansPage.tsx';
 import { registerTranslations } from '~/i18n/i18n.ts';
 import { addSalesStyles } from '~/pluginStyles.ts';
 
@@ -66,6 +68,8 @@ const MainRoutes = () => {
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
         <Route path="erkhet/history" element={<SyncHistoryPage />} />
         <Route path="erkhet/remainders" element={<RemaindersPage />} />
+        <Route path="pricing" element={<PlansPage />} />
+        <Route path="pricing/:id" element={<PlanPage />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>

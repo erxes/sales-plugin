@@ -6,6 +6,7 @@ import { dealLines, deals } from '#/db/schema/deals.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
+import { repriceDeal } from '#/modules/pricing/deals.ts';
 import { convertWhenWon } from './move.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
@@ -102,6 +103,8 @@ export const createDeal = async (
     const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
+
+    if (prepared.length) afterCommit(() => repriceDeal(member.orgId, deal.id));
 
     await queueDealReceipt(tx, member, deal, afterCommit);
     await queueDealErkhet(tx, member, deal, afterCommit, 'created');

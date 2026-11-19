@@ -1,0 +1,101 @@
+import { randomUUID } from 'node:crypto';
+import type { Product, ProductCategory } from '@erxes/core-contract';
+import { z } from 'zod';
+
+/** A shared view; its filter names the records it holds, which core would find by query. */
+interface FakeView {
+  id: string;
+  name: string;
+  recordType: string;
+  filter: { recordIds: string[] };
+  search: null;
+}
+
+const views = new Map<string, Map<string, FakeView>>();
+
+const viewsOf = (orgId: string) => {
+  let found = views.get(orgId);
+
+  if (!found) {
+    found = new Map();
+    views.set(orgId, found);
+  }
+
+  return found;
+};
+
+/** Core's `views` calls for one organisation. */
+export const fakeViews = (orgId: string) => ({
+  list: async ({ recordType }: { recordType: string }) => ({
+    data: [...viewsOf(orgId).values()].filter((view) => view.recordType === recordType),
+  }),
+  matches: async ({ viewId, recordIds }: { viewId: string; recordIds: string[] }) => ({
+    recordIds: recordIds.filter((id) => viewsOf(orgId).get(viewId)?.filter.recordIds.includes(id)),
+  }),
+});
+
+/** Shares a view of `recordType` in core that holds these records. */
+export const addView = (orgId: string, recordType: string, recordIds: string[]) => {
+  const view: FakeView = {
+    id: randomUUID(),
+    name: `${recordType} view`,
+    recordType,
+    filter: { recordIds },
+    search: null,
+  };
+
+  viewsOf(orgId).set(view.id, view);
+
+  return view;
+};
+
+const ViewFilter = z.object({ recordIds: z.array(z.string()) });
+
+/** A category and every one under it. */
+const subcategoriesOf = (categories: ProductCategory[], id: string) => {
+  const found = new Set([id]);
+  let grew = true;
+
+  while (grew) {
+    const added = categories.filter(
+      (category) => category.parentId && found.has(category.parentId) && !found.has(category.id),
+    );
+
+    for (const category of added) found.add(category.id);
+    grew = added.length > 0;
+  }
+
+  return found;
+};
+
+export type ProductQuery = {
+  search?: string;
+  categoryId?: string;
+  tagIds?: string;
+  filter?: string;
+};
+
+/**
+ * The products `products.list` finds: by name or exact code, in a category or one under it,
+ * with any of the tags, in a view's filter.
+ */
+export const listedProducts = (
+  products: Product[],
+  categories: ProductCategory[],
+  query: ProductQuery,
+) => {
+  const categoryIds = query.categoryId ? subcategoriesOf(categories, query.categoryId) : null;
+  const tagIds = query.tagIds?.split(',');
+  const viewIds = query.filter ? ViewFilter.parse(JSON.parse(query.filter)).recordIds : null;
+  const search = query.search?.toLowerCase();
+
+  return products.filter(
+    (product) =>
+      (!search ||
+        product.name.toLowerCase().includes(search) ||
+        product.code?.toLowerCase() === search) &&
+      (!categoryIds || (product.categoryId !== null && categoryIds.has(product.categoryId))) &&
+      (!tagIds || tagIds.some((tagId) => product.tagIds.includes(tagId))) &&
+      (!viewIds || viewIds.includes(product.id)),
+  );
+};

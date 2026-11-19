@@ -15,6 +15,8 @@ import { posOrderProcedures } from '#/modules/pos/orders.ts';
 import { placeProcedures } from '#/modules/places/places.ts';
 import { posProcedures } from '#/modules/pos/pos.ts';
 import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
+import { fixedValueProcedures } from '#/modules/pricing/fixedValues.ts';
+import { planProcedures } from '#/modules/pricing/plans.ts';
 import { stageProcedures } from '#/modules/stages/stages.ts';
 import { teamProcedures } from '#/modules/teams/teams.ts';
 
@@ -37,6 +39,8 @@ export const router = {
   ebarimtRules: ruleProcedures,
   ebarimtGroups: groupProcedures,
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
+  pricing: planProcedures,
+  pricingFixedValues: fixedValueProcedures,
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */

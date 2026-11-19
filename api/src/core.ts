@@ -28,6 +28,7 @@ const GROUPS = {
   pos: 'Sales: point of sale',
   ebarimt: 'Sales: eBarimt',
   erkhet: 'Sales: Erkhet',
+  pricing: 'Sales: pricing',
 };
 
 /**
@@ -62,6 +63,12 @@ const CATALOG = [
   ],
   ['erkhet.view', 'See Erkhet settings, what went to Erkhet and its stock', GROUPS.erkhet],
   ['erkhet.manage', 'Change Erkhet settings and send deals and POS orders again', GROUPS.erkhet],
+  ['pricing.view', 'See pricing plans and check what they give', GROUPS.pricing],
+  [
+    'pricing.manage',
+    'Create, change and remove pricing plans and their fixed prices',
+    GROUPS.pricing,
+  ],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -159,6 +166,7 @@ export const manifest = {
   // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
   // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
+  // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
   scopes: [
     'customers:read',
     'customers:write',
@@ -167,6 +175,7 @@ export const manifest = {
     'units:read',
     'units:write',
     'users:read',
+    'views:read',
   ],
   subscriptions: [`${UNIT_EVENTS}*`, ...CATALOG_EVENTS.map((prefix) => `${prefix}*`)],
   jobs: [
