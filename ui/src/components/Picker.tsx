@@ -10,7 +10,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-type PickerOption = { value: string; label: string; icon?: ReactNode };
+export type PickerOption = { value: string; label: string; icon?: ReactNode };
 
 type Common = {
   options: PickerOption[];

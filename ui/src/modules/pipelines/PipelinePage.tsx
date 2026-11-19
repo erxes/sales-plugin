@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { FieldGrid, NumberSetting, TextSetting } from '~/components/SettingsFields.tsx';
+import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
 import { SettingsForm, SettingsPage, SettingsSection } from '~/components/SettingsPage.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
@@ -88,6 +89,12 @@ const PipelineForm = ({ pipeline }: { pipeline: PipelineDetail }) => {
       <General />
       <PipelineAccess />
       <StagesEditor />
+      <PaymentTypesEditor
+        description={t(
+          'pipeline-payments-hint',
+          'How the pipeline’s deals are paid. A type that pays with points takes them from the customer.',
+        )}
+      />
     </SettingsForm>
   );
 };

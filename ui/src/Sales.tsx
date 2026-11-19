@@ -7,6 +7,8 @@ import { AccountsPage } from '@/loyalty/accounts/AccountsPage.tsx';
 import { LOYALTY_ACCOUNT_TYPE } from '@/loyalty/record/accountRecord.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { CouponsPage } from '@/loyalty/coupons/CouponsPage.tsx';
+import { InsightsPage } from '@/loyalty/points/InsightsPage.tsx';
+import { PointsPage } from '@/loyalty/points/PointsPage.tsx';
 import { ReceiptsPage } from '@/ebarimt/receipts/ReceiptsPage.tsx';
 import { SyncHistoryPage } from '@/erkhet/history/SyncHistoryPage.tsx';
 import { RemaindersPage } from '@/erkhet/RemaindersPage.tsx';
@@ -75,6 +77,10 @@ const MainRoutes = () => {
           element={<RecordRoute contentType={LOYALTY_ACCOUNT_TYPE} />}
         />
         <Route path="loyalty/coupons" element={<CouponsPage />} />
+        <Route path="loyalty/points/deals" element={<PointsPage source="deal" />} />
+        <Route path="loyalty/points/pos" element={<PointsPage source="pos_order" />} />
+        <Route path="loyalty/insights/deals" element={<InsightsPage source="deal" />} />
+        <Route path="loyalty/insights/pos" element={<InsightsPage source="pos_order" />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>

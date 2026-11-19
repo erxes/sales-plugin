@@ -2,6 +2,7 @@ import { and, countDistinct, desc, gt, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
+import { OWNER_TYPES, type OwnerType } from '#/db/schema/loyalty.ts';
 import { reads } from '#/orpc.ts';
 import { kindSums, type Points, Scope, scoped, sumOf } from './pointLog.ts';
 
@@ -25,7 +26,7 @@ export const Kinds = z.object({
 /** A person, branch or owner: what they earn and spend now, recalculations included. */
 const Ranked = z.object({
   id: z.string(),
-  ownerType: z.string().nullable(),
+  ownerType: z.enum(OWNER_TYPES).nullable(),
   earned: z.number(),
   spent: z.number(),
   refunded: z.number(),
@@ -53,7 +54,7 @@ const ranked = (
     .with(points)
     .select({
       id: sql<string>`${key.id}`,
-      ownerType: sql<string | null>`${key.ownerType ?? sql`null`}`,
+      ownerType: sql<OwnerType | null>`${key.ownerType ?? sql`null`}`,
       earned: sql<number>`${standingEarned(points)}`,
       spent: sql<number>`${standingSpent(points)}`,
       refunded: kindSums(points).refunded,

@@ -41,4 +41,11 @@ export const paths = {
   coupons: '/sales/loyalty/coupons',
   settingsCouponCampaigns: '/sales/settings/loyalty/coupons',
   settingsCouponCampaign: (id: string) => `/sales/settings/loyalty/coupons/${id}`,
+  settingsScoreCampaigns: '/sales/settings/loyalty/scores',
+  settingsScoreCampaign: (id: string) => `/sales/settings/loyalty/scores/${id}`,
+  settingsDealLoyaltyRules: '/sales/settings/loyalty/deal-rules',
+  dealPoints: '/sales/loyalty/points/deals',
+  posPoints: '/sales/loyalty/points/pos',
+  dealPointInsights: '/sales/loyalty/insights/deals',
+  posPointInsights: '/sales/loyalty/insights/pos',
 };

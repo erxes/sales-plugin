@@ -23,6 +23,7 @@ type Action =
   | 'erkhet.manage'
   | 'loyalty.view'
   | 'loyalty_wallet.manage'
+  | 'loyalty_campaign.manage'
   | 'loyalty_account.freeze'
   | 'loyalty_account.set_tier'
   | 'loyalty_account.adjust'

@@ -2,14 +2,25 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { TextSetting } from '~/components/SettingsFields.tsx';
-import { SettingsSection } from '~/components/SettingsPage.tsx';
-import type { PosValues } from './posDraft.ts';
+import type { Client } from '@sales/api';
+import { useCampaignOptions } from '@/loyalty/scores/labels.ts';
+import { Picker } from './Picker.tsx';
+import { SettingField, TextSetting } from './SettingsFields.tsx';
+import { SettingsSection } from './SettingsPage.tsx';
 
-/** Ways to pay besides cash and the card terminal, as the till offers them. */
-export const PaymentTypesEditor = () => {
+type PaymentType = NonNullable<
+  Parameters<Client['pipelines']['update']>[0]['paymentTypes']
+>[number];
+
+/**
+ * Ways to pay a pipeline's deals or a POS's orders besides cash; one may pay with a score
+ * campaign's points.
+ */
+export const PaymentTypesEditor = ({ description }: { description: string }) => {
   const { t } = useTranslation('sales');
-  const { control } = useFormContext<PosValues>();
+  // Pipelines' and POS's forms both hold `paymentTypes`.
+  const { control } = useFormContext<{ paymentTypes: PaymentType[] }>();
+  const campaigns = useCampaignOptions();
   const payments = useFieldArray({ control, name: 'paymentTypes' });
   // What the rows hold now: a row's remove button is named after what was typed in it.
   const rows = useWatch({ control, name: 'paymentTypes' });
@@ -17,10 +28,7 @@ export const PaymentTypesEditor = () => {
   return (
     <SettingsSection
       title={t('payments', 'Payments')}
-      description={t(
-        'pos-payments-hint',
-        'Cash and the card terminal are always offered. Add other ways to pay, such as a bank app or a voucher.',
-      )}
+      description={description}
       action={
         <Button
           type="button"
@@ -54,6 +62,25 @@ export const PaymentTypesEditor = () => {
               placeholder={t('payment-title-example', 'Title, e.g. Golomt card')}
               className="flex-1"
             />
+            <SettingField
+              control={control}
+              name={`paymentTypes.${index}.scoreCampaignId`}
+              hideLabel
+              label={t('pays-with-points', 'Pays with points of')}
+              className="w-56"
+            >
+              {(field) => (
+                <Picker
+                  variant="outline"
+                  className="w-full"
+                  label={t('pays-with-points', 'Pays with points of')}
+                  none={t('not-points', 'Not points')}
+                  options={campaigns}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            </SettingField>
             <Button
               type="button"
               variant="ghost"

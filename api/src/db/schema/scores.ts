@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { loyaltyWallets } from './loyalty.ts';
+import { PROBABILITIES } from './pipelines.ts';
 
 // Score campaigns: how purchases earn points into a wallet and how its points pay for them, and
 // the deal rules that say at which stages deals earn, give back, or set a tier.
@@ -149,9 +150,9 @@ export const loyaltyDealRules = table(
     reach: text({ enum: DEAL_RULE_REACHES }).notNull(),
     boardId: text(),
     pipelineId: text(),
-    earnProbability: text(),
+    earnProbability: text({ enum: PROBABILITIES }),
     earnStageIds: text().array().notNull().default(emptyTextArray),
-    refundProbability: text(),
+    refundProbability: text({ enum: PROBABILITIES }),
     refundStageIds: text().array().notNull().default(emptyTextArray),
     campaignId: text(),
     walletId: text(),

@@ -6,6 +6,7 @@ import { deals } from '#/db/schema/deals.ts';
 import { loyaltyEntries } from '#/db/schema/loyalty.ts';
 import { boards, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { pos, posOrders } from '#/db/schema/pos.ts';
+import { config } from '#/config.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 
 // The points deals and POS orders moved, read where they are: each entry with the record it
@@ -31,7 +32,12 @@ const isTimeZone = (value: string) => {
   }
 };
 
-export const TimeZone = z.string().max(64).refine(isTimeZone, 'Not a time zone');
+/** The asker's time zone; none: the one loyalty's periods are cut in. */
+export const TimeZone = z
+  .string()
+  .max(64)
+  .refine(isTimeZone, 'Not a time zone')
+  .default(config.timeZone);
 
 /** One period of a timeline, keyed as the timeline keys it: `2026-11-19`, `2026-W47`, `2026-11`. */
 export const Period = z.object({
