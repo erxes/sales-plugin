@@ -14,3 +14,5 @@ e2e/test-results/
 
 # Agent worktrees
 .claude/worktrees/
+
+/reports/
