@@ -8,6 +8,7 @@ import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { restateDealCouponQuietly } from '#/modules/loyalty/coupons/deals.ts';
+import { restateDealPointsQuietly } from '#/modules/loyalty/scores/selling.ts';
 import { publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
@@ -71,6 +72,9 @@ const add = callsCore(manage)
       if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
 
       afterCommit(() => restateDealCouponQuietly(member.orgId, deal.id));
+      afterCommit(() =>
+        restateDealPointsQuietly(member.orgId, deal.id, { createdBy: member.userId }),
+      );
 
       return linesOf(tx, deal.id);
     });
@@ -112,6 +116,9 @@ const update = callsCore(manage)
       await refreshTotals(tx, dealId);
       await publishLines(tx, member, current, 'changed', [line]);
       afterCommit(() => restateDealCouponQuietly(member.orgId, dealId));
+      afterCommit(() =>
+        restateDealPointsQuietly(member.orgId, dealId, { createdBy: member.userId }),
+      );
 
       return line;
     });
@@ -141,6 +148,7 @@ const remove = writes(manage)
     await refreshTotals(tx, dealId);
     await publishLines(tx, member, deal, 'removed', removed);
     afterCommit(() => restateDealCouponQuietly(member.orgId, dealId));
+    afterCommit(() => restateDealPointsQuietly(member.orgId, dealId, { createdBy: member.userId }));
 
     return { id: input.id };
   });

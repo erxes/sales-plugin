@@ -9,6 +9,7 @@ import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
 import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { refundRemovedDeal, syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { assertContacts } from './catalog.ts';
 import { createDeal } from './create.ts';
 import { publishArchived, publishChanges } from './activity.ts';
@@ -115,7 +116,7 @@ const update = callsCore(manage)
   .handler(async ({ input: { id, ...fields }, context: { member, inOrg } }) => {
     await assertContacts(member.orgId, fields);
 
-    return inOrg(async (tx) => {
+    return inOrg(async (tx, afterCommit) => {
       const { deal, stage, pipeline } = await dealFor(tx, member, id);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
@@ -136,6 +137,7 @@ const update = callsCore(manage)
       );
 
       await publishChanges(tx, member, deal, updated);
+      await syncDealPoints(tx, member.orgId, { createdBy: member.userId }, id, deal, afterCommit);
 
       return updated;
     });
@@ -144,9 +146,21 @@ const update = callsCore(manage)
 const move = writes(manage)
   .input(z.object({ id: Id, stageId: Id, beforeId: Id.optional() }))
   .output(Deal)
-  .handler(({ input, context: { tx, member, afterCommit } }) =>
-    moveDeal(tx, member, input, afterCommit),
-  );
+  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
+    const { deal: before } = await dealFor(tx, member, input.id);
+    const moved = await moveDeal(tx, member, input, afterCommit);
+
+    await syncDealPoints(
+      tx,
+      member.orgId,
+      { createdBy: member.userId },
+      input.id,
+      before,
+      afterCommit,
+    );
+
+    return moved;
+  });
 
 const copy = writes(manage)
   .input(z.object({ id: Id }))
@@ -218,6 +232,7 @@ const remove = writes(permission('deal.remove'))
   .handler(async ({ input, context: { tx, member } }) => {
     const { deal } = await dealFor(tx, member, input.id);
 
+    await refundRemovedDeal(tx, member.orgId, deal.id, { createdBy: member.userId });
     await tx.update(deals).set({ parentId: null }).where(eq(deals.parentId, deal.id));
     await tx.delete(deals).where(eq(deals.id, deal.id));
     await audit(tx, member.userId, {

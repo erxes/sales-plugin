@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
+import type { TierBand } from './scores.ts';
 import type { PaymentType } from './pipelines.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
@@ -66,6 +67,13 @@ export interface CoverDetail {
 
 type Settings = Record<string, unknown>;
 
+/** The tier whose band holds a paid order's total, set in the wallet; `onlyUpgrade` never lowers it. */
+export interface PosEarnTier {
+  walletId: string;
+  bands: TierBand[];
+  onlyUpgrade: boolean;
+}
+
 /** A receipt for a person, or for a company by its registration number. */
 export type BillTo = { type: 'person' } | { type: 'company'; regNo: string };
 
@@ -115,6 +123,10 @@ export const pos = table(
     issueEbarimt: boolean().notNull().default(false),
     /** The till takes loyalty coupons; off by default, so a POS without them never asks for one. */
     acceptCoupons: boolean().notNull().default(false),
+    /** The score campaign a paid order earns from; none: orders earn nothing here. */
+    earnCampaignId: text(),
+    /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */
+    earnTier: jsonb().$type<PosEarnTier>(),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<Settings>().notNull().default({}),
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),

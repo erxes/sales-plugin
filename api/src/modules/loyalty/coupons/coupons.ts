@@ -1,5 +1,4 @@
 import { escapeLike } from '@erxes/plugin-sdk/filter';
-import { ORPCError } from '@orpc/server';
 import { and, desc, eq, ilike, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
@@ -11,7 +10,8 @@ import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
 import { columnsOf, CountedCursorPage, CursorPage, found, Id } from '#/modules/shared.ts';
 import { checkedOf } from './check.ts';
-import { generateCodes } from './codes.ts';
+import { issueCodes } from './issue.ts';
+import { buy } from './buy.ts';
 import { dealCouponUse, setDealCoupon } from './deals.ts';
 import { CheckedCoupon, Code, CouponFilters, CouponRow } from './schemas.ts';
 
@@ -101,36 +101,7 @@ const generate = writes(permission('coupon.manage'))
       await tx.select().from(couponCampaigns).where(eq(couponCampaigns.id, input.campaignId)),
     );
 
-    const rule = campaign.codeRule;
-
-    // One generation at a time, so codes made side by side don't collide.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('sales.coupon_codes', 0))`);
-
-    const taken = new Set(
-      rule.staticCode
-        ? []
-        : (await tx.select({ code: coupons.code }).from(coupons)).map((row) => row.code),
-    );
-
-    const codes = generateCodes(rule, rule.size, taken);
-
-    const created = await tx
-      .insert(coupons)
-      .values(
-        codes.map((code) => ({
-          orgId: member.orgId,
-          campaignId: campaign.id,
-          code,
-          usageLimit: rule.usageLimit,
-          redemptionLimitPerUser: rule.redemptionLimitPerUser,
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({ id: coupons.id });
-
-    if (!created.length) {
-      throw new ORPCError('CONFLICT', { message: `The code ${codes.join(', ')} exists already` });
-    }
+    const created = await issueCodes(tx, member.orgId, campaign, campaign.codeRule.size);
 
     await audit(tx, member.userId, {
       action: 'coupon.generated',
@@ -176,4 +147,11 @@ const setOnDeal = callsCore(permission('deal.manage'))
   .output(CheckedCoupon.nullable())
   .handler(({ input, context: { member } }) => setDealCoupon(member, input.dealId, input.code));
 
-export const couponProcedures = { list, export: exportCoupons, generate, ofDeal, setOnDeal };
+export const couponProcedures = {
+  list,
+  export: exportCoupons,
+  generate,
+  buy,
+  ofDeal,
+  setOnDeal,
+};

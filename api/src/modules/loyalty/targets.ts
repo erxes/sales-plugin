@@ -15,7 +15,7 @@ import type { Entry, Owner } from './schemas.ts';
 // the balance moves once, by the difference.
 
 /** Not yet refunded or replaced. */
-const standing = sql`not exists (
+export const standing = sql`not exists (
   select 1 from ${loyaltyEntries} as refunds
   where refunds.source_entry_id = ${loyaltyEntries.id} and refunds.action = 'refund'
 )`;
@@ -65,7 +65,14 @@ export interface TargetChange {
   description?: string | null;
 }
 
-const standingEntry = async (tx: Tx, change: TargetChange) => {
+/** The entry standing for the record in that direction, or undefined. */
+export const standingEntry = async (
+  tx: Tx,
+  change: Pick<
+    TargetChange,
+    'walletId' | 'owner' | 'campaignId' | 'targetType' | 'targetId' | 'action'
+  >,
+) => {
   const [entry] = await tx
     .select(entryColumns)
     .from(loyaltyEntries)

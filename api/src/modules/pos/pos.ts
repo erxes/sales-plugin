@@ -8,6 +8,7 @@ import { audit } from '#/db/core-functions.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
+import { assertCampaigns, assertTierBands } from '#/modules/loyalty/scores/campaigns.service.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
@@ -63,17 +64,23 @@ const get = reads(view)
     };
   });
 
-const assertPosTeams = (
-  tx: Tx,
-  fields: { branchId?: string | null; departmentId?: string | null; allowBranchIds: string[] },
-) => assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
+/** The teams, score campaigns and tier wallet the POS names are this organisation's. */
+const assertPosRefs = async (tx: Tx, fields: z.infer<typeof PosFields>) => {
+  await assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
+  await assertCampaigns(tx, [
+    fields.earnCampaignId,
+    ...fields.paymentTypes.map((type) => type.scoreCampaignId),
+  ]);
+
+  if (fields.earnTier) await assertTierBands(tx, fields.earnTier.walletId, fields.earnTier.bands);
+};
 
 /** Creates a POS and its client token; the token is shown this once. */
 const create = writes(manage)
   .input(PosFields)
   .output(Pos.extend({ token: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
-    await assertPosTeams(tx, input);
+    await assertPosRefs(tx, input);
 
     const created = one(
       await tx
@@ -101,7 +108,7 @@ const update = writes(manage)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const before = await posFor(tx, id);
 
-    await assertPosTeams(tx, fields);
+    await assertPosRefs(tx, fields);
 
     const updated = one(await tx.update(pos).set(fields).where(eq(pos.id, id)).returning(columns));
 

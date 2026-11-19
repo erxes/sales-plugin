@@ -3,6 +3,12 @@ import { ORPCError } from '@orpc/server';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { logger } from '#/logger.ts';
 import { checkPosCoupon, PosCouponCheck } from '#/modules/loyalty/coupons/pos.ts';
+import { Owner } from '#/modules/loyalty/schemas.ts';
+import {
+  posOwnerSummary,
+  posSpendLimit,
+  PosSpendLimit,
+} from '#/modules/loyalty/scores/posClient.ts';
 import { z } from 'zod';
 import { posOfToken } from '../tokens.ts';
 import { clientConfig, type PosRef } from './config.ts';
@@ -73,6 +79,26 @@ export const posClientRoutes = () => {
       const body = bodyOf(PosCouponCheck, req, res);
 
       if (body) res.json(await checkPosCoupon(pos, body));
+    }),
+  );
+
+  /** The buyer's loyalty account: balances, pending points, tiers and what expires soon. */
+  router.post(
+    '/loyalty/owner',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(Owner, req, res);
+
+      if (body) res.json(await posOwnerSummary(pos, body));
+    }),
+  );
+
+  /** How much of the order a points payment type may pay. */
+  router.post(
+    '/loyalty/spend-limit',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosSpendLimit, req, res);
+
+      if (body) res.json(await posSpendLimit(pos, body));
     }),
   );
 

@@ -24,11 +24,17 @@ export const LOYALTY_PERIOD_JOB = 'loyalty.periods';
 /** The automation actions loyalty answers (`modules/loyalty/actions.ts`). */
 export const LOYALTY_ACTIONS = {
   givePoints: 'sales.loyalty.give_points',
+  earnPoints: 'sales.loyalty.earn_points',
   setTier: 'sales.loyalty.set_tier',
 } as const;
 
 /** What the wallet and tier inputs of the actions pick (`GET <api>/automations/records/<type>`). */
-export const LOYALTY_RECORD_TYPES = { wallet: 'loyalty_wallet', tier: 'loyalty_tier' } as const;
+export const LOYALTY_RECORD_TYPES = {
+  wallet: 'loyalty_wallet',
+  tier: 'loyalty_tier',
+  campaign: 'loyalty_score_campaign',
+  earnRow: 'loyalty_earn_row',
+} as const;
 
 const POINTS_DATA: DataField[] = [
   { key: 'walletId', label: 'Wallet', type: 'text', recordType: LOYALTY_RECORD_TYPES.wallet },
@@ -116,6 +122,53 @@ export const LOYALTY_AUTOMATION_ACTIONS = [
       { key: 'points', label: 'Points given', type: 'number' },
       { key: 'balance', label: 'Balance after', type: 'number' },
       { key: 'skipped', label: 'Why nothing was given', type: 'text' },
+    ],
+  },
+  {
+    type: LOYALTY_ACTIONS.earnPoints,
+    label: 'Earn loyalty points by a campaign',
+    description:
+      'What a deal or POS order earns the run’s customer or company under a score campaign’s earning table',
+    subject: 'any',
+    fields: [
+      {
+        key: 'campaignId',
+        label: 'Score campaign',
+        type: 'plugin_record',
+        recordType: LOYALTY_RECORD_TYPES.campaign,
+        required: true,
+      },
+      {
+        key: 'rowKeys',
+        label: 'Earning rows',
+        type: 'plugin_record',
+        recordType: LOYALTY_RECORD_TYPES.earnRow,
+        dependsOn: 'campaignId',
+        multiple: true,
+        required: false,
+        description: 'Leave empty to use every row',
+      },
+      {
+        key: 'dealId',
+        label: 'Deal',
+        type: 'text',
+        required: false,
+        placeholder: 'Insert data → Deal',
+        description:
+          'The purchase: a deal, or a POS order below; neither earns only fixed bonus rows',
+      },
+      {
+        key: 'orderId',
+        label: 'POS order',
+        type: 'text',
+        required: false,
+        placeholder: 'Insert data → POS order',
+      },
+    ],
+    outputs: [
+      { key: 'entryId', label: 'Entry', type: 'text' },
+      { key: 'points', label: 'Points earned', type: 'number' },
+      { key: 'skipped', label: 'Why nothing was earned', type: 'text' },
     ],
   },
   {

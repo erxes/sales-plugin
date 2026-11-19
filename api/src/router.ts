@@ -11,6 +11,9 @@ import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { loyaltyAccountProcedures } from '#/modules/loyalty/accounts.ts';
 import { loyaltyWalletProcedures } from '#/modules/loyalty/wallets.ts';
+import { scoreCampaignProcedures } from '#/modules/loyalty/scores/campaigns.ts';
+import { loyaltyPointProcedures } from '#/modules/loyalty/scores/points.ts';
+import { dealRuleProcedures } from '#/modules/loyalty/scores/rules.ts';
 import { couponCampaignProcedures } from '#/modules/loyalty/coupons/campaigns.ts';
 import { couponProcedures } from '#/modules/loyalty/coupons/coupons.ts';
 import { me } from '#/modules/me.ts';
@@ -43,6 +46,10 @@ export const router = {
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
   loyaltyWallets: loyaltyWalletProcedures,
   loyaltyAccounts: loyaltyAccountProcedures,
+  scoreCampaigns: scoreCampaignProcedures,
+  loyaltyDealRules: dealRuleProcedures,
+  loyaltyPoints: loyaltyPointProcedures,
+  dealRules: dealRuleProcedures,
   couponCampaigns: couponCampaignProcedures,
   coupons: couponProcedures,
 };

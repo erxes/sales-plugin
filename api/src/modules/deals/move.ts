@@ -8,6 +8,7 @@ import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
 import { redeemDealCoupon, withoutCoupon } from '#/modules/loyalty/coupons/deals.ts';
+import { pointTypes } from '#/modules/loyalty/scores/purchases.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
@@ -79,6 +80,8 @@ export const moveDeal = async (
 /** A copy in the same stage with its lines and checklists, numbered anew. */
 export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
   const { deal, pipeline } = await dealFor(tx, member, id);
+  // A copy is a new sale: it doesn't pay with the original's points.
+  const points = pointTypes(pipeline.paymentTypes);
 
   const {
     id: _id,
@@ -95,6 +98,9 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
     .values({
       ...fields,
       name: `${deal.name} copy`,
+      payments: Object.fromEntries(
+        Object.entries(deal.payments).filter(([type]) => !points.has(type)),
+      ),
       number: await nextNumber(tx, pipeline.id),
       order: await lastOrder(tx, deal.stageId),
       createdBy: member.userId,

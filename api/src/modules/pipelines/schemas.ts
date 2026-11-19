@@ -53,6 +53,8 @@ export const PaymentType = z.object({
   type: z.string().trim().min(1).max(50),
   title: z.string().trim().min(1).max(100),
   icon: z.string().trim().max(60).optional(),
+  /** Pays with points of this score campaign. */
+  scoreCampaignId: Id.nullish(),
 });
 
 /** `{year}`, `{month}` and `{day}` and fixed text: `INV-{year}{month}-` → INV-202611-0042. */

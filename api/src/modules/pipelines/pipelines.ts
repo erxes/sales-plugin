@@ -5,6 +5,7 @@ import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
+import { assertCampaigns } from '#/modules/loyalty/scores/campaigns.service.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertNoDeals, copyPipeline, saveStages, stagesOf } from './pipelines.service.ts';
 import { Label, Pipeline, PipelineInput, Stage } from './schemas.ts';
@@ -57,6 +58,10 @@ const create = writes(manage)
       await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
     );
     await assertTeamRefs(tx, fields, ...wanted);
+    await assertCampaigns(
+      tx,
+      fields.paymentTypes.map((type) => type.scoreCampaignId),
+    );
 
     const [last] = await tx
       .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
@@ -92,6 +97,10 @@ const update = writes(manage)
   .output(Pipeline)
   .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
     await assertTeamRefs(tx, fields, ...wanted);
+    await assertCampaigns(
+      tx,
+      fields.paymentTypes.map((type) => type.scoreCampaignId),
+    );
 
     const pipeline = one(
       await tx.update(pipelines).set(fields).where(eq(pipelines.id, id)).returning(columns),

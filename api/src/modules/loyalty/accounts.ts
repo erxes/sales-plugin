@@ -74,8 +74,11 @@ const get = reads(view)
   .output(AccountDetail)
   .handler(async ({ input, context: { tx } }) => withBalances(tx, await accountFor(tx, input.id)));
 
-/** The owner's account with its balances; null until anything was written for them. */
-const ofOwner = reads(view)
+/**
+ * The owner's account with its balances; null until anything was written for them. Selling
+ * screens show it to whoever takes the payment.
+ */
+const ofOwner = reads(view, permission('deal.manage'), permission('pos_order.change_payments'))
   .input(Owner)
   .output(AccountDetail.nullable())
   .handler(async ({ input, context: { tx } }) => {
