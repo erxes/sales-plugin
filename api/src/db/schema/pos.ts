@@ -113,6 +113,8 @@ export const pos = table(
     banFractions: boolean().notNull().default(false),
     /** Paid orders get an eBarimt receipt (with eBarimt on in the settings). */
     issueEbarimt: boolean().notNull().default(false),
+    /** The till takes loyalty coupons; off by default, so a POS without them never asks for one. */
+    acceptCoupons: boolean().notNull().default(false),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<Settings>().notNull().default({}),
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),

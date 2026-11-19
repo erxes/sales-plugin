@@ -38,6 +38,7 @@ const draftOf = (pos: PosDetail): PosDraft => ({
   saveRemainder: pos.saveRemainder,
   banFractions: pos.banFractions,
   issueEbarimt: pos.issueEbarimt,
+  acceptCoupons: pos.acceptCoupons,
   waitingScreen: pos.waitingScreen,
   kioskMachine: pos.kioskMachine,
   kitchenScreen: pos.kitchenScreen,

@@ -247,6 +247,15 @@ export const RuleFields = () => {
           'Receipts go out with the organisation’s eBarimt settings, which must be turned on.',
         )}
       />
+      <SwitchSetting
+        control={control}
+        name="acceptCoupons"
+        label={t('pos-accept-coupons', 'Accept loyalty coupons')}
+        description={t(
+          'pos-accept-coupons-hint',
+          'The cashier can type a coupon code; its discount comes off the order and it is used once the order is paid.',
+        )}
+      />
     </SettingsSection>
   );
 };

@@ -38,4 +38,7 @@ export const paths = {
   settingsLoyaltyWallets: '/sales/settings/loyalty/wallets',
   settingsLoyaltyWallet: (id: string) => `/sales/settings/loyalty/wallets/${id}`,
   settingsLoyaltyRuns: '/sales/settings/loyalty/runs',
+  coupons: '/sales/loyalty/coupons',
+  settingsCouponCampaigns: '/sales/settings/loyalty/coupons',
+  settingsCouponCampaign: (id: string) => `/sales/settings/loyalty/coupons/${id}`,
 };

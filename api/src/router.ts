@@ -11,6 +11,8 @@ import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { loyaltyAccountProcedures } from '#/modules/loyalty/accounts.ts';
 import { loyaltyWalletProcedures } from '#/modules/loyalty/wallets.ts';
+import { couponCampaignProcedures } from '#/modules/loyalty/coupons/campaigns.ts';
+import { couponProcedures } from '#/modules/loyalty/coupons/coupons.ts';
 import { me } from '#/modules/me.ts';
 import { posCoverProcedures } from '#/modules/pos/covers.ts';
 import { posOrderProcedures } from '#/modules/pos/orders.ts';
@@ -41,6 +43,8 @@ export const router = {
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
   loyaltyWallets: loyaltyWalletProcedures,
   loyaltyAccounts: loyaltyAccountProcedures,
+  couponCampaigns: couponCampaignProcedures,
+  coupons: couponProcedures,
 };
 
 /** The typed client the UI builds (`ui/src/orpc.ts`). */

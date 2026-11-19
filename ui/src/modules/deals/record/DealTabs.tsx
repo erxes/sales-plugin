@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ErrorState } from '~/components/States.tsx';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail } from '~/lib/types.ts';
+import { DealCoupon } from '@/loyalty/coupons/DealCoupon.tsx';
 import { OrderRows } from '@/pos/record/OrderRows.tsx';
 import { Checklists } from './Checklists.tsx';
 import { DealLines } from './DealLines.tsx';
@@ -36,6 +37,7 @@ export const DealProductsTab = ({ contentId }: TRecordSlotProps) => (
     {(deal, disabled) => (
       <>
         <DealLines deal={deal} disabled={disabled} />
+        <DealCoupon deal={deal} disabled={disabled} />
         <DealSlips deal={deal} />
       </>
     )}

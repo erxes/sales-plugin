@@ -6,6 +6,7 @@ import {
   IconHistory,
   IconLayoutKanban,
   IconReceiptTax,
+  IconTicket,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn, Sidebar } from 'erxes-ui';
@@ -148,9 +149,10 @@ const ErkhetGroup = () => {
   );
 };
 
-/** Loyalty accounts, for members who may see them. */
+/** Loyalty accounts and coupons, each for members who may see them. */
 const LoyaltyGroup = () => {
   const { t } = useTranslation('sales');
+  const me = useMe();
   const { pathname } = useLocation();
 
   return (
@@ -158,15 +160,28 @@ const LoyaltyGroup = () => {
       <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          <Sidebar.MenuItem>
-            <Sidebar.MenuButton
-              render={<Link to={paths.loyaltyAccounts} />}
-              isActive={pathname.startsWith(paths.loyaltyAccounts)}
-            >
-              <IconAward />
-              <span>{t('accounts', 'Accounts')}</span>
-            </Sidebar.MenuButton>
-          </Sidebar.MenuItem>
+          {me.sees('loyalty.view') && (
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton
+                render={<Link to={paths.loyaltyAccounts} />}
+                isActive={pathname.startsWith(paths.loyaltyAccounts)}
+              >
+                <IconAward />
+                <span>{t('accounts', 'Accounts')}</span>
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          )}
+          {me.sees('coupon.view') && (
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton
+                render={<Link to={paths.coupons} />}
+                isActive={pathname.startsWith(paths.coupons)}
+              >
+                <IconTicket />
+                <span>{t('coupons', 'Coupons')}</span>
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          )}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
@@ -183,7 +198,7 @@ export const SalesSidebar = () => {
       <PosSidebar />
       {me.sees('ebarimt.view') && <EbarimtGroup />}
       {(me.sees('erkhet.view') || me.sees('deal.view') || me.sees('pos.view')) && <ErkhetGroup />}
-      {me.sees('loyalty.view') && <LoyaltyGroup />}
+      {(me.sees('loyalty.view') || me.sees('coupon.view')) && <LoyaltyGroup />}
     </>
   );
 };

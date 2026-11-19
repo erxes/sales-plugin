@@ -75,6 +75,13 @@ const CATALOG = [
   ['loyalty_account.freeze', 'Freeze and unfreeze loyalty accounts', GROUPS.loyalty],
   ['loyalty_account.set_tier', 'Set a loyalty account’s tier by hand', GROUPS.loyalty],
   ['loyalty_account.adjust', 'Add or take loyalty points by hand', GROUPS.loyalty],
+  ['coupon.view', 'See coupon campaigns and their codes', GROUPS.loyalty],
+  [
+    'coupon.manage',
+    'Create, change and remove coupon campaigns, and generate codes',
+    GROUPS.loyalty,
+  ],
+  ['coupon.export', 'Export coupons to a spreadsheet', GROUPS.loyalty],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];

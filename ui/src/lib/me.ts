@@ -25,7 +25,10 @@ type Action =
   | 'loyalty_wallet.manage'
   | 'loyalty_account.freeze'
   | 'loyalty_account.set_tier'
-  | 'loyalty_account.adjust';
+  | 'loyalty_account.adjust'
+  | 'coupon.view'
+  | 'coupon.manage'
+  | 'coupon.export';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

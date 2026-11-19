@@ -10,6 +10,7 @@ import {
   IconReceiptTax,
   IconSitemap,
   IconWallet,
+  IconTicket,
 } from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +30,8 @@ import { PipelinePage } from '@/pipelines/PipelinePage.tsx';
 import { RunsPage } from '@/loyalty/settings/RunsPage.tsx';
 import { WalletPage } from '@/loyalty/settings/WalletPage.tsx';
 import { WalletsPage } from '@/loyalty/settings/WalletsPage.tsx';
+import { CampaignPage } from '@/loyalty/coupons/settings/CampaignPage.tsx';
+import { CampaignsPage } from '@/loyalty/coupons/settings/CampaignsPage.tsx';
 import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PosListPage } from '@/pos/settings/PosListPage.tsx';
@@ -69,25 +72,38 @@ const ErkhetSettingsGroup = () => {
   );
 };
 
-/** Loyalty's settings: the wallets, and the hourly run that releases, expires and resets points. */
+/** Loyalty's settings: the wallets, the hourly run that releases, expires and resets points, and coupon campaigns. */
 const LoyaltySettingsGroup = () => {
   const { t } = useTranslation('sales');
+  const me = useMe();
+  const wallets = me.sees('loyalty.view') || me.sees('loyalty_wallet.manage');
 
   return (
     <Sidebar.Group>
       <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          <NavigationMenuLinkItem
-            to={paths.settingsLoyaltyWallets}
-            name={t('wallets', 'Wallets')}
-            icon={IconWallet}
-          />
-          <NavigationMenuLinkItem
-            to={paths.settingsLoyaltyRuns}
-            name={t('period-runs', 'Period runs')}
-            icon={IconCalendarRepeat}
-          />
+          {wallets && (
+            <>
+              <NavigationMenuLinkItem
+                to={paths.settingsLoyaltyWallets}
+                name={t('wallets', 'Wallets')}
+                icon={IconWallet}
+              />
+              <NavigationMenuLinkItem
+                to={paths.settingsLoyaltyRuns}
+                name={t('period-runs', 'Period runs')}
+                icon={IconCalendarRepeat}
+              />
+            </>
+          )}
+          {me.sees('coupon.view') && (
+            <NavigationMenuLinkItem
+              to={paths.settingsCouponCampaigns}
+              name={t('coupon-campaigns', 'Coupon campaigns')}
+              icon={IconTicket}
+            />
+          )}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
@@ -169,7 +185,9 @@ const SettingsSidebar = () => {
           </Sidebar.Group>
         )}
         {me.sees('erkhet.view') && <ErkhetSettingsGroup />}
-        {(me.sees('loyalty.view') || me.sees('loyalty_wallet.manage')) && <LoyaltySettingsGroup />}
+        {(me.sees('loyalty.view') ||
+          me.sees('loyalty_wallet.manage') ||
+          me.sees('coupon.view')) && <LoyaltySettingsGroup />}
       </Sidebar.Content>
     </>
   );
@@ -206,6 +224,8 @@ export const SettingsRoutes = () => {
         <Route path="loyalty/wallets" element={<WalletsPage />} />
         <Route path="loyalty/wallets/:id" element={<WalletPage />} />
         <Route path="loyalty/runs" element={<RunsPage />} />
+        <Route path="loyalty/coupons" element={<CampaignsPage />} />
+        <Route path="loyalty/coupons/:id" element={<CampaignPage />} />
         <Route path="erkhet" element={<Navigate to={paths.settingsErkhet} replace />} />
         <Route path="ebarimt" element={<Navigate to={paths.settingsEbarimt} replace />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />

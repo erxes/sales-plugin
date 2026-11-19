@@ -7,10 +7,12 @@ import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
+import { redeemDealCoupon, withoutCoupon } from '#/modules/loyalty/coupons/deals.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
 import { applyDefaultTick, dealColumns, dealFor } from './deals.service.ts';
+import { refreshTotals } from './lines.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
 import { lastOrder, placeDeal } from './ranking.ts';
@@ -68,6 +70,7 @@ export const moveDeal = async (
     await queueDealReceipt(tx, member, moved, afterCommit);
     await queueDealErkhet(tx, member, moved, afterCommit, 'moved');
     await convertWhenWon(tx, member.orgId, moved.id, to, afterCommit);
+    await redeemDealCoupon(tx, moved, to);
   }
 
   return found('deal')(await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id)));
@@ -102,7 +105,11 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
 
   if (!copy) throw new ORPCError('INTERNAL_SERVER_ERROR');
 
-  const lines = await tx.select().from(dealLines).where(eq(dealLines.dealId, deal.id));
+  const lines = await withoutCoupon(
+    tx,
+    deal.id,
+    await tx.select().from(dealLines).where(eq(dealLines.dealId, deal.id)),
+  );
 
   if (lines.length) {
     await tx.insert(dealLines).values(
@@ -111,6 +118,7 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
         dealId: copy.id,
       })),
     );
+    await refreshTotals(tx, copy.id);
   }
 
   const lists = await tx.select().from(checklists).where(eq(checklists.dealId, deal.id));

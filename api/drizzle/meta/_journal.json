@@ -103,8 +103,8 @@
     {
       "idx": 14,
       "version": "7",
-      "when": 1795093620911,
-      "tag": "0014_loyalty_wallets",
+      "when": 1795102501621,
+      "tag": "0014_loyalty",
       "breakpoints": true
     }
   ]
