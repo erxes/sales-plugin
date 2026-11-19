@@ -2,6 +2,7 @@ import { bearerOf } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { logger } from '#/logger.ts';
+import { checkPosCoupon, PosCouponCheck } from '#/modules/loyalty/coupons/pos.ts';
 import { z } from 'zod';
 import { posOfToken } from '../tokens.ts';
 import { clientConfig, type PosRef } from './config.ts';
@@ -62,6 +63,16 @@ export const posClientRoutes = () => {
       const body = bodyOf(PushOrders, req, res);
 
       if (body) res.json({ orders: await saveOrders(pos, body.orders) });
+    }),
+  );
+
+  /** What a loyalty coupon takes off the order, or why it can't be used. */
+  router.post(
+    '/coupons/check',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosCouponCheck, req, res);
+
+      if (body) res.json(await checkPosCoupon(pos, body));
     }),
   );
 

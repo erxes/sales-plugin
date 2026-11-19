@@ -7,6 +7,7 @@ import { callsCore, writes } from '#/orpc.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
+import { restateDealCouponQuietly } from '#/modules/loyalty/coupons/deals.ts';
 import { publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
@@ -69,6 +70,8 @@ const add = callsCore(manage)
 
       if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
 
+      afterCommit(() => restateDealCouponQuietly(member.orgId, deal.id));
+
       return linesOf(tx, deal.id);
     });
   });
@@ -90,7 +93,7 @@ const update = callsCore(manage)
     const { deal, pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
     const [prepared] = await prepareLines(member.orgId, pipeline, [input.line], deal.currency);
 
-    return inOrg(async (tx) => {
+    return inOrg(async (tx, afterCommit) => {
       const { deal: current, stage } = await dealFor(tx, member, dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
@@ -108,6 +111,7 @@ const update = callsCore(manage)
 
       await refreshTotals(tx, dealId);
       await publishLines(tx, member, current, 'changed', [line]);
+      afterCommit(() => restateDealCouponQuietly(member.orgId, dealId));
 
       return line;
     });
@@ -116,7 +120,7 @@ const update = callsCore(manage)
 const remove = writes(manage)
   .input(z.object({ id: Id }))
   .output(Removed)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
     const { dealId } = one(
       await tx
         .select({ dealId: dealLines.dealId })
@@ -136,6 +140,7 @@ const remove = writes(manage)
 
     await refreshTotals(tx, dealId);
     await publishLines(tx, member, deal, 'removed', removed);
+    afterCommit(() => restateDealCouponQuietly(member.orgId, dealId));
 
     return { id: input.id };
   });

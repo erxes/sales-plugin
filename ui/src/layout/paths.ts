@@ -34,4 +34,7 @@ export const paths = {
   settingsErkhetPos: (id: string) => `/sales/settings/erkhet/pos/${id}`,
   settingsPlaces: '/sales/settings/places',
   settingsPlace: (id: string) => `/sales/settings/places/${id}`,
+  coupons: '/sales/loyalty/coupons',
+  settingsCouponCampaigns: '/sales/settings/loyalty/coupons',
+  settingsCouponCampaign: (id: string) => `/sales/settings/loyalty/coupons/${id}`,
 };

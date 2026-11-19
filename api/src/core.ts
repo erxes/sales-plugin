@@ -28,6 +28,7 @@ const GROUPS = {
   pos: 'Sales: point of sale',
   ebarimt: 'Sales: eBarimt',
   erkhet: 'Sales: Erkhet',
+  loyalty: 'Sales: loyalty',
 };
 
 /**
@@ -62,6 +63,13 @@ const CATALOG = [
   ],
   ['erkhet.view', 'See Erkhet settings, what went to Erkhet and its stock', GROUPS.erkhet],
   ['erkhet.manage', 'Change Erkhet settings and send deals and POS orders again', GROUPS.erkhet],
+  ['coupon.view', 'See coupon campaigns and their codes', GROUPS.loyalty],
+  [
+    'coupon.manage',
+    'Create, change and remove coupon campaigns, and generate codes',
+    GROUPS.loyalty,
+  ],
+  ['coupon.export', 'Export coupons to a spreadsheet', GROUPS.loyalty],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];

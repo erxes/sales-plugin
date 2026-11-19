@@ -63,6 +63,7 @@ export const PosFields = z.object({
   saveRemainder: z.boolean().default(false),
   banFractions: z.boolean().default(false),
   issueEbarimt: z.boolean().default(false),
+  acceptCoupons: z.boolean().default(false),
   waitingScreen: Settings.default({}),
   kioskMachine: Settings.default({}),
   kitchenScreen: Settings.default({}),

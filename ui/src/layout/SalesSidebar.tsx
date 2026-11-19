@@ -5,6 +5,7 @@ import {
   IconHistory,
   IconLayoutKanban,
   IconReceiptTax,
+  IconTicket,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn, Sidebar } from 'erxes-ui';
@@ -147,6 +148,31 @@ const ErkhetGroup = () => {
   );
 };
 
+/** Loyalty coupons, for members who may see them. */
+const LoyaltyGroup = () => {
+  const { t } = useTranslation('sales');
+  const { pathname } = useLocation();
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton
+              render={<Link to={paths.coupons} />}
+              isActive={pathname.startsWith(paths.coupons)}
+            >
+              <IconTicket />
+              <span>{t('coupons', 'Coupons')}</span>
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
 /** Boards with their pipelines, each POS with its orders, covers and reports, then eBarimt and Erkhet. */
 export const SalesSidebar = () => {
   const me = useMe();
@@ -157,6 +183,7 @@ export const SalesSidebar = () => {
       <PosSidebar />
       {me.sees('ebarimt.view') && <EbarimtGroup />}
       {(me.sees('erkhet.view') || me.sees('deal.view') || me.sees('pos.view')) && <ErkhetGroup />}
+      {me.sees('coupon.view') && <LoyaltyGroup />}
     </>
   );
 };

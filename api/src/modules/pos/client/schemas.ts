@@ -60,6 +60,8 @@ export const ClientOrder = Payments.extend({
     ])
     .nullish(),
   lines: z.array(ClientLine).max(500),
+  /** The loyalty coupon on the order, checked at `/coupons/check`; redeemed once the order is paid. */
+  couponCode: z.string().trim().min(1).max(100).nullish(),
 });
 
 export type ClientOrder = z.infer<typeof ClientOrder>;
