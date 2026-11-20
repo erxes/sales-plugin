@@ -10,7 +10,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { cn, Skeleton } from 'erxes-ui';
+import { cn, Skeleton, useBoardScroll } from 'erxes-ui';
 import { useState } from 'react';
 import { ErrorState } from '~/components/States.tsx';
 import type { Deal, DealListInput, Label } from '~/lib/types.ts';
@@ -103,6 +103,10 @@ export const DealsBoard = ({
   const sensors = useBoardSensors();
   const { dragging, dropAnimation, ...handlers } = useCardDrag();
   const sortList = useBoardSortList(stages.data ?? []);
+  const [board, setBoard] = useState<HTMLDivElement | null>(null);
+
+  // The wheel and a drag on empty board scroll the stages sideways, as erxes-ui's Board does.
+  useBoardScroll(board);
 
   if (stages.error) return <ErrorState error={stages.error} retry={() => void stages.refetch()} />;
 
@@ -119,8 +123,9 @@ export const DealsBoard = ({
   return (
     <DndContext {...sortList} sensors={sensors} collisionDetection={pointerSlot} {...handlers}>
       <div
+        ref={setBoard}
         className={cn(
-          'flex min-h-0 flex-1 gap-3 overflow-x-auto p-3',
+          'board-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto p-3',
           dragging && 'cursor-grabbing',
         )}
       >
