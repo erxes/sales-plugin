@@ -8,6 +8,8 @@ import {
   useCompanySearch,
   useCustomerSearch,
   useCustomers,
+  meFirst,
+  useMeId,
   useMemberSearch,
   useMembers,
 } from '~/lib/people.ts';
@@ -41,10 +43,11 @@ export const MembersPicker = ({
   const [search, setSearch] = useState('');
   const picked = useMembers(value);
   const found = useMemberSearch(search);
+  const meId = useMeId();
 
   const options = [
     ...value.flatMap((id) => picked.get(id) ?? []),
-    ...(found.data?.data ?? []).filter((member) => !value.includes(member.id)),
+    ...meFirst(found.data?.data ?? [], meId).filter((member) => !value.includes(member.id)),
   ];
 
   const current = value.flatMap((id) => picked.get(id) ?? []);
