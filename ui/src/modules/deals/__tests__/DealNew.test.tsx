@@ -38,6 +38,9 @@ beforeEach(() => {
         return Response.json({ json: [{ id: 'stage-1', name: 'Open', archivedAt: null }] });
       }
 
+      // Core's session query for the member pickers: no session here, as when web hasn't one.
+      if (href.endsWith('/auth/me')) return Response.json({ error: 'No session' }, { status: 401 });
+
       if (!href.endsWith('/rpc/deals/create')) return Response.json({ json: [] });
 
       sent.push(CreateBody.parse(JSON.parse(await new Response(init?.body).text())));
