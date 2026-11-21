@@ -68,12 +68,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PricingP
   ];
 };
 
-/** `/sales/pricing`: the pricing plans, newest change first; a name opens the plan's page. */
+/** `/sales/settings/pricing`: the pricing plans, newest change first; a name opens the plan's page. */
 export const PlansPage = () => {
   const { t } = useTranslation('sales');
   const filters = useListFilterParams();
   const navigate = useNavigate();
-  const open = (id: string) => void navigate(paths.pricingPlan(id));
+  const open = (id: string) => void navigate(paths.settingsPricingPlan(id));
   const add = useMe().can('pricing.manage') ? () => open('new') : undefined;
 
   const plans = useInfiniteQuery(

@@ -16,6 +16,7 @@ import { runInOrg } from '#/orpc.ts';
 import { lockBalance } from './accounts.service.ts';
 import { applyScoreChange } from './ledger.ts';
 import { roundPoints } from './periods.ts';
+import { queueDailyTiers, runTierJob, TierJob } from './qualify/run.ts';
 import { dueBoundary, resetDueWallets, walletRunVia } from './reset.ts';
 import { walletColumns } from './wallets.service.ts';
 
@@ -234,6 +235,9 @@ const Payload = z.object({ runId: z.string().optional() });
 export const runPeriods = async (orgId: string, runId?: string) => {
   const now = new Date();
 
+  // Tiers that follow a moving window are requalified once a day, at local midnight.
+  if (!runId) await queueDailyTiers(orgId, now);
+
   if (!runId && !(await hasWork(orgId, now))) return null;
 
   const id = runId ?? (await startRun(orgId));
@@ -299,6 +303,15 @@ export const runPeriods = async (orgId: string, runId?: string) => {
 
 /** `loyalty.periods`: core's hourly delivery, or a run carrying on. */
 export const runPeriodJob = async (job: PluginJobDelivery) => {
+  const tiers = TierJob.safeParse(job.payload);
+
+  // Tier requalification rides on the period job: the day's pass and each wallet's batches.
+  if (tiers.success) {
+    await runTierJob(job.orgId, tiers.data);
+
+    return;
+  }
+
   // A malformed payload is a fresh run: retrying it would help nothing.
   await runPeriods(job.orgId, Payload.safeParse(job.payload).data?.runId);
 };

@@ -11,9 +11,8 @@ import { checkPricing } from './check.ts';
 
 type Line = typeof dealLines.$inferSelect;
 
-/** The line's money without its plan discount: what the member gave it. */
-const ownAmounts = (line: Line) =>
-  lineAmounts({ ...line, discount: line.discount - line.pricingDiscount });
+/** The line's money with only the member's own discount, before plans and the coupon. */
+const ownAmounts = (line: Line) => lineAmounts({ ...line, pricingDiscount: 0, couponDiscount: 0 });
 
 const dealOf = (orgId: string, dealId: string) =>
   withOrg(orgId, async (tx) => {
@@ -36,9 +35,14 @@ const dealOf = (orgId: string, dealId: string) =>
 
 type Found = NonNullable<Awaited<ReturnType<typeof dealOf>>>;
 
-/** What the plans give the deal's used product lines, priced as the deal stands now. */
+/**
+ * What the plans give the deal's used product lines in its currency, priced as the deal
+ * stands now.
+ */
 const pricingOf = ({ deal, lines, boardId, pipelineId }: Found, orgId: string) => {
-  const priced = lines.filter((line) => line.used && line.productId);
+  const priced = lines.filter(
+    (line) => line.used && line.productId && line.currency === deal.currency,
+  );
 
   if (!priced.length) return Promise.resolve([]);
 
@@ -75,7 +79,7 @@ export const repriceDeal = async (orgId: string, dealId: string) => {
 
   if (!found) return;
 
-  const { lines } = found;
+  const { deal, lines } = found;
   const pricing = await pricingOf(found, orgId);
 
   const byLine = new Map(pricing.map((line) => [line.itemId, line]));
@@ -93,11 +97,10 @@ export const repriceDeal = async (orgId: string, dealId: string) => {
     const changed = lines.flatMap((line) => {
       const value = byLine.get(line.id)?.value ?? 0;
       const pricingDiscount = Math.round(value * line.quantity);
-      const own = line.discount - line.pricingDiscount;
 
       return pricingDiscount === line.pricingDiscount
         ? []
-        : [{ line, pricingDiscount, ...lineAmounts({ ...line, discount: own + pricingDiscount }) }];
+        : [{ line, pricingDiscount, ...lineAmounts({ ...line, pricingDiscount }) }];
     });
 
     await Promise.all(
@@ -130,6 +133,7 @@ export const repriceDeal = async (orgId: string, dealId: string) => {
           productId: product.id,
           name: product.name,
           unit: product.unit,
+          currency: deal.currency,
           quantity: count,
           unitPrice: 0,
           amount: 0,

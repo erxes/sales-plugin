@@ -8,8 +8,8 @@ import type { AccountFilters } from './schemas.ts';
 
 const ACCOUNT_NUMBER = /^\d{10}$/;
 
-/** Owners a name matches, per type; a broader search should narrow the text. */
-const OWNER_SEARCH_LIMIT = 200;
+/** Owners a name matches, per type, as many as core lists at once; a broader search should narrow the text. */
+const OWNER_SEARCH_LIMIT = 100;
 
 /** The wallets an account holds a balance in, and each as `<wallet>:<tier>` (`none` without one). */
 const heldWallets = sql`array(select ${loyaltyBalances.walletId} from ${loyaltyBalances} where ${loyaltyBalances.accountId} = ${loyaltyAccounts.id})`;

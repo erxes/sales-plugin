@@ -9,8 +9,15 @@ import {
 } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LockTip } from './LockTip.tsx';
 
-export type PickerOption = { value: string; label: string; icon?: ReactNode };
+export type PickerOption = {
+  value: string;
+  label: string;
+  icon?: ReactNode;
+  /** Why it can't be picked: it shows, greyed, with a lock that says so. */
+  locked?: string;
+};
 
 type Common = {
   options: PickerOption[];
@@ -133,11 +140,17 @@ const List = ({
           <Command.Item
             key={option.value}
             value={`${option.label} ${option.value}`}
+            disabled={Boolean(option.locked)}
             onSelect={() => onSelect(option.value)}
           >
             {option.icon}
             <span className="truncate">{option.label}</span>
-            <Combobox.Check checked={selected(option.value)} />
+            {/* A locked item ignores the pointer; its lock takes it, so the reason shows. */}
+            {option.locked ? (
+              <LockTip why={option.locked} className="pointer-events-auto ml-auto" />
+            ) : (
+              <Combobox.Check checked={selected(option.value)} />
+            )}
           </Command.Item>
         ))}
       </Command.List>

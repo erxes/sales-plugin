@@ -1,8 +1,8 @@
 import { ORPCError } from '@orpc/server';
-import type { SpendRules } from '#/db/schema/scores.ts';
+import type { SpendRules } from '#/db/schema/loyalty.ts';
 import { roundPoints } from '../periods.ts';
 
-// A campaign's limits on paying with points, the same for every channel: the paying screen's
+// A wallet's limits on paying with its points, the same for every channel: the paying screen's
 // offer (`maxSpendMoney`) and the check before a payment (`checkSpendRules`) read them alike.
 
 const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
@@ -37,7 +37,7 @@ export const checkSpendRules = ({
   }
 
   if (rules.maxShare !== null && paidMoney > (orderTotal * rules.maxShare) / 100 + 1e-9) {
-    throw refuse(`Points can pay at most ${String(rules.maxShare)}% of an order`);
+    throw refuse(`Points can pay at most ${String(rules.maxShare)}% of a sale`);
   }
 
   if (points > balance + 1e-9) {

@@ -3,8 +3,6 @@ import type { ReactNode } from 'react';
 import { ErrorState } from '~/components/States.tsx';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail } from '~/lib/types.ts';
-import { DealCoupon } from '@/loyalty/coupons/DealCoupon.tsx';
-import { DealPayments } from '@/loyalty/scores/DealPayments.tsx';
 import { OrderRows } from '@/pos/record/OrderRows.tsx';
 import { Checklists } from './Checklists.tsx';
 import { DealLines } from './DealLines.tsx';
@@ -32,14 +30,12 @@ const WithDeal = ({
   return <div>{children(deal.data, !me.can('deal.manage'))}</div>;
 };
 
-/** Products: the deal's lines and totals, then the slips its stage prints. */
+/** Products & services: the lines grid with its totals bar, then the slips its stage prints. */
 export const DealProductsTab = ({ contentId }: TRecordSlotProps) => (
   <WithDeal contentId={contentId}>
     {(deal, disabled) => (
       <>
         <DealLines deal={deal} disabled={disabled} />
-        <DealCoupon deal={deal} disabled={disabled} />
-        <DealPayments deal={deal} disabled={disabled} />
         <DealSlips deal={deal} />
       </>
     )}

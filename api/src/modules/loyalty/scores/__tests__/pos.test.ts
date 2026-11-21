@@ -19,18 +19,24 @@ const Saved = z.object({
 const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
 
-  const { wallet, campaign } = await campaignIn(client, 10, {
-    spendRules: { minBalance: null, maxShare: 50, step: null },
-  });
+  const { wallet, campaign } = await campaignIn(
+    client,
+    10,
+    {},
+    { spendRules: { minBalance: null, maxShare: 50, step: null } },
+  );
 
   const tea = await addProduct(orgId, { name: 'Tea', price: 5_000 });
   const customer = customerIn(orgId);
 
-  const { token } = await client.pos.create({
+  const { token, paymentTypes } = await client.pos.create({
     name: 'Till',
-    paymentTypes: [{ type: 'points', title: 'Points', scoreCampaignId: campaign.id }],
+    paymentTypes: [{ walletId: wallet.id }],
     earnCampaignId: campaign.id,
   });
+
+  // The wallet's payment type, keyed by the wallet.
+  const points = paymentTypes[0]?.type ?? '';
 
   await client.loyaltyAccounts.adjust({
     ownerType: 'customer',
@@ -50,14 +56,14 @@ const setUp = async (orgId: string) => {
     paidAt: '2026-11-14T02:05:00Z',
     status: 'complete',
     cashAmount: 8_000,
-    paidAmounts: [{ type: 'points', amount: 2_000 }],
+    paidAmounts: [{ type: points, amount: 2_000 }],
     buyerType: 'customer',
     buyerId: customer.id,
     lines: [{ productId: tea.id, name: 'Tea', quantity: 2, unitPrice: 5_000 }],
     ...fields,
   });
 
-  return { client, wallet, campaign, customer, token, push, order };
+  return { client, wallet, campaign, customer, token, push, order, points };
 };
 
 describe('POS order points', () => {
@@ -79,7 +85,7 @@ describe('POS order points', () => {
   });
 
   it('records the office changing the payments, refusing what the rules forbid', async () => {
-    const { client, wallet, customer, push, order } = await setUp('org-sp2');
+    const { client, wallet, customer, push, order, points } = await setUp('org-sp2');
     const [saved] = await push(order());
     const id = saved?.id ?? '';
 
@@ -87,7 +93,7 @@ describe('POS order points', () => {
       id,
       cashAmount: 9_000,
       mobileAmount: 0,
-      paidAmounts: [{ type: 'points', amount: 1_000 }],
+      paidAmounts: [{ type: points, amount: 1_000 }],
     });
 
     // 10 points paid now, and 9 earned on the 9_000 in cash.
@@ -98,14 +104,14 @@ describe('POS order points', () => {
         id,
         cashAmount: 4_000,
         mobileAmount: 0,
-        paidAmounts: [{ type: 'points', amount: 6_000 }],
+        paidAmounts: [{ type: points, amount: 6_000 }],
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     expect(await pointsOf(client, customer.id, wallet.id)).toBe(49);
   });
 
   it('tells the till the buyer’s points and what the order may pay with them', async () => {
-    const { customer, wallet, token } = await setUp('org-sp3');
+    const { customer, wallet, token, points } = await setUp('org-sp3');
 
     const owner = await app.callPos(token, '/loyalty/owner', {
       ownerType: 'customer',
@@ -120,13 +126,20 @@ describe('POS order points', () => {
     const limit = await app.callPos(token, '/loyalty/spend-limit', {
       ownerType: 'customer',
       ownerId: customer.id,
-      paymentType: 'points',
+      paymentType: points,
       totalAmount: 6_000,
     });
 
     expect(limit).toEqual({
       status: 200,
-      json: { balance: 50, pointValue: 100, step: null, maxAmount: 3_000, blocked: null },
+      json: {
+        walletName: wallet.name,
+        balance: 50,
+        pointValue: 100,
+        step: null,
+        maxAmount: 3_000,
+        blocked: null,
+      },
     });
 
     expect(

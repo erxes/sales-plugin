@@ -1,3 +1,4 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { escapeLike } from '@erxes/plugin-sdk/filter';
 import { ORPCError } from '@orpc/server';
 import { and, eq, ilike, ne, sql } from 'drizzle-orm';
@@ -6,13 +7,15 @@ import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { loyaltyEntries, loyaltyWallets } from '#/db/schema/loyalty.ts';
-import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
+import { loyaltyDealRules, loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { reads, readsCore, writes } from '#/orpc.ts';
 import { CursorPage, Id } from '#/modules/shared.ts';
 import { Owner } from '../schemas.ts';
 import { activeWallet, walletFor } from '../wallets.service.ts';
-import { campaignColumns, campaignFor } from './campaigns.service.ts';
+import { campaignColumns, campaignFor, campaignOut, earningPlaces } from './campaigns.service.ts';
 import { prepareEarn, previewEarn } from './earn.ts';
+import { selling, Target } from './recordPoints.ts';
+import { pointsRuleValues, replaceRules } from './rulePlaces.ts';
 import { normalizeEarnTable, previewEarnTable } from './earnTable.ts';
 import {
   CampaignFilters,
@@ -23,15 +26,9 @@ import {
   Purchase,
   Skip,
 } from './schemas.ts';
-import { spendLimit } from './spend.ts';
 
 const view = permission('loyalty.view');
 const manage = permission('loyalty_campaign.manage');
-
-/** Selling screens read what a customer may earn or spend. */
-const selling = [view, permission('deal.manage'), permission('pos_order.change_payments')] as const;
-
-const Target = z.object({ targetType: z.enum(['deal', 'pos_order']), targetId: Id });
 
 const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
@@ -65,7 +62,14 @@ const list = reads(view)
       .orderBy(c.order, sql`${c.createdAt} desc`, sql`${c.id} desc`)
       .limit(limit + 1);
 
-    const items = rows.slice(0, limit);
+    const page = rows.slice(0, limit);
+
+    const places = await earningPlaces(
+      tx,
+      page.map((campaign) => campaign.id),
+    );
+
+    const items = page.map((campaign) => ({ ...campaign, ...places(campaign.id) }));
 
     return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
   });
@@ -73,14 +77,23 @@ const list = reads(view)
 const get = reads(view)
   .input(z.object({ id: Id }))
   .output(CampaignRow)
-  .handler(({ input, context: { tx } }) => campaignFor(tx, input.id));
+  .handler(({ input, context: { tx } }) => campaignOut(tx, input.id));
 
-const valuesOf = (input: CampaignInput) => ({
+type CampaignInput = z.infer<typeof CampaignInput>;
+
+const valuesOf = ({ dealRules: _rules, ...input }: CampaignInput) => ({
   ...input,
   earnTable: normalizeEarnTable(input.earnTable),
 });
 
-type CampaignInput = z.infer<typeof CampaignInput>;
+/** The campaign's deal rules become these. */
+const saveRules = (tx: Tx, member: PluginMember, id: string, input: CampaignInput) =>
+  replaceRules(
+    tx,
+    member,
+    eq(loyaltyDealRules.campaignId, id),
+    input.dealRules.map((rule) => pointsRuleValues(id, rule)),
+  );
 
 const usedCampaign = async (tx: Tx, id: string) => {
   const [entry] = await tx
@@ -105,6 +118,8 @@ const create = writes(manage)
 
     if (!created) throw new Error('The score campaign was not saved');
 
+    await saveRules(tx, member, created.id, input);
+
     await audit(tx, member.userId, {
       action: 'loyalty_campaign.created',
       targetType: 'loyalty_campaign',
@@ -112,7 +127,7 @@ const create = writes(manage)
       label: input.title,
     });
 
-    return campaignFor(tx, created.id);
+    return campaignOut(tx, created.id);
   });
 
 /** A campaign that has moved points stays with its wallet; an archived wallet's stay editable. */
@@ -135,6 +150,8 @@ const update = writes(manage)
       .set({ ...valuesOf(input), updatedBy: member.userId })
       .where(eq(loyaltyScoreCampaigns.id, id));
 
+    await saveRules(tx, member, id, input);
+
     await audit(tx, member.userId, {
       action: 'loyalty_campaign.changed',
       targetType: 'loyalty_campaign',
@@ -143,7 +160,7 @@ const update = writes(manage)
       changes: { before: before.status, after: input.status },
     });
 
-    return campaignFor(tx, id);
+    return campaignOut(tx, id);
   });
 
 /** Campaigns are archived, never deleted: entries keep naming them. */
@@ -165,7 +182,7 @@ const archive = writes(manage)
       label: campaign.title,
     });
 
-    return campaignFor(tx, input.id);
+    return campaignOut(tx, input.id);
   });
 
 const TierPreview = z.object({
@@ -240,33 +257,6 @@ const earnPreview = readsCore(...selling)
     ),
   );
 
-const SpendLimit = z.object({
-  balance: z.number(),
-  pointValue: z.number(),
-  maxAmount: z.number(),
-  step: z.number().nullable(),
-  blocked: z.enum(['frozen', 'belowMin', 'empty']).nullable(),
-});
-
-/** The most a deal or POS order may pay with the campaign's points. */
-const limit = reads(...selling)
-  .input(
-    Owner.extend({
-      campaignId: Id,
-      totalAmount: z.number().min(0).max(1e13),
-      target: Target.nullish(),
-    }),
-  )
-  .output(SpendLimit)
-  .handler(({ input, context: { tx } }) =>
-    spendLimit(tx, {
-      campaignId: input.campaignId,
-      owner: { ownerType: input.ownerType, ownerId: input.ownerId },
-      totalAmount: input.totalAmount,
-      target: input.target ?? null,
-    }),
-  );
-
 export const scoreCampaignProcedures = {
   list,
   get,
@@ -275,5 +265,4 @@ export const scoreCampaignProcedures = {
   archive,
   tablePreview,
   earnPreview,
-  spendLimit: limit,
 };

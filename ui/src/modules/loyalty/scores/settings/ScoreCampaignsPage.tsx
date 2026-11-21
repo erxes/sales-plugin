@@ -9,7 +9,24 @@ import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { orpc } from '~/orpc.ts';
-import { useScoreCampaigns, useScoreLabels } from '../labels.ts';
+import { type ScoreCampaign, useRulePlace, useScoreCampaigns, useScoreLabels } from '../labels.ts';
+
+/** Where a campaign earns, in a line: its deal stages and POS, or that it earns nowhere yet. */
+const useEarnsAt = () => {
+  const { t } = useTranslation('sales');
+  const place = useRulePlace();
+
+  return (campaign: ScoreCampaign) => {
+    const places = [
+      ...campaign.dealRules.map(place),
+      ...(campaign.posNames.length
+        ? [t('pos-names', 'POS {{names}}', { names: campaign.posNames.join(', ') })]
+        : []),
+    ];
+
+    return places.length ? places.join('; ') : t('earns-nowhere', 'Earns nowhere yet');
+  };
+};
 
 /** `/sales/settings/loyalty/scores`: the score campaigns, in the order members set. */
 export const ScoreCampaignsPage = () => {
@@ -17,6 +34,7 @@ export const ScoreCampaignsPage = () => {
   const canChange = useMe().can('loyalty_campaign.manage');
   const navigate = useNavigate();
   const labels = useScoreLabels();
+  const earnsAt = useEarnsAt();
   const campaigns = useScoreCampaigns();
   const open = (id: string) => void navigate(paths.settingsScoreCampaign(id));
   const add = canChange ? () => open('new') : undefined;
@@ -28,14 +46,7 @@ export const ScoreCampaignsPage = () => {
   const rows = (campaigns.data?.items ?? []).map((campaign) => ({
     id: campaign.id,
     title: campaign.title,
-    detail: [
-      campaign.walletName,
-      t('row-count', '{{count}} rows', {
-        count: campaign.earnTable.rows.length,
-        defaultValue_one: '{{count}} row',
-      }),
-      labels.status[campaign.status],
-    ].join(' · '),
+    detail: [labels.status[campaign.status], campaign.walletName, earnsAt(campaign)].join(' · '),
   }));
 
   return (
@@ -69,7 +80,7 @@ export const ScoreCampaignsPage = () => {
             title={t('no-score-campaigns', 'No score campaigns yet')}
             description={t(
               'score-campaigns-hint',
-              'A campaign says how many points a purchase earns in a wallet, and how orders pay with them.',
+              'A campaign says how many points a purchase earns in a wallet, and at which deal stages and POS.',
             )}
             action={
               add && (

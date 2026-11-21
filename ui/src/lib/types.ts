@@ -12,6 +12,9 @@ export type PipelineDetail = Output<Client['pipelines']['get']>;
 
 export type Stage = Output<Client['stages']['list']>[number];
 
+/** A stage as its pipeline lists it, without the board's counts. */
+export type PipelineStage = PipelineDetail['stages'][number];
+
 export type Label = PipelineDetail['labels'][number];
 
 export type Deal = Output<Client['deals']['list']>['items'][number];
@@ -19,6 +22,12 @@ export type Deal = Output<Client['deals']['list']>['items'][number];
 export type DealDetail = Output<Client['deals']['get']>;
 
 export type DealLine = DealDetail['lines'][number];
+
+/** A product of core's a deal's lines can take, as its pickers list it. */
+export type LineProduct = Output<Client['dealLines']['products']>['items'][number];
+
+/** An online invoice core's payments made for a deal. */
+export type DealInvoice = Output<Client['dealInvoices']['list']>[number];
 
 export type TimelineDeal = Output<Client['deals']['timeline']>['data'][number];
 
@@ -142,6 +151,10 @@ export type LoyaltyWallet = Output<Client['loyaltyWallets']['list']>[number];
 export type WalletInput = Parameters<Client['loyaltyWallets']['create']>[0];
 
 export type WalletPreview = Output<Client['loyaltyWallets']['preview']>;
+
+export type TierPreview = Output<Client['loyaltyWallets']['previewTiers']>;
+
+export type TierProgress = Output<Client['loyaltyWallets']['tierProgress']>[number];
 
 export type LoyaltyAccountRow = Output<Client['loyaltyAccounts']['list']>['items'][number];
 

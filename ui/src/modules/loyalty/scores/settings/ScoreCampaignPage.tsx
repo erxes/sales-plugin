@@ -14,15 +14,13 @@ import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
 import type { ScoreCampaign } from '../labels.ts';
 import { type CampaignDraft, campaignDraftOf, campaignInputOf } from './campaignDraft.ts';
-import {
-  EarnTableSection,
-  GeneralSection,
-  RestrictionsSection,
-  SpendSection,
-} from './CampaignSections.tsx';
+import { EarnTableSection, GeneralSection, RestrictionsSection } from './CampaignSections.tsx';
+import { useRuleSchema } from './dealRuleDraft.ts';
+import { EarnPlacesSection } from './EarnPlacesSection.tsx';
 
 const useSchema = () => {
   const { t } = useTranslation('sales');
+  const rule = useRuleSchema('points');
 
   return z.object({
     title: z.string().trim().min(1, t('title-needed', 'A title is needed')),
@@ -32,6 +30,7 @@ const useSchema = () => {
     rows: z.array(
       z.object({ name: z.string().trim().min(1, t('name-needed', 'A name is needed')) }),
     ),
+    rules: z.array(rule),
   });
 };
 
@@ -74,8 +73,8 @@ const Editor = ({
       onSave={(values) => save.mutate(values)}
     >
       <GeneralSection />
+      <EarnPlacesSection campaign={campaign} currency={currency} canChange={canChange} />
       <EarnTableSection currency={currency} canChange={canChange} />
-      <SpendSection />
       <RestrictionsSection />
     </SettingsForm>
   );

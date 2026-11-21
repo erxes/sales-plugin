@@ -78,6 +78,19 @@ export const ProductSelect = ({
   );
 };
 
+/** Core's product categories as picker options. */
+const useCategoryOptions = () => {
+  const categories = useProductCategories();
+
+  return {
+    loading: categories.isPending,
+    options: (categories.data?.data ?? []).map((category) => ({
+      value: category.id,
+      label: category.name,
+    })),
+  };
+};
+
 /** Several categories of core's catalog; a category includes its subcategories. */
 export const CategoriesPicker = ({
   value,
@@ -85,20 +98,37 @@ export const CategoriesPicker = ({
   empty,
   ...rest
 }: Common & { value: string[]; onChange: (ids: string[]) => void }) => {
-  const categories = useProductCategories();
+  const categories = useCategoryOptions();
 
   return (
     <MultiPicker
       {...rest}
+      {...categories}
       variant="outline"
       placeholder={empty}
       values={value}
       onChange={onChange}
-      loading={categories.isPending}
-      options={(categories.data?.data ?? []).map((category) => ({
-        value: category.id,
-        label: category.name,
-      }))}
+    />
+  );
+};
+
+/** One category of core's catalog, or any; a category includes its subcategories. */
+export const CategorySelect = ({
+  value,
+  onChange,
+  empty,
+  ...rest
+}: Common & { value: string | null; onChange: (id: string | null) => void }) => {
+  const categories = useCategoryOptions();
+
+  return (
+    <Picker
+      {...rest}
+      {...categories}
+      variant="outline"
+      none={empty}
+      value={value}
+      onChange={onChange}
     />
   );
 };

@@ -4,7 +4,7 @@ import { Picker } from '~/components/Picker.tsx';
 import { FieldGrid, SettingField, SwitchSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useOrgCurrency } from '~/lib/people.ts';
-import { useCampaignOptions, useWalletOptions } from '@/loyalty/scores/labels.ts';
+import { useCampaignOptions, useTierWalletOptions } from '@/loyalty/scores/labels.ts';
 import { BandsEditor } from '@/loyalty/scores/settings/BandsEditor.tsx';
 import type { PosValues } from './posDraft.ts';
 
@@ -12,7 +12,7 @@ import type { PosValues } from './posDraft.ts';
 const TierFields = ({ walletId }: { walletId: string }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
-  const wallets = useWalletOptions();
+  const wallets = useTierWalletOptions();
   const currency = useOrgCurrency() ?? '';
 
   return (
@@ -60,7 +60,7 @@ export const PosLoyaltyFields = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
   const campaigns = useCampaignOptions();
-  const wallets = useWalletOptions();
+  const wallets = useTierWalletOptions();
   const earnTier = useWatch({ control, name: 'earnTier' });
 
   return (

@@ -576,8 +576,8 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] loyalty `score.timelineByIds` `sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts:133` → read in SQL by `loyaltyPoints.timeline`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils/pipelineProperties.ts:15`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/utils/pipelineVisibility.ts:37`
-- [ ] core `configs.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/sales/utils/productCurrency.ts:12`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/productUom.ts:38`
+- [x] core `configs.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/sales/utils/productCurrency.ts:12` → a deal line takes its product's currency, else the deal's (`lineValues`); the deal's totals, receipts, Erkhet and points count only its own currency, and payments in others go in `foreignPayments`
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/productUom.ts:38` → not ported: core's products have one `unit` and no sub-units to convert between, so a line keeps its product's unit
 - [x] loyalty `score.filterIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:131` → read in SQL: `loyaltyPoints.list` takes `kind` and `period`
 - [x] loyalty `score.totalsByIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:156` → read in SQL by `loyaltyPoints.insights`
 

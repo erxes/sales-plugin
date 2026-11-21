@@ -34,19 +34,29 @@ export const useLoyaltyLabels = () => {
       yearly: t('reset-yearly', 'Every year'),
     } satisfies Record<LoyaltyWallet['resetPeriod'], string>,
     tierReset: {
-      keep: t('tier-reset-keep', 'Keep each account’s tier'),
-      none: t('tier-reset-none', 'Clear tiers'),
-      lowest: t('tier-reset-lowest', 'Move everyone to the lowest tier'),
+      keep: t('tier-reset-keep-short', 'Kept'),
+      none: t('tier-reset-none-short', 'Cleared'),
+      lowest: t('tier-reset-lowest-short', 'Lowest tier for all'),
     } satisfies Record<LoyaltyWallet['resetTierTo'], string>,
     expiryMode: {
-      none: t('expiry-none', 'Points never expire'),
-      calendar: t('expiry-calendar', 'Points expire at each reset'),
-      rolling: t('expiry-rolling', 'Points expire months after they are earned'),
+      none: t('expiry-never', 'Never'),
+      calendar: t('expiry-at-reset', 'At each reset'),
+      rolling: t('expiry-after-months', 'Months after earning'),
     } satisfies Record<LoyaltyWallet['expiryMode'], string>,
     frozenBlocks: {
-      spending: t('frozen-blocks-spending', 'Spending only: a frozen account still earns'),
+      spending: t('frozen-blocks-spending-only', 'Spending only'),
       all: t('frozen-blocks-all', 'Earning and spending'),
     } satisfies Record<LoyaltyWallet['frozenBlocks'], string>,
+    tierMeasure: {
+      spent: t('tier-measure-spent', 'Amount spent'),
+      earned: t('tier-measure-earned', 'Points earned'),
+      purchases: t('tier-measure-purchases', 'Number of purchases'),
+    } satisfies Record<NonNullable<LoyaltyWallet['tierMeasure']>, string>,
+    tierWindow: {
+      lifetime: t('tier-window-lifetime', 'All time'),
+      calendar_year: t('tier-window-calendar-year', 'Calendar year (kept through the next)'),
+      rolling: t('tier-window-rolling', 'Last N months'),
+    } satisfies Record<LoyaltyWallet['tierWindow'], string>,
   };
 };
 

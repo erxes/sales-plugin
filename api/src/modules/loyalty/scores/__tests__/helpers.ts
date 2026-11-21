@@ -63,32 +63,39 @@ export const campaignIn = async (
 };
 
 /**
- * A pipeline whose `points` payment pays with the campaign, deals earning it in the Won stage
- * and giving it back in Lost; and a customer's deal of two teas (20_000) in New.
+ * A pipeline that takes the campaign's wallet as a payment (`points`, its key), deals earning
+ * the campaign in the Won stage and giving it back in Lost; and a customer's deal of two teas
+ * (20_000) in New.
  */
-export const dealIn = async (client: Client, orgId: string, campaignId: string) => {
+export const dealIn = async (
+  client: Client,
+  orgId: string,
+  campaign: Awaited<ReturnType<Client['scoreCampaigns']['create']>>,
+) => {
   const { pipeline, board, stages } = await pipelineWith(client, ['New', 'Won', 'Lost']);
   const [open = '', won = '', lost = ''] = stages.map((stage) => stage.id);
 
-  await client.pipelines.update({
+  const saved = await client.pipelines.update({
     id: pipeline.id,
     name: pipeline.name,
     stages: stages.map(({ id, name, probability }) => ({ id, name, probability })),
     paymentTypes: [
       { type: 'cash', title: 'Cash' },
-      { type: 'points', title: 'Points', scoreCampaignId: campaignId },
+      { walletId: campaign.walletId, title: 'Points' },
     ],
   });
 
-  await client.loyaltyDealRules.save({
-    rules: [
+  const points = saved.paymentTypes.find((type) => type.walletId)?.type ?? '';
+
+  await client.scoreCampaigns.update({
+    ...campaign,
+    dealRules: [
       {
         reach: 'specific_stages',
         boardId: board.id,
         pipelineId: pipeline.id,
         earnStageIds: [won],
         refundStageIds: [lost],
-        campaignId,
       },
     ],
   });
@@ -103,7 +110,7 @@ export const dealIn = async (client: Client, orgId: string, campaignId: string) 
     lines: [{ productId: tea.id, quantity: 2 }],
   });
 
-  return { deal, open, won, lost, customer, tea, pipeline, board };
+  return { deal, open, won, lost, customer, tea, pipeline, board, points };
 };
 
 /** What the customer holds in the wallet. */

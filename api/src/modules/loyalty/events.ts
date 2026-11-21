@@ -7,11 +7,12 @@ import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
 // What the ledger tells core: each change shows on the owner's timeline, the account's
 // Activity tab and, when it was for a deal or POS order, that record's.
 
-/** Who or what made a change: a member, or an automation or period run acting for one. */
+/** Who or what made a change: a member, or an automation, period run or assignment acting for one. */
 export interface Via {
   /** The member; an automation's owner; for a period run, the wallet's maker. */
   createdBy: string | null;
-  viaType?: 'automation' | 'period_run' | null;
+  /** `qualification`: a wallet's tier thresholds (`viaId`), with why in `viaName`. */
+  viaType?: 'automation' | 'period_run' | 'assignment' | 'qualification' | null;
   viaId?: string | null;
   viaName?: string | null;
   runId?: string | null;
@@ -116,6 +117,8 @@ export interface PointsChange {
   createdBy: string | null;
   targetType: string | null;
   targetId: string | null;
+  /** The assignment that gave the points, which the timeline names. */
+  assignment?: string | null;
 }
 
 export const publishPoints = (tx: Tx, account: AccountRef, change: PointsChange) =>
@@ -124,13 +127,13 @@ export const publishPoints = (tx: Tx, account: AccountRef, change: PointsChange)
     account,
     {
       type: POINT_EVENTS[change.action],
-      summary: describeChange(
+      summary: `${describeChange(
         change.action,
         change.change || change.points,
         change.walletName,
         change.previous,
         change.next,
-      ),
+      )}${change.assignment ? ` from ${change.assignment}` : ''}`,
       actorUserId: change.createdBy ?? undefined,
       payload: {
         accountId: account.id,

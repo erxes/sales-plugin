@@ -14,10 +14,13 @@ const hrefOf = (input: RequestInfo | URL) => {
   return input instanceof URL ? input.href : input.url;
 };
 
-const STAGES = [
-  { id: 'stage-lead', name: 'Lead', color: '#3b82f6', dealCount: 1, amounts: [] },
-  { id: 'stage-won', name: 'Won', color: '#22c55e', dealCount: 0, amounts: [] },
-];
+/** Anyone may move deals into the stage and on from it. */
+const OPEN = { canMoveMemberIds: [], exitRule: 'anyone', exitMemberIds: [] };
+
+const LEAD = { id: 'stage-lead', name: 'Lead', color: '#3b82f6', dealCount: 1, amounts: [] };
+const WON = { id: 'stage-won', name: 'Won', color: '#22c55e', dealCount: 0, amounts: [] };
+
+let stages: object[] = [];
 
 const DEAL = {
   id: 'deal-1',
@@ -38,6 +41,10 @@ const DEAL = {
 };
 
 beforeEach(() => {
+  stages = [
+    { ...LEAD, ...OPEN },
+    { ...WON, ...OPEN },
+  ];
   setPluginRuntime({
     session: async () => ({
       token: 't',
@@ -51,7 +58,17 @@ beforeEach(() => {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const href = hrefOf(input);
 
-      if (href.endsWith('/rpc/stages/list')) return Response.json({ json: STAGES });
+      if (href.endsWith('/rpc/stages/list')) return Response.json({ json: stages });
+
+      if (href.endsWith('/rpc/me')) {
+        return Response.json({
+          json: {
+            userId: 'user-1',
+            permissions: ['sales.deal.view', 'sales.deal.manage'],
+            canChange: true,
+          },
+        });
+      }
 
       if (href.endsWith('/rpc/deals/list')) {
         const body = await new Response(init?.body).text();
@@ -159,6 +176,9 @@ const CoreTabBar = ({ tabs }: { tabs: string[] }) => (
   </webDnd.DndContext>
 );
 
+/** A stage's column on the board, by the stage's name. */
+const column = (name: string) => document.querySelector(`section[aria-label="${name}"]`);
+
 const buttonNamed = (name: string) =>
   [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(name));
 
@@ -250,5 +270,36 @@ describe('DealsBoard', () => {
     await vi.waitFor(() =>
       expect(spoken()).toContain('Acme renewal Lead, Acme renewal-н өмнөх байр дээр байна.'),
     );
+  });
+
+  it('says why a stage refuses the card being dragged, and only while it drags', async () => {
+    stages = [
+      { ...LEAD, ...OPEN },
+      { ...WON, ...OPEN, canMoveMemberIds: ['boss'] },
+    ];
+
+    await render(
+      <DealsBoard pipelineId="pipe-1" labels={[]} filters={{}} onOpen={() => undefined} />,
+    );
+
+    const card = await vi.waitFor(() => {
+      const button = buttonNamed('Acme renewal');
+
+      if (!button) throw new Error('No card yet');
+
+      return button;
+    });
+
+    const why = 'Only some members may move deals into Won';
+
+    expect(column('Won')?.textContent).not.toContain(why);
+
+    await act(async () => {
+      card.focus();
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
+    });
+
+    await vi.waitFor(() => expect(column('Won')?.textContent).toContain(why));
+    expect(column('Lead')?.textContent).not.toContain(why);
   });
 });

@@ -2,6 +2,8 @@ import type { RouterClient } from '@orpc/server';
 import { boardProcedures } from '#/modules/boards/boards.ts';
 import { checklistProcedures } from '#/modules/checklists/checklists.ts';
 import { dealProcedures } from '#/modules/deals/deals.ts';
+import { invoiceProcedures } from '#/modules/deals/invoices.ts';
+import { lineFigureProcedures } from '#/modules/deals/line-figures.ts';
 import { lineProcedures } from '#/modules/deals/lines.ts';
 import { receiptProcedures } from '#/modules/ebarimt/receipts.ts';
 import { groupProcedures, ruleProcedures } from '#/modules/ebarimt/rules.ts';
@@ -10,6 +12,8 @@ import { erkhetSyncProcedures } from '#/modules/erkhet/history.ts';
 import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { loyaltyAccountProcedures } from '#/modules/loyalty/accounts.ts';
+import { loyaltyAssignmentProcedures } from '#/modules/loyalty/assignments/assignments.ts';
+import { loyaltyOverviewProcedures } from '#/modules/loyalty/overview.ts';
 import { loyaltyWalletProcedures } from '#/modules/loyalty/wallets.ts';
 import { scoreCampaignProcedures } from '#/modules/loyalty/scores/campaigns.ts';
 import { loyaltyPointProcedures } from '#/modules/loyalty/scores/points.ts';
@@ -36,7 +40,8 @@ export const router = {
   stages: stageProcedures,
   labels: labelProcedures,
   deals: dealProcedures,
-  dealLines: lineProcedures,
+  dealLines: { ...lineProcedures, ...lineFigureProcedures },
+  dealInvoices: invoiceProcedures,
   checklists: checklistProcedures,
   places: placeProcedures,
   pos: posProcedures,
@@ -46,12 +51,13 @@ export const router = {
   ebarimtRules: ruleProcedures,
   ebarimtGroups: groupProcedures,
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
+  loyaltyOverview: loyaltyOverviewProcedures,
   loyaltyWallets: loyaltyWalletProcedures,
   loyaltyAccounts: loyaltyAccountProcedures,
+  loyaltyAssignments: loyaltyAssignmentProcedures,
   scoreCampaigns: scoreCampaignProcedures,
   loyaltyDealRules: dealRuleProcedures,
   loyaltyPoints: loyaltyPointProcedures,
-  dealRules: dealRuleProcedures,
   couponCampaigns: couponCampaignProcedures,
   coupons: couponProcedures,
   pricing: planProcedures,

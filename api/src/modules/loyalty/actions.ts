@@ -5,10 +5,11 @@ import type { Tx } from '#/db/client.ts';
 import type { ActionOutput } from '#/db/schema/automations.ts';
 import { LOYALTY_ACTIONS } from '#/loyalty-manifest.ts';
 import { Id } from '#/modules/shared.ts';
-import { runInOrg } from '#/orpc.ts';
+import { type FollowUp, runInOrg } from '#/orpc.ts';
 import { mayEarn } from './eligibility.ts';
 import type { Via } from './events.ts';
 import { applyScoreChange } from './ledger.ts';
+import { requalifyEarners } from './qualify/run.ts';
 import { earn, prepareEarn } from './scores/earn.ts';
 import type { ScoreSkip } from './scores/earnTable.ts';
 import { recordPurchase } from './scores/purchases.ts';
@@ -22,7 +23,9 @@ import { activeWallet } from './wallets.service.ts';
 export type Caller = Pick<CoreCall, 'orgId' | 'userId'> &
   Partial<Pick<CoreCall, 'automationId' | 'runId'>>;
 
-export type Once = (work: (tx: Tx) => Promise<ActionOutput>) => Promise<ActionOutput>;
+export type Once = (
+  work: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<ActionOutput>,
+) => Promise<ActionOutput>;
 
 export type Subject = { type: string; id: string } | null | undefined;
 
@@ -116,15 +119,21 @@ const givePoints: Handler = async (caller, once, input, subject) => {
     return { skipped: 'not-eligible', points: 0 };
   }
 
-  return once(async (tx) => {
+  return once(async (tx, afterCommit) => {
+    const via = automationVia(caller);
+
     const applied = await applyScoreChange(tx, caller.orgId, {
       walletId: wallet.id,
       owner,
       action: 'add',
       points: fields.points,
       description: fields.description ?? null,
-      via: automationVia(caller),
+      via,
     });
+
+    afterCommit(() =>
+      requalifyEarners(caller.orgId, { walletId: wallet.id, owners: [owner], via }),
+    );
 
     return { entryId: applied.entry.id, points: applied.entry.points, balance: applied.next };
   });
@@ -169,12 +178,18 @@ const earnPoints: Handler = async (caller, once, input, subject) => {
 
   const prepared = await prepareEarn(caller.orgId, request);
 
-  return once(async (tx): Promise<ActionOutput> => {
-    const result = await earn(tx, caller.orgId, request, prepared, automationVia(caller));
+  return once(async (tx, afterCommit): Promise<ActionOutput> => {
+    const via = automationVia(caller);
+    const result = await earn(tx, caller.orgId, request, prepared, via);
 
-    return result.entry
-      ? { entryId: result.entry.id, points: result.points }
-      : { points: 0, skipped: describeSkips(result.skips) || 'nothing to earn' };
+    if (!result.entry)
+      return { points: 0, skipped: describeSkips(result.skips) || 'nothing to earn' };
+
+    const { walletId } = result.entry;
+
+    afterCommit(() => requalifyEarners(caller.orgId, { walletId, owners: [owner], via }));
+
+    return { entryId: result.entry.id, points: result.points };
   });
 };
 

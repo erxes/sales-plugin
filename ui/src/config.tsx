@@ -13,7 +13,13 @@ import {
 import type { IUIConfig } from 'erxes-ui';
 import { lazy } from 'react';
 import { getI18n } from 'react-i18next';
-import { DEAL_TIMELINE, DEAL_TYPE, dealContacts, dealPath } from '@/deals/record/dealRecord.ts';
+import {
+  CHECKLISTS_TAB,
+  DEAL_TIMELINE,
+  DEAL_TYPE,
+  dealContacts,
+  dealPath,
+} from '@/deals/record/dealRecord.ts';
 import {
   coverPath,
   orderContacts,
@@ -40,6 +46,7 @@ getI18n().addResourceBundle(
     Deal: 'Хэлцэл',
     Deals: 'Хэлцэл',
     Products: 'Бүтээгдэхүүн',
+    'Products & services': 'Бараа, үйлчилгээ',
     Checklists: 'Шалгах жагсаалт',
     'POS order': 'POS захиалга',
     'POS orders': 'POS захиалга',
@@ -77,6 +84,7 @@ const relationTabs = withText(() => import('@/contacts/RelationTabs.tsx'));
 const accountPanel = withText(() => import('@/loyalty/record/AccountPanel.tsx'));
 const accountTabs = withText(() => import('@/loyalty/record/AccountTabs.tsx'));
 const loyaltyTab = withText(() => import('@/loyalty/LoyaltyTab.tsx'));
+const dealLoyaltyTab = withText(() => import('@/loyalty/scores/DealLoyaltyTab.tsx'));
 
 const DealTitle = lazy(async () => ({ default: (await dealPanel()).DealTitle }));
 const DealActions = lazy(async () => ({ default: (await dealPanel()).DealActions }));
@@ -99,6 +107,7 @@ const AccountDetail = lazy(async () => ({ default: (await accountPanel()).Accoun
 const AccountHistoryTab = lazy(async () => ({ default: (await accountTabs()).AccountHistoryTab }));
 const AccountTiersTab = lazy(async () => ({ default: (await accountTabs()).AccountTiersTab }));
 const LoyaltyTab = lazy(async () => ({ default: (await loyaltyTab()).LoyaltyTab }));
+const DealLoyaltyTab = lazy(async () => ({ default: (await dealLoyaltyTab()).DealLoyaltyTab }));
 
 /** Core's customers and companies, as relation tabs name the records they show on. */
 const CONTACT_TYPES = ['core:customer', 'core:company'];
@@ -124,15 +133,21 @@ export const CONFIG: IUIConfig = {
       Detail: DealDetail,
       New: DealNew,
       tabs: [
-        { value: 'products', label: 'Products', icon: IconPackage, component: DealProductsTab },
         {
-          value: 'checklists',
+          value: 'products',
+          label: 'Products & services',
+          icon: IconPackage,
+          component: DealProductsTab,
+        },
+        {
+          value: CHECKLISTS_TAB,
           label: 'Checklists',
           icon: IconChecklist,
           component: DealChecklistsTab,
         },
         { value: 'orders', label: 'POS orders', icon: IconReceipt, component: DealOrdersTab },
         { value: 'ebarimt', label: 'eBarimt', icon: IconReceiptTax, component: DealReceiptsTab },
+        { value: 'loyalty', label: 'Loyalty', icon: IconAward, component: DealLoyaltyTab },
       ],
       contacts: dealContacts,
       activity: DEAL_TIMELINE,

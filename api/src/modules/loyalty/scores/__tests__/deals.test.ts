@@ -25,7 +25,7 @@ describe('deal points', () => {
     const org = 'org-sd1';
     const client = clientAs(org);
     const { wallet, campaign } = await campaignIn(client);
-    const { deal, open, won, lost, customer, tea } = await dealIn(client, org, campaign.id);
+    const { deal, open, won, lost, customer, tea } = await dealIn(client, org, campaign);
 
     expect(await pointsOf(client, customer.id, wallet.id)).toBe(0);
 
@@ -60,26 +60,29 @@ describe('deal points', () => {
     const org = 'org-sd2';
     const client = clientAs(org);
 
-    const { wallet, campaign } = await campaignIn(client, 10, {
-      spendRules: { minBalance: 10, maxShare: 20, step: 5 },
-    });
+    const { wallet, campaign } = await campaignIn(
+      client,
+      10,
+      {},
+      { spendRules: { minBalance: 10, maxShare: 20, step: 5 } },
+    );
 
-    const { deal, customer } = await dealIn(client, org, campaign.id);
+    const { deal, customer, points } = await dealIn(client, org, campaign);
 
     await give(client, customer.id, wallet.id);
 
     // 3_000 of 20_000 is 30 points.
-    await client.deals.update({ id: deal.id, payments: { points: 3_000, cash: 17_000 } });
+    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
     expect(await pointsOf(client, customer.id, wallet.id)).toBe(20);
 
-    await client.deals.update({ id: deal.id, payments: { points: 1_000, cash: 19_000 } });
+    await client.deals.update({ id: deal.id, payments: { [points]: 1_000, cash: 19_000 } });
     expect(await pointsOf(client, customer.id, wallet.id)).toBe(40);
 
     const refused = [
       // Over 20% of the deal.
-      { points: 5_000, cash: 15_000 },
+      { [points]: 5_000, cash: 15_000 },
       // Not a multiple of the 5-point step.
-      { points: 1_200, cash: 18_800 },
+      { [points]: 1_200, cash: 18_800 },
     ];
 
     await Promise.all(
@@ -90,28 +93,35 @@ describe('deal points', () => {
       ),
     );
 
-    expect((await client.deals.get({ id: deal.id })).payments).toMatchObject({ points: 1_000 });
+    expect((await client.deals.get({ id: deal.id })).payments).toMatchObject({ [points]: 1_000 });
     expect(await pointsOf(client, customer.id, wallet.id)).toBe(40);
 
     expect(
-      await client.scoreCampaigns.spendLimit({
+      await client.loyaltyPoints.spendLimit({
         ownerType: 'customer',
         ownerId: customer.id,
-        campaignId: campaign.id,
+        walletId: wallet.id,
         totalAmount: 20_000,
         target: { targetType: 'deal', targetId: deal.id },
       }),
-    ).toEqual({ balance: 50, pointValue: 100, step: 5, maxAmount: 4_000, blocked: null });
+    ).toEqual({
+      walletName: wallet.name,
+      balance: 50,
+      pointValue: 100,
+      step: 5,
+      maxAmount: 4_000,
+      blocked: null,
+    });
   });
 
   it('earns on what was paid with money, as the preview said, and refunds a removed deal', async () => {
     const org = 'org-sd3';
     const client = clientAs(org);
     const { wallet, campaign } = await campaignIn(client);
-    const { deal, won, customer, tea } = await dealIn(client, org, campaign.id);
+    const { deal, won, customer, tea, points } = await dealIn(client, org, campaign);
 
     await give(client, customer.id, wallet.id);
-    await client.deals.update({ id: deal.id, payments: { points: 5_000, cash: 15_000 } });
+    await client.deals.update({ id: deal.id, payments: { [points]: 5_000, cash: 15_000 } });
 
     const [preview] = await client.scoreCampaigns.earnPreview({
       ownerType: 'customer',
@@ -143,7 +153,7 @@ describe('deal points', () => {
     const org = 'org-sd4';
     const client = clientAs(org);
     const { wallet, campaign } = await campaignIn(client);
-    const { deal, customer } = await dealIn(client, org, campaign.id);
+    const { deal, customer } = await dealIn(client, org, campaign);
     const caller = { orgId: org, userId: 'automation-owner' };
 
     const run = (key: string, input: Record<string, unknown>) =>

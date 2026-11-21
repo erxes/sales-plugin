@@ -21,7 +21,7 @@ import {
   updatedAt,
 } from '../columns.ts';
 import { table } from '../table.ts';
-import { stages } from './pipelines.ts';
+import { PROBABILITIES, stages } from './pipelines.ts';
 
 export const PRIORITIES = ['critical', 'high', 'normal', 'low'] as const;
 export const BROKER_TYPES = ['customer', 'company', 'user'] as const;
@@ -40,6 +40,15 @@ export interface DealRelation {
   dealId: string;
   start?: string;
   end?: string;
+}
+
+/** A payment in a currency other than the deal's; eBarimt, Erkhet and points never count it. */
+export interface ForeignPayment {
+  type: string;
+  /** ISO 4217, never the deal's own currency. */
+  currency: string;
+  /** In that currency's smallest unit. */
+  amount: number;
 }
 
 export const DEAL_NUMBER_INDEX = 'sales_deals_org_number_key';
@@ -81,11 +90,13 @@ export const deals = table(
     score: doublePrecision(),
     /** The deal's own properties, by field key. */
     properties: jsonb().$type<Record<string, unknown>>().notNull().default({}),
-    /** Amount paid by payment type (cash, card, …), in the smallest unit. */
+    /** Amount paid by payment type (cash, card, …) in the deal's currency, in the smallest unit. */
     payments: jsonb().$type<Record<string, number>>().notNull().default({}),
-    /** Sum of the used lines' amounts, kept with the lines. */
+    /** What was paid in other currencies, one row per payment type and currency. */
+    foreignPayments: jsonb().$type<ForeignPayment[]>().notNull().default([]),
+    /** Sum of the used lines' amounts in the deal's currency, kept with the lines. */
     totalAmount: money().notNull().default(0),
-    /** Sum of the lines not used yet. */
+    /** Sum of the lines in the deal's currency not used yet. */
     unusedAmount: money().notNull().default(0),
     /** ISO 4217; the organisation's currency. */
     currency: text().notNull(),
@@ -115,7 +126,10 @@ export const deals = table(
   ],
 );
 
-/** A product or service on a deal. Amounts are in the deal's currency's smallest unit. */
+/**
+ * A product or service on a deal. Amounts are in the line's currency's smallest unit; the deal's
+ * totals count only the lines in the deal's currency.
+ */
 export const dealLines = table(
   'deal_lines',
   {
@@ -126,14 +140,23 @@ export const dealLines = table(
     productId: text(),
     name: text().notNull(),
     unit: text(),
+    /** ISO 4217: the deal's currency, or the product's when it is priced in another. */
+    currency: text().notNull(),
     quantity: quantity().notNull(),
     unitPrice: money().notNull(),
+    /** The member's own discount as a percent of quantity × unitPrice; 0 when it is an amount. */
     discountPercent: doublePrecision().notNull().default(0),
-    discount: money().notNull().default(0),
-    /** What pricing plans took off, part of `discount`; restated whenever the lines change. */
+    /** The member's own discount: from `discountPercent`, else the amount they typed. */
+    manualDiscount: money().notNull().default(0),
+    /** What pricing plans took off; restated whenever the lines change. */
     pricingDiscount: money().notNull().default(0),
+    /** What the deal's coupon took off; restated with the coupon. */
+    couponDiscount: money().notNull().default(0),
+    /** Manual, pricing and coupon discounts together, at most quantity × unitPrice. */
+    discount: money().notNull().default(0),
     taxPercent: doublePrecision().notNull().default(0),
     tax: money().notNull().default(0),
+    /** The VAT was taken out of the unit price (`dealLines.applyVat`). */
     vatApplied: boolean().notNull().default(false),
     /** quantity × unitPrice − discount + tax. */
     amount: money().notNull(),
@@ -158,6 +181,74 @@ export const dealLines = table(
       columns: [t.orgId, t.dealId],
       foreignColumns: [deals.orgId, deals.id],
       name: 'sales_deal_lines_deal_fk',
+    }).onDelete('cascade'),
+  ],
+);
+
+export const INVOICE_STATUSES = [
+  'pending',
+  'paid',
+  'cancelled',
+  'expired',
+  'refunded',
+  'failed',
+] as const;
+
+/**
+ * An online invoice core's payments made for a deal, under one of its pipeline's online payment
+ * types. What it paid, less refunds, is that type's payment on the deal.
+ */
+export const dealInvoices = table(
+  'deal_invoices',
+  {
+    /** Core's invoice id. */
+    id: text().primaryKey(),
+    orgId: orgId(),
+    dealId: text().notNull(),
+    paymentType: text().notNull(),
+    amount: money().notNull(),
+    currency: text().notNull(),
+    status: text({ enum: INVOICE_STATUSES }).notNull().default('pending'),
+    paidAmount: money().notNull().default(0),
+    refundedAmount: money().notNull().default(0),
+    createdBy: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('sales_deal_invoices_org_deal_idx').on(t.orgId, t.dealId, t.createdAt),
+    foreignKey({
+      columns: [t.orgId, t.dealId],
+      foreignColumns: [deals.orgId, deals.id],
+      name: 'sales_deal_invoices_deal_fk',
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * Each stage a deal entered and who moved it there. The first row is the stage it was made in;
+ * for a deal made before this history began, the stage it stood in then (`movedBy` null).
+ */
+export const dealStageChanges = table(
+  'deal_stage_changes',
+  {
+    id: id(),
+    orgId: orgId(),
+    dealId: text().notNull(),
+    /** Null on the first row. */
+    fromStageId: text(),
+    stageId: text().notNull(),
+    /** The stage's probability then: editing the stage later keeps what the move meant. */
+    probability: text({ enum: PROBABILITIES }).notNull(),
+    movedBy: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('sales_deal_stage_changes_org_deal_idx').on(t.orgId, t.dealId, t.createdAt),
+    foreignKey({
+      columns: [t.orgId, t.dealId],
+      foreignColumns: [deals.orgId, deals.id],
+      name: 'sales_deal_stage_changes_deal_fk',
     }).onDelete('cascade'),
   ],
 );

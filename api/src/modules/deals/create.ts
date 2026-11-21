@@ -18,9 +18,11 @@ import { applyDefaultTick, dealColumns } from './deals.service.ts';
 import { lastOrder } from './ranking.ts';
 import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
+import { assertPayments, typedPayments } from './payments.ts';
 import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
 import type { CreateDeal } from './schemas.ts';
+import { recordStageEntry } from './stage-history.ts';
 
 type CreateInput = z.infer<typeof CreateDeal>;
 
@@ -28,7 +30,7 @@ type CreateInput = z.infer<typeof CreateDeal>;
 export const insertDeal = async (
   tx: Tx,
   member: PluginMember,
-  input: Omit<CreateInput, 'lines'>,
+  { customerCode, ...input }: Omit<CreateInput, 'lines'>,
   lines: PreparedLine[],
   currency: string,
 ) => {
@@ -36,6 +38,21 @@ export const insertDeal = async (
 
   assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
   await assertTeamRefs(tx, input, ...lines);
+
+  const payments = typedPayments(pipeline.paymentTypes, {}, input.payments);
+
+  assertPayments(
+    pipeline.paymentTypes,
+    null,
+    {
+      currency,
+      customerId: input.customerId ?? null,
+      companyId: input.companyId ?? null,
+      payments,
+      foreignPayments: input.foreignPayments,
+    },
+    customerCode,
+  );
 
   if (input.parentId) {
     const [parent] = await tx
@@ -50,6 +67,7 @@ export const insertDeal = async (
     .insert(deals)
     .values({
       ...input,
+      payments,
       labelIds: await labelsInPipeline(tx, pipeline.id, input.labelIds),
       orgId: member.orgId,
       initialStageId: stage.id,
@@ -62,6 +80,8 @@ export const insertDeal = async (
     .returning();
 
   if (!deal) throw new ORPCError('INTERNAL_SERVER_ERROR');
+
+  await recordStageEntry(tx, member, deal, null, stage);
 
   if (lines.length) {
     await tx
@@ -97,7 +117,7 @@ export const createDeal = async (
 
   await assertContacts(member.orgId, input);
 
-  const prepared = await prepareLines(member.orgId, pipeline, lines, currency);
+  const prepared = await prepareLines(member, pipeline, lines, currency);
 
   return inOrg(async (tx, afterCommit) => {
     const deal = await insertDeal(tx, member, input, prepared, currency);

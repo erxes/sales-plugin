@@ -4,6 +4,8 @@ import { orpc } from '~/orpc.ts';
 type Action =
   | 'deal.view'
   | 'deal.manage'
+  | 'deal.change_prices'
+  | 'deal.remove_products'
   | 'deal.archive'
   | 'deal.remove'
   | 'deal.track_time'
@@ -24,6 +26,7 @@ type Action =
   | 'loyalty.view'
   | 'loyalty_wallet.manage'
   | 'loyalty_campaign.manage'
+  | 'loyalty_assignment.manage'
   | 'loyalty_account.freeze'
   | 'loyalty_account.set_tier'
   | 'loyalty_account.adjust'

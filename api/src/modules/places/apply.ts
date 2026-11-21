@@ -13,26 +13,32 @@ type Config = typeof stagePlaces.$inferSelect;
 
 type PathOf = Awaited<ReturnType<typeof categoryTree>>;
 
-/** A line's money for a new quantity: a fixed discount and the plans' discount shrink with it. */
-const amountsFor = (line: Line, quantity: number) => {
-  const scaled = (value: number) => Math.round((value * quantity) / line.quantity);
-  const pricingDiscount = scaled(line.pricingDiscount);
+/**
+ * A line's money split between `whole` and `rest` of its quantity: the member's, the plans' and
+ * the coupon's discounts shrink with it, and the two parts add up to what the line had.
+ */
+const splitMoney = (line: Line, whole: number, rest: number) => {
+  const share = (value: number) => Math.round((value * whole) / line.quantity);
 
-  const own =
-    line.discountPercent === 0
-      ? scaled(line.discount - line.pricingDiscount)
-      : Math.round((Math.round(quantity * line.unitPrice) * line.discountPercent) / 100);
-
-  return {
-    pricingDiscount,
-    ...lineAmounts({
-      quantity,
-      unitPrice: line.unitPrice,
-      discountPercent: line.discountPercent,
-      taxPercent: line.taxPercent,
-      discount: own + pricingDiscount,
-    }),
+  const first = {
+    manualDiscount: share(line.manualDiscount),
+    pricingDiscount: share(line.pricingDiscount),
+    couponDiscount: share(line.couponDiscount),
   };
+
+  const second = {
+    manualDiscount: line.manualDiscount - first.manualDiscount,
+    pricingDiscount: line.pricingDiscount - first.pricingDiscount,
+    couponDiscount: line.couponDiscount - first.couponDiscount,
+  };
+
+  const part = (quantity: number, discounts: typeof first) => ({
+    quantity,
+    ...discounts,
+    ...lineAmounts({ ...line, quantity, ...discounts }),
+  });
+
+  return [part(whole, first), part(rest, second)] as const;
 };
 
 /** Splits each covered line of whole packages and loose units into two lines, side by side. */
@@ -47,28 +53,25 @@ const splitLines = async (
 
   if (!split) return;
 
-  await Promise.all(
-    lines.map(async (line, index) => {
-      const product = line.productId ? products.get(line.productId) : undefined;
-      const size = packageSize(product, config.packageField);
-      const parts = size === null ? null : splitQuantity(line.quantity, size);
+  const splitLine = async (line: Line, index: number) => {
+    const product = line.productId ? products.get(line.productId) : undefined;
+    const size = packageSize(product, config.packageField);
+    const parts = size === null ? null : splitQuantity(line.quantity, size);
 
-      if (!product || !parts || !covers(split, product, pathOf)) return;
+    if (!product || !parts || !covers(split, product, pathOf)) return;
 
-      const next = lines[index + 1]?.order ?? line.order + 2;
-      const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = line;
+    const next = lines[index + 1]?.order ?? line.order + 2;
+    const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = line;
+    const [whole, rest] = splitMoney(line, parts.whole, parts.rest);
 
-      await tx
-        .update(dealLines)
-        .set({ quantity: parts.whole, ...amountsFor(line, parts.whole) })
-        .where(eq(dealLines.id, line.id));
-      await tx.insert(dealLines).values({
-        ...copy,
-        quantity: parts.rest,
-        ...amountsFor(line, parts.rest),
-        order: (line.order + next) / 2,
-      });
-    }),
+    await tx.update(dealLines).set(whole).where(eq(dealLines.id, line.id));
+    await tx.insert(dealLines).values({ ...copy, ...rest, order: (line.order + next) / 2 });
+  };
+
+  // One line at a time: the transaction holds one connection.
+  await lines.reduce<Promise<unknown>>(
+    (previous, line, index) => previous.then(() => splitLine(line, index)),
+    Promise.resolve(),
   );
 };
 
@@ -90,13 +93,15 @@ const placeLines = async (
     return place ? [{ line, place }] : [];
   });
 
-  await Promise.all(
-    placed.map(({ line, place }) =>
-      tx
-        .update(dealLines)
-        .set({ branchId: place.branchId, departmentId: place.departmentId })
-        .where(eq(dealLines.id, line.id)),
-    ),
+  await placed.reduce<Promise<unknown>>(
+    (previous, { line, place }) =>
+      previous.then(() =>
+        tx
+          .update(dealLines)
+          .set({ branchId: place.branchId, departmentId: place.departmentId })
+          .where(eq(dealLines.id, line.id)),
+      ),
+    Promise.resolve(),
   );
 };
 

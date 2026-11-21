@@ -12,7 +12,7 @@ describe('points views, buying coupons and held earnings', () => {
     const org = 'org-sv1';
     const client = clientAs(org);
     const { campaign } = await campaignIn(client);
-    const { deal, won, tea, pipeline } = await dealIn(client, org, campaign.id);
+    const { deal, won, tea, pipeline } = await dealIn(client, org, campaign);
 
     await client.deals.move({ id: deal.id, stageId: won });
     await client.dealLines.add({ dealId: deal.id, lines: [{ productId: tea.id, quantity: 1 }] });

@@ -1,0 +1,256 @@
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { permission } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { audit } from '#/db/core-functions.ts';
+import { loyaltyAssignments } from '#/db/schema/assignments.ts';
+import { reads, readsCore, writes } from '#/orpc.ts';
+import { CountedCursorPage, CursorPage, found, Id } from '#/modules/shared.ts';
+import { Owner } from '../schemas.ts';
+import {
+  assertEditable,
+  assignmentColumns,
+  assignmentFor,
+  assignmentValues,
+  audienceValues,
+  conflict,
+  type LoyaltyAssignment,
+} from './assignments.service.ts';
+import { reachOf } from './audience.ts';
+import { assignmentPage, awardPage, ownerAwards, runPage, withTotals } from './queries.ts';
+import { prepareReward } from './rewards.ts';
+import { isDue, queueBatch, runningRun, startRun, stopRun } from './queue.ts';
+import {
+  AssignmentAward,
+  AssignmentFields,
+  AssignmentFilters,
+  AssignmentRow,
+  AssignmentRun,
+  Audience,
+  AwardFilters,
+  OwnerAward,
+  Reach,
+  UpdateAssignment,
+} from './schemas.ts';
+
+// Loyalty assignments: a member gives a reward (points, a coupon, a tier) to an audience (a
+// segment or picked owners), once or daily. A draft never runs; activating it runs it on its
+// schedule, a batch at a time in jobs (`run.ts`), and each owner gets it once.
+
+const view = permission('loyalty.view');
+const manage = permission('loyalty_assignment.manage');
+
+const Limit = z.int().min(1).max(100).default(30);
+
+const ById = z.object({ id: Id });
+
+/** The assignment as the procedures answer it: with what it gave so far. */
+const rowOf = async (tx: Tx, assignment: LoyaltyAssignment) => {
+  const [row] = await withTotals(tx, [assignment]);
+
+  return found('loyalty assignment')(row ? [row] : []);
+};
+
+const record = (tx: Tx, userId: string, assignment: LoyaltyAssignment, action: string) =>
+  audit(tx, userId, {
+    action: `loyalty_assignment.${action}`,
+    targetType: 'loyalty_assignment',
+    targetId: assignment.id,
+    label: assignment.title,
+  });
+
+/** Sets the status, by the member. */
+const setStatus = async (tx: Tx, userId: string, id: string, status: LoyaltyAssignment['status']) =>
+  found('loyalty assignment')(
+    await tx
+      .update(loyaltyAssignments)
+      .set({ status, updatedBy: userId })
+      .where(eq(loyaltyAssignments.id, id))
+      .returning(assignmentColumns),
+  );
+
+/** Newest first, by cursor; `filter` holds the filter bar's conditions. */
+const list = reads(view)
+  .input(AssignmentFilters.extend({ cursor: Id.optional(), limit: Limit }))
+  .output(CountedCursorPage(AssignmentRow))
+  .handler(({ input, context: { tx, member } }) => assignmentPage(tx, member.userId, input));
+
+const get = reads(view)
+  .input(ById)
+  .output(AssignmentRow)
+  .handler(async ({ input, context: { tx } }) => rowOf(tx, await assignmentFor(tx, input.id)));
+
+/** A new assignment is a draft: nothing runs until it is activated. */
+const create = writes(manage)
+  .input(AssignmentFields)
+  .output(AssignmentRow)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const values = await assignmentValues(tx, input);
+
+    const assignment = found('loyalty assignment')(
+      await tx
+        .insert(loyaltyAssignments)
+        .values({ ...values, orgId: member.orgId, createdBy: member.userId })
+        .returning(assignmentColumns),
+    );
+
+    await record(tx, member.userId, assignment, 'created');
+
+    return rowOf(tx, assignment);
+  });
+
+/** Every field changes while it is a draft; once it has reached owners, its reward stays. */
+const update = writes(manage)
+  .input(UpdateAssignment)
+  .output(AssignmentRow)
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const previous = await assignmentFor(tx, id, true);
+    const values = await assignmentValues(tx, fields);
+
+    await assertEditable(tx, previous, values);
+
+    const assignment = found('loyalty assignment')(
+      await tx
+        .update(loyaltyAssignments)
+        .set({ ...values, updatedBy: member.userId })
+        .where(eq(loyaltyAssignments.id, id))
+        .returning(assignmentColumns),
+    );
+
+    await record(tx, member.userId, assignment, 'changed');
+
+    return rowOf(tx, assignment);
+  });
+
+/**
+ * Starts it on its schedule: a run now when it is due, or at its time. A paused run carries on
+ * where it stopped. A finished one-off runs again only by Run now.
+ */
+const activate = writes(manage)
+  .input(ById)
+  .output(AssignmentRow)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const previous = await assignmentFor(tx, input.id, true);
+    const now = new Date();
+
+    if (previous.status === 'active') return rowOf(tx, previous);
+
+    if (previous.status === 'archived') throw conflict('An archived assignment can’t run');
+
+    if (previous.status === 'done' && previous.schedule === 'once') {
+      throw conflict('It has run: Run now runs it again');
+    }
+
+    if (previous.endsAt && previous.endsAt <= now) throw conflict('Its end date has passed');
+
+    await prepareReward(tx, previous);
+
+    const assignment = await setStatus(tx, member.userId, previous.id, 'active');
+    const going = await runningRun(tx, assignment.id);
+
+    if (going) await queueBatch(tx, member.orgId, going, true);
+    else if (isDue(assignment, now)) await startRun(tx, member.orgId, assignment.id, member.userId);
+
+    await record(tx, member.userId, assignment, 'activated');
+
+    return rowOf(tx, await assignmentFor(tx, assignment.id));
+  });
+
+/** Back to a draft: nothing new starts, and a run going waits where it is until it is active again. */
+const pause = writes(manage)
+  .input(ById)
+  .output(AssignmentRow)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const previous = await assignmentFor(tx, input.id, true);
+
+    if (previous.status !== 'active') throw conflict('Only an active assignment can pause');
+
+    const assignment = await setStatus(tx, member.userId, previous.id, 'draft');
+
+    await record(tx, member.userId, assignment, 'paused');
+
+    return rowOf(tx, assignment);
+  });
+
+/** For good: it never runs again and a run going stops; its awards and runs stay. */
+const archive = writes(manage)
+  .input(ById)
+  .output(AssignmentRow)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const previous = await assignmentFor(tx, input.id, true);
+
+    if (previous.status === 'archived') return rowOf(tx, previous);
+
+    const going = await runningRun(tx, previous.id);
+
+    if (going) await stopRun(tx, going.id, 'Archived before it finished');
+
+    const assignment = await setStatus(tx, member.userId, previous.id, 'archived');
+
+    await record(tx, member.userId, assignment, 'archived');
+
+    return rowOf(tx, assignment);
+  });
+
+/**
+ * A run now, outside the schedule: it reaches newcomers and tries again those skipped or failed
+ * before; owners awarded already are left alone.
+ */
+const runNow = writes(manage)
+  .input(ById)
+  .output(AssignmentRun)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const assignment = await assignmentFor(tx, input.id, true);
+
+    if (assignment.status === 'draft') throw conflict('Activate it first');
+
+    if (assignment.status === 'archived') throw conflict('An archived assignment can’t run');
+
+    if (await runningRun(tx, assignment.id)) throw conflict('It is running already');
+
+    await prepareReward(tx, assignment);
+
+    const run = await startRun(tx, member.orgId, assignment.id, member.userId);
+
+    await record(tx, member.userId, assignment, 'run');
+
+    return run;
+  });
+
+/** How many owners an audience reaches now, saved or not, and the first few. */
+const preview = readsCore(view)
+  .input(Audience)
+  .output(Reach)
+  .handler(({ input, context: { member } }) => reachOf(member.orgId, audienceValues(input)));
+
+const runs = reads(view)
+  .input(z.object({ assignmentId: Id, cursor: Id.optional(), limit: Limit }))
+  .output(CursorPage(AssignmentRun))
+  .handler(({ input, context: { tx } }) => runPage(tx, input));
+
+/** What each owner got, or why not; one run's or one status's when given. */
+const awards = reads(view)
+  .input(AwardFilters.extend({ cursor: Id.optional(), limit: Limit }))
+  .output(CountedCursorPage(AssignmentAward))
+  .handler(({ input, context: { tx } }) => awardPage(tx, input));
+
+/** What one owner got from assignments, newest first, for their loyalty account. */
+const ofOwner = reads(view)
+  .input(Owner.extend({ limit: z.int().min(1).max(200).default(100) }))
+  .output(z.array(OwnerAward))
+  .handler(({ input: { limit, ...owner }, context: { tx } }) => ownerAwards(tx, owner, limit));
+
+export const loyaltyAssignmentProcedures = {
+  list,
+  get,
+  create,
+  update,
+  activate,
+  pause,
+  archive,
+  runNow,
+  preview,
+  runs,
+  awards,
+  ownerAwards: ofOwner,
+};

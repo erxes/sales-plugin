@@ -54,6 +54,28 @@ const redeemedOn = async (tx: Tx, coupon: Coupon, target: Target | undefined) =>
   return Boolean(use);
 };
 
+const OWNER_WORDS = { customer: 'customer', company: 'company', user: 'team member' } as const;
+
+/**
+ * A coupon given to someone (by an assignment, or bought with their points) works only on their
+ * sales: `holders` are the sale's customer, company or member.
+ */
+const assertHolder = (coupon: Coupon, holders: NonNullable<Owner>[]) => {
+  if (!coupon.ownerType || !coupon.ownerId) return;
+
+  const sameType = holders.filter((holder) => holder.ownerType === coupon.ownerType);
+
+  if (sameType.some((holder) => holder.ownerId === coupon.ownerId)) return;
+
+  const who = OWNER_WORDS[coupon.ownerType];
+
+  throw refuse(
+    sameType.length
+      ? `This coupon belongs to another ${who}: only their sales can use it`
+      : `This coupon belongs to one ${who}: add them to the sale to use it`,
+  );
+};
+
 const usesBy = async (tx: Tx, coupon: Coupon, owner: NonNullable<Owner>) => {
   const [row] = await tx
     .select({ uses: count() })
@@ -71,16 +93,27 @@ const usesBy = async (tx: Tx, coupon: Coupon, owner: NonNullable<Owner>) => {
 };
 
 /**
- * Refuses a coupon the sale can't use: used up, used up by this customer, outside its campaign's
- * dates, its campaign not active, or the sale's total outside the spend it allows. A coupon
- * already redeemed on the target passes its limits there. Returns the coupon and its campaign.
+ * Refuses a coupon the sale can't use: given to someone else, used up, used up by this customer,
+ * outside its campaign's dates, its campaign not active, or the sale's total outside the spend it
+ * allows. A coupon already redeemed on the target passes its limits there. `holders` are who on
+ * the sale may hold a coupon given to them (a deal's customer and company); by default `owner`.
+ * Returns the coupon and its campaign.
  */
 export const checkCoupon = async (
   tx: Tx,
-  input: { code: string; owner: Owner; totalAmount?: number; target?: Target; lock?: boolean },
+  input: {
+    code: string;
+    owner: Owner;
+    holders?: NonNullable<Owner>[];
+    totalAmount?: number;
+    target?: Target;
+    lock?: boolean;
+  },
 ) => {
   const { coupon, campaign } = await couponOf(tx, input.code, input.lock);
   const usedHere = await redeemedOn(tx, coupon, input.target);
+
+  if (!usedHere) assertHolder(coupon, input.holders ?? (input.owner ? [input.owner] : []));
 
   if (!usedHere && coupon.usageCount >= coupon.usageLimit) {
     throw refuse('Coupon code usage limit reached');
@@ -131,7 +164,7 @@ export const checkCoupon = async (
  */
 export const redeemCoupon = async (
   tx: Tx,
-  input: { code: string; owner: Owner; target: Target },
+  input: { code: string; owner: Owner; holders?: NonNullable<Owner>[]; target: Target },
 ) => {
   const { coupon } = await checkCoupon(tx, { ...input, lock: true });
 

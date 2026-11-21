@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { Product, ProductCategory } from '@erxes/core-contract';
+import { CursorQuery, type Product, type ProductCategory } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
+
+/** Core refuses a list query asking for more than its contract pages at once (100). */
+export const assertListLimit = (limit: number | undefined) => {
+  if (!CursorQuery.shape.limit.safeParse(limit).success) {
+    throw new ORPCError('BAD_REQUEST', { message: `A list takes at most 100, not ${limit}` });
+  }
+};
 
 /** A shared view; its filter names the records it holds, which core would find by query. */
 interface FakeView {
@@ -62,6 +70,48 @@ export const putView = (orgId: string, id: string, recordIds: string[]) => {
 
 const ViewFilter = z.object({ recordIds: z.array(z.string()) });
 
+/** The records a view's filter holds, given as a list's `filter` (JSON); null without one. */
+const viewRecordIds = (filter: string | undefined) =>
+  filter ? ViewFilter.parse(JSON.parse(filter)).recordIds : null;
+
+/** A customer or company list query, as core takes it. */
+export type ContactQuery = { search?: string; filter?: string; cursor?: string; limit?: number };
+
+/**
+ * Core's page of a contact list: the rows whose `searched` values hold the search, in the query's
+ * view, up to `limit` (30 unless given) after the `cursor` row, with the count of all of them.
+ */
+export const contactPage = <T extends { id: string }>(
+  rows: T[],
+  query: ContactQuery,
+  searched: (row: T) => (string | null | undefined)[],
+) => {
+  assertListLimit(query.limit);
+
+  const search = query.search?.toLowerCase() ?? '';
+  const inView = viewRecordIds(query.filter);
+
+  const found = rows.filter(
+    (row) =>
+      (!search || searched(row).some((value) => value?.toLowerCase().includes(search))) &&
+      (!inView || inView.includes(row.id)),
+  );
+
+  const start = query.cursor ? found.findIndex((row) => row.id === query.cursor) + 1 : 0;
+  const page = found.slice(start, start + (query.limit ?? 30));
+
+  return {
+    data: page,
+    pageInfo: {
+      hasNextPage: start + page.length < found.length,
+      hasPreviousPage: start > 0,
+      startCursor: page[0]?.id ?? null,
+      endCursor: page.at(-1)?.id ?? null,
+    },
+    totalCount: found.length,
+  };
+};
+
 /** A category and every one under it. */
 const subcategoriesOf = (categories: ProductCategory[], id: string) => {
   const found = new Set([id]);
@@ -84,6 +134,8 @@ export type ProductQuery = {
   categoryId?: string;
   tagIds?: string;
   filter?: string;
+  cursor?: string;
+  limit?: number;
 };
 
 /**
@@ -97,7 +149,7 @@ export const listedProducts = (
 ) => {
   const categoryIds = query.categoryId ? subcategoriesOf(categories, query.categoryId) : null;
   const tagIds = query.tagIds?.split(',');
-  const viewIds = query.filter ? ViewFilter.parse(JSON.parse(query.filter)).recordIds : null;
+  const viewIds = viewRecordIds(query.filter);
   const search = query.search?.toLowerCase();
 
   return products.filter(

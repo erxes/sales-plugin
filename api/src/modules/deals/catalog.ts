@@ -73,6 +73,18 @@ const pathIn = (parents: Map<string, string | null>) => (categoryId: string | nu
 /** Core's category tree: `pathOf(id)` is the category and its ancestors. */
 export const categoryTree = async (orgId: string) => pathIn(await categoryParents(orgId));
 
+/**
+ * `pathOf(id)` for a pipeline's product rules: core's category tree when they name categories,
+ * else the category alone, with no call to core.
+ */
+export const rulePaths = async (
+  orgId: string,
+  rules: { productCategoryIds: string[]; excludeCategoryIds: string[] },
+) =>
+  rules.productCategoryIds.length > 0 || rules.excludeCategoryIds.length > 0
+    ? categoryTree(orgId)
+    : (categoryId: string | null) => (categoryId ? [categoryId] : []);
+
 /** The categories and every category under them. */
 export const withSubcategories = async (orgId: string, ids: string[]) => {
   if (!ids.length) return [];

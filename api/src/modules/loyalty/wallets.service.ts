@@ -4,6 +4,7 @@ import { and, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { loyaltyLots, loyaltyWallets, type Tier } from '#/db/schema/loyalty.ts';
 import { columnsOf, notFound } from '#/modules/shared.ts';
+import { checkQualification, qualifyValues, savedThreshold } from './qualify/settings.ts';
 import type { Wallet, WalletFields } from './schemas.ts';
 
 export const walletColumns = columnsOf(loyaltyWallets);
@@ -15,13 +16,18 @@ const tierKey = () => randomBytes(6).toString('base64url').toLowerCase();
 /**
  * Tiers in the order given, lowest first. A tier keeps its key across renames and reorders
  * (accounts hold keys); one left out stays as deprecated, and listing it again by name revives it.
+ * With a measure, each listed tier keeps its threshold.
  */
-const normalizeTiers = (input: WalletFields['tiers'], existing: Tier[] = []): Tier[] => {
+const normalizeTiers = (
+  input: WalletFields['tiers'],
+  existing: Tier[] = [],
+  measured = false,
+): Tier[] => {
   const byKey = new Map(existing.map((tier) => [tier.key, tier]));
   const byName = new Map(existing.map((tier) => [tier.name.toLowerCase(), tier]));
   const names = new Set<string>();
 
-  const listed = input.map(({ key, name }, order) => {
+  const listed = input.map(({ key, name, threshold }, order) => {
     const lower = name.toLowerCase();
 
     if (names.has(lower)) throw badRequest(`Tier "${name}" is listed twice`);
@@ -30,7 +36,12 @@ const normalizeTiers = (input: WalletFields['tiers'], existing: Tier[] = []): Ti
 
     const match = (key ? byKey.get(key) : undefined) ?? byName.get(lower);
 
-    return { key: match?.key ?? tierKey(), name, order };
+    return {
+      key: match?.key ?? tierKey(),
+      name,
+      order,
+      ...savedThreshold(threshold, order, measured),
+    };
   });
 
   const kept = new Set(listed.map(({ key }) => key));
@@ -72,6 +83,7 @@ export const walletValues = (
   previous?: Wallet,
 ) => {
   checkTimeSettings(fields);
+  checkQualification(fields);
 
   if (fields.earnSegmentId && ownerType === 'user') {
     throw badRequest('Only customer and company wallets can limit earning to a segment');
@@ -82,7 +94,8 @@ export const walletValues = (
   return {
     name: fields.name,
     frozenBlocks: fields.frozenBlocks,
-    tiers: normalizeTiers(fields.tiers, previous?.tiers),
+    tiers: normalizeTiers(fields.tiers, previous?.tiers, fields.tierMeasure !== null),
+    ...qualifyValues(fields),
     resetPeriod: fields.resetPeriod,
     resetTierTo: fields.resetTierTo,
     resetSince:
@@ -98,6 +111,7 @@ export const walletValues = (
     currencyRatio: fields.currencyRatio,
     pointValue: fields.pointValue,
     earnSegmentId: fields.earnSegmentId,
+    spendRules: fields.spendRules,
   };
 };
 

@@ -1,12 +1,13 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { Form, Input, Select, amountStep } from 'erxes-ui';
+import { Form, Select } from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   ChoiceSetting,
   FieldGrid,
   SettingField,
+  SettingRows,
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
@@ -14,43 +15,6 @@ import { useLoyaltyLabels } from '@/loyalty/labels.ts';
 import type { WalletDraft } from './walletDraft.ts';
 
 const EVERYONE = 'everyone';
-
-/** An amount in the organisation's currency, typed as the member reads it. */
-const AmountSetting = ({
-  name,
-  label,
-  description,
-  currency,
-}: {
-  name: 'currencyRatio' | 'pointValue';
-  label: string;
-  description: string;
-  currency: string;
-}) => {
-  const { control } = useFormContext<WalletDraft>();
-
-  return (
-    <SettingField
-      control={control}
-      name={name}
-      label={`${label} (${currency})`}
-      description={description}
-    >
-      {(field) => (
-        <Input
-          type="number"
-          min={0}
-          step={amountStep(currency)}
-          name={field.name}
-          ref={field.ref}
-          onBlur={field.onBlur}
-          value={field.value}
-          onChange={(event) => field.onChange(event.target.value)}
-        />
-      )}
-    </SettingField>
-  );
-};
 
 /** Who may earn: everyone, or the customers or companies in one of core's shared lists. */
 const SegmentSetting = () => {
@@ -76,6 +40,7 @@ const SegmentSetting = () => {
         'who-earns-hint',
         'A shared list in Contacts. Only its members earn points here.',
       )}
+      row
       controlInside
     >
       {(field) => (
@@ -104,8 +69,8 @@ const SegmentSetting = () => {
   );
 };
 
-/** The wallet's name and owners, its point rates, and what freezing an account stops. */
-export const GeneralSection = ({ isNew, currency }: { isNew: boolean; currency: string }) => {
+/** The wallet's name and owners, who earns in it, and what freezing an account stops. */
+export const GeneralSection = ({ isNew }: { isNew: boolean }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<WalletDraft>();
   const labels = useLoyaltyLabels();
@@ -114,10 +79,7 @@ export const GeneralSection = ({ isNew, currency }: { isNew: boolean; currency: 
   return (
     <SettingsSection
       title={t('general', 'General')}
-      description={t(
-        'wallet-general-hint',
-        'What the points are called, whose they are and what one is worth.',
-      )}
+      description={t('wallet-general-hint-short', 'What the points are called and whose they are.')}
     >
       <FieldGrid>
         <TextSetting control={control} name="name" label={t('name', 'Name')} />
@@ -134,26 +96,21 @@ export const GeneralSection = ({ isNew, currency }: { isNew: boolean; currency: 
             <p className="flex h-8 items-center text-sm">{labels.ownerType[ownerType]}</p>
           </Form.Item>
         )}
-        <AmountSetting
-          name="currencyRatio"
-          currency={currency}
-          label={t('spend-per-point', 'Spent for one point')}
-          description={t('spend-per-point-hint', 'How much a purchase spends to earn one point.')}
-        />
-        <AmountSetting
-          name="pointValue"
-          currency={currency}
-          label={t('point-value', 'One point pays')}
-          description={t('point-value-hint', 'How much one point takes off a purchase.')}
-        />
+      </FieldGrid>
+      <SettingRows>
+        <SegmentSetting />
         <ChoiceSetting
           control={control}
           name="frozenBlocks"
           label={t('freezing-stops', 'Freezing an account stops')}
+          description={t(
+            'freezing-stops-hint',
+            'A frozen account can’t pay with its points. Stopping earning too keeps it from earning more.',
+          )}
           choices={labels.frozenBlocks}
+          row
         />
-        <SegmentSetting />
-      </FieldGrid>
+      </SettingRows>
     </SettingsSection>
   );
 };

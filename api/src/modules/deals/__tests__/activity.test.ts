@@ -27,7 +27,7 @@ describe("a deal's timeline", () => {
       lines: [{ productId: phone.id, quantity: 2 }],
     });
 
-    await client.dealLines.remove({ id: line?.id ?? '' });
+    await client.dealLines.remove({ dealId: deal.id, ids: [line?.id ?? ''] });
 
     const checklist = await client.checklists.create({ dealId: deal.id, title: 'Ship' });
     const [item] = await client.checklists.addItems({ checklistId: checklist.id, content: 'Box' });

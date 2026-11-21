@@ -4,9 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { DealsPage } from '@/deals/DealsPage.tsx';
 import { AccountsPage } from '@/loyalty/accounts/AccountsPage.tsx';
+import { OverviewPage } from '@/loyalty/overview/OverviewPage.tsx';
 import { LOYALTY_ACCOUNT_TYPE } from '@/loyalty/record/accountRecord.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { CouponsPage } from '@/loyalty/coupons/CouponsPage.tsx';
+import { AssignmentPage } from '@/loyalty/assignments/AssignmentPage.tsx';
+import { AssignmentsPage } from '@/loyalty/assignments/AssignmentsPage.tsx';
 import { InsightsPage } from '@/loyalty/points/InsightsPage.tsx';
 import { PointsPage } from '@/loyalty/points/PointsPage.tsx';
 import { ReceiptsPage } from '@/ebarimt/receipts/ReceiptsPage.tsx';
@@ -22,8 +25,6 @@ import { ProductSalesPage } from '@/pos/reports/ProductSalesPage.tsx';
 import { SoldLinesPage } from '@/pos/reports/SoldLinesPage.tsx';
 import { SummaryPage } from '@/pos/reports/SummaryPage.tsx';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
-import { PlanPage } from '@/pricing/PlanPage.tsx';
-import { PlansPage } from '@/pricing/PlansPage.tsx';
 import { registerTranslations } from '~/i18n/i18n.ts';
 import { addSalesStyles } from '~/pluginStyles.ts';
 
@@ -73,14 +74,15 @@ const MainRoutes = () => {
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
         <Route path="erkhet/history" element={<SyncHistoryPage />} />
         <Route path="erkhet/remainders" element={<RemaindersPage />} />
+        <Route path="loyalty/overview" element={<OverviewPage />} />
         <Route path="loyalty/accounts" element={<AccountsPage />} />
         <Route
           path="loyalty/account/:id"
           element={<RecordRoute contentType={LOYALTY_ACCOUNT_TYPE} />}
         />
         <Route path="loyalty/coupons" element={<CouponsPage />} />
-        <Route path="pricing" element={<PlansPage />} />
-        <Route path="pricing/:id" element={<PlanPage />} />
+        <Route path="loyalty/assignments" element={<AssignmentsPage />} />
+        <Route path="loyalty/assignments/:id" element={<AssignmentPage />} />
         <Route path="loyalty/points/deals" element={<PointsPage source="deal" />} />
         <Route path="loyalty/points/pos" element={<PointsPage source="pos_order" />} />
         <Route path="loyalty/insights/deals" element={<InsightsPage source="deal" />} />

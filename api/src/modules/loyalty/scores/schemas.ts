@@ -1,14 +1,16 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { PROBABILITIES } from '#/db/schema/pipelines.ts';
 import {
+  DEAL_RULE_REACHES,
   EARN_ROW_KINDS,
   EARN_VALUE_TYPES,
   type EarnRow,
+  loyaltyDealRules,
   loyaltyScoreCampaigns,
   type ProductScope,
   PURCHASE_SOURCES,
   SCORE_CAMPAIGN_STATUSES,
-  type SpendRules,
 } from '#/db/schema/scores.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 import type { EarnRowInput } from './earnTable.ts';
@@ -57,19 +59,6 @@ const EarnTableRow = EarnTableInput.extend({
   rows: z.array(EarnRowSchema.extend({ key: z.string() }) satisfies z.ZodType<EarnRow>),
 });
 
-const SpendRulesInput = z
-  .object({
-    minBalance: z.number().min(0).max(1e12).nullable().default(null),
-    maxShare: z
-      .number()
-      .min(0)
-      .max(100, 'Points can pay at most 100% of an order')
-      .nullable()
-      .default(null),
-    step: z.number().positive().max(1e9).nullable().default(null),
-  })
-  .default({ minBalance: null, maxShare: null, step: null }) satisfies z.ZodType<SpendRules>;
-
 const campaignFields = {
   title: Name,
   description: z.string().max(5000).default(''),
@@ -77,7 +66,6 @@ const campaignFields = {
   status: z.enum(SCORE_CAMPAIGN_STATUSES).default('active'),
   walletId: Id,
   earnTable: EarnTableInput.default({ amountSource: 'paid', rounding: 'none', rows: [] }),
-  spendRules: SpendRulesInput,
   restrictions: ProductScopeInput.default({
     productIds: [],
     excludeProductIds: [],
@@ -87,17 +75,79 @@ const campaignFields = {
   discountCheck: z.boolean().default(false),
 };
 
-export const CampaignInput = z.object(campaignFields);
+const Probability = z.enum(PROBABILITIES);
+
+/** Where a rule reaches and earns. An id keeps a saved rule in its place; none: a new one. */
+const placeFields = {
+  id: Id.optional(),
+  reach: z.enum(DEAL_RULE_REACHES),
+  boardId: Id.nullable().default(null),
+  pipelineId: Id.nullable().default(null),
+  earnProbability: Probability.nullable().default(null),
+  earnStageIds: Ids.default([]),
+};
+
+/** Where deals earn a campaign's points, and where they give them back. */
+export const PointsRuleInput = z.object({
+  ...placeFields,
+  refundProbability: Probability.nullable().default(null),
+  refundStageIds: Ids.default([]),
+});
+
+export type PointsRuleInput = z.infer<typeof PointsRuleInput>;
+
+/** Where deals set a wallet's tier by their amount, in bands of the smallest unit. */
+export const TierRuleInput = z.object({
+  ...placeFields,
+  walletId: Id,
+  bands: z
+    .array(
+      z.object({
+        tier: z.string().min(1).max(64),
+        min: z.number().min(0).nullable(),
+        max: z.number().min(0).nullable(),
+      }),
+    )
+    .max(50),
+  onlyUpgrade: z.boolean().default(false),
+});
+
+export type TierRuleInput = z.infer<typeof TierRuleInput>;
+
+/** A rule, with the names of the board, pipeline and stages it reaches. */
+export const DealRuleRow = createSelectSchema(loyaltyDealRules, {
+  bands: z.array(
+    z.object({ tier: z.string(), min: z.number().nullish(), max: z.number().nullish() }),
+  ),
+})
+  .omit({ orgId: true })
+  .extend({
+    boardName: z.string().nullable(),
+    pipelineName: z.string().nullable(),
+    earnStageNames: z.array(z.string()),
+    refundStageNames: z.array(z.string()),
+  });
+
+export const CampaignInput = z.object({
+  ...campaignFields,
+  /** Where deals earn it; a POS earns it when it names the campaign. */
+  dealRules: z.array(PointsRuleInput).max(20).default([]),
+});
 
 export const CampaignUpdate = CampaignInput.extend({ id: Id });
 
+/** A campaign, with where it earns: its deal rules, and the POS that earn it. */
 export const CampaignRow = createSelectSchema(loyaltyScoreCampaigns, {
   earnTable: EarnTableRow,
-  spendRules: SpendRulesInput,
   restrictions: ProductScopeInput,
 })
   .omit({ orgId: true })
-  .extend({ walletName: z.string(), ownerType: z.enum(['customer', 'company', 'user']) });
+  .extend({
+    walletName: z.string(),
+    ownerType: z.enum(['customer', 'company', 'user']),
+    dealRules: z.array(DealRuleRow),
+    posNames: z.array(z.string()),
+  });
 
 export type CampaignRow = z.infer<typeof CampaignRow>;
 

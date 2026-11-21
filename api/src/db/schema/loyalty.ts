@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   foreignKey,
   index,
   integer,
@@ -54,7 +55,29 @@ export interface Tier {
   name: string;
   order: number;
   deprecated?: boolean;
+  /**
+   * What the wallet's `tierMeasure` must reach in its window for this tier. With a measure each
+   * live tier has one, rising from the lowest, whose blank is saved as 0 so everyone reaches it;
+   * missing without a measure.
+   */
+  threshold?: number | null;
 }
+
+/** Limits on paying with a wallet's points, the same for deals and POS orders. */
+export interface SpendRules {
+  /** Points can be spent once the balance reaches this. */
+  minBalance: number | null;
+  /** The most of a sale, in percent, points may pay. */
+  maxShare: number | null;
+  /** Points are spent only in multiples of this. */
+  step: number | null;
+}
+
+/** What qualifies an account for a tier: money spent on purchases, points earned, or purchases made. */
+export const TIER_MEASURES = ['spent', 'earned', 'purchases'] as const;
+
+/** Which purchases count: all of them, this calendar year's, or the last `tierWindowMonths` months'. */
+export const TIER_WINDOWS = ['lifetime', 'calendar_year', 'rolling'] as const;
 
 /** Points, to four decimal places: a percentage of a purchase rarely comes out whole. */
 export const points = () => numeric({ precision: 18, scale: 4, mode: 'number' });
@@ -84,6 +107,21 @@ export const loyaltyWallets = table(
     pointValue: money().notNull(),
     /** Only members of this core segment (a shared view) earn; null lets everyone. */
     earnSegmentId: text(),
+    spendRules: jsonb()
+      .$type<SpendRules>()
+      .notNull()
+      .default({ minBalance: null, maxShare: null, step: null }),
+    /**
+     * What sets tiers by the tiers' thresholds; null: deal tier rules, a POS's tier, assignments
+     * and members set them instead.
+     */
+    tierMeasure: text({ enum: TIER_MEASURES }),
+    tierWindow: text({ enum: TIER_WINDOWS }).notNull().default('lifetime'),
+    tierWindowMonths: integer(),
+    /** Purchases before this never count toward a tier; null: all of them, however old. */
+    tierCountsFrom: timestamp({ withTimezone: true }),
+    /** An account keeps the highest tier it reached: falling below a threshold never moves it down. */
+    tierOnlyUp: boolean().notNull().default(false),
     archivedAt: timestamp({ withTimezone: true }),
     createdBy: text().notNull(),
     createdAt: createdAt(),

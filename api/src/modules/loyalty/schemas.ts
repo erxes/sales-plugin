@@ -13,7 +13,10 @@ import {
   loyaltyWallets,
   OWNER_TYPES,
   RESET_PERIODS,
+  type SpendRules,
+  TIER_MEASURES,
   TIER_RESETS,
+  TIER_WINDOWS,
   type Tier,
 } from '#/db/schema/loyalty.ts';
 import { Id, Name } from '#/modules/shared.ts';
@@ -30,10 +33,33 @@ const TierRow = z.object({
   name: z.string(),
   order: z.number(),
   deprecated: z.boolean().optional(),
+  threshold: z.number().nullable().optional(),
 }) satisfies z.ZodType<Tier>;
 
-/** A tier as the form lists it, lowest first; no key is a new tier. */
-const TierInput = z.object({ key: z.string().max(64).optional(), name: Name.max(100) });
+/**
+ * A tier as the form lists it, lowest first; no key is a new tier. `threshold`: what the
+ * wallet's measure must reach for it, when tiers follow purchases.
+ */
+export const TierInput = z.object({
+  key: z.string().max(64).optional(),
+  name: Name.max(100),
+  threshold: z.number().min(0).max(1e13).nullable().default(null),
+});
+
+/**
+ * How tiers follow what owners buy over time (`qualify/`): the measure, the window it is
+ * counted over, the day counting starts and whether a tier may go down. No measure: deal tier
+ * rules, a POS and members set tiers instead.
+ */
+export const QualifySettings = z.object({
+  tierMeasure: z.enum(TIER_MEASURES).nullable().default(null),
+  tierWindow: z.enum(TIER_WINDOWS).default('lifetime'),
+  tierWindowMonths: z.int().min(1).max(120).nullable().default(null),
+  tierCountsFrom: z.coerce.date().nullable().default(null),
+  tierOnlyUp: z.boolean().default(false),
+});
+
+export type QualifySettings = z.infer<typeof QualifySettings>;
 
 /** A wallet's time settings, which the period preview takes unsaved. */
 export const TimeSettings = z.object({
@@ -46,13 +72,29 @@ export const TimeSettings = z.object({
 
 const Money = z.int().positive().max(1e12);
 
+/** Limits on paying with the wallet's points; none set: any amount up to the balance. */
+const SpendRulesInput = z
+  .object({
+    minBalance: z.number().min(0).max(1e12).nullable().default(null),
+    maxShare: z
+      .number()
+      .min(0)
+      .max(100, 'Points can pay at most 100% of a sale')
+      .nullable()
+      .default(null),
+    step: z.number().positive().max(1e9).nullable().default(null),
+  })
+  .default({ minBalance: null, maxShare: null, step: null }) satisfies z.ZodType<SpendRules>;
+
 const WalletFields = TimeSettings.extend({
+  ...QualifySettings.shape,
   name: Name,
   frozenBlocks: z.enum(FROZEN_BLOCKS).default('spending'),
   tiers: z.array(TierInput).max(50).default([]),
   currencyRatio: Money,
   pointValue: Money,
   earnSegmentId: Id.nullable().default(null),
+  spendRules: SpendRulesInput,
 });
 
 export type WalletFields = z.infer<typeof WalletFields>;
@@ -62,9 +104,10 @@ export const CreateWallet = WalletFields.extend({ ownerType: OwnerType });
 /** A wallet's owner type never changes: its balances belong to those owners. */
 export const UpdateWallet = WalletFields.extend({ id: Id });
 
-export const Wallet = createSelectSchema(loyaltyWallets, { tiers: z.array(TierRow) }).omit({
-  orgId: true,
-});
+export const Wallet = createSelectSchema(loyaltyWallets, {
+  tiers: z.array(TierRow),
+  spendRules: SpendRulesInput,
+}).omit({ orgId: true });
 
 export type Wallet = z.infer<typeof Wallet>;
 

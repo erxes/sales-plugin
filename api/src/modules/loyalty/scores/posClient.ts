@@ -8,11 +8,11 @@ import { found } from '#/modules/shared.ts';
 import { ownerAccount } from '../accounts.service.ts';
 import { withBalances } from '../balances.ts';
 import { Owner } from '../schemas.ts';
-import { pointTypes } from './purchases.ts';
+import { paymentWallet } from './pointPayments.ts';
 import { spendLimit } from './spend.ts';
 
 // What a POS till asks of loyalty while taking an order: the buyer's points, and how much of
-// the order a point payment type may pay.
+// the order a wallet's payment type may pay.
 
 /** The buyer's account with its balances, pending points, tiers and what expires soon. */
 export const posOwnerSummary = ({ orgId }: PosRef, owner: Owner) =>
@@ -30,16 +30,16 @@ export const PosSpendLimit = Owner.extend({
   orderClientId: z.string().trim().min(1).max(100).optional(),
 });
 
-/** The most the order may pay with the payment type's points, and the balance behind it. */
+/** The most the order may pay with the payment type's wallet, and the balance behind it. */
 export const posSpendLimit = ({ orgId, posId }: PosRef, input: z.infer<typeof PosSpendLimit>) =>
   withOrg(orgId, async (tx) => {
     const { paymentTypes } = found('POS')(
       await tx.select({ paymentTypes: pos.paymentTypes }).from(pos).where(eq(pos.id, posId)),
     );
 
-    const campaignId = pointTypes(paymentTypes).get(input.paymentType);
+    const walletId = paymentWallet(input.paymentType);
 
-    if (!campaignId) {
+    if (!walletId || !paymentTypes.some((row) => row.walletId === walletId)) {
       throw new ORPCError('BAD_REQUEST', {
         message: `${input.paymentType} is not a points payment of this POS`,
       });
@@ -53,7 +53,7 @@ export const posSpendLimit = ({ orgId, posId }: PosRef, input: z.infer<typeof Po
       : [];
 
     return spendLimit(tx, {
-      campaignId,
+      walletId,
       owner: { ownerType: input.ownerType, ownerId: input.ownerId },
       totalAmount: input.totalAmount,
       target: order ? { targetType: 'pos_order', targetId: order.id } : null,

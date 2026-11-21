@@ -1,6 +1,7 @@
 import type { Client } from '@sales/api';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { Probability } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 
 type Output<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
@@ -77,8 +78,51 @@ export const useCampaignOptions = () =>
     label: `${campaign.title} · ${campaign.walletName}`,
   }));
 
+const useLiveWallets = () =>
+  (useQuery(orpc.loyaltyWallets.list.queryOptions({ input: {} })).data ?? []).filter(
+    (wallet) => !wallet.archivedAt,
+  );
+
 /** Live wallets as picker options. */
 export const useWalletOptions = () =>
-  (useQuery(orpc.loyaltyWallets.list.queryOptions({ input: {} })).data ?? [])
-    .filter((wallet) => !wallet.archivedAt)
+  useLiveWallets().map((wallet) => ({ value: wallet.id, label: wallet.name }));
+
+/**
+ * Wallets a deal or an order may set the tier of, as picker options: live ones with tiers that
+ * don't follow purchases over time.
+ */
+export const useTierWalletOptions = () =>
+  useLiveWallets()
+    .filter((wallet) => wallet.tiers.length > 0 && !wallet.tierMeasure)
     .map((wallet) => ({ value: wallet.id, label: wallet.name }));
+
+/** A stage probability in words: Won, Lost, or the percent. */
+export const useProbabilityLabel = () => {
+  const { t } = useTranslation('sales');
+
+  return (value: Probability) =>
+    value === 'won' ? t('won', 'Won') : value === 'lost' ? t('lost', 'Lost') : `${value}%`;
+};
+
+/** Where a rule has deals earn, in a line: the pipeline's stages, or a probability across a board. */
+export const useRulePlace = () => {
+  const { t } = useTranslation('sales');
+  const probability = useProbabilityLabel();
+
+  return (rule: DealRule) => {
+    if (rule.reach === 'specific_stages') {
+      return `${rule.pipelineName ?? '—'}: ${rule.earnStageNames.join(', ')}`;
+    }
+
+    const stages = rule.earnProbability ? probability(rule.earnProbability) : '—';
+
+    return rule.reach === 'every_pipeline'
+      ? t('board-stages-of', '{{board}}: every {{probability}} stage', {
+          board: rule.boardName ?? '—',
+          probability: stages,
+        })
+      : t('every-board-stages-of', 'Every board: every {{probability}} stage', {
+          probability: stages,
+        });
+  };
+};

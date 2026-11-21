@@ -14,6 +14,8 @@ import { useOrgCurrency } from '~/lib/people.ts';
 import type { LoyaltyWallet } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { GeneralSection } from './GeneralSection.tsx';
+import { PointsSection } from './PointsSection.tsx';
+import { SpendSection } from './SpendSection.tsx';
 import { TiersSection } from './TiersSection.tsx';
 import { TimeSection } from './TimeSection.tsx';
 import {
@@ -102,8 +104,10 @@ const Editor = ({
       saving={save.isPending}
       onSave={(values) => save.mutate(values)}
     >
-      <GeneralSection isNew={!wallet} currency={currency} />
-      <TiersSection wallet={wallet} />
+      <GeneralSection isNew={!wallet} />
+      <PointsSection currency={currency} />
+      <SpendSection />
+      <TiersSection wallet={wallet} currency={currency} />
       <TimeSection wallet={wallet} />
     </SettingsForm>
   );

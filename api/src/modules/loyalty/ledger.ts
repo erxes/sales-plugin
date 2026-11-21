@@ -230,6 +230,7 @@ export const applyScoreChange = async (tx: Tx, orgId: string, change: ScoreChang
     createdBy: change.via.createdBy,
     targetType: entry.targetType,
     targetId: entry.targetId,
+    assignment: change.via.viaType === 'assignment' ? change.via.viaName : null,
   });
 
   return { entry, account, previous: moved.previous, next: moved.next, pending: moved.pending };

@@ -4,24 +4,34 @@ import type { TierBand } from '#/db/schema/scores.ts';
 import { logger } from '#/logger.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
 import type { Via } from '../events.ts';
+import { requalifyOwners } from '../qualify/run.ts';
 import type { Owner } from '../schemas.ts';
 import { refundTarget } from '../targets.ts';
 import { applyOwnerTier, type TierVia, tierForPurchase } from '../tiers.ts';
 import { activeWallet } from '../wallets.service.ts';
 import { earn, type EarnTarget, prepareEarn } from './earn.ts';
 import {
+  type DealForPoints,
   dealForPoints,
   dealOwner,
   dealPurchase,
+  type OrderForPoints,
   orderForPoints,
   orderOwner,
   orderPointPayments,
   orderPurchase,
-  pointTypes,
 } from './purchases.ts';
-import { dealRules, placeOfStage, pointsAt, tierAt } from './rules.ts';
+import { walletAmounts } from './pointPayments.ts';
+import {
+  type DealRule,
+  dealRules,
+  placeOfStage,
+  pointsAt,
+  type StagePlace,
+  tierAt,
+} from './rules.service.ts';
 import type { Purchase } from './schemas.ts';
-import { spend } from './spend.ts';
+import { spend, spentWallets } from './spend.ts';
 
 // What deals and POS orders ask of loyalty. Paying with points is checked and written in the
 // record's own transaction, so a payment the rules refuse never saves. Earning reads core
@@ -102,38 +112,82 @@ const earnQuietly = (orgId: string, read: (tx: Tx) => Promise<EarnWork | null>) 
       logger.warn({ err: error, orgId }, 'Loyalty points not earned');
     });
 
-/** A deal as it was before a change: its stage and payments. */
+/** A deal as it was before a change: its stage, customer and payments. */
 export interface DealBefore {
   stageId: string;
+  customerId: string | null;
   payments: Record<string, number>;
 }
 
+/** What the deal pays from each wallet now and paid before, where the two differ. */
+const changedPointPayments = (
+  payments: Record<string, number>,
+  before: Record<string, number> | undefined,
+) => {
+  const now = walletAmounts(Object.entries(payments));
+  const was = walletAmounts(Object.entries(before ?? {}));
+
+  return [...new Set([...now.keys(), ...was.keys()])]
+    .map((walletId) => ({
+      walletId,
+      amount: now.get(walletId) ?? 0,
+      before: was.get(walletId) ?? 0,
+    }))
+    .filter((payment) => payment.amount !== payment.before);
+};
+
+/** How tier logs and timelines name the deal. */
+const dealName = (deal: DealForPoints) => deal.name || (deal.number ? `#${deal.number}` : deal.id);
+
 /**
- * What a saved deal asks of loyalty. Entering a refund stage gives everything back; elsewhere
- * the point payments that changed are paid (leaving a refund stage pays them again), and in an
- * earning stage the deal's purchase is restated, so edits count. `before` is undefined for a
- * new deal.
+ * Tiers that follow purchases count won deals and the points earned. Once the deal, and what it
+ * earned, have committed, its customers are requalified: the one it has and the one it had.
  */
-export const syncDealPoints = async (
-  tx: Tx,
+const requalifyDealCustomers = (
   orgId: string,
-  via: Via,
-  dealId: string,
-  before: DealBefore | undefined,
+  change: { via: Via; deal: DealForPoints; customerIds: (string | null)[] },
   afterCommit: (work: FollowUp) => void,
 ) => {
-  const deal = await dealForPoints(tx, dealId);
-  const rules = await dealRules(tx);
-  const place = deal;
-  const moved = before !== undefined && before.stageId !== deal.stageId;
-  const now = pointsAt(rules, place);
-  const from = moved ? await placeOfStage(tx, before.stageId) : null;
+  const owners = [...new Set(change.customerIds)].flatMap((ownerId) =>
+    ownerId ? [{ ownerType: 'customer' as const, ownerId }] : [],
+  );
+
+  if (!owners.length) return;
+
+  const { deal, via } = change;
+  const target = { targetType: 'deal' as const, targetId: deal.id, targetName: dealName(deal) };
+
+  afterCommit(() => requalifyOwners(orgId, { owners, via, target }));
+};
+
+/** A saved deal: as it is, as it was, and what the loyalty rules ask where it stands. */
+interface DealChange {
+  via: Via;
+  deal: DealForPoints;
+  before: DealBefore | undefined;
+  /** Where a moved deal stood; null when it stayed. */
+  from: StagePlace | null;
+  rules: DealRule[];
+  now: ReturnType<typeof pointsAt>;
+}
+
+/**
+ * The points a saved deal moves. Entering a refund stage gives everything back; elsewhere the
+ * point payments that changed are paid (leaving a refund stage pays them again), and in an
+ * earning stage the deal's purchase is restated, so edits count.
+ */
+const moveDealPoints = async (
+  tx: Tx,
+  orgId: string,
+  { via, deal, before, from, rules, now }: DealChange,
+  afterCommit: (work: FollowUp) => void,
+) => {
   const leftRefund = from ? pointsAt(rules, from).refunds : false;
   const target = { targetType: 'deal' as const, targetId: deal.id };
 
   if (now.refunds) {
     // Entering it gives everything back; while there nothing is paid or earned.
-    if (moved && !leftRefund) {
+    if (from && !leftRefund) {
       await refundTarget(tx, orgId, target, via, 'Deal moved to a refund stage');
     }
 
@@ -142,13 +196,7 @@ export const syncDealPoints = async (
 
   const owner = dealOwner(deal);
 
-  const spends = [...pointTypes(deal.paymentTypes)]
-    .map(([type, campaignId]) => ({
-      campaignId,
-      amount: deal.payments[type] ?? 0,
-      before: leftRefund ? 0 : (before?.payments[type] ?? 0),
-    }))
-    .filter((payment) => payment.amount !== payment.before);
+  const spends = changedPointPayments(deal.payments, leftRefund ? {} : before?.payments);
 
   if (!owner && spends.some((payment) => payment.amount > 0)) {
     throw new ORPCError('BAD_REQUEST', { message: 'Attach a customer to pay with points' });
@@ -162,7 +210,7 @@ export const syncDealPoints = async (
       tx,
       orgId,
       {
-        campaignId: payment.campaignId,
+        walletId: payment.walletId,
         owner,
         target,
         pointsPaymentAmount: payment.amount,
@@ -172,13 +220,13 @@ export const syncDealPoints = async (
     ),
   );
 
-  const tierRule = tierAt(rules, place);
+  const tierRule = tierAt(rules, deal);
 
   if (!now.earns.length && !tierRule) return;
 
   afterCommit(() =>
     earnQuietly(orgId, async (read) => {
-      const current = await dealForPoints(read, dealId);
+      const current = await dealForPoints(read, deal.id);
 
       return {
         owner,
@@ -190,13 +238,46 @@ export const syncDealPoints = async (
               walletId: tierRule.walletId,
               bands: tierRule.bands,
               onlyUpgrade: tierRule.onlyUpgrade,
-              targetName: current.name || (current.number ? `#${current.number}` : current.id),
+              targetName: dealName(current),
             }
           : null,
         via,
       };
     }),
   );
+};
+
+/**
+ * What a saved deal asks of loyalty: the points it moves, then its customers' tiers where a
+ * won deal or earned points count. `before` is undefined for a new deal.
+ */
+export const syncDealPoints = async (
+  tx: Tx,
+  orgId: string,
+  via: Via,
+  dealId: string,
+  before: DealBefore | undefined,
+  afterCommit: (work: FollowUp) => void,
+) => {
+  const deal = await dealForPoints(tx, dealId);
+  const rules = await dealRules(tx);
+  const moved = before !== undefined && before.stageId !== deal.stageId;
+  const from = moved ? await placeOfStage(tx, before.stageId) : null;
+  const now = pointsAt(rules, deal);
+
+  await moveDealPoints(tx, orgId, { via, deal, before, from, rules, now }, afterCommit);
+
+  const wasWon = moved
+    ? from?.probability === 'won'
+    : before !== undefined && deal.probability === 'won';
+
+  if (deal.probability === 'won' || wasWon || now.earns.length > 0 || now.refunds) {
+    requalifyDealCustomers(
+      orgId,
+      { via, deal, customerIds: [deal.customerId, before?.customerId ?? null] },
+      afterCommit,
+    );
+  }
 };
 
 /** A deal's lines changed: its purchase is restated where it earns. A failure is logged. */
@@ -209,34 +290,34 @@ export const restateDealPointsQuietly = (orgId: string, dealId: string, via: Via
     logger.warn({ err: error, orgId, dealId }, 'Deal points not restated');
   });
 
-/** A deal about to be removed gives back what it earned and was paid with. */
-export const refundRemovedDeal = (tx: Tx, orgId: string, dealId: string, via: Via) =>
-  refundTarget(tx, orgId, { targetType: 'deal', targetId: dealId }, via, 'Deal removed');
+/**
+ * A deal about to be removed gives back what it earned and was paid with; its customer's tiers
+ * are requalified once it is gone.
+ */
+export const refundRemovedDeal = async (
+  tx: Tx,
+  orgId: string,
+  { dealId, via }: { dealId: string; via: Via },
+  afterCommit: (work: FollowUp) => void,
+) => {
+  const deal = await dealForPoints(tx, dealId);
+
+  await refundTarget(tx, orgId, { targetType: 'deal', targetId: dealId }, via, 'Deal removed');
+  requalifyDealCustomers(orgId, { via, deal, customerIds: [deal.customerId] }, afterCommit);
+};
 
 /**
- * What a POS order pushed by its till asks of loyalty: a returned one gives everything back; a
- * paid one records what it paid with points and restates what it earns, so a push repeated
- * changes nothing. Each step on its own, after the order commits: one refused must not stop
- * the others, and the till's sale stands either way.
+ * The points a pushed order moves: a returned one gives everything back; a paid one records
+ * what it paid with points and restates what it earns, so a push repeated changes nothing.
+ * Each step on its own: one refused must not stop the others.
  */
-export const syncOrderPoints = async (orgId: string, orderId: string) => {
+const moveOrderPoints = async (orgId: string, order: OrderForPoints, via: Via) => {
   const step = (what: string, work: (tx: Tx) => Promise<unknown>) =>
     runInOrg(orgId, work).catch((error: unknown) => {
-      logger.warn({ err: error, orgId, orderId }, `POS order points not ${what}`);
+      logger.warn({ err: error, orgId, orderId: order.id }, `POS order points not ${what}`);
     });
 
-  const order = await runInOrg(orgId, (tx) => orderForPoints(tx, orderId)).catch(
-    (error: unknown) => {
-      logger.warn({ err: error, orgId, orderId }, 'POS order points not read');
-
-      return null;
-    },
-  );
-
-  if (!order?.paidAt) return;
-
   const owner = orderOwner(order);
-  const via: Via = { createdBy: order.userId };
   const target = { targetType: 'pos_order' as const, targetId: order.id };
 
   if (order.status === 'return') {
@@ -247,7 +328,7 @@ export const syncOrderPoints = async (orgId: string, orderId: string) => {
 
   if (!owner) return;
 
-  await step('spent', (tx) => spendOrderPoints(tx, orgId, orderId, via));
+  await step('spent', (tx) => spendOrderPoints(tx, orgId, order.id, via));
 
   if (!order.earnCampaignId && !order.earnTier) return;
 
@@ -262,8 +343,38 @@ export const syncOrderPoints = async (orgId: string, orderId: string) => {
 };
 
 /**
- * Records what the order paid with points, every point payment type of its POS: one taken off
- * the order is recorded as nothing spent.
+ * What a POS order pushed by its till asks of loyalty, after the order commits: the points it
+ * moves, then its buyer's tiers where paid orders or earned points count. The till's sale
+ * stands either way.
+ */
+export const syncOrderPoints = async (orgId: string, orderId: string) => {
+  const order = await runInOrg(orgId, (tx) => orderForPoints(tx, orderId)).catch(
+    (error: unknown) => {
+      logger.warn({ err: error, orgId, orderId }, 'POS order points not read');
+
+      return null;
+    },
+  );
+
+  if (!order?.paidAt) return;
+
+  const owner = orderOwner(order);
+  const via: Via = { createdBy: order.userId };
+
+  await moveOrderPoints(orgId, order, via);
+
+  if (!owner) return;
+
+  await requalifyOwners(orgId, {
+    owners: [owner],
+    via,
+    target: { targetType: 'pos_order', targetId: order.id, targetName: `POS #${order.number}` },
+  });
+};
+
+/**
+ * Records what the order paid from each wallet, and nothing from a wallet it stands paid from
+ * but no longer pays with, so a payment taken off the order gives its points back.
  */
 export const spendOrderPoints = async (tx: Tx, orgId: string, orderId: string, via: Via) => {
   const order = await orderForPoints(tx, orderId);
@@ -271,14 +382,22 @@ export const spendOrderPoints = async (tx: Tx, orgId: string, orderId: string, v
 
   if (!owner || !order.paidAt || order.status === 'return') return;
 
-  await inSequence(orderPointPayments(order), (payment) =>
+  const target = { targetType: 'pos_order' as const, targetId: order.id };
+  const payments = orderPointPayments(order);
+  const listed = new Set(payments.map((payment) => payment.walletId));
+
+  const taken = (await spentWallets(tx, owner, target))
+    .filter((walletId) => !listed.has(walletId))
+    .map((walletId) => ({ walletId, amount: 0 }));
+
+  await inSequence([...payments, ...taken], (payment) =>
     spend(
       tx,
       orgId,
       {
-        campaignId: payment.campaignId,
+        walletId: payment.walletId,
         owner,
-        target: { targetType: 'pos_order', targetId: order.id },
+        target,
         pointsPaymentAmount: payment.amount,
         totalAmount: order.totalAmount,
       },

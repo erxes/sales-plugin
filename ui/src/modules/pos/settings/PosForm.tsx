@@ -100,6 +100,7 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
       <PosTeamFields />
       <TillFields />
       <PaymentTypesEditor
+        walletOwners={['customer', 'company', 'user']}
         description={t(
           'pos-payments-hint',
           'Cash and the card terminal are always offered. Add other ways to pay, such as a bank app or a voucher.',

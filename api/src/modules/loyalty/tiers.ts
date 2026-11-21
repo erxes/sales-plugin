@@ -68,6 +68,8 @@ export const setAccountTier = async (
   const direction = tierDirection(wallet.tiers, from, tier);
   const fromName = tierName(wallet, from);
   const toName = tierName(wallet, tier);
+  // The timeline names the assignment that gave it, as it does for points.
+  const by = via.viaType === 'assignment' && via.viaName ? ` (${via.viaName})` : '';
 
   await tx.insert(loyaltyTierLogs).values({
     orgId,
@@ -89,7 +91,7 @@ export const setAccountTier = async (
     account,
     {
       type: change.notify === false ? LOYALTY_EVENTS.tierReset : LOYALTY_EVENTS.tierChanged,
-      summary: `moved ${wallet.name} tier ${direction} from ${fromName ?? 'no tier'} to ${toName ?? 'no tier'}`,
+      summary: `moved ${wallet.name} tier ${direction} from ${fromName ?? 'no tier'} to ${toName ?? 'no tier'}${by}`,
       actorUserId: via.createdBy ?? undefined,
       payload: {
         accountId: account.id,

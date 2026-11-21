@@ -43,7 +43,7 @@ const PlanLayout = ({ title, children }: { title: string; children: ReactNode })
         <PageHeader.Start variant="flush">
           <PageBreadcrumb
             items={[
-              { label: t('pricing', 'Pricing'), to: paths.pricing, icon: IconDiscount },
+              { label: t('pricing', 'Pricing'), to: paths.settingsPricing, icon: IconDiscount },
               { label: title },
             ]}
           />
@@ -65,7 +65,7 @@ const Editor = ({ plan, canChange }: { plan?: PricingPlan; canChange: boolean })
   });
 
   const save = useMutation({
-    ...useMutationHandlers([orpc.pricing.key()], () => void navigate(paths.pricing)),
+    ...useMutationHandlers([orpc.pricing.key()], () => void navigate(paths.settingsPricing)),
     mutationFn: (draft: PlanDraft) =>
       plan
         ? client.pricing.update({ id: plan.id, plan: planInputOf(draft) })
@@ -93,7 +93,7 @@ const Editor = ({ plan, canChange }: { plan?: PricingPlan; canChange: boolean })
   );
 };
 
-/** `/sales/pricing/:id` (`new` for a blank one): a pricing plan, card by card. */
+/** `/sales/settings/pricing/:id` (`new` for a blank one): a pricing plan, card by card. */
 export const PlanPage = () => {
   const { t } = useTranslation('sales');
   const { id = 'new' } = useParams();

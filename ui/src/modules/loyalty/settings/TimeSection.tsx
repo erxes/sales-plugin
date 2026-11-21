@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ChoiceSetting, FieldGrid, NumberSetting } from '~/components/SettingsFields.tsx';
+import { ChoiceSetting, NumberSetting, SettingRows } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useDates } from '~/lib/format.ts';
 import type { LoyaltyWallet, WalletPreview } from '~/lib/types.ts';
@@ -73,10 +73,71 @@ const Preview = ({ preview, wallet }: { preview: WalletPreview; wallet?: Loyalty
   );
 };
 
+/** The reset, what it does to tiers, expiry and the wait, one row each. */
+const TimeRows = ({ tiers, measured }: { tiers: number; measured: boolean }) => {
+  const { t } = useTranslation('sales');
+  const labels = useLoyaltyLabels();
+  const { control } = useFormContext<WalletDraft>();
+  const [resetPeriod, expiryMode] = useWatch({ control, name: ['resetPeriod', 'expiryMode'] });
+
+  return (
+    <SettingRows>
+      <ChoiceSetting
+        control={control}
+        name="resetPeriod"
+        label={t('reset', 'Reset')}
+        description={t('reset-hint', 'When every balance starts again from zero.')}
+        choices={labels.resetPeriod}
+        row
+      />
+      {resetPeriod !== 'never' && tiers > 0 && !measured && (
+        <ChoiceSetting
+          control={control}
+          name="resetTierTo"
+          label={t('tiers-at-reset', 'Tiers at a reset')}
+          choices={labels.tierReset}
+          row
+        />
+      )}
+      <ChoiceSetting
+        control={control}
+        name="expiryMode"
+        label={t('expiry', 'Expiry')}
+        description={t('expiry-hint', 'When points that weren’t spent run out.')}
+        choices={labels.expiryMode}
+        row
+      />
+      {expiryMode === 'rolling' && (
+        <NumberSetting
+          control={control}
+          name="expiryMonths"
+          label={t('expiry-months', 'Months until points expire')}
+          unit={t('months-unit', 'months')}
+          min={1}
+          max={120}
+          row
+        />
+      )}
+      <NumberSetting
+        control={control}
+        name="pendingDays"
+        label={t('pending-days', 'Days a purchase’s points wait')}
+        description={t(
+          'pending-days-hint',
+          'Room for a return before the points can be spent. 0 for none.',
+        )}
+        unit={t('days-unit', 'days')}
+        min={0}
+        max={3650}
+        row
+      />
+    </SettingRows>
+  );
+};
+
 /** When points reset, expire and become spendable, with what that means in dates. */
 export const TimeSection = ({ wallet }: { wallet?: LoyaltyWallet }) => {
   const { t } = useTranslation('sales');
-  const labels = useLoyaltyLabels();
   const { control } = useFormContext<WalletDraft>();
 
   const [resetPeriod, resetTierTo, expiryMode, expiryMonths, pendingDays, tiers] = useWatch({
@@ -84,12 +145,15 @@ export const TimeSection = ({ wallet }: { wallet?: LoyaltyWallet }) => {
     name: ['resetPeriod', 'resetTierTo', 'expiryMode', 'expiryMonths', 'pendingDays', 'tiers'],
   });
 
+  // Tiers that follow purchases stay at a reset (`walletInputOf`).
+  const measured = useWatch({ control, name: 'tierMeasure' }) !== null;
+
   const preview = useQuery({
     ...orpc.loyaltyWallets.preview.queryOptions({
       input: {
         walletId: wallet?.id,
         resetPeriod,
-        resetTierTo,
+        resetTierTo: measured ? 'keep' : resetTierTo,
         expiryMode,
         expiryMonths: expiryMode === 'rolling' ? expiryMonths : null,
         pendingDays: pendingDays ?? 0,
@@ -107,48 +171,7 @@ export const TimeSection = ({ wallet }: { wallet?: LoyaltyWallet }) => {
         'When balances reset, when points expire and how long a purchase’s points wait.',
       )}
     >
-      <FieldGrid>
-        <ChoiceSetting
-          control={control}
-          name="resetPeriod"
-          label={t('reset', 'Reset')}
-          choices={labels.resetPeriod}
-        />
-        {resetPeriod !== 'never' && tiers.length > 0 && (
-          <ChoiceSetting
-            control={control}
-            name="resetTierTo"
-            label={t('tiers-at-reset', 'Tiers at a reset')}
-            choices={labels.tierReset}
-          />
-        )}
-        <ChoiceSetting
-          control={control}
-          name="expiryMode"
-          label={t('expiry', 'Expiry')}
-          choices={labels.expiryMode}
-        />
-        {expiryMode === 'rolling' && (
-          <NumberSetting
-            control={control}
-            name="expiryMonths"
-            label={t('months', 'Months')}
-            min={1}
-            max={120}
-          />
-        )}
-        <NumberSetting
-          control={control}
-          name="pendingDays"
-          label={t('pending-days', 'Days a purchase’s points wait')}
-          description={t(
-            'pending-days-hint',
-            'Room for a return before the points can be spent. 0 for none.',
-          )}
-          min={0}
-          max={3650}
-        />
-      </FieldGrid>
+      <TimeRows tiers={tiers.length} measured={measured} />
       {preview.data && <Preview preview={preview.data} wallet={wallet} />}
     </SettingsSection>
   );

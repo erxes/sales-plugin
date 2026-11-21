@@ -2,17 +2,19 @@ import { ORPCError } from '@orpc/server';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { type couponCampaigns, coupons } from '#/db/schema/coupons.ts';
+import type { Owner } from '../schemas.ts';
 import { generateCodes } from './codes.ts';
 
 /**
  * Makes `count` new codes of the campaign by its code rule; refuses when none could be made (a
- * static code that exists already).
+ * static code that exists already). Codes given to an `owner` work only on that owner's sales.
  */
 export const issueCodes = async (
   tx: Tx,
   orgId: string,
   campaign: Pick<typeof couponCampaigns.$inferSelect, 'id' | 'codeRule'>,
   count: number,
+  owner: Owner | null = null,
 ) => {
   const rule = campaign.codeRule;
 
@@ -36,6 +38,8 @@ export const issueCodes = async (
         code,
         usageLimit: rule.usageLimit,
         redemptionLimitPerUser: rule.redemptionLimitPerUser,
+        ownerType: owner?.ownerType ?? null,
+        ownerId: owner?.ownerId ?? null,
       })),
     )
     .onConflictDoNothing()

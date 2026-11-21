@@ -209,43 +209,6 @@ export const EarnTableSection = ({
   );
 };
 
-export const SpendSection = () => {
-  const { t } = useTranslation('sales');
-  const { control } = useFormContext<CampaignDraft>();
-
-  return (
-    <SettingsSection
-      title={t('spending', 'Spending')}
-      description={t('spending-hint', 'How deals and POS orders may pay with these points.')}
-    >
-      <FieldGrid columns={3}>
-        <NumberSetting
-          control={control}
-          name="minBalance"
-          label={t('min-balance', 'Least balance to pay')}
-          min={0}
-          step="any"
-        />
-        <NumberSetting
-          control={control}
-          name="maxShare"
-          label={t('max-share', 'Most of an order (%)')}
-          min={0}
-          max={100}
-          step="any"
-        />
-        <NumberSetting
-          control={control}
-          name="step"
-          label={t('spend-step', 'In steps of (points)')}
-          min={0}
-          step="any"
-        />
-      </FieldGrid>
-    </SettingsSection>
-  );
-};
-
 export const RestrictionsSection = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<CampaignDraft>();

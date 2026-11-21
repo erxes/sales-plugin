@@ -33,6 +33,8 @@ export const draftOf = (pipeline: PipelineDetail): PipelineDraft => ({
     departmentIds: stage.departmentIds,
     canMoveMemberIds: stage.canMoveMemberIds,
     canEditMemberIds: stage.canEditMemberIds,
+    exitRule: stage.exitRule,
+    exitMemberIds: stage.exitMemberIds,
     code: stage.code,
     age: stage.age,
     defaultTick: stage.defaultTick,

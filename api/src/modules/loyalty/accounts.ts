@@ -12,6 +12,7 @@ import { accountColumns, accountFor, ownerAccount } from './accounts.service.ts'
 import { accountBalances, withBalances } from './balances.ts';
 import { publishAbout } from './events.ts';
 import { applyScoreChange, entryColumns } from './ledger.ts';
+import { requalifyEarners } from './qualify/run.ts';
 import {
   AccountDetail,
   AccountFilters,
@@ -254,15 +255,24 @@ const setTier = writes(permission('loyalty_account.set_tier'))
 const adjust = writes(permission('loyalty_account.adjust'))
   .input(Adjust)
   .output(AccountDetail)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
+    const owner = { ownerType: input.ownerType, ownerId: input.ownerId };
+    const via = { createdBy: member.userId };
+
     const { account } = await applyScoreChange(tx, member.orgId, {
       walletId: input.walletId,
-      owner: { ownerType: input.ownerType, ownerId: input.ownerId },
+      owner,
       action: input.points > 0 ? 'add' : 'subtract',
       points: input.points,
       description: input.description,
-      via: { createdBy: member.userId },
+      via,
     });
+
+    if (input.points > 0) {
+      afterCommit(() =>
+        requalifyEarners(member.orgId, { walletId: input.walletId, owners: [owner], via }),
+      );
+    }
 
     return withBalances(tx, account);
   });

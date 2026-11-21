@@ -12,17 +12,14 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { PROBABILITIES } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { useCampaignOptions, useWalletOptions } from '../labels.ts';
+import { useProbabilityLabel, useTierWalletOptions } from '../labels.ts';
 import { BandsEditor } from './BandsEditor.tsx';
 import type { RulesDraft } from './dealRuleDraft.ts';
 
 const useProbabilityOptions = () => {
-  const { t } = useTranslation('sales');
+  const label = useProbabilityLabel();
 
-  return PROBABILITIES.map((value) => ({
-    value,
-    label: value === 'won' ? t('won', 'Won') : value === 'lost' ? t('lost', 'Lost') : `${value}%`,
-  }));
+  return PROBABILITIES.map((value) => ({ value, label: label(value) }));
 };
 
 /** Where a rule earns or gives back: stages of its pipeline, or stages of one probability. */
@@ -103,28 +100,28 @@ const BandsField = ({ index, currency }: { index: number; currency: string }) =>
   );
 };
 
-/** What the rule gives: a campaign's points, or a wallet's tier. */
-const GivesField = ({ index }: { index: number }) => {
+/** The wallet a tier rule sets. Wallets whose tiers follow purchases over time aren't offered. */
+const WalletField = ({ index }: { index: number }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<RulesDraft>();
-  const gives = useWatch({ control, name: `rules.${index}.gives` });
-  const campaigns = useCampaignOptions();
-  const wallets = useWalletOptions();
-  const points = gives === 'points';
-  const label = points ? t('score-campaign', 'Score campaign') : t('wallet', 'Wallet');
+  const options = useTierWalletOptions();
 
   return (
     <SettingField
       control={control}
-      name={points ? `rules.${index}.campaignId` : `rules.${index}.walletId`}
-      label={label}
+      name={`rules.${index}.walletId`}
+      label={t('wallet', 'Wallet')}
+      description={t(
+        'tier-rule-wallets-hint',
+        'Wallets with tiers that don’t follow purchases over time.',
+      )}
     >
       {(field) => (
         <Picker
           variant="outline"
           className="w-full"
-          label={label}
-          options={points ? campaigns : wallets}
+          label={t('wallet', 'Wallet')}
+          options={options}
           value={field.value}
           onChange={field.onChange}
         />
@@ -197,13 +194,18 @@ const ReachFields = ({ index }: { index: number }) => {
   );
 };
 
-/** One rule: what it gives, where it reaches, and where it earns (and gives back). */
+/**
+ * One rule: where it reaches and earns. A campaign's rule also gives back; a tier rule names its
+ * wallet and the tier each amount sets.
+ */
 export const DealRuleEditor = ({
+  gives,
   index,
   currency,
   canChange,
   onRemove,
 }: {
+  gives: 'points' | 'tier';
   index: number;
   currency: string;
   canChange: boolean;
@@ -212,9 +214,9 @@ export const DealRuleEditor = ({
   const { t } = useTranslation('sales');
   const { control } = useFormContext<RulesDraft>();
 
-  const [gives, reach, pipelineId] = useWatch({
+  const [reach, pipelineId] = useWatch({
     control,
-    name: [`rules.${index}.gives`, `rules.${index}.reach`, `rules.${index}.pipelineId`],
+    name: [`rules.${index}.reach`, `rules.${index}.pipelineId`],
   });
 
   const pipeline = useQuery({
@@ -231,7 +233,7 @@ export const DealRuleEditor = ({
     <div className="space-y-4 rounded-md border p-4">
       <div className="flex items-start gap-2">
         <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
-          <GivesField index={index} />
+          {gives === 'tier' && <WalletField index={index} />}
           <ReachFields index={index} />
           <PlaceField index={index} which="earn" stages={stages} />
           {gives === 'points' && <PlaceField index={index} which="refund" stages={stages} />}

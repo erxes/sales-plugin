@@ -184,7 +184,7 @@ describe('pricing plans', () => {
     const deal = await owner.deals.create({
       stageId: stages[0]?.id ?? '',
       name: 'Order',
-      lines: [{ productId: tea.id, quantity: 2, discount: 50 }],
+      lines: [{ productId: tea.id, quantity: 2, manualDiscount: 50 }],
     });
 
     const created = await owner.deals.get({ id: deal.id });
@@ -198,13 +198,15 @@ describe('pricing plans', () => {
     });
     expect(bonus).toMatchObject({ productId: gift.id, quantity: 1, amount: 0, bonus: true });
 
-    await expect(owner.dealLines.remove({ id: bonus?.id ?? '' })).rejects.toMatchObject({
+    await expect(
+      owner.dealLines.remove({ dealId: deal.id, ids: [bonus?.id ?? ''] }),
+    ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
 
     await owner.dealLines.update({
       id: line?.id ?? '',
-      line: { productId: tea.id, quantity: 1, discount: 50 },
+      line: { productId: tea.id, quantity: 1, manualDiscount: 50 },
     });
 
     const changed = await owner.deals.get({ id: deal.id });

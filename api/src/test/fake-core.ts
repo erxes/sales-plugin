@@ -3,8 +3,17 @@ import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
+import { fakePayments } from './fake-payments.ts';
 import { fakeUnits } from './fake-units.ts';
-import { fakeViews, listedProducts, putView, type ProductQuery } from './fake-views.ts';
+import {
+  assertListLimit,
+  type ContactQuery,
+  contactPage,
+  fakeViews,
+  listedProducts,
+  putView,
+  type ProductQuery,
+} from './fake-views.ts';
 
 /**
  * Core's catalog and customers in memory, per organisation: what the plugin
@@ -137,12 +146,20 @@ const products = (data: OrgData) => ({
       return product ? [product] : [];
     }),
   }),
+  // Core's paging: up to `limit` (30 unless given) after the `cursor` product.
   list: async (query: ProductQuery) => {
     const found = listedProducts([...data.products.values()], [...data.categories.values()], query);
+    const start = query.cursor ? found.findIndex((product) => product.id === query.cursor) + 1 : 0;
+    const page = found.slice(start, start + (query.limit ?? 30));
 
     return {
-      data: found,
-      pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+      data: page,
+      pageInfo: {
+        hasNextPage: start + page.length < found.length,
+        hasPreviousPage: start > 0,
+        startCursor: page[0]?.id ?? null,
+        endCursor: page.at(-1)?.id ?? null,
+      },
       totalCount: found.length,
     };
   },
@@ -163,20 +180,15 @@ const matches = (search: string, ...values: (string | null | undefined)[]) =>
   values.some((value) => value?.toLowerCase().includes(search.toLowerCase()));
 
 const customers = (data: OrgData) => ({
-  list: async ({ search = '' }: { search?: string; limit?: number }) => {
+  list: async (query: ContactQuery) => {
     assertUp(data);
 
-    return {
-      data: [...data.customers.values()].filter((customer) =>
-        matches(
-          search,
-          customer.firstName,
-          customer.lastName,
-          customer.primaryEmail,
-          customer.primaryPhone,
-        ),
-      ),
-    };
+    return contactPage([...data.customers.values()], query, (customer) => [
+      customer.firstName,
+      customer.lastName,
+      customer.primaryEmail,
+      customer.primaryPhone,
+    ]);
   },
   get: async ({ id }: { id: string }) => {
     assertUp(data);
@@ -229,12 +241,10 @@ const customers = (data: OrgData) => ({
 });
 
 const companies = (data: OrgData) => ({
-  list: async ({ search = '' }: { search?: string; limit?: number }) => {
+  list: async (query: ContactQuery) => {
     assertUp(data);
 
-    return {
-      data: [...data.companies.values()].filter((company) => matches(search, company.primaryName)),
-    };
+    return contactPage([...data.companies.values()], query, (company) => [company.primaryName]);
   },
   get: async ({ id }: { id: string }) => {
     assertUp(data);
@@ -272,12 +282,17 @@ export const fakeCore = {
       companies: companies(data),
       units: fakeUnits(orgId),
       views: fakeViews(orgId),
+      payments: fakePayments(orgId),
       users: {
-        list: async ({ search = '' }: { search?: string; limit?: number }) => ({
-          data: [...data.users.entries()]
-            .filter(([, email]) => matches(search, email))
-            .map(([id, email]) => ({ id, email })),
-        }),
+        list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
+          assertListLimit(limit);
+
+          return {
+            data: [...data.users.entries()]
+              .filter(([, email]) => matches(search, email))
+              .map(([id, email]) => ({ id, email })),
+          };
+        },
         get: async ({ id }: { id: string }) => {
           const email = data.users.get(id);
 

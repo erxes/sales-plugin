@@ -41,13 +41,47 @@ const zoneOffset = (date: Date, timeZone: string) => {
   );
 };
 
-/** The start of the period holding `now`: the 1st of the month or January 1st, local midnight. */
-export const periodStart = (now: Date, period: Period, timeZone = config.timeZone) => {
-  const { year, month } = zonedParts(now, timeZone);
-  const wall = Date.UTC(year, period === 'monthly' ? month - 1 : 0, 1);
+/** Midnight in the zone at the start of a calendar day (`monthIndex` from 0). */
+const localMidnight = (year: number, monthIndex: number, day: number, timeZone: string) => {
+  const wall = Date.UTC(year, monthIndex, day);
   const guess = new Date(wall - zoneOffset(new Date(wall), timeZone));
 
   return new Date(wall - zoneOffset(guess, timeZone));
+};
+
+/** The start of the period holding `now`: the 1st of the month or January 1st, local midnight. */
+export const periodStart = (now: Date, period: Period, timeZone = config.timeZone) => {
+  const { year, month } = zonedParts(now, timeZone);
+
+  return localMidnight(year, period === 'monthly' ? month - 1 : 0, 1, timeZone);
+};
+
+/** Local midnight of the day holding `now`. */
+const dayStart = (now: Date, timeZone = config.timeZone) => {
+  const { year, month, day } = zonedParts(now, timeZone);
+
+  return localMidnight(year, month - 1, day, timeZone);
+};
+
+/** Local midnight of the day after the one holding `now`. */
+export const nextDayStart = (now: Date, timeZone = config.timeZone) =>
+  dayStart(new Date(dayStart(now, timeZone).getTime() + 1.5 * DAY_MS), timeZone);
+
+/**
+ * Local midnight of the same day `months` months before the one holding `now`; past a shorter
+ * month's end, its last day (31 March less a month is 28 or 29 February).
+ */
+export const monthsBefore = (now: Date, months: number, timeZone = config.timeZone) => {
+  const { year, month, day } = zonedParts(now, timeZone);
+  const first = new Date(Date.UTC(year, month - 1 - months, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
+
+  return localMidnight(
+    first.getUTCFullYear(),
+    first.getUTCMonth(),
+    Math.min(day, last.getUTCDate()),
+    timeZone,
+  );
 };
 
 /** The start of the period after the one holding `now`: when the next reset is due. */

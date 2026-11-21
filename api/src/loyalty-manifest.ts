@@ -21,6 +21,12 @@ export const LOYALTY_TIMELINE = 'sales.loyalty_account';
 /** `<api>/jobs/loyalty.periods`: hourly per organisation, releases, expires and resets (`modules/loyalty/runs.ts`). */
 export const LOYALTY_PERIOD_JOB = 'loyalty.periods';
 
+/**
+ * `<api>/jobs/loyalty.assign`: hourly per organisation, starts the assignments that are due; a
+ * run carries on as one of these per batch (`modules/loyalty/assignments/run.ts`).
+ */
+export const LOYALTY_ASSIGN_JOB = 'loyalty.assign';
+
 /** The automation actions loyalty answers (`modules/loyalty/actions.ts`). */
 export const LOYALTY_ACTIONS = {
   givePoints: 'sales.loyalty.give_points',

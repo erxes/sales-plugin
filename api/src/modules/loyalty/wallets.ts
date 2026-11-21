@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/server';
 import { asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
@@ -5,6 +6,15 @@ import { audit } from '#/db/core-functions.ts';
 import { loyaltyBalances, loyaltyWallets } from '#/db/schema/loyalty.ts';
 import { reads, writes } from '#/orpc.ts';
 import { found, Id } from '#/modules/shared.ts';
+import {
+  previewTiers,
+  TierPreview,
+  TierPreviewInput,
+  TierProgress,
+  tierProgress,
+} from './qualify/preview.ts';
+import { queueRecalculation } from './qualify/run.ts';
+import { assertNoTierRules, requalifies } from './qualify/settings.ts';
 import { CreateWallet, UpdateWallet, Wallet } from './schemas.ts';
 import { periodPreview, PeriodPreview, PreviewInput, runStatus, RunStatus } from './status.ts';
 import { retimeLots, walletColumns, walletFor, walletValues } from './wallets.service.ts';
@@ -24,7 +34,9 @@ const list = reads(view, manage)
     tx
       .select({
         ...walletColumns,
-        accounts: sql<number>`(select count(*)::int from ${loyaltyBalances} where ${loyaltyBalances.walletId} = ${loyaltyWallets.id})`,
+        // `$count` keeps the wallet's own id named: in a select from one table, drizzle writes a
+        // column of a raw subquery bare, and "id" there would be the balance's.
+        accounts: tx.$count(loyaltyBalances, eq(loyaltyBalances.walletId, loyaltyWallets.id)),
       })
       .from(loyaltyWallets)
       .where(
@@ -65,6 +77,11 @@ const create = writes(manage)
       label: wallet.name,
     });
 
+    // Owners may have bought before the wallet existed.
+    if (requalifies(undefined, wallet)) {
+      await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
+    }
+
     return wallet;
   });
 
@@ -73,6 +90,8 @@ const update = writes(manage)
   .output(Wallet)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const previous = await walletFor(tx, id);
+
+    if (fields.tierMeasure) await assertNoTierRules(tx, id);
 
     const wallet = one(
       await tx
@@ -84,6 +103,10 @@ const update = writes(manage)
 
     if ((previous.expiryMode === 'rolling') !== (wallet.expiryMode === 'rolling')) {
       await retimeLots(tx, wallet);
+    }
+
+    if (requalifies(previous, wallet)) {
+      await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
     }
 
     await audit(tx, member.userId, {
@@ -117,6 +140,11 @@ const setArchived = (archived: boolean) =>
         label: wallet.name,
       });
 
+      // Sales while it was archived left its tiers alone.
+      if (requalifies(undefined, wallet)) {
+        await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
+      }
+
       return wallet;
     });
 
@@ -131,6 +159,42 @@ const runs = reads(view, manage)
   .output(RunStatus)
   .handler(({ context: { tx } }) => runStatus(tx));
 
+/** How many owners each tier would hold now under tier settings, saved or not, and the window's dates. */
+const previewTiersOf = reads(view, manage)
+  .input(TierPreviewInput)
+  .output(TierPreview)
+  .handler(({ input, context: { tx } }) => previewTiers(tx, input));
+
+/** Requalifies every owner of the wallet now, in the background, a batch at a time. */
+const recalculateTiers = writes(manage)
+  .input(z.object({ id: Id }))
+  .output(z.object({ queued: z.literal(true) }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const wallet = await walletFor(tx, input.id);
+
+    if (!requalifies(undefined, wallet)) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `${wallet.name}’s tiers don’t follow purchases`,
+      });
+    }
+
+    await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
+    await audit(tx, member.userId, {
+      action: 'loyalty_wallet.tiers_recalculated',
+      targetType: 'loyalty_wallet',
+      targetId: wallet.id,
+      label: wallet.name,
+    });
+
+    return { queued: true as const };
+  });
+
+/** Where an account stands in each wallet whose tiers follow purchases: its measure and the next tier. */
+const tierProgressOf = reads(view)
+  .input(z.object({ accountId: Id }))
+  .output(TierProgress)
+  .handler(({ input, context: { tx } }) => tierProgress(tx, input.accountId));
+
 export const loyaltyWalletProcedures = {
   list,
   get,
@@ -140,4 +204,7 @@ export const loyaltyWalletProcedures = {
   restore: setArchived(false),
   preview,
   runs,
+  previewTiers: previewTiersOf,
+  recalculateTiers,
+  tierProgress: tierProgressOf,
 };

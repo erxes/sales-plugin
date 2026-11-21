@@ -32,7 +32,11 @@ export const buy = writes(permission('coupon.manage'))
       throw refuse(`${campaign.title} doesn't sell codes for points`);
     }
 
-    const [coupon] = await issueCodes(tx, member.orgId, campaign, 1);
+    // The buyer owns the code: only their sales use it.
+    const [coupon] = await issueCodes(tx, member.orgId, campaign, 1, {
+      ownerType: input.ownerType,
+      ownerId: input.ownerId,
+    });
 
     if (!coupon) throw new ORPCError('CONFLICT', { message: 'No code was made' });
 

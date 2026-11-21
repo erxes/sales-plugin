@@ -21,8 +21,7 @@ import {
 
 // A deal's coupon takes its discount off the deal's lines while the deal is open, and is
 // redeemed when the deal is won. The discount is restated whenever the lines change, so it
-// follows what the deal sells; the percent it added to each line is kept with the coupon, and
-// a member's own discount stays under it.
+// follows what the deal sells; each line keeps it apart from the member's own and the plans'.
 
 const targetOf = (dealId: string): Target => ({ targetType: 'deal', targetId: dealId });
 
@@ -35,6 +34,12 @@ const ownerOf = (deal: { customerId: string | null; companyId: string | null }):
   return null;
 };
 
+/** Who on the deal may hold a coupon given to them: its customer and its company. */
+const holdersOf = (deal: { customerId: string | null; companyId: string | null }) => [
+  ...(deal.customerId ? [{ ownerType: 'customer' as const, ownerId: deal.customerId }] : []),
+  ...(deal.companyId ? [{ ownerType: 'company' as const, ownerId: deal.companyId }] : []),
+];
+
 /** The deal's coupon with its code, redeemed or not; undefined without one. */
 export const dealCouponUse = async (tx: Tx, dealId: string) => {
   const [use] = await tx
@@ -42,7 +47,6 @@ export const dealCouponUse = async (tx: Tx, dealId: string) => {
       id: couponUses.id,
       couponId: couponUses.couponId,
       code: coupons.code,
-      lineDiscounts: couponUses.lineDiscounts,
       redeemedAt: couponUses.redeemedAt,
     })
     .from(couponUses)
@@ -61,82 +65,61 @@ const productsOf = async (tx: Tx, dealId: string) => {
   return [...new Set(rows.flatMap((row) => (row.productId ? [row.productId] : [])))];
 };
 
-const round = (percent: number) => Math.round(percent * 1_000_000) / 1_000_000;
-
 type Line = typeof dealLines.$inferSelect;
 
-/** A line whose discount comes from its percent; a fixed discount is the member's own and stays. */
-/** A line's amounts at `percent`, keeping what pricing plans took off on top. */
-const atPercent = (line: Line, percent: number) =>
-  lineAmounts({
-    ...line,
-    discount:
-      Math.round((Math.round(line.quantity * line.unitPrice) * percent) / 100) +
-      line.pricingDiscount,
-    discountPercent: percent,
-  });
+const grossOf = (line: Line) => Math.round(line.quantity * line.unitPrice);
 
-const byPercent = (line: Line) => atPercent(line, line.discountPercent).discount === line.discount;
+/** The line's money with `couponDiscount` off, on top of its own and the plans' discounts. */
+const withCoupon = (line: Line, couponDiscount: number) => ({
+  couponDiscount,
+  ...lineAmounts({ ...line, couponDiscount }),
+});
 
-/** Each line with its own percent (without the coupon's) and whether the coupon covers it. */
-const planLines = (lines: Line[], recorded: Record<string, number>, covered: Set<string>) => {
+/**
+ * Which lines the coupon covers (used products in the deal's currency it names), the sale's
+ * total without the coupon, and the covered lines' gross.
+ */
+const planLines = (lines: Line[], covered: Set<string>, currency: string) => {
+  const inCurrency = lines.filter((line) => line.used && line.currency === currency);
+
   const planned = lines.map((line) => ({
     line,
-    own: round(Math.max(0, line.discountPercent - (recorded[line.id] ?? 0))),
-    covers: line.used && line.productId !== null && covered.has(line.productId) && byPercent(line),
+    covers:
+      inCurrency.includes(line) &&
+      !line.bonus &&
+      line.productId !== null &&
+      covered.has(line.productId),
   }));
 
-  // The sale's total and the covered lines' gross, as they stand without the coupon.
-  const totalAmount = planned
-    .filter(({ line }) => line.used)
-    .reduce(
-      (sum, { line, own }) => sum + (byPercent(line) ? atPercent(line, own).amount : line.amount),
-      0,
-    );
+  const totalAmount = inCurrency.reduce((sum, line) => sum + withCoupon(line, 0).amount, 0);
 
   const coveredGross = planned
     .filter(({ covers }) => covers)
-    .reduce((sum, { line }) => sum + Math.round(line.quantity * line.unitPrice), 0);
+    .reduce((sum, { line }) => sum + grossOf(line), 0);
 
   return { planned, totalAmount, coveredGross };
 };
 
-/** Gives each covered line `percent` on top of its own; returns what the coupon added to each. */
-const writeLines = async (
-  tx: Tx,
-  planned: ReturnType<typeof planLines>['planned'],
-  couponPercentOff: number,
-) => {
-  const added = planned.map(({ line, own, covers }) => {
-    const percent = covers ? round(Math.min(100, own + couponPercentOff)) : own;
+/** Gives each covered line `percent` of its gross off, and every other line none. */
+const writeLines = (tx: Tx, planned: ReturnType<typeof planLines>['planned'], percent: number) =>
+  Promise.all(
+    planned.flatMap(({ line, covers }) => {
+      const couponDiscount = covers ? Math.round((grossOf(line) * percent) / 100) : 0;
 
-    return { line, own, percent };
-  });
-
-  await Promise.all(
-    added
-      .filter(({ line, percent }) => percent !== line.discountPercent)
-      .map(({ line, percent }) =>
-        tx
-          .update(dealLines)
-          .set({
-            discountPercent: percent,
-            ...atPercent(line, percent),
-          })
-          .where(eq(dealLines.id, line.id)),
-      ),
+      return couponDiscount === line.couponDiscount
+        ? []
+        : [
+            tx
+              .update(dealLines)
+              .set(withCoupon(line, couponDiscount))
+              .where(eq(dealLines.id, line.id)),
+          ];
+    }),
   );
-
-  return Object.fromEntries(
-    added
-      .filter(({ own, percent }) => percent > own)
-      .map(({ line, own, percent }) => [line.id, round(percent - own)]),
-  );
-};
 
 /**
  * Restates the coupon's discount on the deal's lines in one transaction: each covered line gets
- * the coupon's percent on top of its own, every other line goes back to its own. With
+ * the coupon's percent of its gross off, every other line none. With
  * `mode: 'apply'` a coupon the deal can't use is refused; while restating it only loses its
  * discount, and the code stays for when the deal can use it again. No code clears it.
  */
@@ -151,7 +134,7 @@ const restate = async (
   await lockDeal(tx, dealId);
 
   const [deal] = await tx
-    .select({ customerId: deals.customerId, companyId: deals.companyId })
+    .select({ customerId: deals.customerId, companyId: deals.companyId, currency: deals.currency })
     .from(deals)
     .where(eq(deals.id, dealId));
 
@@ -167,14 +150,20 @@ const restate = async (
 
   const { planned, totalAmount, coveredGross } = planLines(
     await tx.select().from(dealLines).where(eq(dealLines.dealId, dealId)),
-    use?.lineDiscounts ?? {},
     covered,
+    deal.currency,
   );
 
   const owner = ownerOf(deal);
 
   const checked = code
-    ? await checkCoupon(tx, { code, owner, totalAmount, target: targetOf(dealId) })
+    ? await checkCoupon(tx, {
+        code,
+        owner,
+        holders: holdersOf(deal),
+        totalAmount,
+        target: targetOf(dealId),
+      })
         .then((found) => ({ ...found, percent: couponPercent(found.campaign, coveredGross) }))
         .catch((error: unknown) => {
           if (mode === 'apply' || !(error instanceof ORPCError) || !use) throw error;
@@ -183,7 +172,7 @@ const restate = async (
         })
     : { coupon: null, campaign: null, percent: 0 };
 
-  const lineDiscounts = await writeLines(tx, planned, checked.percent);
+  await writeLines(tx, planned, checked.percent);
 
   await refreshTotals(tx, dealId);
 
@@ -207,7 +196,6 @@ const restate = async (
     couponId,
     ownerType: owner?.ownerType ?? null,
     ownerId: owner?.ownerId ?? null,
-    lineDiscounts,
   };
 
   await tx
@@ -222,23 +210,8 @@ const restate = async (
 };
 
 /** The deal's lines without its coupon's discount, as a copy of the deal starts with no coupon. */
-export const withoutCoupon = async (tx: Tx, dealId: string, lines: Line[]) => {
-  const recorded = (await dealCouponUse(tx, dealId))?.lineDiscounts ?? {};
-
-  return lines.map((line) => {
-    const added = recorded[line.id];
-
-    if (!added) return line;
-
-    const discountPercent = round(Math.max(0, line.discountPercent - added));
-
-    return {
-      ...line,
-      discountPercent,
-      ...atPercent(line, discountPercent),
-    };
-  });
-};
+export const withoutCoupon = (lines: Line[]) =>
+  lines.map((line) => ({ ...line, ...withCoupon(line, 0) }));
 
 /**
  * Puts the coupon with `code` on the deal, or takes it off with null, and restates the deal's
@@ -308,5 +281,10 @@ export const redeemDealCoupon = async (
 
   if (!use || use.redeemedAt) return;
 
-  await redeemCoupon(tx, { code: use.code, owner: ownerOf(deal), target: targetOf(deal.id) });
+  await redeemCoupon(tx, {
+    code: use.code,
+    owner: ownerOf(deal),
+    holders: holdersOf(deal),
+    target: targetOf(deal.id),
+  });
 };

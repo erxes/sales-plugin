@@ -106,6 +106,9 @@ describe('loyalty wallets', () => {
       tier: gold?.key ?? null,
     });
 
+    // The list counts the accounts holding a balance in each wallet: here the one member.
+    expect(await owner.loyaltyWallets.list({})).toMatchObject([{ id: wallet.id, accounts: 1 }]);
+
     const preview = await owner.loyaltyWallets.preview({
       walletId: wallet.id,
       resetPeriod: 'monthly',

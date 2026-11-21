@@ -10,6 +10,7 @@ import {
 import { config, PLUGIN } from '#/config.ts';
 import {
   LOYALTY_ACTIVITY_TYPES,
+  LOYALTY_ASSIGN_JOB,
   LOYALTY_AUTOMATION_ACTIONS,
   LOYALTY_EVENT_TYPES,
   LOYALTY_PERIOD_JOB,
@@ -46,6 +47,8 @@ const GROUPS = {
 const CATALOG = [
   ['deal.view', 'View deals in the pipelines they can see', GROUPS.deals],
   ['deal.manage', 'Create deals, change them and their products', GROUPS.deals],
+  ['deal.change_prices', 'Sell products on deals at a price other than their own', GROUPS.deals],
+  ['deal.remove_products', 'Remove products from deals', GROUPS.deals],
   ['deal.archive', 'Archive and restore deals', GROUPS.deals],
   ['deal.remove', 'Delete deals', GROUPS.deals],
   ['deal.track_time', 'Start and stop the time tracker on deals', GROUPS.deals],
@@ -79,6 +82,11 @@ const CATALOG = [
   [
     'loyalty_campaign.manage',
     'Create, change and archive score campaigns, and where deals earn them',
+    GROUPS.loyalty,
+  ],
+  [
+    'loyalty_assignment.manage',
+    'Create, change, run and archive loyalty assignments',
     GROUPS.loyalty,
   ],
   ['coupon.view', 'See coupon campaigns and their codes', GROUPS.loyalty],
@@ -148,6 +156,9 @@ export const ERKHET_JOB = 'erkhet.sync';
 /** `<api>/jobs/ebarimt.send`: sends a receipt or return the first try missed (`modules/ebarimt/jobs.ts`). */
 export const EBARIMT_JOB = 'ebarimt.send';
 
+/** Core's invoice events: what an online invoice paid goes on its deal (`modules/deals/invoices.ts`). */
+export const PAYMENT_EVENTS = 'core.payment.';
+
 /** Core's catalog and contact events Erkhet gets a copy of (`modules/erkhet/catalog.ts`). */
 export const CATALOG_EVENTS = ['core.product.', 'core.customer.', 'core.company.'] as const;
 
@@ -193,10 +204,14 @@ export const manifest = {
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
   // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
   // views:read: a loyalty wallet lets only a segment's members earn (`modules/loyalty/eligibility.ts`).
+  // views:read, customers:read: a loyalty assignment rewards a segment's members (`modules/loyalty/assignments`).
   // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
+  // payments: online invoices pay a deal's online payment types (`modules/deals/invoices.ts`).
   scopes: [
     'customers:read',
     'customers:write',
+    'payments:read',
+    'payments:write',
     'products:read',
     'products:write',
     'units:read',
@@ -204,7 +219,11 @@ export const manifest = {
     'users:read',
     'views:read',
   ],
-  subscriptions: [`${UNIT_EVENTS}*`, ...CATALOG_EVENTS.map((prefix) => `${prefix}*`)],
+  subscriptions: [
+    `${UNIT_EVENTS}*`,
+    `${PAYMENT_EVENTS}*`,
+    ...CATALOG_EVENTS.map((prefix) => `${prefix}*`),
+  ],
   jobs: [
     { name: LEAD_JOB },
     // On install, on approving these scopes, and nightly (03:00 in Ulaanbaatar).
@@ -213,6 +232,8 @@ export const manifest = {
     { name: EBARIMT_JOB },
     // Hourly, so each organisation's day starts on time in any time zone (`modules/loyalty/runs.ts`).
     { name: LOYALTY_PERIOD_JOB, cron: '5 * * * *' },
+    // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
+    { name: LOYALTY_ASSIGN_JOB, cron: '35 * * * *' },
   ],
   // Deals and POS orders in core's customer filter (`relations.ts`).
   relations: RELATIONS,

@@ -5,6 +5,8 @@ import { loyaltyEntries, OWNER_TYPES } from '#/db/schema/loyalty.ts';
 import { reads } from '#/orpc.ts';
 import { CountedCursorPage, Id } from '#/modules/shared.ts';
 import { emptyKinds, insights, Kinds } from './pointInsights.ts';
+import { dealLoyaltyProcedures } from './dealLoyalty.ts';
+import { recordPointProcedures } from './recordPoints.ts';
 import {
   bucketOf,
   kindIs,
@@ -164,4 +166,10 @@ const timeline = reads(view)
     };
   });
 
-export const loyaltyPointProcedures = { list, insights, timeline };
+export const loyaltyPointProcedures = {
+  list,
+  insights,
+  timeline,
+  ...recordPointProcedures,
+  ...dealLoyaltyProcedures,
+};

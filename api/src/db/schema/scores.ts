@@ -14,8 +14,8 @@ import { table } from '../table.ts';
 import { loyaltyWallets } from './loyalty.ts';
 import { PROBABILITIES } from './pipelines.ts';
 
-// Score campaigns: how purchases earn points into a wallet and how its points pay for them, and
-// the deal rules that say at which stages deals earn, give back, or set a tier.
+// Score campaigns: how purchases earn points into a wallet, and the deal rules that say at which
+// stages deals earn, give back, or set a tier.
 
 /** One tier a purchase of an amount earns, ends inclusive; no `min` or `max`: open on that side. */
 export interface TierBand {
@@ -77,19 +77,10 @@ export interface EarnTable {
   rows: EarnRow[];
 }
 
-/** Limits on paying with points. */
-export interface SpendRules {
-  /** Points can be spent once the balance reaches this. */
-  minBalance: number | null;
-  /** The most of an order, in percent, points may pay. */
-  maxShare: number | null;
-  /** Points are spent only in multiples of this. */
-  step: number | null;
-}
-
 /**
- * How purchases earn into one wallet (its earning table) and how its points pay for them
- * (its spending rules). Only an active campaign earns or spends; archived ones are kept.
+ * How purchases earn into one wallet: its earning table, and the products that count. Only an
+ * active campaign earns; archived ones are kept. The wallet's own spending rules say how its
+ * points pay.
  */
 export const loyaltyScoreCampaigns = table(
   'loyalty_score_campaigns',
@@ -100,16 +91,12 @@ export const loyaltyScoreCampaigns = table(
     description: text().notNull().default(''),
     order: integer().notNull().default(0),
     status: text({ enum: SCORE_CAMPAIGN_STATUSES }).notNull().default('active'),
-    /** The wallet it earns into and spends from; its owner type is the campaign's. */
+    /** The wallet it earns into; its owner type is the campaign's. */
     walletId: text().notNull(),
     earnTable: jsonb()
       .$type<EarnTable>()
       .notNull()
       .default({ amountSource: 'paid', rounding: 'none', rows: [] }),
-    spendRules: jsonb()
-      .$type<SpendRules>()
-      .notNull()
-      .default({ minBalance: null, maxShare: null, step: null }),
     /** With a purchase's items, only these products count. */
     restrictions: jsonb()
       .$type<ProductScope>()

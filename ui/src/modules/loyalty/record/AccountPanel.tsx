@@ -22,12 +22,13 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import type { LoyaltyAccount, LoyaltyBalance, LoyaltyWallet } from '~/lib/types.ts';
+import type { LoyaltyAccount, LoyaltyBalance, LoyaltyWallet, TierProgress } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { useLoyaltyLabels, usePoints } from '@/loyalty/labels.ts';
 import { Owner } from '@/loyalty/Owner.tsx';
 import { useAccount, useWallets } from './accountRecord.ts';
 import { AdjustSection, FreezeSection } from './AccountForms.tsx';
+import { TierProgressRow, useTierProgress } from './TierProgress.tsx';
 
 const NO_TIER = 'none';
 
@@ -110,15 +111,20 @@ const TierField = ({
   );
 };
 
-/** One wallet's balance: spendable, held back, about to lapse, and the tier. */
+/**
+ * One wallet's balance: spendable, held back, about to lapse, the tier and, when tiers follow
+ * purchases, how far the next one is.
+ */
 const BalanceSection = ({
   account,
   balance,
   wallet,
+  progress,
 }: {
   account: LoyaltyAccount;
   balance: LoyaltyBalance;
   wallet: LoyaltyWallet | undefined;
+  progress: TierProgress | undefined;
 }) => {
   const { t } = useTranslation('sales');
   const dates = useDates();
@@ -149,6 +155,7 @@ const BalanceSection = ({
       {(wallet?.tiers.length ?? 0) > 0 && (
         <TierField account={account} balance={balance} wallet={wallet} />
       )}
+      {progress && <TierProgressRow progress={progress} />}
     </PanelSection>
   );
 };
@@ -183,6 +190,7 @@ export const AccountDetail = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const account = useAccount(contentId);
   const wallets = new Map((useWallets().data ?? []).map((wallet) => [wallet.id, wallet]));
+  const progress = useTierProgress(contentId);
 
   if (account.error) {
     return <ErrorState error={account.error} retry={() => void account.refetch()} />;
@@ -204,6 +212,7 @@ export const AccountDetail = ({ contentId }: TRecordSlotProps) => {
           account={account.data}
           balance={balance}
           wallet={wallets.get(balance.walletId)}
+          progress={progress.get(balance.walletId)}
         />
       ))}
       <AdjustSection account={account.data} />

@@ -1,6 +1,7 @@
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import type { ProductScope } from '~/components/ScopeFields.tsx';
 import type { EarnRow, PointSource, ScoreCampaign, ScoreCampaignInput } from '../labels.ts';
+import { pointsRulesOf, type RuleDraft, ruleDraftOf } from './dealRuleDraft.ts';
 
 /** The column of owners without a tier, and the one that holds for every tier. */
 export const NO_TIER = 'none';
@@ -34,12 +35,10 @@ export type CampaignDraft = {
   amountSource: ScoreCampaign['earnTable']['amountSource'];
   rounding: ScoreCampaign['earnTable']['rounding'];
   rows: RowDraft[];
-  minBalance: number | null;
-  /** Percent of an order points may pay. */
-  maxShare: number | null;
-  step: number | null;
   scope: Required<ProductScope>;
   discountCheck: boolean;
+  /** Where deals earn it. */
+  rules: RuleDraft[];
 };
 
 const EMPTY_SCOPE = {
@@ -105,11 +104,9 @@ export const campaignDraftOf = (
   amountSource: campaign?.earnTable.amountSource ?? 'paid',
   rounding: campaign?.earnTable.rounding ?? 'none',
   rows: campaign?.earnTable.rows.map((row) => rowDraftOf(row, currency)) ?? [blankRow('base')],
-  minBalance: campaign?.spendRules.minBalance ?? null,
-  maxShare: campaign?.spendRules.maxShare ?? null,
-  step: campaign?.spendRules.step ?? null,
   scope: campaign?.restrictions ?? EMPTY_SCOPE,
   discountCheck: campaign?.discountCheck ?? false,
+  rules: campaign?.dealRules.map(ruleDraftOf) ?? [],
 });
 
 /** The values a row keeps: blanks are columns that earn nothing. */
@@ -154,7 +151,7 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): ScoreCa
   order: draft.order ?? 0,
   walletId: draft.walletId ?? '',
   earnTable: earnTableOf(draft, currency),
-  spendRules: { minBalance: draft.minBalance, maxShare: draft.maxShare, step: draft.step },
   restrictions: draft.scope,
   discountCheck: draft.discountCheck,
+  dealRules: pointsRulesOf(draft.rules),
 });

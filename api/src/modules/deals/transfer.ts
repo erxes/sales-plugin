@@ -164,6 +164,7 @@ const importDeals = callsCore(permission('deal.import'))
                 fileIds: [],
                 properties: {},
                 payments: {},
+                foreignPayments: [],
                 isComplete: false,
                 customerId,
               },

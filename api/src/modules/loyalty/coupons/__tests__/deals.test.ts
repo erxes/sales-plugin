@@ -19,17 +19,24 @@ describe('coupons on deals', () => {
 
     expect((await client.deals.get({ id: deal.id })).totalAmount).toBe(18_000);
 
-    // The member's own 5% stays under the coupon's 10%.
+    // The member's own 5% stays the member's, beside the coupon's 10%.
     const [line] = (await client.deals.get({ id: deal.id })).lines;
+
+    expect(line).toMatchObject({ discountPercent: 0, manualDiscount: 0, couponDiscount: 2_000 });
 
     await client.dealLines.update({
       id: line?.id ?? '',
-      line: { productId: tea.id, quantity: 4, discountPercent: (line?.discountPercent ?? 0) + 5 },
+      line: { productId: tea.id, quantity: 4, discountPercent: 5 },
     });
 
     const restated = await client.deals.get({ id: deal.id });
 
-    expect(restated.lines[0]?.discountPercent).toBe(15);
+    expect(restated.lines[0]).toMatchObject({
+      discountPercent: 5,
+      manualDiscount: 2_000,
+      couponDiscount: 4_000,
+      discount: 6_000,
+    });
     expect(restated.totalAmount).toBe(34_000);
 
     await client.deals.move({ id: deal.id, stageId: won });
@@ -70,24 +77,26 @@ describe('coupons on deals', () => {
     await client.coupons.setOnDeal({ dealId: deal.id, code: 'TEN' });
     expect((await client.deals.get({ id: deal.id })).lines[0]).toMatchObject({
       pricingDiscount: 2_000,
-      discountPercent: 10,
+      couponDiscount: 2_000,
+      discountPercent: 0,
       discount: 4_000,
       amount: 16_000,
     });
 
     await client.dealLines.update({
       id: (await client.deals.get({ id: deal.id })).lines[0]?.id ?? '',
-      line: { productId: tea.id, quantity: 3, discountPercent: 10 },
+      line: { productId: tea.id, quantity: 3 },
     });
     expect((await client.deals.get({ id: deal.id })).lines[0]).toMatchObject({
       pricingDiscount: 3_000,
+      couponDiscount: 3_000,
       discount: 6_000,
       amount: 24_000,
     });
 
     await client.coupons.setOnDeal({ dealId: deal.id, code: null });
     expect((await client.deals.get({ id: deal.id })).lines[0]).toMatchObject({
-      discountPercent: 0,
+      couponDiscount: 0,
       discount: 3_000,
       amount: 27_000,
     });
@@ -112,9 +121,9 @@ describe('coupons on deals', () => {
 
     const saved = await client.deals.get({ id: deal.id });
 
-    expect(saved.lines.map(({ name, discountPercent }) => ({ name, discountPercent }))).toEqual([
-      { name: 'Tea', discountPercent: 0 },
-      { name: 'Cola', discountPercent: 25 },
+    expect(saved.lines.map(({ name, couponDiscount }) => ({ name, couponDiscount }))).toEqual([
+      { name: 'Tea', couponDiscount: 0 },
+      { name: 'Cola', couponDiscount: 2_500 },
     ]);
     expect(saved.totalAmount).toBe(20_000 + 7_500);
 

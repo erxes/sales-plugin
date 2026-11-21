@@ -107,72 +107,73 @@ export const insights = reads(view)
     const sums = kindSums(points);
     const owner = { id: sql`${points.ownerId}`, ownerType: sql`${points.ownerType}` };
 
-    const [totals, [summary], byGroup, topSources] = await Promise.all([
-      tx
-        .with(points)
-        .select({
-          action: points.action,
-          total: sumOf(sql`${points.points}`),
-          count: sql<number>`count(*)::int`,
-        })
-        .from(points)
-        .where(and(where, sql`${points.kind} not like 'recalculated_%'`))
-        .groupBy(points.action),
-      tx
-        .with(points)
-        .select({
-          ...sums,
-          entryCount: sql<number>`count(*)::int`,
-          sourceCount: countDistinct(points.targetId),
-          ownerCount: sql<number>`count(distinct (${points.ownerType}, ${points.ownerId}))::int`,
-        })
-        .from(points)
-        .where(where),
-      tx
-        .with(points)
-        .select({
-          id: points.groupId,
-          name: points.groupName,
-          parentName: points.parentName,
-          ...sums,
-        })
-        .from(points)
-        .where(where)
-        .groupBy(points.groupId, points.groupName, points.parentName)
-        .orderBy(desc(sums.earned)),
-      tx
-        .with(points)
-        .select({
-          id: points.targetId,
-          name: points.targetName,
-          groupName: points.groupName,
-          earned: sql<number>`${standingEarned(points)}`,
-          net: sums.net,
-        })
-        .from(points)
-        .where(where)
-        .groupBy(points.targetId, points.targetName, points.groupName)
-        .having(gt(standingEarned(points), 0))
-        .orderBy(desc(standingEarned(points)))
-        .limit(TOP),
-    ]);
+    // One query at a time: the transaction holds one connection.
+    const totals = await tx
+      .with(points)
+      .select({
+        action: points.action,
+        total: sumOf(sql`${points.points}`),
+        count: sql<number>`count(*)::int`,
+      })
+      .from(points)
+      .where(and(where, sql`${points.kind} not like 'recalculated_%'`))
+      .groupBy(points.action);
 
-    const [byPeople, byBranch, topEarners, topSpenders] = await Promise.all([
-      ranked(tx, points, where, unnested(points, sql`${points.people}`), 'earned'),
-      ranked(tx, points, where, unnested(points, sql`${points.branchIds}`), 'earned'),
-      ranked(tx, points, where, owner, 'earned'),
-      ranked(tx, points, where, owner, 'spent'),
-    ]);
+    const [summary] = await tx
+      .with(points)
+      .select({
+        ...sums,
+        entryCount: sql<number>`count(*)::int`,
+        sourceCount: countDistinct(points.targetId),
+        ownerCount: sql<number>`count(distinct (${points.ownerType}, ${points.ownerId}))::int`,
+      })
+      .from(points)
+      .where(where);
+
+    const byGroup = await tx
+      .with(points)
+      .select({
+        id: points.groupId,
+        name: points.groupName,
+        parentName: points.parentName,
+        ...sums,
+      })
+      .from(points)
+      .where(where)
+      .groupBy(points.groupId, points.groupName, points.parentName)
+      .orderBy(desc(sums.earned));
+
+    const topSources = await tx
+      .with(points)
+      .select({
+        id: points.targetId,
+        name: points.targetName,
+        groupName: points.groupName,
+        earned: sql<number>`${standingEarned(points)}`,
+        net: sums.net,
+      })
+      .from(points)
+      .where(where)
+      .groupBy(points.targetId, points.targetName, points.groupName)
+      .having(gt(standingEarned(points), 0))
+      .orderBy(desc(standingEarned(points)))
+      .limit(TOP);
 
     return {
       totals,
       summary: summary ?? { ...emptyKinds(), entryCount: 0, sourceCount: 0, ownerCount: 0 },
       byGroup,
       topSources,
-      byPeople,
-      byBranch,
-      topEarners,
-      topSpenders,
+      byPeople: await ranked(tx, points, where, unnested(points, sql`${points.people}`), 'earned'),
+      byBranch: await ranked(
+        tx,
+        points,
+        where,
+        unnested(points, sql`${points.branchIds}`),
+        'earned',
+      ),
+      topEarners: await ranked(tx, points, where, owner, 'earned'),
+      topSpenders: await ranked(tx, points, where, owner, 'spent'),
     };
   });
 

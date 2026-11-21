@@ -1,33 +1,27 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { dealLines } from '#/db/schema/deals.ts';
-import { callsCore, writes } from '#/orpc.ts';
+import { dealLines, deals } from '#/db/schema/deals.ts';
+import { callsCore, readsCore, writes } from '#/orpc.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
-import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
-import { repriceDeal } from '#/modules/pricing/deals.ts';
+import { applyOrder, columnsOf, found, Id, Ids, Reorder, Reordered } from '#/modules/shared.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
-import { restateDealCouponQuietly } from '#/modules/loyalty/coupons/deals.ts';
-import { restateDealPointsQuietly } from '#/modules/loyalty/scores/selling.ts';
-import { publishLines } from './activity.ts';
+import { publishAssignees, publishLines } from './activity.ts';
 import { useProducts } from './catalog.ts';
 import { dealFor } from './deals.service.ts';
-import { lockDeal, refreshTotals } from './lines.service.ts';
+import { followLines } from './follow-lines.ts';
+import { LineProducts, LineProductsQuery, lineProducts } from './line-products.ts';
+import { linesOf, lockDeal, refreshTotals } from './lines.service.ts';
 import { prepareLines } from './prepare.ts';
 import { DealLine, LineInput } from './schemas.ts';
 
 const columns = columnsOf(dealLines);
 const one = found('line');
 const manage = permission('deal.manage');
-
-const linesOf = (tx: Tx, dealId: string) =>
-  tx
-    .select(columns)
-    .from(dealLines)
-    .where(eq(dealLines.dealId, dealId))
-    .orderBy(asc(dealLines.order), asc(dealLines.createdAt));
+const view = permission('deal.view');
 
 /** A plan's free product follows the deal's other lines: it is never changed by hand. */
 const notBonus = <T extends { bonus: boolean }>(line: T) => {
@@ -40,6 +34,25 @@ const notBonus = <T extends { bonus: boolean }>(line: T) => {
   return line;
 };
 
+/** A member assigned to one of the deal's lines is assigned to the deal too. */
+const assignLineMembers = async (
+  tx: Tx,
+  member: PluginMember,
+  deal: { id: string; name: string; assignedUserIds: string[] },
+  lines: { assignedUserId: string | null }[],
+) => {
+  const missing = [
+    ...new Set(lines.flatMap((line) => (line.assignedUserId ? [line.assignedUserId] : []))),
+  ].filter((userId) => !deal.assignedUserIds.includes(userId));
+
+  if (!missing.length) return;
+
+  const assignedUserIds = [...deal.assignedUserIds, ...missing];
+
+  await tx.update(deals).set({ assignedUserIds }).where(eq(deals.id, deal.id));
+  await publishAssignees(tx, member, { ...deal, assignedUserIds }, deal.assignedUserIds);
+};
+
 /** Adds products or typed-in lines to a deal; returns the deal's lines. */
 const add = callsCore(manage)
   .input(z.object({ dealId: Id, lines: z.array(LineInput).min(1).max(200) }))
@@ -49,14 +62,15 @@ const add = callsCore(manage)
       dealFor(tx, member, input.dealId),
     );
 
-    const prepared = await prepareLines(member.orgId, pipeline, input.lines, deal.currency);
+    const prepared = await prepareLines(member, pipeline, input.lines, deal.currency);
 
     await inOrg(async (tx, afterCommit) => {
-      const { stage } = await dealFor(tx, member, input.dealId);
+      await lockDeal(tx, deal.id);
+
+      const { deal: current, stage } = await dealFor(tx, member, input.dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, ...prepared);
-      await lockDeal(tx, deal.id);
 
       const [last] = await tx
         .select({ order: sql<number>`coalesce(max(${dealLines.order}), -1)` })
@@ -78,46 +92,45 @@ const add = callsCore(manage)
         .returning({ id: dealLines.id, name: dealLines.name });
 
       await refreshTotals(tx, deal.id);
-      await publishLines(tx, member, deal, 'added', inserted);
+      await publishLines(tx, member, current, 'added', inserted);
+      await assignLineMembers(tx, member, current, prepared);
 
       const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
       if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
     });
 
-    await repriceDeal(member.orgId, deal.id);
-    await restateDealCouponQuietly(member.orgId, deal.id);
-    await restateDealPointsQuietly(member.orgId, deal.id, { createdBy: member.userId });
+    await followLines(member.orgId, deal.id, member.userId);
 
     return withOrg(member.orgId, (tx) => linesOf(tx, deal.id));
   });
 
-/** Replaces a line with `line`, re-reading its product from core. */
+/**
+ * Replaces a line with `line`, re-reading its product from core. A price of the member's own
+ * needs `deal.change_prices`.
+ */
 const update = callsCore(manage)
   .input(z.object({ id: Id, line: LineInput }))
   .output(DealLine)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const { dealId } = await withOrg(member.orgId, async (tx) =>
-      notBonus(
-        one(
-          await tx
-            .select({ dealId: dealLines.dealId, bonus: dealLines.bonus })
-            .from(dealLines)
-            .where(eq(dealLines.id, input.id)),
-        ),
-      ),
+    const saved = await withOrg(member.orgId, async (tx) =>
+      notBonus(one(await tx.select(columns).from(dealLines).where(eq(dealLines.id, input.id)))),
     );
 
-    const { deal, pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
-    const [prepared] = await prepareLines(member.orgId, pipeline, [input.line], deal.currency);
+    const { deal, pipeline } = await withOrg(member.orgId, (tx) =>
+      dealFor(tx, member, saved.dealId),
+    );
+
+    const [prepared] = await prepareLines(member, pipeline, [input.line], deal.currency, saved);
 
     await inOrg(async (tx) => {
-      const { deal: current, stage } = await dealFor(tx, member, dealId);
+      // The deal before its lines, as a move takes them: two changes never wait on each other.
+      await lockDeal(tx, saved.dealId);
+
+      const { deal: current, stage } = await dealFor(tx, member, saved.dealId);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, input.line);
-      // The deal before its lines, as a move takes them: two changes never wait on each other.
-      await lockDeal(tx, dealId);
 
       const line = one(
         await tx
@@ -127,51 +140,48 @@ const update = callsCore(manage)
           .returning(columns),
       );
 
-      await refreshTotals(tx, dealId);
+      await refreshTotals(tx, saved.dealId);
       await publishLines(tx, member, current, 'changed', [line]);
+      await assignLineMembers(tx, member, current, [line]);
     });
 
-    await repriceDeal(member.orgId, dealId);
-    await restateDealCouponQuietly(member.orgId, dealId);
-    await restateDealPointsQuietly(member.orgId, dealId, { createdBy: member.userId });
+    await followLines(member.orgId, saved.dealId, member.userId);
 
     return withOrg(member.orgId, async (tx) =>
       one(await tx.select(columns).from(dealLines).where(eq(dealLines.id, input.id))),
     );
   });
 
-const remove = writes(manage)
-  .input(z.object({ id: Id }))
-  .output(Removed)
+/** Takes lines off a deal, one or many at once. */
+const remove = writes(permission('deal.remove_products'))
+  .input(z.object({ dealId: Id, ids: Ids.min(1) }))
+  .output(z.object({ removed: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
-    const { dealId } = notBonus(
-      one(
-        await tx
-          .select({ dealId: dealLines.dealId, bonus: dealLines.bonus })
-          .from(dealLines)
-          .where(eq(dealLines.id, input.id)),
-      ),
-    );
+    await lockDeal(tx, input.dealId);
 
-    const { deal, stage } = await dealFor(tx, member, dealId);
+    const { deal, stage } = await dealFor(tx, member, input.dealId);
 
     assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
-    await lockDeal(tx, dealId);
+
+    const lines = await tx
+      .select({ bonus: dealLines.bonus })
+      .from(dealLines)
+      .where(and(eq(dealLines.dealId, deal.id), inArray(dealLines.id, input.ids)));
+
+    for (const line of lines) notBonus(line);
 
     const removed = await tx
       .delete(dealLines)
-      .where(eq(dealLines.id, input.id))
+      .where(and(eq(dealLines.dealId, deal.id), inArray(dealLines.id, input.ids)))
       .returning({ id: dealLines.id, name: dealLines.name });
 
-    await refreshTotals(tx, dealId);
-    await publishLines(tx, member, deal, 'removed', removed);
-    afterCommit(async () => {
-      await repriceDeal(member.orgId, dealId);
-      await restateDealCouponQuietly(member.orgId, dealId);
-      await restateDealPointsQuietly(member.orgId, dealId, { createdBy: member.userId });
-    });
+    if (!removed.length) throw new ORPCError('NOT_FOUND', { message: 'No such line' });
 
-    return { id: input.id };
+    await refreshTotals(tx, deal.id);
+    await publishLines(tx, member, deal, 'removed', removed);
+    afterCommit(() => followLines(member.orgId, deal.id, member.userId));
+
+    return { removed: removed.map((line) => line.id) };
   });
 
 const reorder = writes(manage)
@@ -179,4 +189,17 @@ const reorder = writes(manage)
   .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, dealLines, input.ids));
 
-export const lineProcedures = { add, update, remove, reorder };
+/**
+ * Core's products the deal's lines can take, a page at a time: its pipeline's product rules
+ * applied, as `add` applies them.
+ */
+const products = readsCore(view)
+  .input(LineProductsQuery)
+  .output(LineProducts)
+  .handler(async ({ input: { dealId, ...query }, context: { member } }) => {
+    const { pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
+
+    return lineProducts(member.orgId, pipeline, query);
+  });
+
+export const lineProcedures = { add, update, remove, reorder, products };

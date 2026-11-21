@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
-import { loyaltyWallets } from './loyalty.ts';
+import { loyaltyWallets, OWNER_TYPES } from './loyalty.ts';
 
 // Loyalty coupons: a campaign says what its codes take off a sale and which
 // codes it makes; each code counts its uses, one per deal or POS order.
@@ -111,11 +111,21 @@ export const coupons = table(
     /** Null: no limit per customer. */
     redemptionLimitPerUser: integer(),
     status: text({ enum: COUPON_STATUSES }).notNull().default('new'),
+    /** Who it was given to (an assignment, a purchase with points): only their sales use it. */
+    ownerType: text({ enum: OWNER_TYPES }),
+    ownerId: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     uniqueIndex('sales_loyalty_coupons_org_id_key').on(t.orgId, t.id),
+    index('sales_loyalty_coupons_org_owner_idx')
+      .on(t.orgId, t.ownerType, t.ownerId)
+      .where(sql`${t.ownerId} is not null`),
+    check(
+      'sales_loyalty_coupons_owner_check',
+      sql`(${t.ownerType} is null) = (${t.ownerId} is null)`,
+    ),
     // A code finds one coupon.
     uniqueIndex('sales_loyalty_coupons_org_code_key').on(t.orgId, t.code),
     index('sales_loyalty_coupons_org_campaign_idx').on(t.orgId, t.campaignId),
@@ -144,8 +154,6 @@ export const couponUses = table(
     /** The customer, company or member the sale is for. */
     ownerType: text({ enum: ['customer', 'company', 'user'] }),
     ownerId: text(),
-    /** A deal's lines and the discount percent the coupon added to each. */
-    lineDiscounts: jsonb().$type<Record<string, number>>().notNull().default({}),
     redeemedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },

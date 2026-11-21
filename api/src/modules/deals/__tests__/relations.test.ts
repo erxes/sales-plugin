@@ -91,7 +91,7 @@ const seed = async (orgId: string) =>
         { orgId, dealId: first?.id ?? '', productId: 'phone', name: 'Phone', quantity: 1 },
         { orgId, dealId: first?.id ?? '', productId: 'phone', name: 'Phone', quantity: 2 },
         { orgId, dealId: first?.id ?? '', name: 'Typed in', quantity: 1 },
-      ].map((line) => ({ ...line, unitPrice: 1_000, amount: 1_000 })),
+      ].map((line) => ({ ...line, currency: 'MNT', unitPrice: 1_000, amount: 1_000 })),
     );
 
     await tx.insert(pos).values({ ...by, id: id('till'), name: 'Main till' });
