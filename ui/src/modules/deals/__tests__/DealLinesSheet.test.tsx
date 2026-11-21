@@ -205,7 +205,7 @@ describe("a deal's lines with every column", () => {
   it('takes a discount typed as a percent, and closes back into the tab', async () => {
     await openSheet();
 
-    await click(sheet()?.querySelector('button[aria-label="Discount % on Delivery"]'));
+    await click(sheet()?.querySelector('button[aria-label$="discount % on Delivery"]'));
     // The cell edits in a popover, which opens at the end of the page, outside the sheet.
     await typeInto(
       document.querySelector<HTMLInputElement>('form:has(button[type="submit"]) input'),

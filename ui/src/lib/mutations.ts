@@ -1,6 +1,7 @@
-import { matchQuery, type QueryKey, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 
 /**
  * `onSuccess` refetches `keys`; `onError` shows the API's message (a missing
@@ -25,29 +26,29 @@ export const useMutationHandlers = (keys: QueryKey[], onDone?: () => void) => {
   };
 };
 
-/** A record's `get` procedure, whose query key names the record. */
-interface RecordQuery {
-  queryKey: (options: { input: { id: string } }) => QueryKey;
-}
+/** An oRPC query key's options, when its input names a record by id. */
+const RecordKey = z.tuple([z.unknown(), z.object({ input: z.object({ id: z.string() }) })]);
+
+/** Whether a query asks about the record `id` (its `get`, its history, …). */
+const asksAbout = (queryKey: QueryKey, id: string) =>
+  RecordKey.safeParse(queryKey).data?.[1].input.id === id;
 
 /**
- * `useMutationHandlers` for a delete: `keys` refetch except the deleted record's own query
- * (`get`), which would only answer 404 while its page or panel is still open; then `onDone`
- * leaves it.
+ * `useMutationHandlers` for a delete: `keys` refetch except the deleted record's own queries
+ * (`get` and any other whose input is its id), which would only answer 404 while its page or
+ * panel is still open; then `onDone` leaves it.
  */
-export const useRemoveHandlers = (keys: QueryKey[], get: RecordQuery, onDone?: () => void) => {
+export const useRemoveHandlers = (keys: QueryKey[], onDone?: () => void) => {
   const queryClient = useQueryClient();
   const { t } = useTranslation('sales');
 
   return {
     onSuccess: async (_removed: unknown, { id }: { id: string }) => {
-      const gone = get.queryKey({ input: { id } });
-
       await Promise.all(
         keys.map((queryKey) =>
           queryClient.invalidateQueries({
             queryKey,
-            predicate: (query) => !matchQuery({ queryKey: gone }, query),
+            predicate: (query) => !asksAbout(query.queryKey, id),
           }),
         ),
       );

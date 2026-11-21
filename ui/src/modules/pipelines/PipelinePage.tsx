@@ -114,7 +114,7 @@ const DeleteSection = ({ pipeline }: { pipeline: PipelineDetail }) => {
 
   const remove = useMutation(
     orpc.pipelines.remove.mutationOptions(
-      useRemoveHandlers(KEYS, orpc.pipelines.get, () => void navigate(paths.settingsBoards)),
+      useRemoveHandlers(KEYS, () => void navigate(paths.settingsBoards)),
     ),
   );
 

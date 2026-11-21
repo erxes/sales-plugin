@@ -34,7 +34,12 @@ test('product lines and totals agree', async ({ page, sales, pipe, goods, errors
     await expect
       .poll(() => sales.deals.get({ id: deal.id }))
       .toMatchObject({ totalAmount: amount });
-    await expect(panel.getByRole('definition').last()).toHaveText(money(amount));
+    await expect(
+      panel
+        .getByRole('term')
+        .filter({ hasText: /^Total$/ })
+        .locator('xpath=following-sibling::dd[1]'),
+    ).toHaveText(money(amount));
     await expect(cardOf(column(page, 'Lead'), deal.name)).toContainText(money(amount));
   };
 

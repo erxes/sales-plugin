@@ -95,7 +95,11 @@ export const TaxPercentCell = ({ line, disabled, onChange }: CellProps) => {
     <NumberField
       scope={`sales-deal-line.${line.id}.tax`}
       value={line.taxPercent}
-      aria-label={t('tax-percent-of', 'Tax % of {{name}}', { name: line.name })}
+      formatValue={String}
+      aria-label={t('tax-percent-value-of', '{{value}}, tax % of {{name}}', {
+        value: String(line.taxPercent),
+        name: line.name,
+      })}
       className="justify-end"
       onSave={(taxPercent) => {
         if (taxPercent >= 0 && taxPercent <= 100) onChange({ taxPercent });

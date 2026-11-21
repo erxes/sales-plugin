@@ -32,7 +32,10 @@ export const DiscountPercentCell = ({ line, disabled, onChange }: CellProps) => 
       scope={`sales-deal-line.${line.id}.discount-percent`}
       value={percent}
       formatValue={percentText}
-      aria-label={t('discount-percent-of', 'Discount % on {{name}}', { name: line.name })}
+      aria-label={t('discount-percent-value-of', '{{value}}, discount % on {{name}}', {
+        value: percentText(percent),
+        name: line.name,
+      })}
       className="justify-end"
       onSave={(discountPercent) => {
         if (discountPercent >= 0 && discountPercent <= 100) {
@@ -58,7 +61,10 @@ export const DiscountAmountCell = ({ line, disabled, onChange }: CellProps) => {
       scope={`sales-deal-line.${line.id}.discount-amount`}
       value={Number(toAmountInput(line.manualDiscount, line.currency))}
       formatValue={() => shown}
-      aria-label={t('discount-amount-of', 'Discount amount on {{name}}', { name: line.name })}
+      aria-label={t('discount-amount-value-of', '{{value}}, discount amount on {{name}}', {
+        value: shown,
+        name: line.name,
+      })}
       className="justify-end"
       onSave={(typed) => {
         const manualDiscount = fromAmountInput(String(typed), line.currency);

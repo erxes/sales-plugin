@@ -109,7 +109,7 @@ describe("a pipeline's stages", () => {
     expect(names()).toEqual(['New', 'Lost', 'Won']);
 
     await typeInto(document.querySelector('input[aria-label="New stage"]'), 'Proposal');
-    await click(button('Add'));
+    await click(button('Add stage'));
     expect(names()).toEqual(['New', 'Lost', 'Won', 'Proposal']);
 
     await click(buttonInRow('Won', 'Keep them closed'));

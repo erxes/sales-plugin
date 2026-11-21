@@ -151,7 +151,11 @@ export const QuantityCell = ({ line, disabled, onChange }: CellProps) => {
         <NumberField
           scope={`sales-deal-line.${line.id}.quantity`}
           value={line.quantity}
-          aria-label={t('quantity-of', 'Quantity of {{name}}', { name: line.name })}
+          formatValue={String}
+          aria-label={t('quantity-value-of', '{{value}}, quantity of {{name}}', {
+            value: String(line.quantity),
+            name: line.name,
+          })}
           className="min-w-0 flex-1 justify-center"
           onSave={(quantity) => {
             if (quantity > 0) onChange({ quantity });
@@ -197,7 +201,10 @@ export const PriceCell = ({
       scope={`sales-deal-line.${line.id}.price`}
       value={Number(toAmountInput(line.unitPrice, line.currency))}
       formatValue={() => amount(line.unitPrice, line.currency)}
-      aria-label={t('unit-price-of', 'Unit price of {{name}}', { name: line.name })}
+      aria-label={t('unit-price-value-of', '{{value}}, unit price of {{name}}', {
+        value: amount(line.unitPrice, line.currency),
+        name: line.name,
+      })}
       className="justify-end"
       onSave={(typed) => {
         const unitPrice = fromAmountInput(String(typed), line.currency);

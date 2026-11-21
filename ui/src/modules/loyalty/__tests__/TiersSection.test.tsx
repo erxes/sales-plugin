@@ -160,7 +160,7 @@ describe('wallet tiers', () => {
     expect(document.body.textContent).toContain('Retired: Bronze');
 
     await typeInto(document.querySelector('input[aria-label="New tier"]'), 'Platinum');
-    await click(button('Add'));
+    await click(button('Add tier'));
     expect(tierBoxes().map((box) => box.value)).toEqual(['Silver', 'Gold', 'Platinum']);
 
     // Platinum goes above Gold, Silver goes, Gold is renamed.

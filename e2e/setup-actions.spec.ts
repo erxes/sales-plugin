@@ -125,18 +125,22 @@ test('a pipeline’s settings and stages save, and show after a reload', async (
 
   await page.goto(`/sales/settings/pipelines/${id}`);
   await textbox(page, 'Name').fill(name);
-  await textbox(page, 'Deal numbers').fill('D-{year}-');
-  await page.getByRole('spinbutton', { name: 'Digits in the number' }).fill('5');
+  await textbox(page, 'Number prefix').fill('D-{year}-');
+  await page.getByRole('spinbutton', { name: 'Counter length' }).fill('5');
   await page.getByRole('switch', { name: 'Private' }).click();
   await pick(page, /^Members:/, 'Olivia Owner');
   await pick(page, /^Departments:/, team.name);
   await page.getByRole('switch', { name: 'Members see only their own deals' }).click();
+  await textbox(page, 'New stage').fill('Won');
   await button(page, 'Add stage').click();
-  await textbox(page, 'Stage name').last().fill('Won');
   await page.getByRole('combobox', { name: 'Probability' }).last().click();
   await page.getByRole('option', { name: 'Won' }).click();
   await textbox(page, 'Stage name').first().fill('Lead in');
-  await button(page, 'Move Offer up').click();
+  // Offer moves up a place by keyboard, as dnd-kit drags: Space lifts, an arrow moves, Space drops.
+  await button(page, 'Move Offer').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Space');
   await button(page, 'Stage colour').first().click();
   await button(page.getByRole('dialog'), 'Green').click();
   await page.keyboard.press('Escape');
@@ -145,7 +149,7 @@ test('a pipeline’s settings and stages save, and show after a reload', async (
   await expect(page.getByRole('navigation', { name: 'breadcrumb' })).toContainText(name);
   await page.reload();
   await expect(textbox(page, 'Name')).toHaveValue(name);
-  await expect(page.getByRole('spinbutton', { name: 'Digits in the number' })).toHaveValue('5');
+  await expect(page.getByRole('spinbutton', { name: 'Counter length' })).toHaveValue('5');
   await expect(page.getByRole('switch', { name: 'Private' })).toBeChecked();
   await expect(button(page, /^Departments:/)).toContainText(team.name);
   await expectValues(textbox(page, 'Stage name'), ['Offer', 'Lead in', 'Won']);

@@ -19,7 +19,6 @@ import { CSS } from '@dnd-kit/utilities';
 import { IconPlus } from '@tabler/icons-react';
 import { Button, cn, DragHandle, Input, useSortList, useSortRoleDescription } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
 /** A 6px mouse drag, a held touch, or Space and the arrow keys, as core's sortable lists. */
 const useSortSensors = () =>
@@ -124,12 +123,14 @@ export const SortableRow = ({
  */
 export const AddRow = ({
   placeholder,
+  action,
   onAdd,
 }: {
   placeholder: string;
+  /** The button's words, naming what it adds: "Add stage". */
+  action: string;
   onAdd: (name: string) => void;
 }) => {
-  const { t } = useTranslation('sales');
   const [name, setName] = useState('');
 
   const add = () => {
@@ -159,7 +160,7 @@ export const AddRow = ({
       />
       <Button type="button" size="sm" disabled={!name.trim()} onClick={add}>
         <IconPlus />
-        {t('add', 'Add')}
+        {action}
       </Button>
     </div>
   );

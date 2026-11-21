@@ -161,6 +161,7 @@ export const StagesEditor = () => {
         footer={
           <AddRow
             placeholder={t('new-stage', 'New stage')}
+            action={t('add-stage', 'Add stage')}
             onAdd={(name) =>
               stages.append({
                 name,

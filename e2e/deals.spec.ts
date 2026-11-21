@@ -42,8 +42,8 @@ test('a board and pipeline are set up in settings', async ({ page, errors }) => 
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page).toHaveURL(/\/sales\/settings\/pipelines\//);
+  await page.getByRole('textbox', { name: 'New stage' }).fill('Offer');
   await page.getByRole('button', { name: 'Add stage' }).click();
-  await page.getByLabel('Stage name').last().fill('Offer');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByLabel('Stage name')).toHaveCount(3);
   await expectAccessible(page);

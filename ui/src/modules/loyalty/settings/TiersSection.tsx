@@ -144,6 +144,7 @@ export const TiersSection = ({
         footer={
           <AddRow
             placeholder={t('new-tier', 'New tier')}
+            action={t('add-tier', 'Add tier')}
             onAdd={(name) => tiers.append({ name, threshold: '' })}
           />
         }

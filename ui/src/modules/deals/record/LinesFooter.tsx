@@ -22,18 +22,18 @@ const Figure = ({
 
   return (
     <div className="flex flex-col items-end">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       {amounts.map(([currency, amount]) => (
-        <span
+        <dd
           key={currency}
           className={
             due && amount > 0
-              ? 'text-base font-semibold tabular-nums text-warning'
+              ? 'text-base font-semibold tabular-nums text-warning-text'
               : 'text-base font-semibold tabular-nums'
           }
         >
           {money(amount, currency)}
-        </span>
+        </dd>
       ))}
     </div>
   );
@@ -111,9 +111,11 @@ export const LinesFooter = ({
       {/* Kept at the right when the row wraps, beside the balance it pays; in a narrow panel
           Pay wraps under the figures instead of running past the edge. */}
       <div className="ml-auto flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
-        <Figure label={t('total', 'Total')} amounts={amountsOf(totals)} />
-        <Figure label={t('paid', 'Paid')} amounts={amountsOf(paid)} />
-        <Figure label={t('balance', 'Balance')} amounts={balance} due />
+        <dl className="flex items-end gap-x-5">
+          <Figure label={t('total', 'Total')} amounts={amountsOf(totals)} />
+          <Figure label={t('paid', 'Paid')} amounts={amountsOf(paid)} />
+          <Figure label={t('balance', 'Balance')} amounts={balance} due />
+        </dl>
         {(paying || !disabled) && (
           <PayToggle
             owed={balance.some(([, amount]) => amount > 0)}

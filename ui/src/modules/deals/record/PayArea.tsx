@@ -82,7 +82,9 @@ const Balance = ({ balance }: { balance: Map<string, number> }) => {
       {owed.map(([currency, amount]) => (
         <span key={currency}>
           {t('balance', 'Balance')}{' '}
-          <span className="font-semibold tabular-nums text-warning">{money(amount, currency)}</span>
+          <span className="font-semibold tabular-nums text-warning-text">
+            {money(amount, currency)}
+          </span>
         </span>
       ))}
       {change.map(([currency, amount]) => (
