@@ -72,6 +72,8 @@ export interface PaymentType {
   requireCode?: boolean;
   /** Its share of the sale gets no eBarimt receipt. */
   skipEbarimt?: boolean;
+  /** Settings other plugins read, as 3.x kept them: `{ "preTax": true }` for a prepayment. */
+  config?: string;
 }
 
 /** A group of pipelines, such as one per sales team. */

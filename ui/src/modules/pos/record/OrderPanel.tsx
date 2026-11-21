@@ -93,6 +93,9 @@ const Properties = ({ order }: { order: PosOrderDetail }) => {
           {order.description}
         </Row>
       )}
+      <Row icon={FIELD_ICONS.billType} label={t('accounting-response', 'Accounting response')}>
+        {order.accountingResponse || '-'}
+      </Row>
     </>
   );
 };

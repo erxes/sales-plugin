@@ -77,6 +77,8 @@ export const PaymentType = z
     notSplit: z.boolean().optional(),
     requireCode: z.boolean().optional(),
     skipEbarimt: z.boolean().optional(),
+    /** Settings other plugins read, as 3.x kept them: `{ "preTax": true }` for a prepayment. */
+    config: z.string().trim().max(1000).optional(),
   })
   .refine((payment) => Boolean(payment.walletId || payment.type), {
     message: 'Give the payment type a code',

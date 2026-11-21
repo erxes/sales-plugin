@@ -284,6 +284,8 @@ export const posOrders = table(
     billTo: jsonb().$type<BillTo>(),
     /** The deal made from it, if any. */
     dealId: text(),
+    /** What accounting answered when it last posted the order: `success` or why it could not. */
+    accountingResponse: text(),
     /** When the POS took it. */
     createdAt: createdAt(),
     updatedAt: updatedAt(),

@@ -110,6 +110,19 @@ export const DealFilters = z.object({
   customerIds: Ids.optional(),
   companyIds: Ids.optional(),
   archived: z.boolean().default(false),
+  /** Archived deals too, whatever `archived` says. */
+  withArchived: z.boolean().optional(),
+  /** Deals these members created. */
+  createdBy: Ids.optional(),
+  /** Deals whose number contains this. */
+  number: z.string().trim().max(100).optional(),
+  /** Each range takes either end alone; both ends count. */
+  closeFrom: When.optional(),
+  closeTo: When.optional(),
+  createdFrom: When.optional(),
+  createdTo: When.optional(),
+  stageChangedFrom: When.optional(),
+  stageChangedTo: When.optional(),
 });
 
 export type DealFilters = z.infer<typeof DealFilters>;
