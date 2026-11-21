@@ -45,7 +45,11 @@ beforeEach(() => {
   });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ json: [], data: [] })),
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input instanceof Request ? input.url : input).endsWith('/core/v1/auth/me')
+        ? Response.json({ user: { id: 'user-1' } })
+        : Response.json({ json: [], data: [] }),
+    ),
   );
 });
 

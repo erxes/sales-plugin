@@ -34,6 +34,8 @@ beforeEach(() => {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const href = hrefOf(input);
 
+      if (href.endsWith('/core/v1/auth/me')) return Response.json({ user: { id: 'user-1' } });
+
       if (href.includes('/rpc/stages/list')) {
         return Response.json({ json: [{ id: 'stage-1', name: 'Open', archivedAt: null }] });
       }
