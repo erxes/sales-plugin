@@ -136,11 +136,15 @@ test('a pipeline’s settings and stages save, and show after a reload', async (
   await page.getByRole('combobox', { name: 'Probability' }).last().click();
   await page.getByRole('option', { name: 'Won' }).click();
   await textbox(page, 'Stage name').first().fill('Lead in');
-  // Offer moves up a place by keyboard, as dnd-kit drags: Space lifts, an arrow moves, Space drops.
+  // Offer moves up a place by keyboard, as dnd-kit drags: Space lifts, an arrow moves, Space
+  // drops. Each step waits for what the list announces, so dnd-kit has measured the rows.
   await button(page, 'Move Offer').focus();
   await page.keyboard.press('Space');
+  await expect(page.getByText('Offer is over Offer.')).toBeAttached();
   await page.keyboard.press('ArrowUp');
+  await expect(page.getByText('Offer is over Lead in.')).toBeAttached();
   await page.keyboard.press('Space');
+  await expect(page.getByText('Dropped Offer over Lead in.')).toBeAttached();
   await button(page, 'Stage colour').first().click();
   await button(page.getByRole('dialog'), 'Green').click();
   await page.keyboard.press('Escape');

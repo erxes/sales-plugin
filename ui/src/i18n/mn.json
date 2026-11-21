@@ -1426,5 +1426,7 @@
   "total-discount": "Нийт хөнгөлөлт",
   "type": "Төрөл",
   "wallet-general-hint-short": "Оноо юу гэж нэрлэгдэх, хэнийх байх.",
-  "won-reopenable": "Ялсан хэлцлийг хэн ч дахин нээж болно"
+  "won-reopenable": "Ялсан хэлцлийг хэн ч дахин нээж болно",
+  "quantity-above-zero": "0-ээс их тоо оруулна уу",
+  "discount-value-of": "{{value}}, {{name}}-н хөнгөлөлт"
 }

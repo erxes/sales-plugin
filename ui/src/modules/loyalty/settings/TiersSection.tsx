@@ -139,7 +139,7 @@ export const TiersSection = ({
       )}
       <SortableList
         ids={ids}
-        nameOf={(id) => getValues(`tiers.${ids.indexOf(String(id))}.name`) || String(id)}
+        nameAt={(index) => getValues(`tiers.${index}.name`)}
         onMove={(from, to) => tiers.move(from, to)}
         footer={
           <AddRow

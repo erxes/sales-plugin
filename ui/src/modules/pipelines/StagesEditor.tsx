@@ -156,7 +156,7 @@ export const StagesEditor = () => {
     >
       <SortableList
         ids={ids}
-        nameOf={(id) => getValues(`stages.${ids.indexOf(String(id))}.name`) || String(id)}
+        nameAt={(index) => getValues(`stages.${index}.name`) ?? ''}
         onMove={(from, to) => stages.move(from, to)}
         footer={
           <AddRow

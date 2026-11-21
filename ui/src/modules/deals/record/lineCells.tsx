@@ -158,7 +158,16 @@ export const QuantityCell = ({ line, disabled, onChange }: CellProps) => {
           })}
           className="min-w-0 flex-1 justify-center"
           onSave={(quantity) => {
-            if (quantity > 0) onChange({ quantity });
+            if (quantity > 0) {
+              onChange({ quantity });
+
+              return;
+            }
+
+            toast({
+              variant: 'destructive',
+              title: t('quantity-above-zero', 'Enter a quantity above 0'),
+            });
           }}
         />
         <Button
@@ -267,7 +276,10 @@ export const DiscountCell = ({ line, disabled, onChange }: CellProps) => {
     >
       <RecordTableInlineCell.Trigger
         className="justify-end"
-        aria-label={t('discount-of', 'Discount on {{name}}', { name: line.name })}
+        aria-label={t('discount-value-of', '{{value}}, discount on {{name}}', {
+          value: shown,
+          name: line.name,
+        })}
       >
         <TextOverflowTooltip value={shown} />
       </RecordTableInlineCell.Trigger>

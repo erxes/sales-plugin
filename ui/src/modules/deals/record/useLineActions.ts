@@ -1,10 +1,17 @@
 import type { Product } from '@erxes/core-contract';
 import { useMutation } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { DealDetail, DealLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { currencyChange, type LineChange, lineInput, productChange } from './lineDraft.ts';
+import {
+  currencyChange,
+  type LineChange,
+  type LineInput,
+  lineInput,
+  productChange,
+} from './lineDraft.ts';
 import type { LineActions } from './LineMenu.tsx';
 
 /** The categories, branches and departments the lines are narrowed to; an empty list is any. */
@@ -65,11 +72,33 @@ export const useLineActions = (deal: DealDetail, products: Map<string, Product>)
   const me = useMe();
   const handlers = useMutationHandlers([orpc.deals.key(), orpc.stages.key(), orpc.coupons.key()]);
   const add = useMutation(orpc.dealLines.add.mutationOptions(handlers));
-  const update = useMutation(orpc.dealLines.update.mutationOptions(handlers));
-  const remove = useMutation(orpc.dealLines.remove.mutationOptions(handlers));
 
-  const change = (line: DealLine, values: LineChange) =>
-    update.mutate({ id: line.id, line: lineInput(line, values) });
+  // One change at a time, in the order typed: each replaces the whole line.
+  const update = useMutation(
+    orpc.dealLines.update.mutationOptions({ ...handlers, scope: { id: `deal-lines.${deal.id}` } }),
+  );
+
+  const remove = useMutation(orpc.dealLines.remove.mutationOptions(handlers));
+  // What was last sent for each line until its save settles, so the next change builds on it.
+  const unsaved = useRef(new Map<string, LineInput>());
+
+  /**
+   * Replaces the line with `values` on it, on top of any change still saving: a second cell typed
+   * before the first saves keeps both.
+   */
+  const change = (line: DealLine, values: LineChange) => {
+    const next = { ...(unsaved.current.get(line.id) ?? lineInput(line)), ...values };
+
+    unsaved.current.set(line.id, next);
+    update.mutate(
+      { id: line.id, line: next },
+      {
+        onSettled: () => {
+          if (unsaved.current.get(line.id) === next) unsaved.current.delete(line.id);
+        },
+      },
+    );
+  };
 
   const actions: LineActions = {
     changeProduct: (line, productId) => change(line, productChange(productId)),

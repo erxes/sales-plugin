@@ -10,6 +10,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import {
+  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -18,7 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { IconPlus } from '@tabler/icons-react';
 import { Button, cn, DragHandle, Input, useSortList, useSortRoleDescription } from 'erxes-ui';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 /** A 6px mouse drag, a held touch, or Space and the arrow keys, as core's sortable lists. */
 const useSortSensors = () =>
@@ -30,29 +31,39 @@ const useSortSensors = () =>
 
 /**
  * Rows in a bordered list a member reorders by their handles, as core's Settings › Lead stages
- * has them. `nameOf` gives a row's name for screen readers; `footer` is the last row, such as
- * adding one.
+ * has them. `nameAt` gives the name of the row at a place, for screen readers; `footer` is the
+ * last row, such as adding one.
  */
 export const SortableList = ({
   ids,
-  nameOf,
+  nameAt,
   onMove,
   footer,
   children,
 }: {
   ids: string[];
-  nameOf: (id: UniqueIdentifier) => string;
+  nameAt: (index: number) => string;
   onMove: (from: number, to: number) => void;
   footer?: ReactNode;
   children: ReactNode;
 }) => {
   const sensors = useSortSensors();
+  // The order once a drop moved the rows, before `ids` shows it: the drop is announced then,
+  // and `nameAt` already reads the moved rows.
+  const moved = useRef<string[] | null>(null);
+
+  const nameOf = (id: UniqueIdentifier) =>
+    nameAt((moved.current ?? ids).indexOf(String(id))) || String(id);
+
   const sortList = useSortList(nameOf);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
 
-    onMove(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+    const [from, to] = [ids.indexOf(String(active.id)), ids.indexOf(String(over.id))];
+
+    moved.current = arrayMove(ids, from, to);
+    onMove(from, to);
   };
 
   return (
@@ -61,6 +72,9 @@ export const SortableList = ({
         {...sortList}
         sensors={sensors}
         collisionDetection={closestCenter}
+        onDragStart={() => {
+          moved.current = null;
+        }}
         onDragEnd={onDragEnd}
       >
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>

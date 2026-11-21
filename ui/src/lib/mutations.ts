@@ -26,8 +26,13 @@ export const useMutationHandlers = (keys: QueryKey[], onDone?: () => void) => {
   };
 };
 
-/** An oRPC query key's options, when its input names a record by id. */
-const RecordKey = z.tuple([z.unknown(), z.object({ input: z.object({ id: z.string() }) })]);
+/**
+ * An oRPC query key's options, when its input names a record by id; a key may run on past them,
+ * as a deal's contacts do under its `get`.
+ */
+const RecordKey = z
+  .tuple([z.unknown(), z.object({ input: z.object({ id: z.string() }) })])
+  .rest(z.unknown());
 
 /** Whether a query asks about the record `id` (its `get`, its history, …). */
 const asksAbout = (queryKey: QueryKey, id: string) =>
