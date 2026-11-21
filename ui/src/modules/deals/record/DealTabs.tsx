@@ -30,7 +30,7 @@ const WithDeal = ({
   return <div>{children(deal.data, !me.can('deal.manage'))}</div>;
 };
 
-/** Products: the deal's lines and totals, then the slips its stage prints. */
+/** Products & services: the lines grid with its totals bar, then the slips its stage prints. */
 export const DealProductsTab = ({ contentId }: TRecordSlotProps) => (
   <WithDeal contentId={contentId}>
     {(deal, disabled) => (

@@ -17,8 +17,6 @@ export const useDealMutations = (onRemoved?: () => void) => {
     copy: useMutation(orpc.deals.copy.mutationOptions(handlers)),
     archive: useMutation(orpc.deals.archive.mutationOptions(handlers)),
     restore: useMutation(orpc.deals.restore.mutationOptions(handlers)),
-    remove: useMutation(
-      orpc.deals.remove.mutationOptions(useRemoveHandlers(keys, orpc.deals.get, onRemoved)),
-    ),
+    remove: useMutation(orpc.deals.remove.mutationOptions(useRemoveHandlers(keys, onRemoved))),
   };
 };

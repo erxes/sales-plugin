@@ -1,330 +1,268 @@
-import { IconTrash } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
+import { IconPlaylistAdd, IconPlus, IconTrash } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Button,
-  fromAmountInput,
-  InputGroup,
-  Label,
-  PanelSection,
+  Combobox,
+  CommandBar,
+  Kbd,
   Popover,
-  toAmountInput,
-  useMoney,
+  RecordTable,
+  type RecordTableColumnDef,
+  Separator,
+  useConfirm,
+  usePageHotkey,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProductPicker } from '~/components/ProductPicker.tsx';
-import { TeamSelect, useTeamOptions } from '~/components/teamPickers.tsx';
-import { useMutationHandlers } from '~/lib/mutations.ts';
+import { useMe } from '~/lib/me.ts';
+import { useProducts } from '~/lib/people.ts';
 import type { DealDetail, DealLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
+import { useLineColumns } from './lineColumns.tsx';
+import { LineList, useNarrow } from './LineList.tsx';
+import type { LineActions } from './LineMenu.tsx';
+import { LinesFooter } from './LinesFooter.tsx';
+import { LinesSheet } from './LinesSheet.tsx';
+import { LinesToolbar } from './LinesToolbar.tsx';
+import { PayArea } from './PayArea.tsx';
+import { ProductChooser } from './ProductChooser.tsx';
+import { ProductSearch } from './ProductSearch.tsx';
+import { filterLines, NO_FILTERS, repeatedOf, useLineActions } from './useLineActions.ts';
 
-type LineChange = {
-  quantity: number;
-  unitPrice: number;
-  discountPercent: number;
-  branchId: string | null;
-};
-
-/** The line as the API takes it back, with `change` applied. */
-const lineInput = (line: DealLine, change: LineChange) => ({
-  productId: line.productId,
-  name: line.name,
-  unit: line.unit,
-  quantity: change.quantity,
-  unitPrice: change.unitPrice,
-  // A fixed discount the line was given stays fixed while its percent is unchanged.
-  ...(line.discountPercent === 0 && line.discount > 0 && change.discountPercent === 0
-    ? { discount: line.discount }
-    : {}),
-  discountPercent: change.discountPercent,
-  taxPercent: line.taxPercent,
-  vatApplied: line.vatApplied,
-  used: line.used,
-  assignedUserId: line.assignedUserId,
-  branchId: change.branchId,
-  departmentId: line.departmentId,
-});
-
-/** What the editor shows: the line's numbers as typed text, and its branch. */
-type Draft = { quantity: string; price: string; discount: string; branchId: string | null };
-
-const draftOf = (line: DealLine, currency: string): Draft => ({
-  quantity: String(line.quantity),
-  price: toAmountInput(line.unitPrice, currency),
-  discount: String(line.discountPercent),
-  branchId: line.branchId,
-});
-
-/** A number typed in the editor, or null while it is not one the line can take. */
-const parse = (text: string, max = Number.POSITIVE_INFINITY) => {
-  const value = Number(text);
-
-  return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
-};
-
-/** One number of the line: its label above, the unit inside the box, its error under it. */
-const NumberBox = ({
-  id,
-  label,
-  unit,
-  value,
-  error,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  unit?: string;
-  value: string;
-  error?: string;
-  onChange: (text: string) => void;
-}) => (
-  <div className="flex min-w-0 flex-col gap-1.5">
-    <Label htmlFor={id}>{label}</Label>
-    <InputGroup>
-      <InputGroup.Input
-        id={id}
-        inputMode="decimal"
-        aria-invalid={Boolean(error)}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {unit && (
-        <InputGroup.Addon align="end">
-          <span className="text-xs text-muted-foreground">{unit}</span>
-        </InputGroup.Addon>
-      )}
-    </InputGroup>
-    {error && (
-      <span role="alert" className="text-xs text-destructive-text">
-        {error}
-      </span>
-    )}
-  </div>
-);
-
-/** What each typed number is missing, if anything. */
-const useLineErrors = (quantity: number | null, price: number | null, discount: number | null) => {
+/** "+ Add product or service…" under the lines: one product from a search; P opens it. */
+const AddLine = ({ dealId, onPick }: { dealId: string; onPick: (productId: string) => void }) => {
   const { t } = useTranslation('sales');
-
-  return {
-    quantity:
-      quantity === null || quantity <= 0
-        ? t('quantity-invalid', 'Enter a quantity above 0')
-        : undefined,
-    price: price === null ? t('price-invalid', 'Enter a price, like 12.50') : undefined,
-    discount: discount === null ? t('discount-invalid', 'Enter 0 to 100') : undefined,
-  };
-};
-
-/** Remove at the start; Cancel and Save at the end, as core's forms have them. */
-const EditorActions = ({ onRemove }: { onRemove: () => void }) => {
-  const { t } = useTranslation('sales');
-
-  return (
-    <div className="flex items-center gap-2">
-      <Button type="button" variant="ghost" tone="destructive" onClick={onRemove}>
-        <IconTrash />
-        {t('remove', 'Remove')}
-      </Button>
-      <span className="flex-1" />
-      <Popover.Close render={<Button type="button" variant="ghost" />}>
-        {t('cancel', 'Cancel')}
-      </Popover.Close>
-      <Button type="submit">{t('save', 'Save')}</Button>
-    </div>
-  );
-};
-
-/** Quantity, price, discount and branch of one line, saved together with Save. */
-const LineEditor = ({
-  line,
-  currency,
-  onSave,
-  onRemove,
-}: {
-  line: DealLine;
-  currency: string;
-  onSave: (change: LineChange) => void;
-  onRemove: () => void;
-}) => {
-  const { t } = useTranslation('sales');
-  // A draft of the line as it was when the editor opened; Save sends it, Cancel drops it.
-  const [draft, setDraft] = useState(() => draftOf(line, currency));
-
-  const change = (field: keyof Draft) => (value: Draft[typeof field]) =>
-    setDraft((current) => ({ ...current, [field]: value }));
-
-  const { quantity, price, discount, branchId } = draft;
-  const parsed = { quantity: parse(quantity), price: parse(price), discount: parse(discount, 100) };
-  const errors = useLineErrors(parsed.quantity, parsed.price, parsed.discount);
-
-  return (
-    <form
-      noValidate
-      className="flex flex-col gap-3 p-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        if (errors.quantity || errors.price || errors.discount) return;
-
-        onSave({
-          quantity: parsed.quantity ?? line.quantity,
-          unitPrice: fromAmountInput(String(parsed.price ?? 0), currency),
-          discountPercent: parsed.discount ?? 0,
-          branchId,
-        });
-      }}
-    >
-      <span className="text-sm font-medium break-words">{line.name}</span>
-      <div className="grid grid-cols-2 gap-3">
-        <NumberBox
-          id={`${line.id}-quantity`}
-          label={t('quantity', 'Quantity')}
-          unit={line.unit ?? undefined}
-          value={quantity}
-          error={errors.quantity}
-          onChange={change('quantity')}
-        />
-        <NumberBox
-          id={`${line.id}-price`}
-          label={t('unit-price', 'Unit price')}
-          unit={currency}
-          value={price}
-          error={errors.price}
-          onChange={change('price')}
-        />
-        <NumberBox
-          id={`${line.id}-discount`}
-          label={t('discount', 'Discount')}
-          unit="%"
-          value={discount}
-          error={errors.discount}
-          onChange={change('discount')}
-        />
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label>{t('branch', 'Branch')}</Label>
-          <TeamSelect
-            kind="branch"
-            variant="outline"
-            label={t('line-branch', 'Branch of {{name}}', { name: line.name })}
-            empty={t('none', 'None')}
-            value={branchId}
-            onChange={change('branchId')}
-          />
-        </div>
-      </div>
-      <EditorActions onRemove={onRemove} />
-    </form>
-  );
-};
-
-/** One product: its name, how it is priced, and its amount; a click edits it. */
-const LineRow = ({
-  line,
-  currency,
-  disabled,
-  onSave,
-  onRemove,
-}: {
-  line: DealLine;
-  currency: string;
-  disabled: boolean;
-  onSave: (change: LineChange) => void;
-  onRemove: () => void;
-}) => {
-  const title = useTranslation('sales').t('edit-line', 'Edit {{name}}', { name: line.name });
-  const money = useMoney();
-  const branches = useTeamOptions('branch');
   const [open, setOpen] = useState(false);
-  const branch = branches.find((option) => option.value === line.branchId)?.label;
 
-  const pricing = [
-    `${String(line.quantity)} × ${money(line.unitPrice, currency)}`,
-    line.discountPercent > 0 && `−${String(line.discountPercent)}%`,
-    branch,
-  ].filter(Boolean);
+  usePageHotkey('p', () => setOpen(true));
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        disabled={disabled}
-        render={<Button variant="ghost" className="h-auto w-full justify-between text-left" />}
+        render={<Button variant="dashed" tone="muted" className="flex-1 justify-start" />}
       >
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate">{line.name}</span>
-          <span className="truncate text-xs text-muted-foreground tabular-nums">
-            {pricing.join(' · ')}
-          </span>
-        </span>
-        <span className="shrink-0 tabular-nums">{money(line.amount, currency)}</span>
+        <IconPlus />
+        {t('add-product-service', 'Add product or service…')}
+        <Kbd className="ml-auto">P</Kbd>
       </Popover.Trigger>
-      <Popover.Content variant="flush" align="end" className="w-80" aria-label={title}>
-        <LineEditor
-          line={line}
-          currency={currency}
-          onSave={(change) => {
-            onSave(change);
-            setOpen(false);
-          }}
-          onRemove={() => {
-            onRemove();
+      <Combobox.Content
+        className="w-96"
+        aria-label={t('add-product-service', 'Add product or service…')}
+      >
+        <ProductSearch
+          dealId={dealId}
+          onPick={(productId) => {
+            onPick(productId);
             setOpen(false);
           }}
         />
-      </Popover.Content>
+      </Combobox.Content>
     </Popover>
   );
 };
 
-/** The deal's products as a list of lines with the total under them; a line opens its editor. */
-export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) => {
-  const money = useMoney();
+/** The row under the lines: one product from a search, or many from the chooser beside it. */
+const AddLines = ({
+  dealId,
+  adding,
+  onAdd,
+}: {
+  dealId: string;
+  adding: boolean;
+  onAdd: (productIds: string[], done?: () => void) => void;
+}) => {
   const { t } = useTranslation('sales');
-  const handlers = useMutationHandlers([orpc.deals.key(), orpc.stages.key()]);
-  const add = useMutation(orpc.dealLines.add.mutationOptions(handlers));
-  const update = useMutation(orpc.dealLines.update.mutationOptions(handlers));
-  const remove = useMutation(orpc.dealLines.remove.mutationOptions(handlers));
-  const { currency } = deal;
+  const [choosing, setChoosing] = useState(false);
 
   return (
-    <PanelSection title={t('products', 'Products')}>
-      {deal.lines.length > 0 ? (
-        <div className="flex flex-col divide-y">
-          {deal.lines.map((line) => (
-            <LineRow
-              key={line.id}
-              line={line}
-              currency={currency}
-              disabled={disabled}
-              onSave={(change) => update.mutate({ id: line.id, line: lineInput(line, change) })}
-              onRemove={() => remove.mutate({ id: line.id })}
-            />
-          ))}
-        </div>
-      ) : (
-        <span className="text-xs text-muted-foreground">
-          {t('no-deal-products', 'No products on this deal yet.')}
-        </span>
-      )}
-      <ProductPicker
-        currency={currency}
-        disabled={disabled}
-        onPick={(productId) => add.mutate({ dealId: deal.id, lines: [{ productId, quantity: 1 }] })}
+    <div className="mx-3 flex gap-2">
+      <AddLine dealId={dealId} onPick={(productId) => onAdd([productId])} />
+      <Button variant="dashed" tone="muted" onClick={() => setChoosing(true)}>
+        <IconPlaylistAdd />
+        {t('add-many', 'Add many')}
+      </Button>
+      <ProductChooser
+        open={choosing}
+        onOpenChange={setChoosing}
+        dealId={dealId}
+        adding={adding}
+        onAdd={onAdd}
       />
-      {deal.lines.length > 0 && (
-        <dl className="flex flex-col gap-1 border-t pt-2 text-sm">
-          {deal.unusedAmount > 0 && (
-            <div className="flex justify-between text-muted-foreground">
-              <dt>{t('unused', 'Unused')}</dt>
-              <dd className="tabular-nums">{money(deal.unusedAmount, currency)}</dd>
-            </div>
-          )}
-          <div className="flex justify-between font-medium">
-            <dt>{t('total', 'Total')}</dt>
-            <dd className="tabular-nums">{money(deal.totalAmount, currency)}</dd>
-          </div>
-        </dl>
+    </div>
+  );
+};
+
+/** Removing the selected lines, at the bottom of the screen as core's lists do it. */
+const LinesCommandBar = ({
+  lines,
+  remove,
+}: {
+  lines: DealLine[];
+  remove: LineActions['remove'];
+}) => {
+  const { t } = useTranslation('sales');
+  const { confirm } = useConfirm();
+  const { table } = RecordTable.useRecordTable();
+  const selection = RecordTable.useRecordTableState((state) => state.rowSelection);
+  const selected = lines.filter((line) => selection[line.id] && !line.bonus);
+
+  if (!remove) return null;
+
+  const removeSelected = () => {
+    remove(selected);
+    table.setRowSelection({});
+  };
+
+  return (
+    <CommandBar open={selected.length > 0}>
+      <CommandBar.Bar>
+        <CommandBar.Value>
+          {t('selected-count', '{{count}} selected', { count: selected.length })}
+        </CommandBar.Value>
+        <Separator.Inline />
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void confirm({
+              message: t('confirm-remove-lines', 'Remove {{count}} lines from the deal?', {
+                defaultValue_one: 'Remove {{count}} line from the deal?',
+                count: selected.length,
+              }),
+            }).then(removeSelected)
+          }
+        >
+          <IconTrash />
+          {t('remove', 'Remove')}
+        </Button>
+      </CommandBar.Bar>
+    </CommandBar>
+  );
+};
+
+/**
+ * The lines as core's table; selected lines are removed together. In the panel it scrolls within
+ * a few rows; in the full-screen sheet (`fill`) it takes the height the totals leave.
+ */
+const LinesTable = ({
+  shown,
+  columns,
+  disabled,
+  fill,
+  remove,
+}: {
+  shown: DealLine[];
+  columns: RecordTableColumnDef<DealLine>[];
+  disabled: boolean;
+  fill: boolean;
+  remove: LineActions['remove'];
+}) => (
+  <RecordTable.Provider
+    columns={columns}
+    data={shown}
+    stickyColumns={['more', 'checkbox', 'type', 'name']}
+    // Each view keeps the columns a member picked, hid or moved.
+    tableId={fill ? 'sales_deal_lines_all' : 'sales_deal_lines'}
+    variant="inset"
+    className={fill ? 'mx-3 min-h-0 w-auto flex-1' : 'mx-3 w-auto'}
+  >
+    <RecordTable.Scroll
+      className={fill ? 'h-full' : 'h-auto'}
+      viewportClassName={fill ? undefined : 'max-h-96'}
+    >
+      <RecordTable>
+        <RecordTable.Header />
+        <RecordTable.Body>
+          <RecordTable.RowList />
+        </RecordTable.Body>
+      </RecordTable>
+    </RecordTable.Scroll>
+    {!disabled && <LinesCommandBar lines={shown} remove={remove} />}
+  </RecordTable.Provider>
+);
+
+/**
+ * The deal's products and services: a table edited in place (a list in a narrow panel), searched
+ * by name or code and filtered; a product is added from the row under it; the totals bar and the
+ * pay area sit below. "All columns" moves the whole tab into a full-screen sheet with every column.
+ */
+export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) => {
+  const { t } = useTranslation('sales');
+  const me = useMe();
+  const { ref, narrow } = useNarrow();
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [all, setAll] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const pipeline = useQuery(orpc.pipelines.get.queryOptions({ input: { id: deal.pipelineId } }));
+  const products = useProducts(deal.lines.map((line) => line.productId));
+  const lines = useLineActions(deal, products);
+  const shown = filterLines(deal.lines, products, search, filters);
+  const repeated = repeatedOf(deal.lines);
+  const canChangePrices = me.can('deal.change_prices');
+
+  const columns = useLineColumns({
+    all,
+    disabled,
+    canChangePrices,
+    products,
+    repeated,
+    actions: lines.actions,
+    change: lines.change,
+    changeCurrency: lines.changeCurrency,
+  });
+
+  const tab = (
+    <div ref={ref} className={all ? 'flex min-h-0 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}>
+      <LinesToolbar
+        count={deal.lines.length}
+        search={search}
+        onSearch={setSearch}
+        filters={filters}
+        onFilters={setFilters}
+        all={all}
+        onAll={setAll}
+      />
+      {narrow && !all ? (
+        shown.length > 0 && (
+          <LineList
+            lines={shown}
+            products={products}
+            repeated={repeated}
+            disabled={disabled}
+            canChangePrices={canChangePrices}
+            actions={lines.actions}
+            change={lines.change}
+          />
+        )
+      ) : (
+        <LinesTable
+          shown={shown}
+          columns={columns}
+          disabled={disabled}
+          fill={all}
+          remove={lines.actions.remove}
+        />
       )}
-    </PanelSection>
+      {shown.length === 0 && (
+        <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          {deal.lines.length
+            ? t('no-matches', 'No matches')
+            : t('no-deal-products', 'No products on this deal yet.')}
+        </p>
+      )}
+      {!disabled && <AddLines dealId={deal.id} adding={lines.adding} onAdd={lines.add} />}
+      <LinesFooter deal={deal} disabled={disabled} paying={paying} onPaying={setPaying} />
+      {paying && pipeline.data && (
+        <PayArea deal={deal} types={pipeline.data.paymentTypes} onClose={() => setPaying(false)} />
+      )}
+    </div>
+  );
+
+  return all ? (
+    <LinesSheet dealName={deal.name} onClose={() => setAll(false)}>
+      {tab}
+    </LinesSheet>
+  ) : (
+    tab
   );
 };

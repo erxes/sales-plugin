@@ -1,13 +1,15 @@
+import { Currency } from '@erxes/core-contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { BROKER_TYPES, dealLines, deals, PRIORITIES } from '#/db/schema/deals.ts';
+import { BROKER_TYPES, dealInvoices, dealLines, deals, PRIORITIES } from '#/db/schema/deals.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name, Quantity } from '#/modules/shared.ts';
 
 export const Deal = createSelectSchema(deals).omit({ orgId: true });
 export const DealLine = createSelectSchema(dealLines).omit({ orgId: true });
+export const DealInvoice = createSelectSchema(dealInvoices).omit({ orgId: true });
 
-const Money = z.int().min(0).max(1_000_000_000_000);
+export const Money = z.int().min(0).max(1_000_000_000_000);
 const Percent = z.number().min(0).max(100);
 const When = z.coerce.date();
 
@@ -17,11 +19,13 @@ export const LineInput = z.object({
   name: Name.optional(),
   unit: z.string().trim().min(1).max(20).nullish(),
   quantity: Quantity(1_000_000_000),
-  /** In the smallest unit; defaults to the product's price. */
+  /** Defaults to the product's currency, else the deal's. */
+  currency: Currency.optional(),
+  /** In the currency's smallest unit; defaults to the product's price in its own currency. */
   unitPrice: Money.optional(),
-  /** A fixed discount wins over a percent. */
-  discount: Money.optional(),
+  /** The member's own discount in percent; when 0, `manualDiscount` is the amount off. */
   discountPercent: Percent.default(0),
+  manualDiscount: Money.default(0),
   taxPercent: Percent.default(0),
   vatApplied: z.boolean().default(false),
   used: z.boolean().default(true),
@@ -38,6 +42,9 @@ const ContactFields = {
   customerId: Id.nullish(),
   companyId: Id.nullish(),
 };
+
+/** What a payment type that takes the customer's code reads from their QR: the customer's id. */
+const CustomerCode = z.string().trim().min(1).max(200);
 
 /** A deal's own fields. No defaults here: an update changes only what it sends. */
 const dealFields = {
@@ -57,7 +64,11 @@ const dealFields = {
   brokerId: Id.nullish(),
   score: z.number().min(-1_000_000).max(1_000_000).nullish(),
   properties: z.record(z.string().max(100), z.unknown()),
+  /** Paid by payment type in the deal's currency; online types fill in from their invoices. */
   payments: z.record(z.string().max(50), Money),
+  foreignPayments: z
+    .array(z.object({ type: z.string().max(50), currency: Currency, amount: Money.min(1) }))
+    .max(50),
   isComplete: z.boolean(),
 };
 
@@ -71,14 +82,19 @@ export const CreateDeal = z.object({
   fileIds: dealFields.fileIds.default([]),
   properties: dealFields.properties.default({}),
   payments: dealFields.payments.default({}),
+  foreignPayments: dealFields.foreignPayments.default([]),
   isComplete: dealFields.isComplete.default(false),
   stageId: Id,
   parentId: Id.nullish(),
   lines: z.array(LineInput).max(200).default([]),
+  customerCode: CustomerCode.optional(),
 });
 
 /** Only the fields sent change. */
-export const UpdateDeal = z.object(dealFields).partial().extend({ id: Id });
+export const UpdateDeal = z
+  .object(dealFields)
+  .partial()
+  .extend({ id: Id, customerCode: CustomerCode.optional() });
 
 export const DealFilters = z.object({
   pipelineId: Id.optional(),

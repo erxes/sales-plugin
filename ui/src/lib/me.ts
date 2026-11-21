@@ -4,6 +4,8 @@ import { orpc } from '~/orpc.ts';
 type Action =
   | 'deal.view'
   | 'deal.manage'
+  | 'deal.change_prices'
+  | 'deal.remove_products'
   | 'deal.archive'
   | 'deal.remove'
   | 'deal.track_time'
@@ -20,7 +22,19 @@ type Action =
   | 'ebarimt.view'
   | 'ebarimt.manage'
   | 'erkhet.view'
-  | 'erkhet.manage';
+  | 'erkhet.manage'
+  | 'loyalty.view'
+  | 'loyalty_wallet.manage'
+  | 'loyalty_campaign.manage'
+  | 'loyalty_assignment.manage'
+  | 'loyalty_account.freeze'
+  | 'loyalty_account.set_tier'
+  | 'loyalty_account.adjust'
+  | 'coupon.view'
+  | 'coupon.manage'
+  | 'coupon.export'
+  | 'pricing.view'
+  | 'pricing.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

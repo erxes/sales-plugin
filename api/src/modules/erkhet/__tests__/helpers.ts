@@ -22,6 +22,7 @@ export const deliverEvent = (
   orgId: string,
   type: string,
   ids: { entityId?: string; subjectId?: string },
+  payload: Record<string, unknown> = {},
 ) => {
   const at = new Date().toISOString();
 
@@ -41,7 +42,7 @@ export const deliverEvent = (
       entityId: ids.entityId ?? null,
       actorType: 'user',
       actorId: 'u1',
-      payload: {},
+      payload,
       summary: null,
       link: null,
       occurredAt: at,

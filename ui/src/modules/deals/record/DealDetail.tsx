@@ -1,5 +1,4 @@
 import { IconPlus } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
   PanelDescriptionField,
@@ -19,8 +18,10 @@ import { TeamsPicker } from '~/components/teamPickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail as Deal, PipelineDetail } from '~/lib/types.ts';
-import { orpc } from '~/orpc.ts';
-import { useDeal } from './dealRecord.ts';
+import { useStageOptions } from '@/deals/stageMoves.tsx';
+import { stagesFor, useDeal, useDealPipeline } from './dealRecord.ts';
+import { DealSummary } from './DealSummary.tsx';
+import { StageHistory } from './StageHistory.tsx';
 import { TimeRows } from './TimeRows.tsx';
 import { useDealMutations } from './useDealMutations.ts';
 
@@ -53,6 +54,7 @@ const GeneralRows = ({
   const { t } = useTranslation('sales');
   const money = useMoney();
   const { move } = useDealMutations();
+  const stageOptions = useStageOptions(deal.stageId, stagesFor(pipeline, deal));
   const assignees = t('assignees', 'Assignees');
   const priority = t('priority', 'Priority');
 
@@ -65,20 +67,23 @@ const GeneralRows = ({
           onChange={(assignedUserIds) => update({ assignedUserIds })}
         />
       </PanelField>
+      {/* Once the panel is wide enough, the header shows the number. */}
       {deal.number && (
-        <PanelField icon={FIELD_ICONS.number} label={t('number', 'Number')} cell={false}>
-          <span className="block truncate px-2 text-xs">{deal.number}</span>
-        </PanelField>
+        <div className="contents @lg/record-panel:hidden">
+          <PanelField icon={FIELD_ICONS.number} label={t('number', 'Number')} cell={false}>
+            <span className="block truncate px-2 text-xs">{deal.number}</span>
+          </PanelField>
+        </div>
       )}
       <PanelField icon={FIELD_ICONS.stage} label={t('stage', 'Stage')}>
         <Picker
           {...field(disabled)}
           label={t('stage', 'Stage')}
           value={deal.stageId}
-          onChange={(stageId) => stageId && move.mutate({ id: deal.id, stageId })}
-          options={pipeline.stages
-            .filter((stage) => !stage.archivedAt || stage.id === deal.stageId)
-            .map((stage) => ({ value: stage.id, label: stage.name }))}
+          onChange={(stageId) => {
+            if (stageId && stageId !== deal.stageId) move.mutate({ id: deal.id, stageId });
+          }}
+          options={stageOptions}
         />
       </PanelField>
       <PanelField
@@ -232,16 +237,13 @@ const LabelsSection = ({
 };
 
 /** The Detail tab: the deal's fields as core draws a customer's. */
-export const DealDetail = ({ contentId }: TRecordSlotProps) => {
+export const DealDetail = ({ contentType, contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const me = useMe();
   const deal = useDeal(contentId);
   const { update } = useDealMutations();
 
-  const pipeline = useQuery({
-    ...orpc.pipelines.get.queryOptions({ input: { id: deal.data?.pipelineId ?? '' } }),
-    enabled: Boolean(deal.data),
-  });
+  const pipeline = useDealPipeline(deal.data);
 
   if (deal.error) return <ErrorState error={deal.error} retry={() => void deal.refetch()} />;
 
@@ -261,6 +263,7 @@ export const DealDetail = ({ contentId }: TRecordSlotProps) => {
 
   return (
     <>
+      <DealSummary contentType={contentType} contentId={contentId} />
       <div className="border-b px-3 pb-2">
         <GeneralRows {...rows} pipeline={pipeline.data} />
         <ContactRows {...rows} />
@@ -280,6 +283,7 @@ export const DealDetail = ({ contentId }: TRecordSlotProps) => {
         />
       </div>
       <LabelsSection {...rows} pipeline={pipeline.data} />
+      <StageHistory dealId={deal.data.id} />
     </>
   );
 };

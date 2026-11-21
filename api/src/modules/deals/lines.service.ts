@@ -1,31 +1,44 @@
 import type { Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
-import { eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import type { pipelines } from '#/db/schema/pipelines.ts';
+import { columnsOf } from '#/modules/shared.ts';
 import type { LineInput } from './schemas.ts';
 
 type Pipeline = typeof pipelines.$inferSelect;
 
-/** The money on a line, in the smallest unit: gross − discount + tax. */
-export const lineAmounts = (line: {
+/** A line's price and its discounts, as `sales_deal_lines` keeps them. */
+export interface LineMoney {
   quantity: number;
   unitPrice: number;
-  discount?: number;
+  /** The member's own percent; when 0, `manualDiscount` is the amount they took off. */
   discountPercent: number;
+  manualDiscount: number;
+  pricingDiscount: number;
+  couponDiscount: number;
   taxPercent: number;
-}) => {
+}
+
+/**
+ * The money on a line, in the smallest unit: gross − discount + tax. The member's own discount,
+ * the pricing plans' and the coupon's add up, and together never pass the gross.
+ */
+export const lineAmounts = (line: LineMoney) => {
   const gross = Math.round(line.quantity * line.unitPrice);
 
-  const discount = Math.min(
+  const manualDiscount = Math.min(
     gross,
-    line.discount ?? Math.round((gross * line.discountPercent) / 100),
+    line.discountPercent > 0
+      ? Math.round((gross * line.discountPercent) / 100)
+      : line.manualDiscount,
   );
 
+  const discount = Math.min(gross, manualDiscount + line.pricingDiscount + line.couponDiscount);
   const tax = Math.round(((gross - discount) * line.taxPercent) / 100);
 
-  return { discount, tax, amount: gross - discount + tax };
+  return { manualDiscount, discount, tax, amount: gross - discount + tax };
 };
 
 /** Whether the pipeline lets deals use the product (empty lists: any). */
@@ -49,11 +62,20 @@ export const productAllowed = (
   );
 };
 
-/** A line's row from its input and core's product, in the deal's currency. */
-export const lineValues = (input: LineInput, product: Product | undefined, currency: string) => {
+/**
+ * A line's row from its input and core's product. It is in the currency the input names, else the
+ * product's, else the deal's; a product's price counts only in the product's own currency.
+ */
+export const lineValues = (
+  input: LineInput,
+  product: Product | undefined,
+  dealCurrency: string,
+) => {
   if (input.productId && !product) {
     throw new ORPCError('BAD_REQUEST', { message: 'No such product' });
   }
+
+  const currency = input.currency ?? product?.currency ?? dealCurrency;
 
   if (product && input.unitPrice === undefined && product.currency !== currency) {
     throw new ORPCError('BAD_REQUEST', {
@@ -66,11 +88,14 @@ export const lineValues = (input: LineInput, product: Product | undefined, curre
   if (!name) throw new ORPCError('BAD_REQUEST', { message: 'A line needs a product or a name' });
 
   const unitPrice = input.unitPrice ?? product?.price ?? 0;
+  // Pricing and the coupon restate their own discounts once the line is saved.
+  const money = { ...input, unitPrice, pricingDiscount: 0, couponDiscount: 0 };
 
   return {
     productId: input.productId ?? null,
     name,
     unit: input.unit ?? product?.unit ?? null,
+    currency,
     quantity: input.quantity,
     unitPrice,
     discountPercent: input.discountPercent,
@@ -82,7 +107,9 @@ export const lineValues = (input: LineInput, product: Product | undefined, curre
     departmentId: input.departmentId ?? null,
     startDate: input.startDate ?? null,
     endDate: input.endDate ?? null,
-    ...lineAmounts({ ...input, unitPrice }),
+    pricingDiscount: 0,
+    couponDiscount: 0,
+    ...lineAmounts(money),
   };
 };
 
@@ -93,14 +120,29 @@ export const lineValues = (input: LineInput, product: Product | undefined, curre
 export const lockDeal = (tx: Tx, dealId: string) =>
   tx.select({ id: deals.id }).from(deals).where(eq(deals.id, dealId)).for('no key update');
 
-/** Recomputes the deal's totals from its lines, in the same transaction. */
+/** The deal's lines in their order. */
+export const linesOf = (tx: Tx, dealId: string) =>
+  tx
+    .select(columnsOf(dealLines))
+    .from(dealLines)
+    .where(eq(dealLines.dealId, dealId))
+    .orderBy(asc(dealLines.order), asc(dealLines.createdAt));
+
+/** The deal's lines in its own currency: what its totals, receipts and plans count. */
+export const inDealCurrency = (dealId: string, currency: string) =>
+  and(eq(dealLines.dealId, dealId), eq(dealLines.currency, currency));
+
+const sumOf = (used: boolean) =>
+  sql<number>`coalesce((select sum(${dealLines.amount}) from ${dealLines} where ${dealLines.dealId} = ${deals.id} and ${dealLines.used} = ${used} and ${dealLines.currency} = ${deals.currency}), 0)`;
+
+/**
+ * Recomputes the deal's totals from its lines in the deal's currency, in the same transaction;
+ * lines in other currencies have their own totals on the deal's tab.
+ */
 export const refreshTotals = async (tx: Tx, dealId: string) => {
   await lockDeal(tx, dealId);
   await tx
     .update(deals)
-    .set({
-      totalAmount: sql`coalesce((select sum(amount) from ${dealLines} where deal_id = ${dealId} and used), 0)`,
-      unusedAmount: sql`coalesce((select sum(amount) from ${dealLines} where deal_id = ${dealId} and not used), 0)`,
-    })
+    .set({ totalAmount: sumOf(true), unusedAmount: sumOf(false) })
     .where(eq(deals.id, dealId));
 };

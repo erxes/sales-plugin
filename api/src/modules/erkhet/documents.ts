@@ -1,6 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
+import { inDealCurrency } from '#/modules/deals/lines.service.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { paymentsOf } from '#/modules/ebarimt/content.ts';
 import { posConfigOf, stageConfigOf } from './config.ts';
@@ -69,7 +70,7 @@ const loadDeal = (orgId: string, dealId: string, stageId: string) =>
     const lines = await tx
       .select()
       .from(dealLines)
-      .where(and(eq(dealLines.dealId, dealId), eq(dealLines.used, true)))
+      .where(and(inDealCurrency(dealId, deal.currency), eq(dealLines.used, true)))
       .orderBy(asc(dealLines.order), asc(dealLines.createdAt));
 
     const ruleTeams = config.stage.moveRules.flatMap((rule) => [rule.branchId, rule.departmentId]);

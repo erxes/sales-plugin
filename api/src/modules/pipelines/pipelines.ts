@@ -5,6 +5,7 @@ import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
+import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertNoDeals, copyPipeline, saveStages, stagesOf } from './pipelines.service.ts';
 import { Label, Pipeline, PipelineInput, Stage } from './schemas.ts';
@@ -57,6 +58,8 @@ const create = writes(manage)
       await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
     );
     await assertTeamRefs(tx, fields, ...wanted);
+    // A deal pays with its customer's points.
+    const paymentTypes = await walletPaymentRows(tx, fields.paymentTypes, ['customer']);
 
     const [last] = await tx
       .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
@@ -68,6 +71,7 @@ const create = writes(manage)
         .insert(pipelines)
         .values({
           ...fields,
+          paymentTypes,
           orgId: member.orgId,
           order: (last?.order ?? -1) + 1,
           createdBy: member.userId,
@@ -92,9 +96,14 @@ const update = writes(manage)
   .output(Pipeline)
   .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
     await assertTeamRefs(tx, fields, ...wanted);
+    const paymentTypes = await walletPaymentRows(tx, fields.paymentTypes, ['customer']);
 
     const pipeline = one(
-      await tx.update(pipelines).set(fields).where(eq(pipelines.id, id)).returning(columns),
+      await tx
+        .update(pipelines)
+        .set({ ...fields, paymentTypes })
+        .where(eq(pipelines.id, id))
+        .returning(columns),
     );
 
     await saveStages(tx, member, pipeline.id, wanted);

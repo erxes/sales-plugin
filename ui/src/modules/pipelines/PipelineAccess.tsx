@@ -1,10 +1,44 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { MembersPicker } from '~/components/pickers.tsx';
-import { FieldGrid, SettingField, SwitchSetting } from '~/components/SettingsFields.tsx';
+import {
+  FieldGrid,
+  SettingField,
+  SettingRows,
+  SwitchSetting,
+} from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
 import type { PipelineDraft } from './pipelineDraft.ts';
+
+/** Whose deals members see in the pipeline: everyone's, their own, or their departments'. */
+const DealsSeen = () => {
+  const { t } = useTranslation('sales');
+  const { control } = useFormContext<PipelineDraft>();
+
+  return (
+    <SettingRows>
+      <SwitchSetting
+        control={control}
+        name="onlyOwnDeals"
+        label={t('only-own-deals', 'Members see only their own deals')}
+        description={t(
+          'only-own-deals-hint',
+          'Deals they created, are assigned to or watch. Supervisors of the departments above also see their members’.',
+        )}
+      />
+      <SwitchSetting
+        control={control}
+        name="onlyTeamDeals"
+        label={t('only-team-deals', 'Members see only their departments’ deals')}
+        description={t(
+          'only-team-deals-hint',
+          'Their own deals and those of colleagues in the departments above.',
+        )}
+      />
+    </SettingRows>
+  );
+};
 
 /** Who sees the pipeline, and whose deals they see in it. */
 export const PipelineAccess = () => {
@@ -17,19 +51,21 @@ export const PipelineAccess = () => {
       title={t('access', 'Access')}
       description={t('access-hint', 'Who sees the pipeline, and whose deals they see in it.')}
     >
-      <SwitchSetting
-        control={control}
-        name="visibility"
-        label={t('private', 'Private')}
-        description={t(
-          'private-hint',
-          'Only its members and the departments and branches below see it.',
-        )}
-        toggle={{
-          isOn: (visibility) => visibility === 'private',
-          valueOf: (on) => (on ? 'private' : 'public'),
-        }}
-      />
+      <SettingRows>
+        <SwitchSetting
+          control={control}
+          name="visibility"
+          label={t('private', 'Private')}
+          description={t(
+            'private-hint',
+            'Only its members and the departments and branches below see it.',
+          )}
+          toggle={{
+            isOn: (visibility) => visibility === 'private',
+            valueOf: (on) => (on ? 'private' : 'public'),
+          }}
+        />
+      </SettingRows>
       <FieldGrid>
         {isPrivate && (
           <SettingField control={control} name="memberIds" label={t('members', 'Members')}>
@@ -75,16 +111,7 @@ export const PipelineAccess = () => {
           )}
         </SettingField>
       </FieldGrid>
-      <SwitchSetting
-        control={control}
-        name="onlyOwnDeals"
-        label={t('only-own-deals', 'Members see only their own deals')}
-      />
-      <SwitchSetting
-        control={control}
-        name="onlyTeamDeals"
-        label={t('only-team-deals', 'Members see only their departments’ deals')}
-      />
+      <DealsSeen />
     </SettingsSection>
   );
 };

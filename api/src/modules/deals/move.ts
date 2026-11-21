@@ -7,13 +7,18 @@ import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
+import { redeemDealCoupon, withoutCoupon } from '#/modules/loyalty/coupons/deals.ts';
+import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
-import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
+import { assertStageAllows, assertStageExit, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
 import { applyDefaultTick, dealColumns, dealFor } from './deals.service.ts';
+import { refreshTotals } from './lines.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
+import { onlineTypes } from './payments.ts';
 import { lastOrder, placeDeal } from './ranking.ts';
+import { recordStageEntry } from './stage-history.ts';
 
 /** A deal entering a won stage makes its leads customers, once it commits. */
 export const convertWhenWon = async (
@@ -46,7 +51,10 @@ export const moveDeal = async (
   const { stage: to } = await stageFor(tx, member, input.stageId);
   const changesStage = from.id !== to.id;
 
-  if (changesStage) assertStageAllows(member, to.canMoveMemberIds, 'move deals into');
+  if (changesStage) {
+    assertStageExit(member, from);
+    assertStageAllows(member, to.canMoveMemberIds, 'move deals into');
+  }
 
   const [moved] = await tx
     .update(deals)
@@ -62,12 +70,14 @@ export const moveDeal = async (
   if (!moved) throw new ORPCError('INTERNAL_SERVER_ERROR');
 
   if (changesStage) {
+    await recordStageEntry(tx, member, moved, from, to);
     await applyDefaultTick(tx, moved.id, to);
     await applyPlaces(tx, moved);
     await publishStageEntry(tx, member, moved, from, to);
     await queueDealReceipt(tx, member, moved, afterCommit);
     await queueDealErkhet(tx, member, moved, afterCommit, 'moved');
     await convertWhenWon(tx, member.orgId, moved.id, to, afterCommit);
+    await redeemDealCoupon(tx, moved, to);
   }
 
   return found('deal')(await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id)));
@@ -75,7 +85,9 @@ export const moveDeal = async (
 
 /** A copy in the same stage with its lines and checklists, numbered anew. */
 export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
-  const { deal, pipeline } = await dealFor(tx, member, id);
+  const { deal, stage, pipeline } = await dealFor(tx, member, id);
+  // A copy is a new sale: it doesn't pay with the original's points or invoices.
+  const online = onlineTypes(pipeline.paymentTypes);
 
   const {
     id: _id,
@@ -92,6 +104,11 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
     .values({
       ...fields,
       name: `${deal.name} copy`,
+      // Made where the original stands now, as its stage history says.
+      initialStageId: stage.id,
+      payments: Object.fromEntries(
+        Object.entries(deal.payments).filter(([type]) => !paymentWallet(type) && !online.has(type)),
+      ),
       number: await nextNumber(tx, pipeline.id),
       order: await lastOrder(tx, deal.stageId),
       createdBy: member.userId,
@@ -102,7 +119,11 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
 
   if (!copy) throw new ORPCError('INTERNAL_SERVER_ERROR');
 
-  const lines = await tx.select().from(dealLines).where(eq(dealLines.dealId, deal.id));
+  await recordStageEntry(tx, member, copy, null, stage);
+
+  const lines = withoutCoupon(
+    await tx.select().from(dealLines).where(eq(dealLines.dealId, deal.id)),
+  );
 
   if (lines.length) {
     await tx.insert(dealLines).values(
@@ -111,6 +132,7 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
         dealId: copy.id,
       })),
     );
+    await refreshTotals(tx, copy.id);
   }
 
   const lists = await tx.select().from(checklists).where(eq(checklists.dealId, deal.id));

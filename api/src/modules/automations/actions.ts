@@ -13,13 +13,16 @@ import { dealFor } from '#/modules/deals/deals.service.ts';
 import { CreateDeal } from '#/modules/deals/schemas.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
+import { LOYALTY_HANDLERS } from '#/modules/loyalty/actions.ts';
+import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
 
 // Core runs these for automations: `POST <api>/automations/actions/<type>`
 // with `{ input, context }`. The answer is the step's output.
 
-type Caller = Pick<CoreCall, 'orgId' | 'userId'>;
+type Caller = Pick<CoreCall, 'orgId' | 'userId'> &
+  Partial<Pick<CoreCall, 'automationId' | 'runId'>>;
 
 /** Automation inputs arrive as strings from templates; empty means not set. */
 const blank = (value: unknown) => (value === '' ? undefined : value);
@@ -93,6 +96,14 @@ const HANDLERS: Record<
 
       await queueDealReceipt(tx, member, deal, afterCommit);
       await queueDealErkhet(tx, member, deal, afterCommit, 'created');
+      await syncDealPoints(
+        tx,
+        caller.orgId,
+        { createdBy: caller.userId },
+        deal.id,
+        undefined,
+        afterCommit,
+      );
 
       return { dealId: deal.id, number: deal.number, name: deal.name };
     });
@@ -109,6 +120,7 @@ const HANDLERS: Record<
       return { checklistId: checklist.id, title: checklist.title, items: added.length };
     });
   },
+  ...LOYALTY_HANDLERS,
 };
 
 export const isAction = (type: string) => type in HANDLERS;

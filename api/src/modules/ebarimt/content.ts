@@ -2,7 +2,9 @@ import { and, asc, eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import type { CONTENT_TYPES } from '#/db/schema/ebarimt.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
-import { posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { inDealCurrency } from '#/modules/deals/lines.service.ts';
+import { pipelines, stages, type PaymentType } from '#/db/schema/pipelines.ts';
+import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import type { ReceiptContent } from './build.ts';
 import type { BuyerSource } from './buyer.ts';
 
@@ -38,17 +40,28 @@ const lineOf = (line: ReceiptContent['lines'][number]) => ({
   amount: line.amount,
 });
 
-/** The deal's used lines as a sale; null when the deal is gone. */
+/** The payment types whose share takes no receipt. */
+const unreceipted = (types: PaymentType[]) =>
+  types.filter((type) => type.skipEbarimt).map((type) => type.type);
+
+/** The deal's used lines in its currency as a sale; null when the deal is gone. */
 const dealSale = (orgId: string, dealId: string) =>
   withOrg(orgId, async (tx): Promise<Sale | null> => {
-    const [deal] = await tx.select().from(deals).where(eq(deals.id, dealId));
+    const [found] = await tx
+      .select({ deal: deals, paymentTypes: pipelines.paymentTypes })
+      .from(deals)
+      .innerJoin(stages, eq(stages.id, deals.stageId))
+      .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
+      .where(eq(deals.id, dealId));
 
-    if (!deal) return null;
+    if (!found) return null;
+
+    const { deal } = found;
 
     const lines = await tx
       .select()
       .from(dealLines)
-      .where(and(eq(dealLines.dealId, dealId), eq(dealLines.used, true)))
+      .where(and(inDealCurrency(dealId, deal.currency), eq(dealLines.used, true)))
       .orderBy(asc(dealLines.order), asc(dealLines.createdAt));
 
     return {
@@ -57,6 +70,7 @@ const dealSale = (orgId: string, dealId: string) =>
         number: deal.number,
         date: new Date(),
         payments: deal.payments,
+        unreceipted: unreceipted(found.paymentTypes),
         customerId: deal.customerId,
         companyId: deal.companyId,
         properties: deal.properties,
@@ -68,9 +82,15 @@ const dealSale = (orgId: string, dealId: string) =>
 /** The POS order with its lines as a sale; null when it is gone. */
 const orderSale = (orgId: string, orderId: string) =>
   withOrg(orgId, async (tx): Promise<Sale | null> => {
-    const [order] = await tx.select().from(posOrders).where(eq(posOrders.id, orderId));
+    const [found] = await tx
+      .select({ order: posOrders, paymentTypes: pos.paymentTypes })
+      .from(posOrders)
+      .innerJoin(pos, eq(pos.id, posOrders.posId))
+      .where(eq(posOrders.id, orderId));
 
-    if (!order) return null;
+    if (!found) return null;
+
+    const { order } = found;
 
     const lines = await tx
       .select()
@@ -84,6 +104,7 @@ const orderSale = (orgId: string, orderId: string) =>
         number: order.number,
         date: order.paidAt ?? new Date(),
         payments: paymentsOf(order),
+        unreceipted: unreceipted(found.paymentTypes),
         customerId: order.buyerType === 'customer' ? order.buyerId : null,
         companyId: order.buyerType === 'company' ? order.buyerId : null,
         properties: {},

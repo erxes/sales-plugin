@@ -7,15 +7,20 @@ import {
   EBARIMT_JOB,
   ERKHET_JOB,
   LEAD_JOB,
+  PAYMENT_EVENTS,
   UNITS_JOB,
   UNIT_EVENTS,
 } from '#/core.ts';
 import { logger } from '#/logger.ts';
+import { LOYALTY_ASSIGN_JOB, LOYALTY_PERIOD_JOB } from '#/loyalty-manifest.ts';
 import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
+import { applyInvoiceEvent } from '#/modules/deals/invoices.ts';
 import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
 import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
+import { runAssignJob } from '#/modules/loyalty/assignments/run.ts';
+import { runPeriodJob } from '#/modules/loyalty/runs.ts';
 import { resyncUnits } from '#/modules/teams/sync.ts';
 
 const verify = { coreUrl: config.coreUrl, plugin: PLUGIN };
@@ -26,6 +31,8 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [UNITS_JOB, (job) => resyncUnits(job.orgId)],
   [ERKHET_JOB, runErkhetJob],
   [EBARIMT_JOB, runEbarimtJob],
+  [LOYALTY_PERIOD_JOB, runPeriodJob],
+  [LOYALTY_ASSIGN_JOB, runAssignJob],
 ]);
 
 /** The raw body text: core signs it, so it is checked before it is parsed. */
@@ -88,6 +95,9 @@ export const deliveryRouter = (): Router => {
 
       // A deleted customer or company: deals and POS orders drop the link.
       await forgetDeletedContact(event);
+
+      // An online invoice paid, refunded or ended: its deal's payment follows.
+      if (event.type.startsWith(PAYMENT_EVENTS)) await applyInvoiceEvent(event);
 
       // A product, customer or company changed: Erkhet gets the change when it is on.
       if (CATALOG_EVENTS.some((prefix) => event.type.startsWith(prefix))) {

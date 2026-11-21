@@ -19,6 +19,7 @@ import { CARD, CardBody, CardContacts } from './DealCard.tsx';
 import { glideToCard, pointerSlot } from './boardDrag.ts';
 import { useBoardSortList } from './boardSpeech.ts';
 import { StageColumn } from './StageColumn.tsx';
+import { useMoveLock } from './stageMoves.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
 
 const useBoardSensors = () =>
@@ -103,6 +104,9 @@ export const DealsBoard = ({
   const sensors = useBoardSensors();
   const { dragging, dropAnimation, ...handlers } = useCardDrag();
   const sortList = useBoardSortList(stages.data ?? []);
+  const lockOf = useMoveLock();
+  // While a card drags, the stages it may not go to refuse it.
+  const from = stages.data?.find((stage) => stage.id === dragging?.stageId);
 
   if (stages.error) return <ErrorState error={stages.error} retry={() => void stages.refetch()} />;
 
@@ -128,6 +132,7 @@ export const DealsBoard = ({
           <StageColumn
             key={stage.id}
             stage={stage}
+            locked={lockOf(from, stage)}
             labels={labels}
             filters={filters}
             onOpen={onOpen}

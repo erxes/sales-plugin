@@ -2,9 +2,15 @@ import {
   IconAlertTriangle,
   IconBuildingWarehouse,
   IconChevronDown,
+  IconCoins,
+  IconAward,
+  IconGift,
   IconHistory,
+  IconLayoutDashboard,
   IconLayoutKanban,
+  IconReceipt,
   IconReceiptTax,
+  IconTicket,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn, Sidebar } from 'erxes-ui';
@@ -147,7 +153,71 @@ const ErkhetGroup = () => {
   );
 };
 
-/** Boards with their pipelines, each POS with its orders, covers and reports, then eBarimt and Erkhet. */
+type LoyaltyItem = { to: string; also?: string; icon: typeof IconAward; label: string };
+
+/** Loyalty's pages, each for members who may see it: the overview first. */
+const LoyaltyGroup = () => {
+  const { t } = useTranslation('sales');
+  const me = useMe();
+  const { pathname } = useLocation();
+  const loyalty = me.sees('loyalty.view');
+
+  const items = [
+    loyalty && {
+      to: paths.loyaltyOverview,
+      icon: IconLayoutDashboard,
+      label: t('overview', 'Overview'),
+    },
+    loyalty && { to: paths.loyaltyAccounts, icon: IconAward, label: t('accounts', 'Accounts') },
+    loyalty && {
+      to: paths.dealPoints,
+      also: paths.dealPointInsights,
+      icon: IconCoins,
+      label: t('deal-points', 'Deal points'),
+    },
+    loyalty && {
+      to: paths.posPoints,
+      also: paths.posPointInsights,
+      icon: IconReceipt,
+      label: t('pos-points', 'POS points'),
+    },
+    me.sees('coupon.view') && {
+      to: paths.coupons,
+      icon: IconTicket,
+      label: t('coupons', 'Coupons'),
+    },
+    loyalty && {
+      to: paths.loyaltyAssignments,
+      icon: IconGift,
+      label: t('loyalty-assignments', 'Assignments'),
+    },
+  ].filter((item): item is LoyaltyItem => item !== false);
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {items.map((item) => (
+            <Sidebar.MenuItem key={item.to}>
+              <Sidebar.MenuButton
+                render={<Link to={item.to} />}
+                isActive={[item.to, item.also].some(
+                  (path) => path !== undefined && pathname.startsWith(path),
+                )}
+              >
+                <item.icon />
+                <span>{item.label}</span>
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          ))}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
+/** Boards with their pipelines, each POS with its orders, covers and reports, then eBarimt, Erkhet and loyalty. */
 export const SalesSidebar = () => {
   const me = useMe();
 
@@ -157,6 +227,7 @@ export const SalesSidebar = () => {
       <PosSidebar />
       {me.sees('ebarimt.view') && <EbarimtGroup />}
       {(me.sees('erkhet.view') || me.sees('deal.view') || me.sees('pos.view')) && <ErkhetGroup />}
+      {(me.sees('loyalty.view') || me.sees('coupon.view')) && <LoyaltyGroup />}
     </>
   );
 };

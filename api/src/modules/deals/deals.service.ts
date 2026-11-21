@@ -1,5 +1,6 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, eq } from 'drizzle-orm';
+import { ORPCError } from '@orpc/server';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
@@ -31,4 +32,18 @@ export const applyDefaultTick = async (tx: Tx, dealId: string, stage: Stage) => 
 
   await tx.update(dealLines).set({ used: true }).where(eq(dealLines.dealId, dealId));
   await refreshTotals(tx, dealId);
+};
+
+/** A member assigned to one of the deal's lines stays assigned to the deal. */
+export const assertLineAssignees = async (tx: Tx, dealId: string, assignedUserIds: string[]) => {
+  const rows = await tx
+    .selectDistinct({ userId: dealLines.assignedUserId })
+    .from(dealLines)
+    .where(and(eq(dealLines.dealId, dealId), isNotNull(dealLines.assignedUserId)));
+
+  if (rows.some(({ userId }) => userId && !assignedUserIds.includes(userId))) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'A member assigned to a product on the deal stays assigned to the deal',
+    });
+  }
 };

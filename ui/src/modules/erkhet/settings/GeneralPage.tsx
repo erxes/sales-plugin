@@ -3,7 +3,12 @@ import { toast } from 'erxes-ui';
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { FieldGrid, SwitchSetting, TextSetting } from '~/components/SettingsFields.tsx';
+import {
+  ChoiceSetting,
+  FieldGrid,
+  SwitchSetting,
+  TextSetting,
+} from '~/components/SettingsFields.tsx';
 import { SettingsForm, SettingsSection } from '~/components/SettingsPage.tsx';
 import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
@@ -11,7 +16,6 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { ErkhetSettings, ErkhetSettingsInput } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { useErkhetLabels } from '@/erkhet/labels.ts';
-import { ChoiceSetting } from './ErkhetFields.tsx';
 import { ErkhetPage } from './ErkhetHeader.tsx';
 
 type Values = Required<Omit<ErkhetSettingsInput, 'apiSecret' | 'apiToken'>> & {

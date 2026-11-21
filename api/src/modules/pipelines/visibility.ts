@@ -109,3 +109,23 @@ export const assertStageAllows = (
     throw new ORPCError('FORBIDDEN', { message: `You may not ${doing} this stage` });
   }
 };
+
+/**
+ * Who may move a deal on from a stage, such as out of Won: anyone, only its exit members, or
+ * nobody. Pipeline managers always may.
+ */
+export const assertStageExit = (
+  member: PluginMember,
+  stage: Pick<typeof stages.$inferSelect, 'name' | 'exitRule' | 'exitMemberIds'>,
+) => {
+  if (stage.exitRule === 'anyone' || member.can(permission('pipeline.manage'))) return;
+
+  if (stage.exitRule === 'members' && stage.exitMemberIds.includes(member.userId)) return;
+
+  throw new ORPCError('FORBIDDEN', {
+    message:
+      stage.exitRule === 'nobody'
+        ? `Only pipeline managers may move deals on from ${stage.name}`
+        : `Only some members may move deals on from ${stage.name}`,
+  });
+};

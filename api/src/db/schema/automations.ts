@@ -3,7 +3,7 @@ import { createdAt, orgId } from '../columns.ts';
 import { table } from '../table.ts';
 
 /** What an automation action answered, by core's `Idempotency-Key`: a retry gets the same. */
-export type ActionOutput = Record<string, string | number | null>;
+export type ActionOutput = Record<string, string | number | boolean | null>;
 
 /** Automation actions already run, by core's `Idempotency-Key`: a retry answers the same. */
 export const actionRuns = table(

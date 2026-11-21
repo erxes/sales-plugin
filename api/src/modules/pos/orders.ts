@@ -1,3 +1,4 @@
+import { spendOrderPoints, syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { ORPCError } from '@orpc/server';
 import { and, asc, count, desc, eq, isNotNull, max, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
@@ -195,7 +196,7 @@ const products = readsCore(view)
 const changePayments = writes(permission('pos_order.change_payments'))
   .input(Payments.extend({ id: Id }))
   .output(PosOrder)
-  .handler(async ({ input: { id, ...payments }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, ...payments }, context: { tx, member, afterCommit } }) => {
     const order = one(
       await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),
     );
@@ -213,6 +214,11 @@ const changePayments = writes(permission('pos_order.change_payments'))
     const updated = one(
       await tx.update(posOrders).set(payments).where(eq(posOrders.id, id)).returning(orderColumns),
     );
+
+    // Paying with points is checked here, so payments the rules refuse never save; what the
+    // order earns follows the money it paid.
+    await spendOrderPoints(tx, member.orgId, id, { createdBy: member.userId });
+    afterCommit(() => syncOrderPoints(member.orgId, id));
 
     await publishEvent(tx, {
       ...orderEntity(id),

@@ -32,7 +32,7 @@ afterAll(async () => {
 /** eBarimt on, a pipeline whose Paid stage issues receipts and Returned stage returns them. */
 const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
-  const { stages } = await pipelineWith(client, ['New', 'Paid', 'Returned']);
+  const { pipeline, stages } = await pipelineWith(client, ['New', 'Paid', 'Returned']);
   const [open, paid, returned] = stages.map((stage) => stage.id);
 
   await client.ebarimt.saveSettings({
@@ -52,7 +52,15 @@ const setUp = async (orgId: string) => {
 
   const phone = await addProduct(orgId, { name: 'Phone', price: 110_000, code: 'P1' });
 
-  return { client, open: open ?? '', paid: paid ?? '', returned: returned ?? '', phone };
+  return {
+    client,
+    pipeline,
+    stages,
+    open: open ?? '',
+    paid: paid ?? '',
+    returned: returned ?? '',
+    phone,
+  };
 };
 
 describe('ebarimt receipts', () => {
@@ -292,5 +300,37 @@ describe('ebarimt receipts', () => {
       { name: 'Cover', qty: 1, totalAmount: 100 },
       { name: 'P1 - Phone', qty: 1, totalAmount: 1200 },
     ]);
+  });
+
+  it('leaves out lines in other currencies and the share a no-receipt payment paid', async () => {
+    const orgId = 'org-r-noreceipt';
+    const { client, pipeline, stages, open, paid, phone } = await setUp(orgId);
+    const lens = await addProduct(orgId, { name: 'Lens', price: 5_000, currency: 'USD' });
+
+    await client.pipelines.update({
+      id: pipeline.id,
+      name: pipeline.name,
+      stages: stages.map(({ id, name, probability }) => ({ id, name, probability })),
+      paymentTypes: [{ type: 'gift', title: 'Gift card', skipEbarimt: true }],
+    });
+
+    const deal = await client.deals.create({
+      stageId: open,
+      name: 'Phones and a lens',
+      lines: [
+        { productId: phone.id, quantity: 2 },
+        { productId: lens.id, quantity: 1 },
+      ],
+      payments: { gift: 55_000 },
+    });
+
+    await client.deals.move({ id: deal.id, stageId: paid });
+
+    // A quarter of ₮2,200 went on the gift card; the lens is in dollars.
+    expect(posApi.puts.at(-1)).toMatchObject({
+      totalAmount: 1650,
+      receipts: [{ items: [{ name: 'P1 - Phone', qty: 2, totalAmount: 1650 }] }],
+      payments: [{ code: 'CASH', paidAmount: 1650 }],
+    });
   });
 });

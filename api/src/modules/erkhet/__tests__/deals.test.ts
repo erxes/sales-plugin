@@ -32,8 +32,15 @@ afterAll(async () => {
 /** Erkhet on, a pipeline whose stages sell, move stock and return, and a coded product. */
 const setUp = async (orgId: string) => {
   const client = await connect(orgId, erkhet);
-  const { stages } = await pipelineWith(client, ['New', 'Sold', 'Moved', 'Returned']);
+  const { pipeline, stages } = await pipelineWith(client, ['New', 'Sold', 'Moved', 'Returned']);
   const [open, sold, moved, returned] = stages.map((stage) => stage.id ?? '');
+
+  await client.pipelines.update({
+    id: pipeline.id,
+    name: pipeline.name,
+    stages: stages.map(({ id, name, probability }) => ({ id, name, probability })),
+    paymentTypes: [{ type: 'card', title: 'Card' }],
+  });
 
   await client.erkhet.saveStageConfig({
     stageId: sold ?? '',
@@ -70,7 +77,9 @@ describe('erkhet for deals', () => {
       companyId: company.id,
       assignedUserIds: ['seller'],
       payments: { cash: 100_000, card: 50_000 },
-      lines: [{ productId: phone.id, quantity: 2, discount: 10_000, assignedUserId: 'seller' }],
+      lines: [
+        { productId: phone.id, quantity: 2, manualDiscount: 10_000, assignedUserId: 'seller' },
+      ],
     });
 
     expect(erkhet.received.length).toBe(before);

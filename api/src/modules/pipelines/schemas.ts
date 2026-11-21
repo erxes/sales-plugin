@@ -1,6 +1,14 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { labels, pipelines, PROBABILITIES, stages, VISIBILITIES } from '#/db/schema/pipelines.ts';
+import {
+  labels,
+  pipelines,
+  PROBABILITIES,
+  STAGE_EXIT_RULES,
+  stages,
+  VISIBILITIES,
+} from '#/db/schema/pipelines.ts';
+import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
 import { Color, Id, Ids, Name } from '#/modules/shared.ts';
 
 export const Pipeline = createSelectSchema(pipelines).omit({ orgId: true });
@@ -17,6 +25,9 @@ const stageFields = {
   departmentIds: Ids,
   canMoveMemberIds: Ids,
   canEditMemberIds: Ids,
+  /** Who may move a deal on from the stage; with `members`, only `exitMemberIds`. */
+  exitRule: z.enum(STAGE_EXIT_RULES),
+  exitMemberIds: Ids,
   code: z.string().trim().min(1).max(50).nullish(),
   age: z.int().min(0).max(3650).nullish(),
   defaultTick: z.boolean(),
@@ -34,6 +45,8 @@ export const StageInput = z.object({
   departmentIds: Ids.default([]),
   canMoveMemberIds: Ids.default([]),
   canEditMemberIds: Ids.default([]),
+  exitRule: stageFields.exitRule.default('anyone'),
+  exitMemberIds: Ids.default([]),
   defaultTick: stageFields.defaultTick.default(false),
 });
 
@@ -49,11 +62,38 @@ export const StageChanges = z
 
 export type StageInput = z.infer<typeof StageInput>;
 
-export const PaymentType = z.object({
-  type: z.string().trim().min(1).max(50),
-  title: z.string().trim().min(1).max(100),
-  icon: z.string().trim().max(60).optional(),
-});
+/**
+ * A way to pay. A wallet's row pays with its points: the save gives it the wallet's key and,
+ * untitled, the wallet's name (`walletPaymentRows`), so it needs neither.
+ */
+export const PaymentType = z
+  .object({
+    type: z.string().trim().max(50).default(''),
+    title: z.string().trim().max(100).default(''),
+    icon: z.string().trim().max(60).optional(),
+    walletId: Id.nullish(),
+    online: z.boolean().optional(),
+    mustCustomer: z.boolean().optional(),
+    notSplit: z.boolean().optional(),
+    requireCode: z.boolean().optional(),
+    skipEbarimt: z.boolean().optional(),
+  })
+  .refine((payment) => Boolean(payment.walletId || payment.type), {
+    message: 'Give the payment type a code',
+    path: ['type'],
+  })
+  .refine((payment) => Boolean(payment.walletId || payment.title), {
+    message: 'Give the payment type a title',
+    path: ['title'],
+  })
+  .refine((payment) => Boolean(payment.walletId) || !paymentWallet(payment.type), {
+    message: 'Codes starting with loyalty_ belong to wallets',
+    path: ['type'],
+  })
+  .refine(
+    (payment) => !(payment.online && payment.walletId),
+    'A type pays online or with points, not both',
+  );
 
 /** `{year}`, `{month}` and `{day}` and fixed text: `INV-{year}{month}-` → INV-202611-0042. */
 const NumberFormat = z

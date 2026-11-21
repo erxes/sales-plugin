@@ -8,6 +8,14 @@ import {
   STAGE_DATA,
 } from '#/automation-actions.ts';
 import { config, PLUGIN } from '#/config.ts';
+import {
+  LOYALTY_ACTIVITY_TYPES,
+  LOYALTY_ASSIGN_JOB,
+  LOYALTY_AUTOMATION_ACTIONS,
+  LOYALTY_EVENT_TYPES,
+  LOYALTY_PERIOD_JOB,
+  LOYALTY_TIMELINE,
+} from '#/loyalty-manifest.ts';
 import { RELATIONS } from '#/relations.ts';
 import { TRANSLATIONS } from '#/translations.ts';
 
@@ -28,6 +36,8 @@ const GROUPS = {
   pos: 'Sales: point of sale',
   ebarimt: 'Sales: eBarimt',
   erkhet: 'Sales: Erkhet',
+  loyalty: 'Sales: loyalty',
+  pricing: 'Sales: pricing',
 };
 
 /**
@@ -37,6 +47,8 @@ const GROUPS = {
 const CATALOG = [
   ['deal.view', 'View deals in the pipelines they can see', GROUPS.deals],
   ['deal.manage', 'Create deals, change them and their products', GROUPS.deals],
+  ['deal.change_prices', 'Sell products on deals at a price other than their own', GROUPS.deals],
+  ['deal.remove_products', 'Remove products from deals', GROUPS.deals],
   ['deal.archive', 'Archive and restore deals', GROUPS.deals],
   ['deal.remove', 'Delete deals', GROUPS.deals],
   ['deal.track_time', 'Start and stop the time tracker on deals', GROUPS.deals],
@@ -62,6 +74,34 @@ const CATALOG = [
   ],
   ['erkhet.view', 'See Erkhet settings, what went to Erkhet and its stock', GROUPS.erkhet],
   ['erkhet.manage', 'Change Erkhet settings and send deals and POS orders again', GROUPS.erkhet],
+  ['loyalty.view', 'See loyalty wallets, accounts, balances and their history', GROUPS.loyalty],
+  ['loyalty_wallet.manage', 'Create, change and archive loyalty wallets', GROUPS.loyalty],
+  ['loyalty_account.freeze', 'Freeze and unfreeze loyalty accounts', GROUPS.loyalty],
+  ['loyalty_account.set_tier', 'Set a loyalty account’s tier by hand', GROUPS.loyalty],
+  ['loyalty_account.adjust', 'Add or take loyalty points by hand', GROUPS.loyalty],
+  [
+    'loyalty_campaign.manage',
+    'Create, change and archive score campaigns, and where deals earn them',
+    GROUPS.loyalty,
+  ],
+  [
+    'loyalty_assignment.manage',
+    'Create, change, run and archive loyalty assignments',
+    GROUPS.loyalty,
+  ],
+  ['coupon.view', 'See coupon campaigns and their codes', GROUPS.loyalty],
+  [
+    'coupon.manage',
+    'Create, change and remove coupon campaigns, and generate codes',
+    GROUPS.loyalty,
+  ],
+  ['coupon.export', 'Export coupons to a spreadsheet', GROUPS.loyalty],
+  ['pricing.view', 'See pricing plans and check what they give', GROUPS.pricing],
+  [
+    'pricing.manage',
+    'Create, change and remove pricing plans and their fixed prices',
+    GROUPS.pricing,
+  ],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -116,6 +156,9 @@ export const ERKHET_JOB = 'erkhet.sync';
 /** `<api>/jobs/ebarimt.send`: sends a receipt or return the first try missed (`modules/ebarimt/jobs.ts`). */
 export const EBARIMT_JOB = 'ebarimt.send';
 
+/** Core's invoice events: what an online invoice paid goes on its deal (`modules/deals/invoices.ts`). */
+export const PAYMENT_EVENTS = 'core.payment.';
+
 /** Core's catalog and contact events Erkhet gets a copy of (`modules/erkhet/catalog.ts`). */
 export const CATALOG_EVENTS = ['core.product.', 'core.customer.', 'core.company.'] as const;
 
@@ -127,6 +170,7 @@ export const TIMELINES = {
   deal: 'sales.deal',
   posOrder: 'sales.pos_order',
   posCover: 'sales.pos_cover',
+  loyaltyAccount: LOYALTY_TIMELINE,
 } as const;
 
 /** The deal or POS order an eBarimt receipt is for, as a timeline. */
@@ -159,22 +203,37 @@ export const manifest = {
   // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
   // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
+  // views:read: a loyalty wallet lets only a segment's members earn (`modules/loyalty/eligibility.ts`).
+  // views:read, customers:read: a loyalty assignment rewards a segment's members (`modules/loyalty/assignments`).
+  // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
+  // payments: online invoices pay a deal's online payment types (`modules/deals/invoices.ts`).
   scopes: [
     'customers:read',
     'customers:write',
+    'payments:read',
+    'payments:write',
     'products:read',
     'products:write',
     'units:read',
     'units:write',
     'users:read',
+    'views:read',
   ],
-  subscriptions: [`${UNIT_EVENTS}*`, ...CATALOG_EVENTS.map((prefix) => `${prefix}*`)],
+  subscriptions: [
+    `${UNIT_EVENTS}*`,
+    `${PAYMENT_EVENTS}*`,
+    ...CATALOG_EVENTS.map((prefix) => `${prefix}*`),
+  ],
   jobs: [
     { name: LEAD_JOB },
     // On install, on approving these scopes, and nightly (03:00 in Ulaanbaatar).
     { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
     { name: ERKHET_JOB },
     { name: EBARIMT_JOB },
+    // Hourly, so each organisation's day starts on time in any time zone (`modules/loyalty/runs.ts`).
+    { name: LOYALTY_PERIOD_JOB, cron: '5 * * * *' },
+    // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
+    { name: LOYALTY_ASSIGN_JOB, cron: '35 * * * *' },
   ],
   // Deals and POS orders in core's customer filter (`relations.ts`).
   relations: RELATIONS,
@@ -236,16 +295,22 @@ export const manifest = {
     { type: EVENTS.ebarimtIssued, label: 'eBarimt receipt issued', subject: 'customer' },
     { type: EVENTS.ebarimtReturned, label: 'eBarimt receipt returned' },
     { type: EVENTS.leadConverted, label: 'Lead became a customer', subject: 'customer' },
+    ...LOYALTY_EVENT_TYPES,
   ],
   notificationKinds: [
     { kind: EVENTS.dealAssigned, label: 'A deal was assigned to me' },
     { kind: EVENTS.dealMoved, label: 'A deal I watch moved' },
   ],
-  actions: AUTOMATION_ACTIONS,
+  actions: [...AUTOMATION_ACTIONS, ...LOYALTY_AUTOMATION_ACTIONS],
   timelines: [
     { type: TIMELINES.deal, label: 'Deal', permission: permission('deal.view') },
     { type: TIMELINES.posOrder, label: 'POS order', permission: permission('pos_order.view') },
     { type: TIMELINES.posCover, label: 'Cash-up', permission: permission('pos_cover.view') },
+    {
+      type: TIMELINES.loyaltyAccount,
+      label: 'Loyalty account',
+      permission: permission('loyalty.view'),
+    },
   ],
   activityTypes: [
     { type: EVENTS.dealCreated, label: 'Deal created', icon: 'IconBriefcase', color: BLUE },
@@ -280,6 +345,7 @@ export const manifest = {
     { type: EVENTS.posCoverClosed, label: 'Cash-up confirmed', icon: 'IconCash', color: GREEN },
     { type: EVENTS.ebarimtIssued, label: 'eBarimt issued', icon: 'IconReceipt', color: GREEN },
     { type: EVENTS.ebarimtReturned, label: 'eBarimt returned', icon: 'IconReceipt', color: RED },
+    ...LOYALTY_ACTIVITY_TYPES,
   ],
   translations: TRANSLATIONS,
 } satisfies PluginManifest;

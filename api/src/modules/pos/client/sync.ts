@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/server';
 import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { EVENTS } from '#/core.ts';
@@ -9,6 +10,8 @@ import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
 import { logger } from '#/logger.ts';
+import { redeemPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
+import { syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity } from '../activity.ts';
 import { orderEffects } from './effects.ts';
@@ -96,7 +99,7 @@ const upsertOrder = async (
   order: ClientOrder,
   prices: Priced,
 ) => {
-  const { id: clientId, lines: _lines, ...fields } = order;
+  const { id: clientId, lines: _lines, couponCode: _couponCode, ...fields } = order;
 
   await lockOrder(tx, ref.posId, clientId);
 
@@ -118,6 +121,10 @@ const upsertOrder = async (
     clientId,
     paid,
   );
+
+  if (order.paidAt && !paid && order.status !== 'return') {
+    await redeemPosCoupon(tx, ref, order, saved.id);
+  }
 
   // A paid order's lines are the ones it was paid with.
   if (!paid) {
@@ -165,8 +172,15 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
 
     if (saved.converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id: saved.id });
 
+    await syncOrderPoints(ref.orgId, saved.id);
+
     return { clientId: order.id, id: saved.id };
   } catch (error) {
+    // A coupon used up or a POS that takes none: the till says why.
+    if (error instanceof ORPCError && error.status < 500) {
+      return { clientId: order.id, error: error.message };
+    }
+
     logger.error(
       { err: error, orgId: ref.orgId, posId: ref.posId, clientId: order.id },
       'POS order not saved',

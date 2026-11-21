@@ -27,25 +27,32 @@ test('product lines and totals agree', async ({ page, sales, pipe, goods, errors
   const lamp = await goods(`Lamp ${pipe.tag}`, 5_000);
   const deal = await sales.deals.create({ stageId: pipe.stage('Lead'), name: `Lines ${pipe.tag}` });
   const panel = panelOf(page);
-  const line = (name: string) => panel.getByRole('button', { name: new RegExp(`^${name}`) });
+
+  /** A line's cell, named by the value it shows, then what it is: "3, quantity of Chair". */
+  const cell = (what: string, name: string) =>
+    panel.getByRole('button', { name: new RegExp(`, ${what} (of|on) ${name}$`) });
 
   /** The deal's total as the API has it, on the Products tab and on the card. */
   const total = async (amount: number) => {
     await expect
       .poll(() => sales.deals.get({ id: deal.id }))
       .toMatchObject({ totalAmount: amount });
-    await expect(panel.getByRole('definition').last()).toHaveText(money(amount));
+    await expect(
+      panel
+        .getByRole('term')
+        .filter({ hasText: /^Total$/ })
+        .locator('xpath=following-sibling::dd[1]'),
+    ).toHaveText(money(amount));
     await expect(cardOf(column(page, 'Lead'), deal.name)).toContainText(money(amount));
   };
 
+  /** Types each value into the line's cell in place, as the panel edits it; Enter saves. */
   const edit = async (name: string, fields: Record<string, string>) => {
-    await line(name).click();
-
-    // The editor this line opened: the last one may still be closing.
-    const editor = page.getByRole('dialog', { name: `Edit ${name}` });
-
-    for (const [box, value] of Object.entries(fields)) await editor.getByLabel(box).fill(value);
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    for (const [what, value] of Object.entries(fields)) {
+      await cell(what, name).click();
+      await page.getByRole('dialog').last().getByRole('textbox').fill(value);
+      await page.keyboard.press('Enter');
+    }
   };
 
   await openIn(page, pipe.id, 'Board');
@@ -63,22 +70,29 @@ test('product lines and totals agree', async ({ page, sales, pipe, goods, errors
     await total(sum);
   }
 
-  await edit(chair.name, { Quantity: '3', 'Unit price': '100', Discount: '10' });
-  await expect(line(chair.name)).toContainText(`3 × ${money(10_000)} · −10%`);
+  await edit(chair.name, { quantity: '3', 'unit price': '100', discount: '10%' });
+  await expect(cell('quantity', chair.name)).toHaveText('3');
+  await expect(cell('unit price', chair.name)).toHaveText('100');
+  await expect(cell('discount', chair.name)).toHaveText('10%');
   await total(27_000 + 5_000);
-  await edit(lamp.name, { Quantity: '2' });
+  await edit(lamp.name, { quantity: '2' });
   await total(27_000 + 10_000);
-  await line(lamp.name).click();
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await panel.getByRole('button', { name: `${lamp.name} actions` }).click();
+  await page.getByRole('option', { name: 'Remove' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^(Confirm|Remove)$/ })
+    .click();
   await total(27_000);
   await openIn(page, pipe.id, 'Table');
   await expect(rowOf(page, deal.name)).toContainText(money(27_000));
 
-  // A bad number is said under its box, in an editor that passes axe.
+  // A bad number is said and kept out, in lines that pass axe.
   await openDeal(page, deal.name);
   await openPanelTab(panel, 'Products');
-  await edit(chair.name, { Quantity: '0' });
-  await expect(page.getByRole('alert')).toHaveText('Enter a quantity above 0');
+  await edit(chair.name, { quantity: '0' });
+  await expect(page.getByText('Enter a quantity above 0')).toBeVisible();
+  await expect(cell('quantity', chair.name)).toHaveText('3');
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

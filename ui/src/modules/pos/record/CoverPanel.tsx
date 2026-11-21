@@ -59,7 +59,7 @@ export const CoverActions = ({ contentId }: TRecordSlotProps) => {
   // Deleted, the cover leaves the panel (or its own page).
   const remove = useMutation(
     orpc.posCovers.remove.mutationOptions(
-      useRemoveHandlers([orpc.posCovers.key()], orpc.posCovers.get, () => panel?.dismiss()),
+      useRemoveHandlers([orpc.posCovers.key()], () => panel?.dismiss()),
     ),
   );
 

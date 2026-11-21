@@ -124,7 +124,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [x] `/sales/` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:15` → redirects to the first pipeline's board
 - [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16` → deals board and list (`ui/src/modules/deals`)
 - [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41` → deals board and list (`ui/src/modules/deals`)
-- [x] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42` → not ported: loyalty is out of this plugin’s scope
+- [x] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42` → `/sales/loyalty/points/deals` (entries, filter, kind and period drill) and `/sales/loyalty/insights/deals` (sums by kind, pipeline, deal, assignee, branch, owner; timeline by day, week or month)
 - [x] `/sales/deals` (DealsSettings) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:47` → `/sales/settings/boards` and `/sales/settings/pipelines/:id`
 
 ## ecommerce
@@ -246,7 +246,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] the deal's branches and departments → merged with its lines' ones, where the old plugin replaced them
 - [x] `handlePrint` and `productPlacesResponded` → `places.slips` and the deal sheet's "Print slips": the member prints when ready instead of a pop-up on the mover's screen; with no print groups, one slip per branch and department the lines went to
 - [ ] place and split conditions by product tags and segments → **gap**: core products have no tags or segments
-- [ ] `handlePricing` (`checkPricing`) → **gap**: no pricing plugin on the new core
+- [x] `handlePricing` (`checkPricing`) → sales prices deal lines itself (`api/src/modules/pricing/deals.ts`, `repriceDeal`)
 - [ ] `dealsProductsDefaultFilter` (a member's default product segments) → **gap**: core products have no segments
 
 ## pos
@@ -278,9 +278,9 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] query `posOrderRecordsCount` → procedure `pos.posOrderRecordsCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.lines` totalCount
 - [x] query `posOrderCustomers` → procedure `pos.posOrderCustomers` (returns `[PosOrdersByCustomer]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer`
 - [x] query `posOrderCustomersTotalCount` → procedure `pos.posOrderCustomersTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer` totalCount
-- [x] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → not ported: loyalty is out of this plugin's scope
-- [x] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → not ported: loyalty is out of this plugin's scope
-- [x] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → not ported: loyalty is out of this plugin's scope
+- [x] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `loyaltyPoints.list` with `source: 'pos_order'`
+- [x] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `loyaltyPoints.insights` with `source: 'pos_order'`
+- [x] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `loyaltyPoints.timeline` with `source: 'pos_order'`
 - [ ] query `checkSubscription` → procedure `pos.checkSubscription` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
 - [ ] query `posOrderBySubscriptions` → procedure `pos.posOrderBySubscriptions` (returns `[PosOrdersBySubs]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
 - [ ] query `posOrderBySubscriptionsTotalCount` → procedure `pos.posOrderBySubscriptionsTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
@@ -301,7 +301,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 
 - [x] `/sales/pos/*` (PosMain) `sales_ui/src/modules/Main.tsx:43` → `/sales/pos/:posId/orders` and `/covers`, each POS listed in the sidebar
 - [x] `/sales/` (PosMain) `sales_ui/src/modules/pos/Main.tsx:83` → `/sales/deals`, the plugin's home; each POS and its pages are in the sidebar
-- [x] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84` → not ported: loyalty is out of this plugin's scope
+- [x] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84` → `/sales/loyalty/points/pos` and `/sales/loyalty/insights/pos`
 - [x] `/sales/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:85` → redirects to `/sales/pos/order/:id`, the order's record page
 - [x] `/sales/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:86` → redirects to `/sales/pos/cover/:id`, the cover's record page
 - [x] `/sales/:posId/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:88` → the order sheet, `?order=<id>`, with change payments
@@ -366,12 +366,12 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:34` → `productCategories.list` (sdk)
 - [x] core `tag.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:49` → product groups pick by category and product only (gap: core products have no tags)
 - [x] core `branches.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/utils.ts:104`
-- [ ] loyalty `score.spend` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:175`
-- [ ] loyalty `score.earn` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:217`
-- [ ] loyalty `score.applyPurchaseTier` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:242`
-- [ ] loyalty `score.refund` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:274`
-- [ ] loyalty `voucher.returnTarget` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:303`
-- [ ] loyalty `loyalty.confirmLoyalties` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils.ts:330`
+- [x] loyalty `score.spend` `sales_api/src/modules/pos/utils.ts:175` → in sales: a paid push and `posOrders.changePayments` record the point payment types' amounts (`spend`, checked by the campaign's spending rules; a repeat moves the difference)
+- [x] loyalty `score.earn` `sales_api/src/modules/pos/utils.ts:217` → in sales: a paid push earns the POS's `earnCampaignId` after commit (`api/src/modules/loyalty/scores/selling.ts`)
+- [x] loyalty `score.applyPurchaseTier` `sales_api/src/modules/pos/utils.ts:242` → in sales: the POS's `earnTier` and deal tier rules set the tier by amount (`applyPurchaseTier`)
+- [x] loyalty `score.refund` `sales_api/src/modules/pos/utils.ts:274` → in sales: a returned order refunds what it earned and paid (`refundTarget`)
+- [x] loyalty `voucher.returnTarget` `sales_api/src/modules/pos/utils.ts:303` → not ported: vouchers are out of scope (coupons replace them)
+- [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/pos/utils.ts:330` → in sales: a paid push redeems the order's coupon (`redeemPosCoupon`); vouchers are out of scope
 - [ ] core `<moduleTxt>.updateOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:404`
 - [ ] sales `deal.updateOne` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:482`
 - [ ] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:495`
@@ -382,8 +382,8 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] mongolian `productRules.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:998`
 - [x] mongolian `productRules.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:1011`
 - [x] mongolian `putResponses.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils/cancelOrder.ts:27`
-- [ ] loyalty `score.refund` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/cancelOrder.ts:57`
-- [ ] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/pos/utils/getProductPricing.ts:21`
+- [x] loyalty `score.refund` `sales_api/src/modules/pos/utils/cancelOrder.ts:57` → not needed: only unpaid orders are cancelled, and an unpaid order holds no points
+- [x] loyalty `pricing.checkPricing` → POS client `POST /pos-client/pricing`; POS base plans baked in at sync (`api/src/modules/pricing/pos.ts`) `sales_api/src/modules/pos/utils/getProductPricing.ts:21`
 - [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:9` → `productCategories.list` (sdk)
 - [x] core `tags.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils/productGroupFilter.ts:25` → product groups pick by category and product only (gap: core products have no tags)
 
@@ -409,8 +409,8 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] `sales_checklists` from collection `sales_checklists` (6 fields, draft `salesChecklists` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/checklists.ts:4` → `sales_checklists`
 - [x] `sales_checklist_items` from collection `sales_checklist_items` (6 fields, draft `salesChecklistItems` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/checklists.ts:27` → `sales_checklist_items`
 - [x] `sales_pipeline_labels` from collection `sales_pipeline_labels` (5 fields, draft `salesPipelineLabels` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/labels.ts:4` → `sales_labels`
-- [x] `sales_loyalty_rules` from collection `sales_loyalty_rules` (9 fields, draft `salesLoyaltyRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:14` → not ported: loyalty is out of this plugin’s scope
-- [x] `sales_loyalty_tier_rules` from collection `sales_loyalty_tier_rules` (10 fields, draft `salesLoyaltyTierRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:44` → not ported: loyalty is out of this plugin’s scope
+- [x] `sales_loyalty_rules` from collection `sales_loyalty_rules` (9 fields, draft `salesLoyaltyRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:14` → `sales_loyalty_deal_rules` (`campaignId`)
+- [x] `sales_loyalty_tier_rules` from collection `sales_loyalty_tier_rules` (10 fields, draft `salesLoyaltyTierRules` in migration/schema-draft.ts) `sales_api/src/modules/sales/db/definitions/loyaltyRules.ts:44` → `sales_loyalty_deal_rules` (`walletId` with `bands`)
 
 ### Procedures
 
@@ -448,9 +448,9 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] query `dealDetail` → procedure `sales.dealDetail` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.get`
 - [ ] query `dealLink` → procedure `sales.dealLink` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
 - [ ] query `dealsTotalCount` → procedure `sales.dealsTotalCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [x] query `salesDealScoreLogs` → procedure `sales.salesDealScoreLogs` (returns `SalesDealScoreLogList`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
-- [x] query `salesDealScoreLogInsights` → procedure `sales.salesDealScoreLogInsights` (returns `SalesDealScoreLogInsights`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
-- [x] query `salesDealScoreLogTimeline` → procedure `sales.salesDealScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → not ported: loyalty is out of this plugin’s scope
+- [x] query `salesDealScoreLogs` → procedure `sales.salesDealScoreLogs` (returns `SalesDealScoreLogList`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `loyaltyPoints.list` with `source: 'deal'`
+- [x] query `salesDealScoreLogInsights` → procedure `sales.salesDealScoreLogInsights` (returns `SalesDealScoreLogInsights`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `loyaltyPoints.insights` with `source: 'deal'`
+- [x] query `salesDealScoreLogTimeline` → procedure `sales.salesDealScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `loyaltyPoints.timeline` with `source: 'deal'`
 - [x] query `dealsTotalAmounts` → procedure `sales.dealsTotalAmounts` (returns `[SalesTotalForType]`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.totals`
 - [x] query `archivedDeals` → procedure `sales.archivedDeals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.list` with `archived: true`
 - [ ] query `archivedDealsCount` → procedure `sales.archivedDealsCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
@@ -479,10 +479,10 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] mutation `salesPipelineLabelsRemove` → procedure `sales.salesPipelineLabelsRemove` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25` → `labels.remove`
 - [x] mutation `salesPipelineLabelsLabel` → procedure `sales.salesPipelineLabelsLabel` (returns `String`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25` → `deals.update` with `labelIds`
 - [ ] mutation `cpSalesPipelineLabelsAdd` → procedure `sales.cpSalesPipelineLabelsAdd` (returns `SalesPipelineLabel`) `sales_api/src/modules/sales/graphql/schemas/label.ts:25`
-- [x] query `salesLoyaltyRules` → procedure `sales.salesLoyaltyRules` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76` → not ported: loyalty is out of this plugin’s scope
-- [x] query `salesLoyaltyTierRules` → procedure `sales.salesLoyaltyTierRules` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76` → not ported: loyalty is out of this plugin’s scope
-- [x] mutation `salesLoyaltyRulesSave` → procedure `sales.salesLoyaltyRulesSave` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81` → not ported: loyalty is out of this plugin’s scope
-- [x] mutation `salesLoyaltyTierRulesSave` → procedure `sales.salesLoyaltyTierRulesSave` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81` → not ported: loyalty is out of this plugin’s scope
+- [x] query `salesLoyaltyRules` → procedure `sales.salesLoyaltyRules` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76` → `loyaltyDealRules.list`
+- [x] query `salesLoyaltyTierRules` → procedure `sales.salesLoyaltyTierRules` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:76` → `loyaltyDealRules.list`
+- [x] mutation `salesLoyaltyRulesSave` → procedure `sales.salesLoyaltyRulesSave` (returns `[SalesLoyaltyRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81` → `loyaltyDealRules.save`
+- [x] mutation `salesLoyaltyTierRulesSave` → procedure `sales.salesLoyaltyTierRulesSave` (returns `[SalesLoyaltyTierRule]`) `sales_api/src/modules/sales/graphql/schemas/loyaltyRule.ts:81` → `loyaltyDealRules.save`
 - [x] query `salesPipelines` → procedure `sales.salesPipelines` (returns `SalesPipelinesListResponse`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71` → `pipelines.list`
 - [x] query `salesPipelineDetail` → procedure `sales.salesPipelineDetail` (returns `SalesPipeline`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71` → `pipelines.get`
 - [ ] query `salesPipelineAssignedUsers` → procedure `sales.salesPipelineAssignedUsers` (returns `[User]`) `sales_api/src/modules/sales/graphql/schemas/pipeline.ts:71`
@@ -525,7 +525,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `fieldsGroups.find` → plugin-owned `sales_fields` `sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts:72`
 - [ ] core `fieldsGroups.updateGroup` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts:91`
 - [ ] core `fields.validateFieldValues` → plugin-owned `zod in the procedure input` `sales_api/src/modules/sales/graphql/resolvers/mutations/clientPortal.ts:35`
-- [ ] loyalty `loyalty.checkLoyalties` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts:39`
+- [x] loyalty `loyalty.checkLoyalties` `sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts:39` → in sales: a deal's coupon takes its discount off the lines and is restated as they change (`restateDealCoupon`)
 - [ ] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts:125`
 - [ ] core `fieldsGroups.find` → plugin-owned `sales_fields` `sales_api/src/modules/sales/graphql/resolvers/mutations/pipelines.ts:115`
 - [ ] core `fieldsGroups.updateGroup` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/mutations/pipelines.ts:134`
@@ -546,7 +546,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `relation.getRelationIds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:397`
 - [ ] content `portal.clientPortalUserCards` → **gap**: plugins cannot call content; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:621`
 - [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:746`
-- [ ] loyalty `loyalty.checkLoyalties` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:1172`
+- [x] loyalty `loyalty.checkLoyalties` `sales_api/src/modules/sales/graphql/resolvers/queries/deals.ts:1172` → in sales: `checkCoupon` checks a deal's coupon (`setDealCoupon`)
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/graphql/resolvers/queries/pipelines.ts:100`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/graphql/resolvers/queries/stages.ts:64`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/graphql/resolvers/queries/stages.ts:135`
@@ -568,18 +568,18 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils.ts:648`
 - [ ] core `fields.validateFieldValues` → plugin-owned `zod in the procedure input` `sales_api/src/modules/sales/utils.ts:1072`
 - [ ] core `automation.count` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/boardArchive.ts:130`
-- [ ] loyalty `score.<action>` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/dealPoints.ts:257`
-- [ ] loyalty `loyalty.confirmLoyalties` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/dealPoints.ts:314`
-- [ ] loyalty `voucher.<action>` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/dealPoints.ts:340`
-- [ ] loyalty `voucher.releaseTarget` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/dealPoints.ts:408`
-- [ ] loyalty `voucher.returnTarget` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/dealPoints.ts:423`
-- [ ] loyalty `score.timelineByIds` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts:133`
+- [x] loyalty `score.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:257` → in sales: a deal's point payments are spent in its transaction, it earns in its rules' earning stages and refunds in their refund stages (`syncDealPoints`)
+- [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/sales/utils/dealPoints.ts:314` → in sales: a won deal redeems its coupon (`redeemDealCoupon`); vouchers are out of scope
+- [x] loyalty `voucher.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:340` → not ported: vouchers are out of scope (coupons replace them)
+- [x] loyalty `voucher.releaseTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:408` → not ported: vouchers are out of scope
+- [x] loyalty `voucher.returnTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:423` → not ported: vouchers are out of scope
+- [x] loyalty `score.timelineByIds` `sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts:133` → read in SQL by `loyaltyPoints.timeline`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils/pipelineProperties.ts:15`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/utils/pipelineVisibility.ts:37`
-- [ ] core `configs.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/sales/utils/productCurrency.ts:12`
-- [ ] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/productUom.ts:38`
-- [ ] loyalty `score.filterIds` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/scoreLogSums.ts:131`
-- [ ] loyalty `score.totalsByIds` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/utils/scoreLogSums.ts:156`
+- [x] core `configs.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/sales/utils/productCurrency.ts:12` → a deal line takes its product's currency, else the deal's (`lineValues`); the deal's totals, receipts, Erkhet and points count only its own currency, and payments in others go in `foreignPayments`
+- [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/productUom.ts:38` → not ported: core's products have one `unit` and no sub-units to convert between, so a line keeps its product's unit
+- [x] loyalty `score.filterIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:131` → read in SQL: `loyaltyPoints.list` takes `kind` and `period`
+- [x] loyalty `score.totalsByIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:156` → read in SQL by `loyaltyPoints.insights`
 
 ### Events
 
@@ -601,12 +601,12 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/Labels.ts:91`
 - [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/Labels.ts:127`
 - [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/Labels.ts:141`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyRules.ts:54`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyRules.ts:70`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyRules.ts:82`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts:57`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts:74`
-- [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts:86`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyRules.ts:54` → `loyalty_deal_rules.saved` audit in `loyaltyDealRules.save`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyRules.ts:70` → `loyalty_deal_rules.saved` audit in `loyaltyDealRules.save`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyRules.ts:82` → `loyalty_deal_rules.saved` audit in `loyaltyDealRules.save`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts:57` → `loyalty_deal_rules.saved` audit in `loyaltyDealRules.save`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts:74` → `loyalty_deal_rules.saved` audit in `loyaltyDealRules.save`
+- [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/LoyaltyTierRules.ts:86` → `loyalty_deal_rules.saved` audit in `loyaltyDealRules.save`
 - [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/Pipelines.ts:100`
 - [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/Pipelines.ts:146`
 - [ ] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/sales/db/models/Pipelines.ts:178`

@@ -14,6 +14,9 @@ import { table } from '../table.ts';
 
 export const VISIBILITIES = ['public', 'private'] as const;
 
+/** Who may move a deal out of a stage to another: anyone, only `exitMemberIds`, or nobody. */
+export const STAGE_EXIT_RULES = ['anyone', 'members', 'nobody'] as const;
+
 /** How likely a deal in the stage is to close; `won` and `lost` end it. */
 export const PROBABILITIES = [
   '10',
@@ -49,11 +52,26 @@ export const stageColor = (probability: (typeof PROBABILITIES)[number], order: n
       ? '#94a3b8'
       : (STAGE_COLORS[order % STAGE_COLORS.length] ?? '#64748b');
 
-/** A payment kind a pipeline's deals take besides online invoices (cash, card, a voucher). */
+/** A way a pipeline's deals or a POS's orders are paid (card, transfer, points, QPay). */
 export interface PaymentType {
   type: string;
   title: string;
   icon?: string;
+  /**
+   * Pays with this loyalty wallet's points, under its spending rules. Its `type` is
+   * `loyalty_<walletId>`, so a payment names its wallet whatever the rows say later.
+   */
+  walletId?: string | null;
+  /** Paid by an online invoice from core's payment gateways, never typed in. */
+  online?: boolean;
+  /** Only for a sale with a customer. */
+  mustCustomer?: boolean;
+  /** Never beside another payment on the same sale. */
+  notSplit?: boolean;
+  /** Takes the customer's code (their QR) before it pays. */
+  requireCode?: boolean;
+  /** Its share of the sale gets no eBarimt receipt. */
+  skipEbarimt?: boolean;
 }
 
 /** A group of pipelines, such as one per sales team. */
@@ -143,6 +161,10 @@ export const stages = table(
     /** Empty: every member who may change deals. */
     canMoveMemberIds: text().array().notNull().default(emptyTextArray),
     canEditMemberIds: text().array().notNull().default(emptyTextArray),
+    /** Who may move a deal on from here, such as out of Won; pipeline managers always may. */
+    exitRule: text({ enum: STAGE_EXIT_RULES }).notNull().default('anyone'),
+    /** Those who may when `exitRule` is `members`. */
+    exitMemberIds: text().array().notNull().default(emptyTextArray),
     code: text(),
     /** Days a deal should stay here; the board flags older ones. */
     age: integer(),

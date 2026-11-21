@@ -2,7 +2,15 @@ import { bearerOf } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { logger } from '#/logger.ts';
+import { checkPosCoupon, PosCouponCheck } from '#/modules/loyalty/coupons/pos.ts';
+import { Owner } from '#/modules/loyalty/schemas.ts';
+import {
+  posOwnerSummary,
+  posSpendLimit,
+  PosSpendLimit,
+} from '#/modules/loyalty/scores/posClient.ts';
 import { z } from 'zod';
+import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { posOfToken } from '../tokens.ts';
 import { clientConfig, type PosRef } from './config.ts';
 import { PushCover, PushOrders } from './schemas.ts';
@@ -62,6 +70,56 @@ export const posClientRoutes = () => {
       const body = bodyOf(PushOrders, req, res);
 
       if (body) res.json({ orders: await saveOrders(pos, body.orders) });
+    }),
+  );
+
+  /** What a loyalty coupon takes off the order, or why it can't be used. */
+  router.post(
+    '/coupons/check',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosCouponCheck, req, res);
+
+      if (body) res.json(await checkPosCoupon(pos, body));
+    }),
+  );
+
+  /** What pricing plans give the order's lines now, beyond the POS base plans in its prices. */
+  router.post(
+    '/pricing',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosCheck, req, res);
+
+      if (body) res.json({ lines: await posCheck(pos.orgId, pos.posId, body) });
+    }),
+  );
+
+  /** The scheduled plans for these products, and when each opens or closes. */
+  router.post(
+    '/pricing/schedule',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosScheduleQuery, req, res);
+
+      if (body) res.json({ plans: await posScheduleStatus(pos.orgId, pos.posId, body) });
+    }),
+  );
+
+  /** The buyer's loyalty account: balances, pending points, tiers and what expires soon. */
+  router.post(
+    '/loyalty/owner',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(Owner, req, res);
+
+      if (body) res.json(await posOwnerSummary(pos, body));
+    }),
+  );
+
+  /** How much of the order a points payment type may pay. */
+  router.post(
+    '/loyalty/spend-limit',
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(PosSpendLimit, req, res);
+
+      if (body) res.json(await posSpendLimit(pos, body));
     }),
   );
 

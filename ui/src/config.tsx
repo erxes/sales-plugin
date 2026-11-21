@@ -1,5 +1,8 @@
 import {
+  IconAward,
   IconBriefcase2,
+  IconHistory,
+  IconStairsUp,
   IconCashRegister,
   IconChecklist,
   IconPackage,
@@ -10,7 +13,13 @@ import {
 import type { IUIConfig } from 'erxes-ui';
 import { lazy } from 'react';
 import { getI18n } from 'react-i18next';
-import { DEAL_TIMELINE, DEAL_TYPE, dealContacts, dealPath } from '@/deals/record/dealRecord.ts';
+import {
+  CHECKLISTS_TAB,
+  DEAL_TIMELINE,
+  DEAL_TYPE,
+  dealContacts,
+  dealPath,
+} from '@/deals/record/dealRecord.ts';
 import {
   coverPath,
   orderContacts,
@@ -20,6 +29,12 @@ import {
   POS_ORDER_TIMELINE,
   POS_ORDER_TYPE,
 } from '@/pos/record/posRecords.ts';
+import {
+  accountContacts,
+  accountPath,
+  LOYALTY_ACCOUNT_TIMELINE,
+  LOYALTY_ACCOUNT_TYPE,
+} from '@/loyalty/record/accountRecord.ts';
 import { PLUGIN } from './orpc.ts';
 
 // The config's words, which core shows in the member's language: the English is the key.
@@ -31,12 +46,17 @@ getI18n().addResourceBundle(
     Deal: 'Хэлцэл',
     Deals: 'Хэлцэл',
     Products: 'Бүтээгдэхүүн',
+    'Products & services': 'Бараа, үйлчилгээ',
     Checklists: 'Шалгах жагсаалт',
     'POS order': 'POS захиалга',
     'POS orders': 'POS захиалга',
     'POS cover': 'Хаалт',
     eBarimt: 'eBarimt',
     Payments: 'Төлбөр',
+    'Loyalty account': 'Лоялти данс',
+    Loyalty: 'Лоялти',
+    History: 'Түүх',
+    'Tier changes': 'Зэрэглэлийн өөрчлөлт',
   },
   true,
   true,
@@ -61,6 +81,10 @@ const dealNew = withText(() => import('@/deals/record/DealNew.tsx'));
 const orderPanel = withText(() => import('@/pos/record/OrderPanel.tsx'));
 const coverPanel = withText(() => import('@/pos/record/CoverPanel.tsx'));
 const relationTabs = withText(() => import('@/contacts/RelationTabs.tsx'));
+const accountPanel = withText(() => import('@/loyalty/record/AccountPanel.tsx'));
+const accountTabs = withText(() => import('@/loyalty/record/AccountTabs.tsx'));
+const loyaltyTab = withText(() => import('@/loyalty/LoyaltyTab.tsx'));
+const dealLoyaltyTab = withText(() => import('@/loyalty/scores/DealLoyaltyTab.tsx'));
 
 const DealTitle = lazy(async () => ({ default: (await dealPanel()).DealTitle }));
 const DealActions = lazy(async () => ({ default: (await dealPanel()).DealActions }));
@@ -78,6 +102,12 @@ const CoverActions = lazy(async () => ({ default: (await coverPanel()).CoverActi
 const CoverDetail = lazy(async () => ({ default: (await coverPanel()).CoverDetail }));
 const DealsTab = lazy(async () => ({ default: (await relationTabs()).DealsTab }));
 const PosOrdersTab = lazy(async () => ({ default: (await relationTabs()).PosOrdersTab }));
+const AccountTitle = lazy(async () => ({ default: (await accountPanel()).AccountTitle }));
+const AccountDetail = lazy(async () => ({ default: (await accountPanel()).AccountDetail }));
+const AccountHistoryTab = lazy(async () => ({ default: (await accountTabs()).AccountHistoryTab }));
+const AccountTiersTab = lazy(async () => ({ default: (await accountTabs()).AccountTiersTab }));
+const LoyaltyTab = lazy(async () => ({ default: (await loyaltyTab()).LoyaltyTab }));
+const DealLoyaltyTab = lazy(async () => ({ default: (await dealLoyaltyTab()).DealLoyaltyTab }));
 
 /** Core's customers and companies, as relation tabs name the records they show on. */
 const CONTACT_TYPES = ['core:customer', 'core:company'];
@@ -103,15 +133,21 @@ export const CONFIG: IUIConfig = {
       Detail: DealDetail,
       New: DealNew,
       tabs: [
-        { value: 'products', label: 'Products', icon: IconPackage, component: DealProductsTab },
         {
-          value: 'checklists',
+          value: 'products',
+          label: 'Products & services',
+          icon: IconPackage,
+          component: DealProductsTab,
+        },
+        {
+          value: CHECKLISTS_TAB,
           label: 'Checklists',
           icon: IconChecklist,
           component: DealChecklistsTab,
         },
         { value: 'orders', label: 'POS orders', icon: IconReceipt, component: DealOrdersTab },
         { value: 'ebarimt', label: 'eBarimt', icon: IconReceiptTax, component: DealReceiptsTab },
+        { value: 'loyalty', label: 'Loyalty', icon: IconAward, component: DealLoyaltyTab },
       ],
       contacts: dealContacts,
       activity: DEAL_TIMELINE,
@@ -144,6 +180,20 @@ export const CONFIG: IUIConfig = {
       Detail: CoverDetail,
       activity: POS_COVER_TIMELINE,
     },
+    {
+      contentType: LOYALTY_ACCOUNT_TYPE,
+      title: 'Loyalty account',
+      icon: IconAward,
+      detailPath: accountPath,
+      Title: AccountTitle,
+      Detail: AccountDetail,
+      tabs: [
+        { value: 'history', label: 'History', icon: IconHistory, component: AccountHistoryTab },
+        { value: 'tiers', label: 'Tier changes', icon: IconStairsUp, component: AccountTiersTab },
+      ],
+      contacts: accountContacts,
+      activity: LOYALTY_ACCOUNT_TIMELINE,
+    },
   ],
   relationTabs: [
     // A customer's or company's deals and POS orders: both are bought by either.
@@ -160,6 +210,14 @@ export const CONFIG: IUIConfig = {
       icon: IconReceipt,
       hosts: CONTACT_TYPES,
       component: PosOrdersTab,
+    },
+    // A customer's or company's loyalty account: balances, tiers, history.
+    {
+      name: 'loyalty',
+      title: 'Loyalty',
+      icon: IconAward,
+      hosts: CONTACT_TYPES,
+      component: LoyaltyTab,
     },
   ],
 };

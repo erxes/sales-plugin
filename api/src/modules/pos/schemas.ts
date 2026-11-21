@@ -63,6 +63,26 @@ export const PosFields = z.object({
   saveRemainder: z.boolean().default(false),
   banFractions: z.boolean().default(false),
   issueEbarimt: z.boolean().default(false),
+  acceptCoupons: z.boolean().default(false),
+  /** Paid orders earn this score campaign's points for their buyer. */
+  earnCampaignId: Id.nullish(),
+  /** Paid orders set the buyer's tier in this wallet by the order's amount. */
+  earnTier: z
+    .object({
+      walletId: Id,
+      bands: z
+        .array(
+          z.object({
+            tier: z.string().min(1).max(64),
+            min: z.number().min(0).nullish(),
+            max: z.number().min(0).nullish(),
+          }),
+        )
+        .min(1)
+        .max(50),
+      onlyUpgrade: z.boolean().default(false),
+    })
+    .nullish(),
   waitingScreen: Settings.default({}),
   kioskMachine: Settings.default({}),
   kitchenScreen: Settings.default({}),

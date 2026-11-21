@@ -4,55 +4,18 @@ import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { MultiPicker } from '~/components/Picker.tsx';
-import { FieldGrid, PlainField, SettingField } from '~/components/SettingsFields.tsx';
+import {
+  ChoiceSetting,
+  FieldGrid,
+  PlainField,
+  SettingField,
+} from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import type { PayField } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { PAY_FIELDS, useErkhetLabels } from '@/erkhet/labels.ts';
 
 const INHERIT = 'inherit';
-
-/** One of a fixed set of values; `inherit` offers leaving it to the General settings (null). */
-export const ChoiceSetting = <T extends FieldValues, V extends string>({
-  control,
-  name,
-  label,
-  choices,
-  inherit,
-}: {
-  control: Control<T>;
-  name: FieldPath<T>;
-  label: string;
-  choices: Record<V, string>;
-  inherit?: string;
-}) => {
-  const values = Object.keys(choices).filter((value): value is V => value in choices);
-
-  return (
-    <SettingField control={control} name={name} label={label} controlInside>
-      {(field) => (
-        <Select
-          value={typeof field.value === 'string' ? field.value : INHERIT}
-          onValueChange={(next) => field.onChange(values.find((value) => value === next) ?? null)}
-        >
-          <Form.Control>
-            <Select.Trigger className="h-8">
-              <Select.Value />
-            </Select.Trigger>
-          </Form.Control>
-          <Select.Content>
-            {inherit && <Select.Item value={INHERIT}>{inherit}</Select.Item>}
-            {values.map((value) => (
-              <Select.Item key={value} value={value}>
-                {choices[value]}
-              </Select.Item>
-            ))}
-          </Select.Content>
-        </Select>
-      )}
-    </SettingField>
-  );
-};
 
 /** On, off, or as the General settings say (null). */
 const InheritedSwitch = <T extends FieldValues>({

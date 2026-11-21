@@ -1,4 +1,4 @@
-import { Form, Input, Label, Switch, Textarea } from 'erxes-ui';
+import { Form, Input, InputGroup, Label, Select, Switch, Textarea } from 'erxes-ui';
 import type { ReactElement, ReactNode } from 'react';
 import type {
   Control,
@@ -17,7 +17,20 @@ type Bound<T extends FieldValues, N extends FieldPath<T>> = {
   /** A line under the control on what the field does. */
   description?: string;
   className?: string;
+  /**
+   * Laid as a row, as core's Settings › Notifications lays a setting: the label and its hint on
+   * the left, the control on the right. For a choice or a short number whose label reads as a
+   * sentence; rows go together in `SettingRows`.
+   */
+  row?: boolean;
 };
+
+/** Settings laid as rows, one under another with a line between, as core's notifications. */
+export const SettingRows = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-col divide-y [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+    {children}
+  </div>
+);
 
 /**
  * One field of a settings form: its label above the control, its hint and its
@@ -30,6 +43,7 @@ export const SettingField = <T extends FieldValues, N extends FieldPath<T>>({
   hideLabel,
   description,
   className,
+  row,
   controlInside,
   children,
 }: Omit<Bound<T, N>, 'label'> & {
@@ -46,20 +60,41 @@ export const SettingField = <T extends FieldValues, N extends FieldPath<T>>({
   <Form.Field
     control={control}
     name={name}
-    render={({ field }) => (
-      <Form.Item className={className}>
-        {label ? (
-          <>
-            <Form.Label className={hideLabel ? 'sr-only' : undefined}>{label}</Form.Label>
-            {controlInside ? children(field) : <Form.Control>{children(field)}</Form.Control>}
-          </>
-        ) : (
-          children(field)
-        )}
-        {description && <Form.Description>{description}</Form.Description>}
-        <Form.Message />
-      </Form.Item>
-    )}
+    render={({ field }) => {
+      const input = controlInside ? (
+        children(field)
+      ) : (
+        <Form.Control>{children(field)}</Form.Control>
+      );
+
+      if (row && label) {
+        return (
+          <Form.Item orientation="horizontal" className={className}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Form.Label variant="plain">{label}</Form.Label>
+              {description && <Form.Description>{description}</Form.Description>}
+              <Form.Message />
+            </div>
+            <div className="ml-4 w-40 shrink-0 sm:w-60">{input}</div>
+          </Form.Item>
+        );
+      }
+
+      return (
+        <Form.Item className={className}>
+          {label ? (
+            <>
+              <Form.Label className={hideLabel ? 'sr-only' : undefined}>{label}</Form.Label>
+              {input}
+            </>
+          ) : (
+            children(field)
+          )}
+          {description && <Form.Description>{description}</Form.Description>}
+          <Form.Message />
+        </Form.Item>
+      );
+    }}
   />
 );
 
@@ -108,13 +143,14 @@ export const TextSetting = <T extends FieldValues, N extends FieldPath<T>>({
   </SettingField>
 );
 
-/** A number box; cleared, it saves `blank` (null by default). */
+/** A number box, with its unit after it ("points", "%"); cleared, it saves `blank` (null). */
 export const NumberSetting = <T extends FieldValues, N extends FieldPath<T>>({
   blank = 'null',
   min,
   max,
   step,
   placeholder,
+  unit,
   ...bound
 }: Bound<T, N> & {
   blank?: Exclude<Blank, 'keep'>;
@@ -122,31 +158,44 @@ export const NumberSetting = <T extends FieldValues, N extends FieldPath<T>>({
   max?: number;
   step?: number | 'any';
   placeholder?: string;
+  unit?: string;
 }) => (
-  <SettingField {...bound}>
-    {(field) => (
-      <Input
-        type="number"
-        name={field.name}
-        ref={field.ref}
-        onBlur={field.onBlur}
-        min={min}
-        max={max}
-        step={step}
-        placeholder={placeholder}
-        value={typeof field.value === 'number' ? field.value : ''}
-        onChange={(event) =>
-          field.onChange(event.target.value === '' ? blankOf(blank) : Number(event.target.value))
-        }
-      />
-    )}
+  <SettingField {...bound} controlInside={Boolean(unit)}>
+    {(field) => {
+      const props = {
+        type: 'number',
+        name: field.name,
+        ref: field.ref,
+        onBlur: field.onBlur,
+        min,
+        max,
+        step,
+        placeholder,
+        value: typeof field.value === 'number' ? field.value : '',
+        onChange: (event: { target: { value: string } }) =>
+          field.onChange(event.target.value === '' ? blankOf(blank) : Number(event.target.value)),
+      };
+
+      return unit ? (
+        <InputGroup>
+          <Form.Control>
+            <InputGroup.Input {...props} />
+          </Form.Control>
+          <InputGroup.Addon align="end">
+            <span className="text-xs text-muted-foreground">{unit}</span>
+          </InputGroup.Addon>
+        </InputGroup>
+      ) : (
+        <Input {...props} />
+      );
+    }}
   </SettingField>
 );
 
 /**
- * An on/off setting: the switch, its label beside it and a hint under the
- * label. `toggle` maps a value that isn't a boolean (a visibility, a rule
- * that is there or not) to on and off.
+ * An on/off setting as core's Settings › Notifications has one: its label and a hint under it on
+ * the left, the switch on the right. `toggle` maps a value that isn't a boolean (a visibility, a
+ * rule that is there or not) to on and off.
  */
 export const SwitchSetting = <T extends FieldValues, N extends FieldPath<T>>({
   control,
@@ -161,21 +210,18 @@ export const SwitchSetting = <T extends FieldValues, N extends FieldPath<T>>({
     control={control}
     name={name}
     render={({ field }) => (
-      <Form.Item>
-        <div className="flex items-start gap-3">
-          <Form.Control>
-            <Switch
-              className="mt-0.5"
-              checked={toggle ? toggle.isOn(field.value) : field.value === true}
-              onCheckedChange={(on) => field.onChange(toggle ? toggle.valueOf(on) : on)}
-            />
-          </Form.Control>
-          <div className="flex flex-col gap-0.5">
-            <Form.Label>{label}</Form.Label>
-            {description && <Form.Description>{description}</Form.Description>}
-            <Form.Message />
-          </div>
+      <Form.Item orientation="horizontal">
+        <div className="mr-4 flex min-w-0 flex-1 flex-col gap-1">
+          <Form.Label variant="plain">{label}</Form.Label>
+          {description && <Form.Description>{description}</Form.Description>}
+          <Form.Message />
         </div>
+        <Form.Control>
+          <Switch
+            checked={toggle ? toggle.isOn(field.value) : field.value === true}
+            onCheckedChange={(on) => field.onChange(toggle ? toggle.valueOf(on) : on)}
+          />
+        </Form.Control>
       </Form.Item>
     )}
   />
@@ -213,3 +259,61 @@ export const PlainField = ({
     {description && <p className="text-xs text-accent-foreground">{description}</p>}
   </div>
 );
+
+/** What a choice saves as null: left to a broader setting. */
+const INHERIT = 'inherit';
+
+/** One of a fixed set of values; `inherit` names leaving it to a broader setting (null). */
+export const ChoiceSetting = <T extends FieldValues, V extends string>({
+  control,
+  name,
+  label,
+  choices,
+  inherit,
+  description,
+  row,
+}: {
+  control: Control<T>;
+  name: FieldPath<T>;
+  label: string;
+  choices: Record<V, string>;
+  inherit?: string;
+  /** A line under the control on what the field does. */
+  description?: string;
+  /** Label and hint on the left, the choice on the right (`SettingField`'s `row`). */
+  row?: boolean;
+}) => {
+  const values = Object.keys(choices).filter((value): value is V => value in choices);
+
+  return (
+    <SettingField
+      control={control}
+      name={name}
+      label={label}
+      description={description}
+      row={row}
+      controlInside
+    >
+      {(field) => (
+        <Select
+          value={typeof field.value === 'string' ? field.value : INHERIT}
+          onValueChange={(next) => field.onChange(values.find((value) => value === next) ?? null)}
+        >
+          <Form.Control>
+            <Select.Trigger className="h-8">
+              <Select.Value />
+            </Select.Trigger>
+          </Form.Control>
+          <Select.Content>
+            {inherit && <Select.Item value={INHERIT}>{inherit}</Select.Item>}
+            {values.map((value) => (
+              <Select.Item key={value} value={value}>
+                {choices[value]}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      )}
+    </SettingField>
+  );
+};

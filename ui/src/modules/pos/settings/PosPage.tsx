@@ -20,7 +20,7 @@ const DeleteSection = ({ pos }: { pos: PosDetail }) => {
 
   const remove = useMutation(
     orpc.pos.remove.mutationOptions(
-      useRemoveHandlers([orpc.pos.key()], orpc.pos.get, () => void navigate(paths.settingsPosList)),
+      useRemoveHandlers([orpc.pos.key()], () => void navigate(paths.settingsPosList)),
     ),
   );
 

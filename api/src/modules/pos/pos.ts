@@ -5,9 +5,12 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
+import { OWNER_TYPES } from '#/db/schema/loyalty.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
+import { assertCampaigns, assertTierBands } from '#/modules/loyalty/scores/campaigns.service.ts';
+import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
@@ -63,22 +66,34 @@ const get = reads(view)
     };
   });
 
-const assertPosTeams = (
-  tx: Tx,
-  fields: { branchId?: string | null; departmentId?: string | null; allowBranchIds: string[] },
-) => assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
+/**
+ * The fields a save writes: the teams, score campaign, tier wallet and payment wallets the POS
+ * names are this organisation's, and its wallets' payment types are keyed by wallet.
+ */
+const posValues = async (tx: Tx, fields: z.infer<typeof PosFields>) => {
+  await assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
+  await assertCampaigns(tx, [fields.earnCampaignId]);
+
+  if (fields.earnTier) await assertTierBands(tx, fields.earnTier.walletId, fields.earnTier.bands);
+
+  // A till sells to customers, companies and staff alike.
+  return {
+    ...fields,
+    paymentTypes: await walletPaymentRows(tx, fields.paymentTypes, OWNER_TYPES),
+  };
+};
 
 /** Creates a POS and its client token; the token is shown this once. */
 const create = writes(manage)
   .input(PosFields)
   .output(Pos.extend({ token: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
-    await assertPosTeams(tx, input);
+    const values = await posValues(tx, input);
 
     const created = one(
       await tx
         .insert(pos)
-        .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+        .values({ ...values, orgId: member.orgId, createdBy: member.userId })
         .returning(columns),
     );
 
@@ -101,9 +116,9 @@ const update = writes(manage)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const before = await posFor(tx, id);
 
-    await assertPosTeams(tx, fields);
+    const values = await posValues(tx, fields);
 
-    const updated = one(await tx.update(pos).set(fields).where(eq(pos.id, id)).returning(columns));
+    const updated = one(await tx.update(pos).set(values).where(eq(pos.id, id)).returning(columns));
 
     await audit(tx, member.userId, {
       action: 'pos.updated',
@@ -112,7 +127,7 @@ const update = writes(manage)
       label: updated.name,
       changes: {
         before: Object.fromEntries(Object.entries(before).filter(([key]) => key in fields)),
-        after: fields,
+        after: values,
       },
     });
 

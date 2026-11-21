@@ -3,7 +3,7 @@ import { useForm, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { FieldGrid, TextSetting } from '~/components/SettingsFields.tsx';
+import { ChoiceSetting, FieldGrid, TextSetting } from '~/components/SettingsFields.tsx';
 import { SettingsForm, SettingsSection } from '~/components/SettingsPage.tsx';
 import { type StageChoice, StagePicker } from '~/components/StagePicker.tsx';
 import { EmptyState } from '~/components/States.tsx';
@@ -15,7 +15,7 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { ErkhetStageConfig, ErkhetStageInput } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { useErkhetLabels } from '@/erkhet/labels.ts';
-import { ChoiceSetting, OverrideSections } from './ErkhetFields.tsx';
+import { OverrideSections } from './ErkhetFields.tsx';
 import { ErkhetPage } from './ErkhetHeader.tsx';
 import { MoveRules } from './MoveRules.tsx';
 

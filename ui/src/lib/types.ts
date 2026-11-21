@@ -12,6 +12,9 @@ export type PipelineDetail = Output<Client['pipelines']['get']>;
 
 export type Stage = Output<Client['stages']['list']>[number];
 
+/** A stage as its pipeline lists it, without the board's counts. */
+export type PipelineStage = PipelineDetail['stages'][number];
+
 export type Label = PipelineDetail['labels'][number];
 
 export type Deal = Output<Client['deals']['list']>['items'][number];
@@ -19,6 +22,12 @@ export type Deal = Output<Client['deals']['list']>['items'][number];
 export type DealDetail = Output<Client['deals']['get']>;
 
 export type DealLine = DealDetail['lines'][number];
+
+/** A product of core's a deal's lines can take, as its pickers list it. */
+export type LineProduct = Output<Client['dealLines']['products']>['items'][number];
+
+/** An online invoice core's payments made for a deal. */
+export type DealInvoice = Output<Client['dealInvoices']['list']>[number];
 
 export type TimelineDeal = Output<Client['deals']['timeline']>['data'][number];
 
@@ -136,3 +145,31 @@ export type OrderListInput = Omit<Parameters<Client['posOrders']['list']>[0], 'l
 
 /** What a list's filter bar holds for its query (erxes-ui's `useListFilterParams()`). */
 export type ListParams = { filter?: string; search?: string };
+
+export type LoyaltyWallet = Output<Client['loyaltyWallets']['list']>[number];
+
+export type WalletInput = Parameters<Client['loyaltyWallets']['create']>[0];
+
+export type WalletPreview = Output<Client['loyaltyWallets']['preview']>;
+
+export type TierPreview = Output<Client['loyaltyWallets']['previewTiers']>;
+
+export type TierProgress = Output<Client['loyaltyWallets']['tierProgress']>[number];
+
+export type LoyaltyAccountRow = Output<Client['loyaltyAccounts']['list']>['items'][number];
+
+export type LoyaltyAccount = Output<Client['loyaltyAccounts']['get']>;
+
+export type LoyaltyBalance = LoyaltyAccount['balances'][number];
+
+export type LoyaltyEntry = Output<Client['loyaltyAccounts']['entries']>['items'][number];
+
+export type OwnerType = LoyaltyAccount['ownerType'];
+
+export type PricingPlan = Output<Client['pricing']['get']>;
+
+export type PricingPlanInput = Parameters<Client['pricing']['create']>[0];
+
+export type FixedPriceLine = Output<Client['pricingFixedValues']['page']>['items'][number];
+
+export type ActiveWindow = PricingPlan['activeWindows'][number];

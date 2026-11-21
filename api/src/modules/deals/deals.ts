@@ -1,21 +1,25 @@
-import { and, asc, count, eq, isNull, sql, sum } from 'drizzle-orm';
+import { and, count, eq, isNull, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
-import { dealLines, deals } from '#/db/schema/deals.ts';
+import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
-import { columnsOf, CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { refundRemovedDeal, syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { assertContacts } from './catalog.ts';
 import { createDeal } from './create.ts';
 import { publishArchived, publishChanges } from './activity.ts';
-import { dealColumns, dealFor } from './deals.service.ts';
+import { assertLineAssignees, dealColumns, dealFor } from './deals.service.ts';
+import { linesOf, lockDeal } from './lines.service.ts';
+import { assertPayments, typedPayments } from './payments.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
 import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
+import { stageHistoryProcedures } from './stage-history.ts';
 import { timelineProcedures } from './timeline.ts';
 import { transferProcedures } from './transfer.ts';
 
@@ -96,11 +100,7 @@ const get = reads(view)
 
     return {
       ...deal,
-      lines: await tx
-        .select(columnsOf(dealLines))
-        .from(dealLines)
-        .where(eq(dealLines.dealId, deal.id))
-        .orderBy(asc(dealLines.order), asc(dealLines.createdAt)),
+      lines: await linesOf(tx, deal.id),
     };
   });
 
@@ -112,20 +112,34 @@ const create = callsCore(manage)
 const update = callsCore(manage)
   .input(UpdateDeal)
   .output(Deal)
-  .handler(async ({ input: { id, ...fields }, context: { member, inOrg } }) => {
+  .handler(async ({ input: { id, customerCode, ...fields }, context: { member, inOrg } }) => {
     await assertContacts(member.orgId, fields);
 
-    return inOrg(async (tx) => {
+    return inOrg(async (tx, afterCommit) => {
+      // An invoice paid meanwhile waits: the payments below start from what it wrote.
+      await lockDeal(tx, id);
+
       const { deal, stage, pipeline } = await dealFor(tx, member, id);
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, fields);
+
+      if (fields.assignedUserIds) await assertLineAssignees(tx, id, fields.assignedUserIds);
+
+      const payments = typedPayments(
+        pipeline.paymentTypes,
+        deal.payments,
+        fields.payments ?? deal.payments,
+      );
+
+      assertPayments(pipeline.paymentTypes, deal, { ...deal, ...fields, payments }, customerCode);
 
       const updated = one(
         await tx
           .update(deals)
           .set({
             ...fields,
+            ...(fields.payments && { payments }),
             ...(fields.labelIds && {
               labelIds: await labelsInPipeline(tx, pipeline.id, fields.labelIds),
             }),
@@ -136,6 +150,7 @@ const update = callsCore(manage)
       );
 
       await publishChanges(tx, member, deal, updated);
+      await syncDealPoints(tx, member.orgId, { createdBy: member.userId }, id, deal, afterCommit);
 
       return updated;
     });
@@ -144,9 +159,21 @@ const update = callsCore(manage)
 const move = writes(manage)
   .input(z.object({ id: Id, stageId: Id, beforeId: Id.optional() }))
   .output(Deal)
-  .handler(({ input, context: { tx, member, afterCommit } }) =>
-    moveDeal(tx, member, input, afterCommit),
-  );
+  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
+    const { deal: before } = await dealFor(tx, member, input.id);
+    const moved = await moveDeal(tx, member, input, afterCommit);
+
+    await syncDealPoints(
+      tx,
+      member.orgId,
+      { createdBy: member.userId },
+      input.id,
+      before,
+      afterCommit,
+    );
+
+    return moved;
+  });
 
 const copy = writes(manage)
   .input(z.object({ id: Id }))
@@ -215,9 +242,15 @@ const archiveStage = writes(permission('deal.archive'))
 const remove = writes(permission('deal.remove'))
   .input(z.object({ id: Id }))
   .output(Removed)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
     const { deal } = await dealFor(tx, member, input.id);
 
+    await refundRemovedDeal(
+      tx,
+      member.orgId,
+      { dealId: deal.id, via: { createdBy: member.userId } },
+      afterCommit,
+    );
     await tx.update(deals).set({ parentId: null }).where(eq(deals.parentId, deal.id));
     await tx.delete(deals).where(eq(deals.id, deal.id));
     await audit(tx, member.userId, {
@@ -243,6 +276,7 @@ export const dealProcedures = {
   restore: setArchived(false),
   archiveStage,
   remove,
+  ...stageHistoryProcedures,
   ...timelineProcedures,
   ...transferProcedures,
 };

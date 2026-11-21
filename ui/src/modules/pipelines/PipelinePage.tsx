@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { FieldGrid, NumberSetting, TextSetting } from '~/components/SettingsFields.tsx';
+import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
 import { SettingsForm, SettingsPage, SettingsSection } from '~/components/SettingsPage.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
@@ -48,8 +49,12 @@ const General = () => {
           control={control}
           name="numberFormat"
           blank="null"
-          label={t('number-format', 'Deal numbers')}
-          description={t('number-format-hint', 'A prefix such as D-{year}-')}
+          placeholder="D-{year}-"
+          label={t('number-prefix', 'Number prefix')}
+          description={t(
+            'number-prefix-hint',
+            '{year}, {month} and {day} become the date. Left empty, deals get no number.',
+          )}
         />
         <NumberSetting
           control={control}
@@ -57,7 +62,9 @@ const General = () => {
           blank="undefined"
           min={0}
           max={12}
-          label={t('number-size', 'Digits in the number')}
+          unit={t('digits-unit', 'digits')}
+          label={t('number-size-short', 'Counter length')}
+          description={t('number-size-hint', 'The counter after the prefix, padded with zeros.')}
         />
       </FieldGrid>
     </SettingsSection>
@@ -88,6 +95,13 @@ const PipelineForm = ({ pipeline }: { pipeline: PipelineDetail }) => {
       <General />
       <PipelineAccess />
       <StagesEditor />
+      <PaymentTypesEditor
+        online
+        description={t(
+          'pipeline-payments-hint',
+          'How the pipeline’s deals are paid. A type that pays with points takes them from the customer; an online one is paid by an invoice from core’s payment gateways.',
+        )}
+      />
     </SettingsForm>
   );
 };
@@ -100,7 +114,7 @@ const DeleteSection = ({ pipeline }: { pipeline: PipelineDetail }) => {
 
   const remove = useMutation(
     orpc.pipelines.remove.mutationOptions(
-      useRemoveHandlers(KEYS, orpc.pipelines.get, () => void navigate(paths.settingsBoards)),
+      useRemoveHandlers(KEYS, () => void navigate(paths.settingsBoards)),
     ),
   );
 

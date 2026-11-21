@@ -31,6 +31,8 @@ export interface ReceiptContent {
   lines: SaleLine[];
   /** Amount paid by payment type, in the smallest unit. */
   payments: Record<string, number>;
+  /** Payment types whose share gets no receipt (`skipEbarimt`). */
+  unreceipted: string[];
 }
 
 /** What the builder reads about core's products. */
@@ -63,16 +65,23 @@ interface Item {
   cityTax: number;
 }
 
-/** A prepaid share (payment types an earlier receipt covered) comes off every line. */
+/** Payment types the receipt leaves out: an earlier receipt covered them, or they take none. */
+const notReceipted = (content: ReceiptContent, config: ReceiptConfig) =>
+  new Set([...config.preTaxPaymentTypes, ...content.unreceipted]);
+
+/**
+ * The share of payment types the receipt leaves out comes off every line. The share is of what
+ * the sale comes to, or of what was paid when that is more: what is not paid yet is cash.
+ */
 const withoutPrepaid = (lines: SaleLine[], content: ReceiptContent, config: ReceiptConfig) => {
   const paid = Object.values(content.payments).reduce((sum, amount) => sum + amount, 0);
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  const left = notReceipted(content, config);
 
-  const prepaid = config.preTaxPaymentTypes.reduce(
-    (sum, type) => sum + (content.payments[type] ?? 0),
-    0,
-  );
+  const prepaid = [...left].reduce((sum, type) => sum + (content.payments[type] ?? 0), 0);
+  const base = Math.max(paid, total);
 
-  const ratio = prepaid && prepaid <= paid ? prepaid / paid : 0;
+  const ratio = prepaid && base ? Math.min(1, prepaid / base) : 0;
 
   return lines.map((line) => {
     const cut = Math.round(line.amount * ratio);
@@ -134,12 +143,13 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
   items.reduce((total, item) => total + pick(item), 0);
 
 /** Card and other payments by their PosAPI code; the rest of the total is cash. */
-const paymentsOf = (total: number, payments: Record<string, number>, config: ReceiptConfig) => {
+const paymentsOf = (total: number, content: ReceiptContent, config: ReceiptConfig) => {
   const byCode = new Map<string, number>();
+  const leftOut = notReceipted(content, config);
   let left = total;
 
-  for (const [type, amount] of Object.entries(payments)) {
-    if (type === 'cash' || config.preTaxPaymentTypes.includes(type)) continue;
+  for (const [type, amount] of Object.entries(content.payments)) {
+    if (type === 'cash' || leftOut.has(type)) continue;
 
     const code = config.paymentCodes[type] ?? (/card/i.test(type) ? 'PAYMENT_CARD' : 'CASH');
     const paid = Math.min(amount, left);
@@ -203,7 +213,11 @@ const receiptOf = (items: Item[], input: BuildInput, payments: boolean) => {
         data: {},
         items: group.map((item) => posItem(item, config)),
       })),
-      payments: paymentsOf(totals.totalAmount, payments ? content.payments : {}, config),
+      payments: paymentsOf(
+        totals.totalAmount,
+        payments ? content : { ...content, payments: {} },
+        config,
+      ),
     },
   };
 };
