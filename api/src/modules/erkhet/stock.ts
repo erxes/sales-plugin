@@ -6,6 +6,7 @@ import { erkhetPosConfigs } from '#/db/schema/erkhet.ts';
 import { lookupProducts } from '#/modules/deals/catalog.ts';
 import { credentialsOf, enabledSettings } from './config.ts';
 import { ACTIONS } from './documents.ts';
+import type { RemaindersInput } from './schemas.ts';
 import { authOf, getApi, messageBody, sendMessage } from './erkhet-api.ts';
 
 // What sales asks Erkhet: whether documents arrived, and what is in stock.
@@ -119,10 +120,7 @@ const split = (codes: string) =>
     .filter(Boolean);
 
 /** What Erkhet has of each product, in total and by account and location. */
-export const remainders = async (
-  orgId: string,
-  input: { productIds: string[]; posId?: string; accounts?: string; locations?: string },
-) => {
+export const remainders = async (orgId: string, input: z.output<typeof RemaindersInput>) => {
   const places = await placesOf(orgId, input);
   const accounts = split(places.accounts);
   const locations = split(places.locations);

@@ -1,4 +1,6 @@
 import { foreignKey, jsonb, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { Id, Ids } from '#/modules/shared.ts';
 import { createdAt, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { stages } from './pipelines.ts';
@@ -8,42 +10,46 @@ import { stages } from './pipelines.ts';
 // one slip per branch and department.
 
 /** Which products a rule covers; empty lists cover every product. */
-export interface ProductScope {
+export const ProductScope = z.object({
   /** These categories and the ones under them. */
-  categoryIds: string[];
-  excludeCategoryIds: string[];
-  excludeProductIds: string[];
-}
+  categoryIds: Ids.default([]),
+  excludeCategoryIds: Ids.default([]),
+  excludeProductIds: Ids.default([]),
+});
 
-/** Splits a line of whole packages and some loose units into a line of each. */
-export type SplitRule = ProductScope;
+export type ProductScope = z.infer<typeof ProductScope>;
+
+const Bound = z.number().min(0).nullable().default(null);
 
 /** The branch and department a matching line goes to; the last rule that matches wins. */
-export interface PlaceRule extends ProductScope {
-  branchId: string | null;
-  departmentId: string | null;
+export const PlaceRule = ProductScope.extend({
+  branchId: Id.nullable().default(null),
+  departmentId: Id.nullable().default(null),
   /** Quantity above this, and below the next. */
-  moreThanQuantity: number | null;
-  lessThanQuantity: number | null;
+  moreThanQuantity: Bound,
+  lessThanQuantity: Bound,
   /** Unit price in the smallest unit, above this and below the next. */
-  moreThanPrice: number | null;
-  lessThanPrice: number | null;
+  moreThanPrice: Bound,
+  lessThanPrice: Bound,
   /** Less than one package, or at least one; needs `packageField`. */
-  packages: 'less' | 'at_least' | null;
-}
+  packages: z.enum(['less', 'at_least']).nullable().default(null),
+});
+
+export type PlaceRule = z.infer<typeof PlaceRule>;
 
 /** One slip: the lines of a branch and department; null matches lines with none. */
-export interface PrintGroup {
-  branchId: string | null;
-  departmentId: string | null;
-}
+const PrintGroup = z.object({ branchId: Id.nullable(), departmentId: Id.nullable() });
 
-export interface PrintRule {
-  headerText: string;
-  footerText: string;
+export type PrintGroup = z.infer<typeof PrintGroup>;
+
+export const PrintRule = z.object({
+  headerText: z.string().max(2000).default(''),
+  footerText: z.string().max(2000).default(''),
   /** No groups: one slip with every line. */
-  groups: PrintGroup[];
-}
+  groups: z.array(PrintGroup).max(50).default([]),
+});
+
+export type PrintRule = z.infer<typeof PrintRule>;
 
 export const stagePlaces = table(
   'stage_places',
@@ -53,7 +59,8 @@ export const stagePlaces = table(
     stageId: text().notNull(),
     /** The product custom field with how many units make a package. */
     packageField: text(),
-    split: jsonb().$type<SplitRule>(),
+    /** Splits a line of whole packages and some loose units into a line of each. */
+    split: jsonb().$type<ProductScope>(),
     places: jsonb().$type<PlaceRule[]>().notNull().default([]),
     print: jsonb().$type<PrintRule>(),
     createdBy: text().notNull(),

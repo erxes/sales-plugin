@@ -9,6 +9,8 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { Id } from '#/modules/shared.ts';
 import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import type { TierBand } from './scores.ts';
@@ -36,35 +38,58 @@ export const ORDER_TYPES = ['take', 'eat', 'save', 'delivery', 'spend', 'loss', 
 export const BUYER_TYPES = ['customer', 'company', 'user'] as const;
 
 /** A product the POS adds for a category, such as a packaging fee. */
-export interface CategoryProduct {
-  categoryId: string;
-  productId: string;
-  code?: string;
-  name?: string;
-}
+export const CategoryProduct = z.object({
+  categoryId: Id,
+  productId: Id,
+  code: z.string().max(100).optional(),
+  name: z.string().max(200).optional(),
+});
+
+/** Money in the smallest unit. */
+export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 /** A payment the POS took besides cash and the card terminal. */
-export interface PaidAmount {
-  type: string;
-  amount: number;
-  info?: Record<string, unknown>;
-}
+export const PaidAmount = z.object({
+  type: z.string().trim().min(1).max(50),
+  amount: Amount,
+  info: z.record(z.string(), z.unknown()).optional(),
+});
 
-export interface ReturnInfo {
-  cashAmount: number;
-  paidAmounts: PaidAmount[];
-  returnedAt: string;
-  returnedBy?: string;
-  description?: string;
-}
+export const ReturnInfo = z.object({
+  cashAmount: Amount.default(0),
+  paidAmounts: z.array(PaidAmount).max(30).default([]),
+  returnedAt: z.iso.datetime(),
+  returnedBy: Id.optional(),
+  description: z.string().trim().max(2000).optional(),
+});
 
 /** One payment kind's part of a cash-up. */
-export interface CoverDetail {
-  paidType: string;
-  paidSummary: { kind: string; kindOfVal: number; value: number; amount: number }[];
-  paidDetail?: Record<string, unknown>;
-  terminalResults?: { id: string; bank: string; response?: string; createdAt: string }[];
-}
+export const CoverDetail = z.object({
+  paidType: z.string().trim().min(1).max(50),
+  paidSummary: z
+    .array(
+      z.object({
+        kind: z.string().max(50),
+        kindOfVal: z.number(),
+        value: z.number(),
+        amount: z.number(),
+      }),
+    )
+    .max(100)
+    .default([]),
+  paidDetail: z.record(z.string(), z.unknown()).optional(),
+  terminalResults: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        bank: z.string().max(100),
+        response: z.string().max(10_000).optional(),
+        createdAt: z.iso.datetime(),
+      }),
+    )
+    .max(500)
+    .optional(),
+});
 
 type Settings = Record<string, unknown>;
 
@@ -109,7 +134,7 @@ export const pos = table(
     beginNumber: text(),
     maxSkipNumber: integer(),
     allowTypes: text({ enum: ORDER_TYPES }).array().notNull().default(emptyTextArray),
-    categoryProducts: jsonb().$type<CategoryProduct[]>().notNull().default([]),
+    categoryProducts: jsonb().$type<z.infer<typeof CategoryProduct>[]>().notNull().default([]),
     initialCategoryIds: text().array().notNull().default(emptyTextArray),
     kioskExcludeCategoryIds: text().array().notNull().default(emptyTextArray),
     kioskExcludeProductIds: text().array().notNull().default(emptyTextArray),
@@ -274,11 +299,11 @@ export const posOrders = table(
     cashAmount: money().notNull().default(0),
     /** Paid online or by card terminal. */
     mobileAmount: money().notNull().default(0),
-    paidAmounts: jsonb().$type<PaidAmount[]>().notNull().default([]),
+    paidAmounts: jsonb().$type<z.infer<typeof PaidAmount>[]>().notNull().default([]),
     currency: text().notNull(),
     paidAt: timestamp({ withTimezone: true }),
     dueAt: timestamp({ withTimezone: true }),
-    returnInfo: jsonb().$type<ReturnInfo>(),
+    returnInfo: jsonb().$type<z.infer<typeof ReturnInfo>>(),
     deliveryInfo: jsonb().$type<Settings>(),
     /** Who the buyer asked the eBarimt receipt for; none: decided from the buyer. */
     billTo: jsonb().$type<BillTo>(),
@@ -354,7 +379,7 @@ export const posCovers = table(
     description: text(),
     /** The cashier: a core team member. */
     userId: text(),
-    details: jsonb().$type<CoverDetail[]>().notNull().default([]),
+    details: jsonb().$type<z.infer<typeof CoverDetail>[]>().notNull().default([]),
     /** A note from the office, which the POS client never changes. */
     note: text(),
     updatedBy: text(),

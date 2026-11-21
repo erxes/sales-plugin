@@ -1,8 +1,11 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
+  Amount,
+  CategoryProduct,
   ORDER_STATUSES,
   ORDER_TYPES,
+  PaidAmount,
   pos,
   posCovers,
   posOrderLines,
@@ -10,7 +13,7 @@ import {
   posSlots,
   productGroups,
 } from '#/db/schema/pos.ts';
-import { PaymentType } from '#/modules/pipelines/schemas.ts';
+import { PaymentTypeInput } from '#/modules/pipelines/schemas.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
@@ -75,23 +78,13 @@ export const PosFields = z.object({
   departmentId: Id.nullish(),
   allowBranchIds: Ids.default([]),
   productDetails: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
-  paymentTypes: z.array(PaymentType).max(30).default([]),
+  paymentTypes: z.array(PaymentTypeInput).max(30).default([]),
   serviceChargePercent: z.number().min(0).max(100).default(0),
   serviceChargeProductId: Id.nullish(),
   beginNumber: z.string().trim().max(30).nullish(),
   maxSkipNumber: z.int().min(0).max(100_000).nullish(),
   allowTypes: z.array(z.enum(ORDER_TYPES)).max(ORDER_TYPES.length).default([]),
-  categoryProducts: z
-    .array(
-      z.object({
-        categoryId: Id,
-        productId: Id,
-        code: z.string().max(100).optional(),
-        name: z.string().max(200).optional(),
-      }),
-    )
-    .max(200)
-    .default([]),
+  categoryProducts: z.array(CategoryProduct).max(200).default([]),
   initialCategoryIds: Ids.default([]),
   kioskExcludeCategoryIds: Ids.default([]),
   kioskExcludeProductIds: Ids.default([]),
@@ -181,15 +174,6 @@ export const OrderFilters = z.object({
 });
 
 export type OrderFilters = z.infer<typeof OrderFilters>;
-
-/** Money in the smallest unit. */
-export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
-
-export const PaidAmount = z.object({
-  type: z.string().trim().min(1).max(50),
-  amount: Amount,
-  info: Settings.optional(),
-});
 
 export const Payments = z.object({
   cashAmount: Amount.default(0),
