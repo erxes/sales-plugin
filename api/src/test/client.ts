@@ -21,6 +21,8 @@ export const memberOf = (
   tier: 'pro',
   access: 'full',
   canChange: () => true,
+  saas: false,
+  bundles: [],
 });
 
 /** The typed client the UI uses, served in-process as this member. */

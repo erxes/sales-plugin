@@ -2,7 +2,7 @@ import { IconCoins } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { DealDetail } from '~/lib/types.ts';
 import { useDealPipeline } from '@/deals/record/dealRecord.ts';
-import { usePoints } from '../labels.ts';
+import { usePoints } from '@/loyalty/labels.ts';
 import { pointsTotals, useDealLoyalty } from './dealLoyalty.ts';
 
 /**

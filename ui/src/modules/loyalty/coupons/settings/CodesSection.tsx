@@ -9,7 +9,7 @@ import {
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
-import { CHAR_SETS } from '../labels.ts';
+import { CHAR_SETS } from '@/loyalty/coupons/labels.ts';
 import type { CampaignDraft } from './campaignDraft.ts';
 
 /** How generated codes look: how many, how long, their characters and pattern. */

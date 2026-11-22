@@ -15,6 +15,8 @@ const memberOf = (orgId: string, userId: string, permissions: string[]): PluginM
   tier: 'pro',
   access: 'full',
   canChange: () => true,
+  saas: false,
+  bundles: [],
 });
 
 /** The pipeline and stage pickers of "Create a deal" in core's automation builder. */

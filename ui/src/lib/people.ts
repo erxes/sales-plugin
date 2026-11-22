@@ -40,10 +40,6 @@ export const useMembers = (ids: (string | null | undefined)[]) => {
   return byId(data?.data);
 };
 
-/** The signed-in member's id: web's session query, so it costs no request. */
-export const useMeId = () =>
-  useQuery({ ...core.auth.me.queryOptions(), staleTime: 60_000, retry: false }).data?.user.id;
-
 /** The members with `meId` moved to the top: most picks are your own. */
 export const meFirst = <T extends { id: string }>(items: T[], meId: string | null | undefined) => {
   const me = items.find((item) => item.id === meId);
@@ -95,16 +91,6 @@ export const useCompanies = (ids: (string | null | undefined)[]) => {
 export const useCompanySearch = (search: string) =>
   useQuery({
     ...core.companies.list.queryOptions({ input: { limit: 30, ...(search ? { search } : {}) } }),
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  });
-
-/** Active products of the shared catalog matching `search`. */
-export const useProductSearch = (search: string) =>
-  useQuery({
-    ...core.products.list.queryOptions({
-      input: { all: true, limit: 30, ...(search ? { search } : {}) },
-    }),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });

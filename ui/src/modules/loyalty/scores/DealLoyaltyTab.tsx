@@ -10,7 +10,7 @@ import { useMe } from '~/lib/me.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { DealDetail } from '~/lib/types.ts';
 import { useDeal, useDealPipeline } from '@/deals/record/dealRecord.ts';
-import { useLoyaltyLabels, usePoints } from '../labels.ts';
+import { useLoyaltyLabels, usePoints } from '@/loyalty/labels.ts';
 import {
   type DealLoyalty,
   pointsTotals,

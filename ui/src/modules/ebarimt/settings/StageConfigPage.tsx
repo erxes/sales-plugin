@@ -120,7 +120,7 @@ const Overriding = () => {
   );
 };
 
-const Editor = ({ config, canChange }: { config?: StageConfig; canChange: boolean }) => {
+const StageConfigForm = ({ config, canChange }: { config?: StageConfig; canChange: boolean }) => {
   const navigate = useNavigate();
 
   const form = useForm<Values>({
@@ -172,7 +172,11 @@ export const StageConfigPage = () => {
       query={configs}
     >
       {found ? (
-        <Editor key={config?.updatedAt.toString() ?? 'new'} config={config} canChange={canChange} />
+        <StageConfigForm
+          key={config?.updatedAt.toString() ?? 'new'}
+          config={config}
+          canChange={canChange}
+        />
       ) : (
         <EmptyState icon={<FIELD_ICONS.stage />} title={t('not-found', 'Not found')} />
       )}

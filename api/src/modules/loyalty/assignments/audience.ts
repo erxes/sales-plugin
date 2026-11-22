@@ -27,7 +27,8 @@ interface Reached {
 export interface AudiencePage {
   ownerIds: string[];
   next: string | null;
-  count: number;
+  /** How many the audience reaches; core counts a segment on its first page only. */
+  count: number | null;
   capped: boolean;
 }
 
@@ -50,14 +51,14 @@ const segmentView = async (orgId: string, ownerType: SegmentOwner, segmentId: st
 interface CorePage {
   data: { id: string }[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  totalCount: number;
+  totalCount?: number;
   totalCapped?: boolean;
 }
 
 const pageOf = (page: CorePage): AudiencePage => ({
   ownerIds: page.data.map((row) => row.id),
   next: page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null,
-  count: page.totalCount,
+  count: page.totalCount ?? null,
   capped: page.totalCapped ?? false,
 });
 
@@ -120,5 +121,10 @@ export const audiencePage = async (
 export const reachOf = async (orgId: string, reached: Reached): Promise<Reach> => {
   const page = await audiencePage(orgId, reached, null, SAMPLE);
 
-  return { count: page.count, capped: page.capped, ownerIds: page.ownerIds };
+  // The first page: core counts it.
+  return {
+    count: page.count ?? page.ownerIds.length,
+    capped: page.capped,
+    ownerIds: page.ownerIds,
+  };
 };

@@ -18,7 +18,7 @@ import { EmptyState, ErrorState } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 import { orpc } from '~/orpc.ts';
-import { useLoyaltyLabels, usePoints } from '../labels.ts';
+import { useLoyaltyLabels, usePoints } from '@/loyalty/labels.ts';
 
 type WalletOverview = Awaited<ReturnType<Client['loyaltyOverview']['get']>>['wallets'][number];
 

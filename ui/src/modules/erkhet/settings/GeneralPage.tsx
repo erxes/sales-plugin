@@ -163,7 +163,7 @@ const Catalog = () => {
   );
 };
 
-const Editor = ({ saved }: { saved: ErkhetSettings | null }) => {
+const GeneralForm = ({ saved }: { saved: ErkhetSettings | null }) => {
   const { t } = useTranslation('sales');
 
   const form = useForm<Values>({
@@ -208,7 +208,7 @@ export const ErkhetGeneralPage = () => {
   return (
     <ErkhetPage title={t('general', 'General')} query={settings}>
       {settings.data !== undefined && (
-        <Editor key={settings.data?.updatedAt.toString() ?? 'new'} saved={settings.data} />
+        <GeneralForm key={settings.data?.updatedAt.toString() ?? 'new'} saved={settings.data} />
       )}
     </ErkhetPage>
   );

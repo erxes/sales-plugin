@@ -84,7 +84,8 @@ export const lineProducts = async (orgId: string, pipeline: Pipeline, query: Que
     ];
 
     const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-    const totalCount = narrowed || page.totalCapped ? null : page.totalCount;
+    // Core counts on its first page only.
+    const totalCount = narrowed || page.totalCapped ? null : (page.totalCount ?? null);
 
     if (allowed.length >= query.limit) {
       const items = allowed.slice(0, query.limit);

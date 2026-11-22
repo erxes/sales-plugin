@@ -1,10 +1,9 @@
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Badge, Button, Input, toIsoDay } from 'erxes-ui';
+import { Badge, Button, DateField, Input } from 'erxes-ui';
 import { useState } from 'react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { DateField } from '~/components/pickers.tsx';
 import { FieldGrid, PlainField, SettingField } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { client } from '~/orpc.ts';
@@ -33,12 +32,11 @@ const ClosedDates = () => {
               </Badge>
             ))}
             <DateField
-              variant="outline"
-              label={t('add-closed-date', 'Add closed date')}
+              aria-label={t('add-closed-date', 'Add closed date')}
               placeholder={t('add-closed-date', 'Add closed date')}
               value={null}
-              onChange={(date) =>
-                date && field.onChange([...new Set([...field.value, toIsoDay(date)])].toSorted())
+              onSave={(day) =>
+                day && field.onChange([...new Set([...field.value, day])].toSorted())
               }
             />
           </div>

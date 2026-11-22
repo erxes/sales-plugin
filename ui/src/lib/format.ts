@@ -1,4 +1,4 @@
-import { useFormat } from 'erxes-ui';
+import { toIsoDay, useFormat } from 'erxes-ui';
 
 type DateValue = Date | string | null | undefined;
 
@@ -11,3 +11,9 @@ export const useDates = () => {
     dateTime: (value: DateValue) => (value ? format.dateTime(value) : ''),
   };
 };
+
+/** A date as the local day erxes-ui's `DateField` shows, `yyyy-MM-dd`. */
+export const isoDayOf = (value: DateValue) => (value ? toIsoDay(new Date(value)) : null);
+
+/** A day `DateField` saved, as that local day's midnight: what its calendar picked. */
+export const fromIsoDay = (day: string | null) => (day ? new Date(`${day}T00:00:00`) : null);

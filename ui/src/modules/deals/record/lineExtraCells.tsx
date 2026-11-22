@@ -3,6 +3,7 @@ import { memberQueries } from '@erxes/core-contract/client';
 import {
   Badge,
   Checkbox,
+  DateField,
   MemberInline,
   NumberField,
   RecordTableInlineCell,
@@ -11,8 +12,8 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { CurrencySelect } from '~/components/CurrencySelect.tsx';
-import { DateField } from '~/components/pickers.tsx';
 import { TeamSelect } from '~/components/teamPickers.tsx';
+import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { TeamKind } from '~/lib/types.ts';
 import { type CellProps, useAmount } from './lineCells.tsx';
 import { grossOf } from './lineDraft.ts';
@@ -208,21 +209,20 @@ export const LineDateCell = ({
   }
 
   return (
-    <RecordTableInlineCell>
-      <DateField
-        variant="ghost"
-        className="w-full"
-        value={value}
-        label={
-          field === 'startDate'
-            ? t('line-start-of', 'Start of {{name}}', { name: line.name })
-            : t('line-end-of', 'End of {{name}}', { name: line.name })
-        }
-        placeholder="—"
-        onChange={(date) =>
-          onChange(field === 'startDate' ? { startDate: date } : { endDate: date })
-        }
-      />
-    </RecordTableInlineCell>
+    <DateField
+      scope={`sales-deal-line.${line.id}.${field}`}
+      value={isoDayOf(value)}
+      aria-label={
+        field === 'startDate'
+          ? t('line-start-of', 'Start of {{name}}', { name: line.name })
+          : t('line-end-of', 'End of {{name}}', { name: line.name })
+      }
+      placeholder="—"
+      onSave={(day) => {
+        const date = fromIsoDay(day);
+
+        onChange(field === 'startDate' ? { startDate: date } : { endDate: date });
+      }}
+    />
   );
 };

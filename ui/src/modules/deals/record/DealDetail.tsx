@@ -1,6 +1,7 @@
-import { IconPlus } from '@tabler/icons-react';
+import { IconCalendar, IconPlus } from '@tabler/icons-react';
 import {
   Badge,
+  DateField,
   PanelDescriptionField,
   PanelField,
   PanelSection,
@@ -11,11 +12,12 @@ import {
 import { useTranslation } from 'react-i18next';
 import { AssigneesField } from '~/components/Assignees.tsx';
 import { ContactField } from '~/components/Contact.tsx';
-import { DateField, LabelsPicker, PriorityPicker } from '~/components/pickers.tsx';
+import { LabelsPicker, PriorityPicker } from '~/components/pickers.tsx';
 import { Picker } from '~/components/Picker.tsx';
 import { ErrorState } from '~/components/States.tsx';
 import { TeamsPicker } from '~/components/teamPickers.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail as Deal, PipelineDetail } from '~/lib/types.ts';
 import { useStageOptions } from '@/deals/stageMoves.tsx';
@@ -38,6 +40,11 @@ type RowsProps = {
 // the way a customer's Tags are. Values edit in place, each saved as it changes.
 
 const field = (disabled: boolean) => ({ variant: 'field' as const, disabled });
+
+/** An empty day in a panel row, as core shows a customer's birth date. */
+const EmptyDayIcon = () => (
+  <IconCalendar className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+);
 
 /** A value that isn't edited here, in a row's value column. */
 const ReadOnly = ({ children }: { children: React.ReactNode }) => (
@@ -138,21 +145,27 @@ const DateRows = ({ deal, update, disabled }: RowsProps) => {
     <PanelSection title={t('dates', 'Dates')} nested>
       <PanelField icon={FIELD_ICONS.date} label={t('start-date', 'Start date')}>
         <DateField
-          {...field(disabled)}
-          label={t('start-date', 'Start date')}
-          value={deal.startDate}
-          onChange={(startDate) => update({ startDate })}
-          placeholder={t('start-date', 'Start date')}
-        />
+          variant="field"
+          disabled={disabled}
+          aria-label={t('start-date', 'Start date')}
+          value={isoDayOf(deal.startDate)}
+          onSave={(day) => update({ startDate: fromIsoDay(day) })}
+          placeholder="YYYY/MM/DD"
+        >
+          {!deal.startDate && <EmptyDayIcon />}
+        </DateField>
       </PanelField>
       <PanelField icon={FIELD_ICONS.closeDate} label={t('close-date', 'Close date')}>
         <DateField
-          {...field(disabled)}
-          label={t('close-date', 'Close date')}
-          value={deal.closeDate}
-          onChange={(closeDate) => update({ closeDate })}
-          placeholder={t('close-date', 'Close date')}
-        />
+          variant="field"
+          disabled={disabled}
+          aria-label={t('close-date', 'Close date')}
+          value={isoDayOf(deal.closeDate)}
+          onSave={(day) => update({ closeDate: fromIsoDay(day) })}
+          placeholder="YYYY/MM/DD"
+        >
+          {!deal.closeDate && <EmptyDayIcon />}
+        </DateField>
       </PanelField>
     </PanelSection>
   );
