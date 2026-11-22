@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import type { ClientConfig } from '@sales/api/pos-client';
 import { addOnOf, productsById } from './catalog.ts';
-import type { OrderInput } from './shapes.ts';
+import type { LineDiscount, OrderInput } from './shapes.ts';
 
 /** A line as the hub keeps it, before it has an order. */
 export interface Line {
@@ -14,9 +14,18 @@ export interface Line {
   isTake: boolean;
   description: string | null;
   status: 'new' | 'confirm' | 'done';
-  /** The cashier's direct discount on the line: its percent and amount, in minor units. */
+  /** The line's discount: its percent and amount, in minor units, and what makes them up. */
   discountPercent: number;
   discount: number;
+  discounts: LineDiscount[];
+}
+
+/** What takes a percent off the sold lines: a coupon per product, the cashier on their total. */
+export interface Discounts {
+  /** The coupon's campaign and the percent it takes off each product it covers. */
+  coupon?: { title: string; percents: Map<string, number> } | null;
+  /** The percent the cashier's direct discount takes off each sold line, from their total. */
+  directOf?: (soldTotal: number) => number;
 }
 
 const nameOf = (product: { code: string | null; name: string }) =>
@@ -29,16 +38,29 @@ const grossOf = (line: { quantity: number; unitPrice: number }) =>
 /** What a line costs: its amount less its discount. */
 const lineAmount = (line: Line) => grossOf(line) - line.discount;
 
+/** The parts of a sold line's discount, and their sum, which takes at most the whole line. */
+const discountOn = (line: Line, coupon: Discounts['coupon'], direct: number) => {
+  const couponPercent = coupon?.percents.get(line.productId) ?? 0;
+
+  line.discounts = [
+    ...(couponPercent
+      ? [{ kind: 'coupon' as const, percent: couponPercent, title: coupon?.title ?? null }]
+      : []),
+    ...(direct ? [{ kind: 'direct' as const, percent: direct, title: null }] : []),
+  ];
+  line.discountPercent = Math.min(100, couponPercent + direct);
+  line.discount = Math.round((grossOf(line) * line.discountPercent) / 100);
+};
+
 /**
  * The order's lines at the POS's prices, with what the hub adds: a taken-away product's add-on,
- * the delivery product, and the service charge. `discountOf` gives the percent the cashier's
- * direct discount takes off each sold line, from their total. Unknown products and fractions a
- * POS bans are refused.
+ * the delivery product, and the service charge, which counts the sold lines after `discounts`.
+ * Unknown products and fractions a POS bans are refused.
  */
 export const pricedLines = (
   config: ClientConfig,
   input: Pick<OrderInput, 'items' | 'type'>,
-  discountOf: (soldTotal: number) => number = () => 0,
+  discounts: Discounts = {},
 ) => {
   const products = productsById(config);
   const taking = input.type === 'take' || input.type === 'delivery';
@@ -70,6 +92,7 @@ export const pricedLines = (
       status: item.status ?? 'new',
       discountPercent: 0,
       discount: 0,
+      discounts: [],
     });
 
     const addOn = taking || item.isTake ? addOnOf(config, product) : undefined;
@@ -92,16 +115,14 @@ export const pricedLines = (
         status: 'done',
         discountPercent: 0,
         discount: 0,
+        discounts: [],
       });
     }
   };
 
-  const percent = discountOf(lines.reduce((sum, line) => sum + grossOf(line), 0));
+  const direct = discounts.directOf?.(lines.reduce((sum, line) => sum + grossOf(line), 0)) ?? 0;
 
-  for (const line of lines) {
-    line.discountPercent = percent;
-    line.discount = Math.round((grossOf(line) * percent) / 100);
-  }
+  for (const line of lines) discountOn(line, discounts.coupon, direct);
 
   for (const [productId, quantity] of addOns) extra(productId, quantity);
 

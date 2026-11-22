@@ -7,7 +7,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
+import type { LineDiscount, PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
 import type { CoverDetail } from '#/covers/shapes.ts';
 
 /** A POS this hub sells for: the token erxes showed once, and the config it last pulled. */
@@ -138,6 +138,8 @@ export const orderItems = sqliteTable(
     unitPrice: integer().notNull(),
     discountPercent: real().notNull().default(0),
     discount: integer().notNull().default(0),
+    /** What makes up `discountPercent`, for the till to say why a line costs less. */
+    discounts: text({ mode: 'json' }).$type<LineDiscount[]>().notNull().default([]),
     /** A line the hub adds: service charge or a category's add-on. */
     isPackage: integer({ mode: 'boolean' }).notNull().default(false),
     isTake: integer({ mode: 'boolean' }).notNull().default(false),

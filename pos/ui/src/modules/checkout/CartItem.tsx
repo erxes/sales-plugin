@@ -8,6 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import type { PricedLine } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
 import { ITEM_STATUS_LABELS } from '@/lib/constants';
 import { formatMoney } from '@/lib/money';
@@ -67,11 +68,61 @@ const Count = ({ item }: { item: Item }) => {
   );
 };
 
+/**
+ * The line's price after what priced it for the order, a coupon, struck through from its list price
+ * with the percent and why; the cashier's own discount shows on the order instead.
+ */
+const LinePrice = ({ unitPrice, line }: { unitPrice: number; line: PricedLine | undefined }) => {
+  const { currency } = useConfig();
+  const given = (line?.discounts ?? []).filter((one) => one.kind !== 'direct');
+
+  const percent = Math.min(
+    100,
+    given.reduce((sum, one) => sum + one.percent, 0),
+  );
+
+  if (!percent) return <span className="ml-2 text-xs">{formatMoney(unitPrice, currency)}</span>;
+
+  return (
+    <>
+      <span className="ml-2 text-xs">
+        {formatMoney(Math.round((unitPrice * (100 - percent)) / 100), currency)}
+      </span>
+      <s className="ml-1 text-[10px] text-muted-foreground">{formatMoney(unitPrice, currency)}</s>
+      <span className="ml-1 rounded-sm bg-green-100 px-1 text-[10px] font-semibold text-green-700">
+        −{Number(percent.toFixed(1))}%
+      </span>
+    </>
+  );
+};
+
+/** The titles of what priced the line for the order. */
+const LineReason = ({ line }: { line: PricedLine | undefined }) => {
+  const titles = (line?.discounts ?? []).flatMap((one) =>
+    one.kind !== 'direct' && one.title ? [one.title] : [],
+  );
+
+  if (!titles.length) return null;
+
+  return (
+    <small className="mt-0.5 block truncate text-[10px] leading-3 text-green-700">
+      {titles.join(', ')}
+    </small>
+  );
+};
+
 /** A cart line: take-away, more details, the kitchen status, price and count. */
-export const CartItem = ({ item, first }: { item: Item; first: boolean }) => {
+export const CartItem = ({
+  item,
+  line,
+  first,
+}: {
+  item: Item;
+  line: PricedLine | undefined;
+  first: boolean;
+}) => {
   const change = useSetAtom(updateCartAtom);
   const type = useAtomValue(orderTypeAtom);
-  const { currency } = useConfig();
   const { key, name, unitPrice, status, isTake, description } = item;
 
   return (
@@ -111,8 +162,9 @@ export const CartItem = ({ item, first }: { item: Item; first: boolean }) => {
             <small className="block h-8 overflow-hidden leading-4">{name}</small>
             <div className="mt-1 flex items-center">
               <span className={statusVariants({ status })} title={ITEM_STATUS_LABELS[status]} />
-              <span className="ml-2 text-xs">{formatMoney(unitPrice, currency)}</span>
+              <LinePrice unitPrice={unitPrice} line={line} />
             </div>
+            <LineReason line={line} />
           </div>
           <Count item={item} />
         </div>

@@ -186,6 +186,40 @@ app.post('/pos-client/companies/find', (req, res) => {
   else res.status(400).json({ message: `No company with registration number ${no}` });
 });
 
+/** The one coupon the stand-in sales API knows: 10% off lattes. */
+export const COUPON = { code: 'SAVE10', title: 'Ten off', productId: 'p1', percent: 10 };
+
+const CouponCheck = z.object({
+  code: z.string(),
+  orderId: z.string().nullish(),
+  lines: z.array(z.object({ productId: z.string(), quantity: z.number(), unitPrice: z.number() })),
+});
+
+/** What the hub asked `/pos-client/coupons/check`, in order. */
+export const couponChecks: z.infer<typeof CouponCheck>[] = [];
+
+app.post('/pos-client/coupons/check', (req, res) => {
+  const body = CouponCheck.parse(req.body);
+
+  couponChecks.push(body);
+
+  if (body.code !== COUPON.code) {
+    res.status(400).json({ message: `No coupon ${body.code}` });
+
+    return;
+  }
+
+  res.json({
+    code: COUPON.code,
+    title: COUPON.title,
+    kind: 'percent',
+    value: COUPON.percent,
+    discounts: body.lines.some((line) => line.productId === COUPON.productId)
+      ? [{ productId: COUPON.productId, discountPercent: COUPON.percent }]
+      : [],
+  });
+});
+
 /** Erkhet's stock, by product id, that `/pos-client/remainders` answers; tests change it. */
 export const stock = new Map<string, number>();
 

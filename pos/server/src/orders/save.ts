@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
 import { checkStock, stockOf } from '#/remainders/remainders.ts';
+import { type CheckedCoupon, checkCoupon, couponDiscount } from './coupon.ts';
 import { directDiscountPercent } from './discount.ts';
 import { announce } from './events.ts';
 import { type Line, pricedLines } from './lines.ts';
@@ -52,13 +53,32 @@ const fieldsOf = (input: OrderInput, userId: string) => ({
   deliveryInfo: input.deliveryInfo ?? null,
   directDiscount: input.directDiscount,
   directIsAmount: input.directIsAmount,
+  couponCode: input.couponCode ?? null,
 });
 
-/** The cart's lines, priced, with the cashier's direct discount checked and spread on them. */
-const priced = (till: Till, input: OrderInput) =>
-  pricedLines(till.config, input, (soldTotal) =>
-    directDiscountPercent(till.config, till.userId, input, soldTotal),
+/** The cart's lines, priced: the coupon's percents, and the cashier's direct discount checked. */
+const priced = (till: Till, input: OrderInput, coupon: CheckedCoupon) =>
+  pricedLines(till.config, input, {
+    coupon: couponDiscount(coupon),
+    directOf: (soldTotal) => directDiscountPercent(till.config, till.userId, input, soldTotal),
+  });
+
+/**
+ * The cart priced as saving it would, written nowhere. A coupon the sales API refuses, or can't
+ * be asked about offline, leaves the price without it and says why.
+ */
+export const previewOrder = async (till: Till, input: OrderInput) => {
+  const checked = await checkCoupon(till, input, input.id).then(
+    (coupon) => ({ coupon, couponError: null }),
+    (error: unknown) => {
+      if (error instanceof ORPCError) return { coupon: null, couponError: error.message };
+
+      throw error;
+    },
   );
+
+  return { ...priced(till, input, checked.coupon), ...checked };
+};
 
 const checkInput = (input: OrderInput) => {
   if (input.isPre && !(input.dueAt && input.dueAt >= startOfToday())) {
@@ -74,7 +94,7 @@ export const addOrder = async (till: Till, input: OrderInput) => {
 
   if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
-  const { lines, total } = priced(till, input);
+  const { lines, total } = priced(till, input, await checkCoupon(till, input));
   const now = new Date();
   const id = randomUUID();
 
@@ -113,6 +133,9 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
 
   if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
+  // Online, so before the transaction: a line split below keeps its product's percent.
+  const coupon = await checkCoupon(till, input, id);
+
   const saved = await db.transaction(async (tx) => {
     const before = await orderDetail(tx, till.posId, id);
 
@@ -141,7 +164,7 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
       return [{ ...item, status: old.status }];
     });
 
-    const { lines, total } = priced(till, { ...input, items });
+    const { lines, total } = priced(till, { ...input, items }, coupon);
     const now = new Date();
 
     await tx

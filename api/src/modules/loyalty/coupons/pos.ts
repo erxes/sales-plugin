@@ -1,10 +1,8 @@
 import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { BUYER_TYPES, pos, posOrders } from '#/db/schema/pos.ts';
-import { Amount } from '#/modules/pos/schemas.ts';
-import { Id, Quantity } from '#/modules/shared.ts';
+import { type BUYER_TYPES, pos, posOrders } from '#/db/schema/pos.ts';
 import {
   checkCoupon,
   checkedOf,
@@ -14,23 +12,12 @@ import {
   type Owner,
   redeemCoupon,
 } from './check.ts';
-import { Code } from './schemas.ts';
+import type { PosCouponCheck, PosCouponChecked } from './schemas.ts';
 
 // The POS client checks a code the cashier types and takes its discount off the order; the
 // coupon is redeemed when the order is pushed paid.
 
 type PosRef = { orgId: string; posId: string };
-
-export const PosCouponCheck = z.object({
-  code: Code,
-  buyerType: z.enum(BUYER_TYPES).nullish(),
-  buyerId: Id.nullish(),
-  /** The client's id for the order, once it was pushed: the coupon it redeemed passes again. */
-  orderId: Id.nullish(),
-  lines: z
-    .array(z.object({ productId: Id, quantity: Quantity(1_000_000), unitPrice: Amount }))
-    .max(500),
-});
 
 const ownerOf = (order: {
   buyerType?: (typeof BUYER_TYPES)[number] | null;
@@ -54,7 +41,10 @@ const assertAccepts = async (tx: Tx, posId: string) => {
  * What the code takes off the order: its campaign, and the percent off each product it covers.
  * Refuses a code the order can't use, and a POS that takes no coupons.
  */
-export const checkPosCoupon = async (ref: PosRef, input: z.infer<typeof PosCouponCheck>) => {
+export const checkPosCoupon = async (
+  ref: PosRef,
+  input: z.infer<typeof PosCouponCheck>,
+): Promise<z.input<typeof PosCouponChecked>> => {
   const { restrictions, orderId } = await withOrg(ref.orgId, async (tx) => {
     await assertAccepts(tx, ref.posId);
 

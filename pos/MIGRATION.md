@@ -118,8 +118,11 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] Order totals, numbering and package lines: add-ons, delivery, service charge (`utils/orderUtils.ts`)
 - [x] Direct discounts (`utils/discountInfos.ts`, `directDiscount`): admins' and cashiers' limits in
       the POS settings' Screens section; the hub checks them and spreads the discount on the lines
-- [ ] Coupons (`poscCouponCheck`), pricing (`getPriceInfo`, `poscPricingSchedule`,
-      `poscProductConditions`)
+- [x] Coupons (`poscCouponCheck`): the loyalty row under the buyer and its dialog take a code; the
+      hub checks it at `/pos-client/coupons/check` whenever it prices the order, saving or previewing
+      it (`orders.preview`), so the cart shows each line's percent and the total before it is saved;
+      a paid push redeems it
+- [ ] Pricing (`getPriceInfo`, `poscPricingSchedule`, `poscProductConditions`)
 - [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)
 - [x] Product search and categories (`poscProducts`, `poscProductCategories`)
 - [ ] Product images (core's file ids need a URL the hub can serve) and similar products

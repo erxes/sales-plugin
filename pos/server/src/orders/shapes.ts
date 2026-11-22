@@ -21,6 +21,14 @@ export const PaidAmount = z.object({
 
 export type PaidAmount = z.infer<typeof PaidAmount>;
 
+/** One part of a line's discount: the cashier's direct discount, or what a coupon gives. */
+export interface LineDiscount {
+  kind: 'direct' | 'coupon';
+  percent: number;
+  /** The coupon's campaign. */
+  title: string | null;
+}
+
 export interface ReturnInfo {
   cashAmount: number;
   paidAmounts: PaidAmount[];
@@ -57,6 +65,8 @@ export const OrderInput = z.object({
   /** The cashier's discount on the order, within their limit in the POS's permission settings. */
   directDiscount: z.number().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   directIsAmount: z.boolean().default(false),
+  /** A loyalty coupon's code: checked online whenever the order is priced. */
+  couponCode: z.string().trim().min(1).max(100).nullish(),
   /** Which button saved it: `order` sends it to the kitchen, `pay` only keeps it for payment. */
   buttonType: z.enum(['order', 'pay', 'customer', 'kitchen', 'finish']).default('order'),
 });

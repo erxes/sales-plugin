@@ -2,7 +2,8 @@ import { bearerOf } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { logger } from '#/logger.ts';
-import { checkPosCoupon, PosCouponCheck } from '#/modules/loyalty/coupons/pos.ts';
+import { checkPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
+import { PosCouponCheck } from '#/modules/loyalty/coupons/schemas.ts';
 import { Owner } from '#/modules/loyalty/schemas.ts';
 import {
   posOwnerSummary,

@@ -81,6 +81,8 @@ export const PosRemainders = z.object({
 
 export { CompanyLookup, TaxpayerCompany } from '#/modules/ebarimt/schemas.ts';
 
+export { PosCouponCheck, PosCouponChecked } from '#/modules/loyalty/coupons/schemas.ts';
+
 export {
   ClientOrder,
   PosBuyerCreate,

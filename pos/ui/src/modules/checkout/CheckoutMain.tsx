@@ -1,3 +1,4 @@
+import { LoyaltySummary } from '@/modules/loyalty/LoyaltySummary';
 import { BuyAction } from './BuyAction';
 import { BuyerPicker } from './BuyerPicker';
 import { Cart } from './Cart';
@@ -8,6 +9,7 @@ import { TotalAmount } from './TotalAmount';
 export const CheckoutMain = () => (
   <div className="flex h-full flex-col">
     <BuyerPicker />
+    <LoyaltySummary />
     <Cart />
     <div className="grid flex-none grid-cols-2 gap-2 pt-4 md:p-4">
       <TotalAmount />

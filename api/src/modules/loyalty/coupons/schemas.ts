@@ -10,7 +10,9 @@ import {
   type CouponRestrictions,
   coupons,
 } from '#/db/schema/coupons.ts';
-import { Id, Ids, Name } from '#/modules/shared.ts';
+import { BUYER_TYPES } from '#/db/schema/pos.ts';
+import { Amount } from '#/modules/pos/schemas.ts';
+import { Id, Ids, Name, Quantity } from '#/modules/shared.ts';
 
 const Money = z.int().min(0).max(1_000_000_000_000);
 const Count = z.int().min(1).max(1_000_000);
@@ -116,4 +118,21 @@ export const CheckedCoupon = z.object({
   title: z.string(),
   kind: z.enum(COUPON_KINDS),
   value: z.number(),
+});
+
+/** A code the POS cashier types, with the order's buyer and lines at their prices. */
+export const PosCouponCheck = z.object({
+  code: Code,
+  buyerType: z.enum(BUYER_TYPES).nullish(),
+  buyerId: Id.nullish(),
+  /** The client's id for the order, once it was pushed: the coupon it redeemed passes again. */
+  orderId: Id.nullish(),
+  lines: z
+    .array(z.object({ productId: Id, quantity: Quantity(1_000_000), unitPrice: Amount }))
+    .max(500),
+});
+
+/** What the code takes off a POS order: the percent off each product it covers. */
+export const PosCouponChecked = CheckedCoupon.extend({
+  discounts: z.array(z.object({ productId: z.string(), discountPercent: z.number() })),
 });
