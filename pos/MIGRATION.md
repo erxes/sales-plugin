@@ -50,7 +50,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] `pos/server` and `pos/ui` workspace packages, SQLite with Drizzle, zod at every edge
 - [x] Root `build`, knip, React Doctor, `check:generated` and the lint preset cover `pos/`
 - [x] `pos/AGENTS.md`
-- [ ] `pos/Dockerfile`
+- [x] `pos/Dockerfile`: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .`; the
+      SQLite file on the `/data` volume
 - [x] Contract types for `/pos-client/config` imported from `api/` (`@sales/api/pos-client`), written once
 - [x] The same for the push routes' answers (`PushOrdersAnswer`, `PushCoverAnswer`)
 

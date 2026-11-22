@@ -23,3 +23,5 @@ ported.
   applies migrations on start; `pnpm check:generated` fails on drift.
 - Development: `SALES_URL=http://localhost:3399 pnpm dev:pos` runs the hub on 3499 and
   `pnpm dev:pos-ui` the till on 3498, proxying `/rpc` to the hub.
+- Image: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .` from the repo root.
+  The sales API is bundled into the hub's `dist`; libSQL's native module installs in the image.
