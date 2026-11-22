@@ -54,6 +54,9 @@ afterEach(() => {
   setPluginRuntime(null);
 });
 
+/** Found by its name each time: the popover's trigger is a new button once first pressed. */
+const closeDate = () => document.querySelector('button[aria-label="Close date"]');
+
 describe('DealNew', () => {
   it('sends the close date picked in the draft as a Date on that local day', async () => {
     const onCreated = vi.fn<(id: string) => void>();
@@ -69,15 +72,11 @@ describe('DealNew', () => {
 
     await typeInto(document.querySelector('#deal-name'), 'Two phones');
 
-    const closeDate = [...document.querySelectorAll('button')].find((button) =>
-      button.textContent?.startsWith('Close date:'),
-    );
-
-    await click(closeDate);
+    await click(closeDate());
     await click(calendarDay(14));
 
     expect(document.querySelector('[role="grid"]')).toBeNull();
-    expect(closeDate?.textContent).toContain('14');
+    expect(closeDate()?.textContent).toContain('14');
 
     await click(document.querySelector('button[type="submit"]'));
     await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('deal-1'));

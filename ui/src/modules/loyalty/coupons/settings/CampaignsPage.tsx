@@ -11,7 +11,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { orpc } from '~/orpc.ts';
-import { type CouponCampaign, useCouponLabels } from '../labels.ts';
+import { type CouponCampaign, useCouponLabels } from '@/loyalty/coupons/labels.ts';
 
 /** What the campaign gives and when, in a few words. */
 const useDetail = () => {

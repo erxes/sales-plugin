@@ -1,5 +1,7 @@
+import { productSearchQueries } from '@erxes/core-contract/client';
+import { useProductOptions } from 'erxes-ui';
 import { useState } from 'react';
-import { useProductCategories, useProductSearch, useProducts } from '~/lib/people.ts';
+import { useProductCategories } from '~/lib/people.ts';
 import { MultiPicker, Picker } from './Picker.tsx';
 
 type Common = {
@@ -11,25 +13,6 @@ type Common = {
   className?: string;
 };
 
-const productLabel = (product: { name: string; code: string | null }) =>
-  product.code ? `${product.code} ${product.name}` : product.name;
-
-/** The products a search finds, with the picked ones first. */
-const useProductOptions = (picked: string[], search: string) => {
-  const known = useProducts(picked);
-  const found = useProductSearch(search);
-
-  const rows = [
-    ...picked.flatMap((id) => known.get(id) ?? []),
-    ...(found.data?.data ?? []).filter((product) => !picked.includes(product.id)),
-  ];
-
-  return {
-    loading: found.isFetching,
-    options: rows.map((product) => ({ value: product.id, label: productLabel(product) })),
-  };
-};
-
 /** Several products of core's shared catalog. */
 export const ProductsPicker = ({
   value,
@@ -38,7 +21,7 @@ export const ProductsPicker = ({
   ...rest
 }: Common & { value: string[]; onChange: (ids: string[]) => void }) => {
   const [search, setSearch] = useState('');
-  const { options, loading } = useProductOptions(value, search);
+  const { options, loading } = useProductOptions(productSearchQueries, true, value, search);
 
   return (
     <MultiPicker
@@ -62,7 +45,8 @@ export const ProductSelect = ({
   ...rest
 }: Common & { value: string | null | undefined; onChange: (id: string | null) => void }) => {
   const [search, setSearch] = useState('');
-  const { options, loading } = useProductOptions(value ? [value] : [], search);
+  const picked = value ? [value] : [];
+  const { options, loading } = useProductOptions(productSearchQueries, true, picked, search);
 
   return (
     <Picker

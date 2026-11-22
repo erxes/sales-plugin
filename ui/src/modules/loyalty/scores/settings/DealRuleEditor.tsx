@@ -12,7 +12,7 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { PROBABILITIES } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { useProbabilityLabel, useTierWalletOptions } from '../labels.ts';
+import { useProbabilityLabel, useTierWalletOptions } from '@/loyalty/scores/labels.ts';
 import { BandsEditor } from './BandsEditor.tsx';
 import type { RulesDraft } from './dealRuleDraft.ts';
 

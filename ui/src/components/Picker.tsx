@@ -39,7 +39,7 @@ type Common = {
 };
 
 /** The closed control every picker shares: a button that opens its popover. */
-export const PickerTrigger = ({
+const PickerTrigger = ({
   label,
   disabled,
   variant,
@@ -162,7 +162,7 @@ const List = ({
  * Nothing picked yet. A panel row shows nothing: its `PanelField` placeholder (the field's icon
  * and name) shows through, as on core's records.
  */
-const Empty = ({ variant, text }: { variant: Common['variant']; text?: string }) =>
+const NoValue = ({ variant, text }: { variant: Common['variant']; text?: string }) =>
   variant === 'field' ? null : <span className="truncate text-muted-foreground">{text}</span>;
 
 /** One value from a searchable list; `none` offers clearing it. */
@@ -192,7 +192,7 @@ export const Picker = ({
               <span className={common.iconOnly ? 'sr-only' : 'truncate'}>{current.label}</span>
             </>
           ) : (
-            <Empty variant={common.variant} text={none ?? common.placeholder} />
+            <NoValue variant={common.variant} text={none ?? common.placeholder} />
           ))}
       </PickerTrigger>
       <PickerContent variant={common.variant} label={common.label}>
@@ -230,7 +230,7 @@ export const MultiPicker = ({
           (picked.length ? (
             <span className="truncate">{picked.map((option) => option.label).join(', ')}</span>
           ) : (
-            <Empty variant={common.variant} text={common.placeholder} />
+            <NoValue variant={common.variant} text={common.placeholder} />
           ))}
       </PickerTrigger>
       <PickerContent variant={common.variant} label={common.label}>

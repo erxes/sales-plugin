@@ -1,5 +1,5 @@
-import { IconCalendar } from '@tabler/icons-react';
-import { DatePicker, Popover, RecordTableInlineCell, toIsoDay, useFormat } from 'erxes-ui';
+import { memberQueries } from '@erxes/core-contract/client';
+import { useMeId } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,13 +9,12 @@ import {
   useCustomerSearch,
   useCustomers,
   meFirst,
-  useMeId,
   useMemberSearch,
   useMembers,
 } from '~/lib/people.ts';
 import { type Label, PRIORITIES, type Priority } from '~/lib/types.ts';
 import { MemberAvatars } from './MemberAvatar.tsx';
-import { MultiPicker, Picker, PickerTrigger } from './Picker.tsx';
+import { MultiPicker, Picker } from './Picker.tsx';
 
 type Variant = {
   variant?: 'field' | 'relation' | 'ghost' | 'outline';
@@ -43,7 +42,7 @@ export const MembersPicker = ({
   const [search, setSearch] = useState('');
   const picked = useMembers(value);
   const found = useMemberSearch(search);
-  const meId = useMeId();
+  const meId = useMeId(memberQueries);
 
   const options = [
     ...value.flatMap((id) => picked.get(id) ?? []),
@@ -226,63 +225,5 @@ export const PriorityPicker = ({
       onChange={(next) => onChange(isPriority(next) ? next : null)}
       options={PRIORITIES.map((priority) => ({ value: priority, label: names[priority] }))}
     />
-  );
-};
-
-/**
- * A day, as core's web edits one: the closed control shows it, a click opens a calendar with a
- * typed `yyyy-MM-dd` box and ✕ to clear. Picking a day saves it and closes.
- */
-export const DateField = ({
-  value,
-  onChange,
-  label,
-  placeholder,
-  ...rest
-}: Omit<Variant, 'empty'> & {
-  value: Date | null;
-  onChange: (date: Date | null) => void;
-  /** Names the control for screen readers. */
-  label: string;
-  placeholder: string;
-}) => {
-  const format = useFormat();
-  const [open, setOpen] = useState(false);
-  const day = value ? toIsoDay(value) : null;
-
-  // A panel row opens the calendar over the value and shows an empty day as core's birth date does.
-  const Content = rest.variant === 'field' ? RecordTableInlineCell.Content : Popover.Content;
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PickerTrigger label={label} {...rest}>
-        {value && <span className="truncate">{format.date(value)}</span>}
-        {!value && rest.variant === 'field' && (
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <IconCalendar className="size-3.5" aria-hidden="true" />
-            YYYY/MM/DD
-          </span>
-        )}
-        {!value && rest.variant !== 'field' && (
-          <span className="truncate text-muted-foreground">{placeholder}</span>
-        )}
-      </PickerTrigger>
-      <Content align="start" variant="flush" className="w-auto" aria-label={label}>
-        <DatePicker
-          inline
-          value={value ?? undefined}
-          defaultMonth={value ?? undefined}
-          onChange={(next) => {
-            // The typed box commits again as it blurs on close; the first commit already saved.
-            if (!open) return;
-
-            const picked = next instanceof Date ? next : null;
-
-            if ((picked ? toIsoDay(picked) : null) !== day) onChange(picked);
-            setOpen(false);
-          }}
-        />
-      </Content>
-    </Popover>
   );
 };

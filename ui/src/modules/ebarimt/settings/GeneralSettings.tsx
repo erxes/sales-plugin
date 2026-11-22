@@ -69,7 +69,7 @@ const useSchema = () => {
   });
 };
 
-const Editor = ({ saved }: { saved: EbarimtSettings | null }) => {
+const GeneralSettingsForm = ({ saved }: { saved: EbarimtSettings | null }) => {
   const { t } = useTranslation('sales');
 
   const form = useForm<Values>({
@@ -145,7 +145,10 @@ export const EbarimtGeneralPage = () => {
   return (
     <EbarimtPage title={t('general', 'General')} query={settings}>
       {settings.data !== undefined && (
-        <Editor key={settings.data?.updatedAt.toString() ?? 'new'} saved={settings.data} />
+        <GeneralSettingsForm
+          key={settings.data?.updatedAt.toString() ?? 'new'}
+          saved={settings.data}
+        />
       )}
     </EbarimtPage>
   );

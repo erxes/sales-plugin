@@ -1,7 +1,7 @@
+import { DateField } from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ProductSelect } from '~/components/catalogPickers.tsx';
-import { DateField } from '~/components/pickers.tsx';
 import {
   FieldGrid,
   NumberSetting,
@@ -9,6 +9,7 @@ import {
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
+import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { PlanDraft } from './draft.ts';
 import { ChoiceSetting, MoneyInput } from './fields.tsx';
 import {
@@ -133,12 +134,10 @@ export const GeneralSection = () => {
           >
             {(field) => (
               <DateField
-                variant="outline"
-                className="w-full"
-                label={name}
+                aria-label={name}
                 placeholder={t('no-date', 'Any time')}
-                value={field.value}
-                onChange={field.onChange}
+                value={isoDayOf(field.value)}
+                onSave={(day) => field.onChange(fromIsoDay(day))}
               />
             )}
           </SettingField>

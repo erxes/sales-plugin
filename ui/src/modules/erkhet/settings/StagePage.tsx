@@ -132,7 +132,7 @@ const ByKind = () => {
   return <OverrideSections types={pipeline.data?.paymentTypes ?? []} />;
 };
 
-const Editor = ({ config, canChange }: { config?: ErkhetStageConfig; canChange: boolean }) => {
+const StageForm = ({ config, canChange }: { config?: ErkhetStageConfig; canChange: boolean }) => {
   const navigate = useNavigate();
 
   const form = useForm<Values>({
@@ -184,7 +184,11 @@ export const ErkhetStagePage = () => {
       query={configs}
     >
       {found ? (
-        <Editor key={config?.updatedAt.toString() ?? 'new'} config={config} canChange={canChange} />
+        <StageForm
+          key={config?.updatedAt.toString() ?? 'new'}
+          config={config}
+          canChange={canChange}
+        />
       ) : (
         <EmptyState icon={<FIELD_ICONS.stage />} title={t('not-found', 'Not found')} />
       )}

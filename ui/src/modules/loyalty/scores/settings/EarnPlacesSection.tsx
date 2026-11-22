@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
-import type { ScoreCampaign } from '../labels.ts';
+import type { ScoreCampaign } from '@/loyalty/scores/labels.ts';
 import type { CampaignDraft } from './campaignDraft.ts';
 import { DealRuleEditor } from './DealRuleEditor.tsx';
 import { blankRule } from './dealRuleDraft.ts';

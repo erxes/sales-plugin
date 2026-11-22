@@ -56,7 +56,7 @@ const PlanLayout = ({ title, children }: { title: string; children: ReactNode })
   );
 };
 
-const Editor = ({ plan, canChange }: { plan?: PricingPlan; canChange: boolean }) => {
+const PlanForm = ({ plan, canChange }: { plan?: PricingPlan; canChange: boolean }) => {
   const navigate = useNavigate();
 
   const form = useForm<PlanDraft>({
@@ -109,7 +109,7 @@ export const PlanPage = () => {
   if (isNew) {
     return (
       <PlanLayout title={t('new-plan', 'New plan')}>
-        <Editor canChange={canChange} />
+        <PlanForm canChange={canChange} />
       </PlanLayout>
     );
   }
@@ -119,7 +119,7 @@ export const PlanPage = () => {
       {plan.isPending && <Loading />}
       {plan.error && <ErrorState error={plan.error} retry={() => void plan.refetch()} />}
       {plan.data && (
-        <Editor key={plan.data.updatedAt.toString()} plan={plan.data} canChange={canChange} />
+        <PlanForm key={plan.data.updatedAt.toString()} plan={plan.data} canChange={canChange} />
       )}
     </PlanLayout>
   );

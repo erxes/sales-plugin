@@ -1,6 +1,6 @@
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import type { ProductScope } from '~/components/ScopeFields.tsx';
-import type { CampaignInput, CouponCampaign } from '../labels.ts';
+import type { CampaignInput, CouponCampaign } from '@/loyalty/coupons/labels.ts';
 
 /** The campaign form: amounts in the currency's main unit as typed, dates as days. */
 export type CampaignDraft = {

@@ -12,7 +12,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
-import type { CouponCampaign } from '../labels.ts';
+import type { CouponCampaign } from '@/loyalty/coupons/labels.ts';
 import { type CampaignDraft, campaignDraftOf, campaignInputOf } from './campaignDraft.ts';
 import { CampaignSection, DiscountSection, RestrictionsSection } from './CampaignSections.tsx';
 import { CodesSection } from './CodesSection.tsx';
@@ -38,7 +38,7 @@ const useSchema = () => {
     });
 };
 
-const Editor = ({
+const CampaignForm = ({
   campaign,
   canChange,
   currency,
@@ -110,7 +110,7 @@ export const CampaignPage = () => {
       query={query}
     >
       {currency && (id === 'new' || campaign.data) ? (
-        <Editor
+        <CampaignForm
           key={campaign.data?.updatedAt.toString() ?? 'new'}
           campaign={campaign.data}
           canChange={canChange}

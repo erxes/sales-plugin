@@ -9,7 +9,12 @@ import { paths } from '~/layout/paths.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { orpc } from '~/orpc.ts';
-import { type ScoreCampaign, useRulePlace, useScoreCampaigns, useScoreLabels } from '../labels.ts';
+import {
+  type ScoreCampaign,
+  useRulePlace,
+  useScoreCampaigns,
+  useScoreLabels,
+} from '@/loyalty/scores/labels.ts';
 
 /** Where a campaign earns, in a line: its deal stages and POS, or that it earns nowhere yet. */
 const useEarnsAt = () => {

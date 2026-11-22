@@ -112,7 +112,7 @@ const Taxes = () => {
   return <OverrideSections types={pos.data?.paymentTypes ?? []} />;
 };
 
-const Editor = ({ config, canChange }: { config?: ErkhetPosConfig; canChange: boolean }) => {
+const ErkhetPosForm = ({ config, canChange }: { config?: ErkhetPosConfig; canChange: boolean }) => {
   const navigate = useNavigate();
 
   const form = useForm<Values>({
@@ -166,7 +166,11 @@ export const ErkhetPosPage = () => {
       query={configs}
     >
       {found ? (
-        <Editor key={config?.updatedAt.toString() ?? 'new'} config={config} canChange={canChange} />
+        <ErkhetPosForm
+          key={config?.updatedAt.toString() ?? 'new'}
+          config={config}
+          canChange={canChange}
+        />
       ) : (
         <EmptyState icon={<IconBuildingStore />} title={t('not-found', 'Not found')} />
       )}

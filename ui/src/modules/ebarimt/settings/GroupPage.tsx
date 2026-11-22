@@ -39,7 +39,7 @@ const useSchema = () => {
     });
 };
 
-const Editor = ({ group, canChange }: { group?: ProductGroup; canChange: boolean }) => {
+const GroupForm = ({ group, canChange }: { group?: ProductGroup; canChange: boolean }) => {
   const { t } = useTranslation('sales');
   const navigate = useNavigate();
 
@@ -124,7 +124,7 @@ export const GroupPage = () => {
       query={groups}
     >
       {id === 'new' || group ? (
-        <Editor key={group?.updatedAt.toString() ?? 'new'} group={group} canChange={canChange} />
+        <GroupForm key={group?.updatedAt.toString() ?? 'new'} group={group} canChange={canChange} />
       ) : (
         <EmptyState icon={<FIELD_ICONS.product />} title={t('not-found', 'Not found')} />
       )}

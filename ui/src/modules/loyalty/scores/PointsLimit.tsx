@@ -3,7 +3,7 @@ import { useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { DealDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { usePoints } from '../labels.ts';
+import { usePoints } from '@/loyalty/labels.ts';
 
 /**
  * How much of the deal a payment from the wallet may pay, and the balance behind it; nothing

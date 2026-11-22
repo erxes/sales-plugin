@@ -82,6 +82,8 @@ export default defineConfig({
           name: 'ui',
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
           environment: 'happy-dom',
+          // erxes-ui's Editor imports its stylesheet, which only Vite can load.
+          server: { deps: { inline: [/@erxes\/ui/] } },
         },
       },
     ],

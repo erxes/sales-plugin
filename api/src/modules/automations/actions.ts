@@ -70,6 +70,8 @@ const actingMember = ({ orgId, userId }: Caller): PluginMember => ({
   tier: null,
   access: 'full',
   canChange: () => true,
+  saas: false,
+  bundles: [],
 });
 
 /** The run's writes and its record commit together; follow-ups run after. */

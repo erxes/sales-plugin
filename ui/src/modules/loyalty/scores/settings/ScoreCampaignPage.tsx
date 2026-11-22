@@ -12,7 +12,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
-import type { ScoreCampaign } from '../labels.ts';
+import type { ScoreCampaign } from '@/loyalty/scores/labels.ts';
 import { type CampaignDraft, campaignDraftOf, campaignInputOf } from './campaignDraft.ts';
 import { EarnTableSection, GeneralSection, RestrictionsSection } from './CampaignSections.tsx';
 import { useRuleSchema } from './dealRuleDraft.ts';
@@ -34,7 +34,7 @@ const useSchema = () => {
   });
 };
 
-const Editor = ({
+const ScoreCampaignForm = ({
   campaign,
   canChange,
   currency,
@@ -106,7 +106,7 @@ export const ScoreCampaignPage = () => {
       query={query}
     >
       {currency && (id === 'new' || campaign.data) ? (
-        <Editor
+        <ScoreCampaignForm
           key={campaign.data?.updatedAt.toString() ?? 'new'}
           campaign={campaign.data}
           canChange={canChange}

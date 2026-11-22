@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { DateField } from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Picker } from '~/components/Picker.tsx';
-import { DateField } from '~/components/pickers.tsx';
 import {
   FieldGrid,
   NumberSetting,
@@ -10,6 +10,7 @@ import {
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
+import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
 import { useWallets } from '@/loyalty/record/accountRecord.ts';
@@ -210,12 +211,10 @@ const DaySetting = ({
     <SettingField control={control} name={name} label={label} description={description}>
       {(field) => (
         <DateField
-          variant="outline"
-          className="w-full"
-          label={label}
+          aria-label={label}
           placeholder={label}
-          value={field.value}
-          onChange={field.onChange}
+          value={isoDayOf(field.value)}
+          onSave={(day) => field.onChange(fromIsoDay(day))}
         />
       )}
     </SettingField>
