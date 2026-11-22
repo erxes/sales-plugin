@@ -15,6 +15,13 @@
       "when": 1795327331159,
       "tag": "0001_hub_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795340540682,
+      "tag": "0002_direct_discount",
+      "breakpoints": true
     }
   ]
 }

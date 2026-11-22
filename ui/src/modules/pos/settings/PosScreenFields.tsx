@@ -8,6 +8,7 @@ import {
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
+import { PosDiscountFields } from './PosDiscountFields.tsx';
 import type { PosValues } from './posDraft.ts';
 
 /** Whether orders go to a kitchen screen, and when. */
@@ -140,6 +141,7 @@ export const PosScreenFields = () => {
     >
       <KitchenFields />
       <WaitingFields />
+      <PosDiscountFields />
       <LookFields />
     </SettingsSection>
   );

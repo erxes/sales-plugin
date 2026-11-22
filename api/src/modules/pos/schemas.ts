@@ -52,8 +52,14 @@ export const UiOptions = z.object({
     .optional(),
 });
 
+const StaffPermissions = z.object({
+  directDiscount: z.boolean().optional(),
+  directDiscountLimit: z.number().min(0).max(100).optional(),
+});
+
 export const PermissionConfig = z.object({
-  cashiers: z.object({ seeReport: z.boolean().optional() }).optional(),
+  admins: StaffPermissions.optional(),
+  cashiers: StaffPermissions.extend({ seeReport: z.boolean().optional() }).optional(),
 });
 
 export const PosFields = z.object({

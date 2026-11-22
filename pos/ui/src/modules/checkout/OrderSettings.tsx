@@ -8,8 +8,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { cartChangedAtom } from '@/store/cart.store';
 import { descriptionAtom, dueAtAtom, isPreAtom } from '@/store/order.store';
+import { DirectDiscount } from './DirectDiscount';
 
-/** The order's note and pre-order date. */
+/** The order's note, pre-order date and the cashier's discount. */
 export const OrderSettings = () => {
   const [description, setDescription] = useAtom(descriptionAtom);
   const [isPre, setIsPre] = useAtom(isPreAtom);
@@ -28,7 +29,7 @@ export const OrderSettings = () => {
           <SettingsIcon className="h-5 w-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 space-y-3" align="start">
+      <PopoverContent className="w-96 space-y-3" align="start">
         <div className="space-y-1">
           <Label htmlFor="order-description">Тайлбар</Label>
           <Textarea
@@ -65,6 +66,7 @@ export const OrderSettings = () => {
             />
           </div>
         )}
+        <DirectDiscount />
       </PopoverContent>
     </Popover>
   );

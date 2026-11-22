@@ -4,6 +4,7 @@ import type { ClientConfig } from '@sales/api/pos-client';
 import { eq } from 'drizzle-orm';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
+import { directDiscountPercent } from './discount.ts';
 import { announce } from './events.ts';
 import { type Line, pricedLines } from './lines.ts';
 import { orderDetail } from './queries.ts';
@@ -48,7 +49,15 @@ const fieldsOf = (input: OrderInput, userId: string) => ({
   buyerId: input.buyerId ?? null,
   buyerName: input.buyerId ? (input.buyerName ?? null) : null,
   deliveryInfo: input.deliveryInfo ?? null,
+  directDiscount: input.directDiscount,
+  directIsAmount: input.directIsAmount,
 });
+
+/** The cart's lines, priced, with the cashier's direct discount checked and spread on them. */
+const priced = (till: Till, input: OrderInput) =>
+  pricedLines(till.config, input, (soldTotal) =>
+    directDiscountPercent(till.config, till.userId, input, soldTotal),
+  );
 
 const checkInput = (input: OrderInput) => {
   if (input.isPre && !(input.dueAt && input.dueAt >= startOfToday())) {
@@ -62,7 +71,7 @@ const checkInput = (input: OrderInput) => {
 export const addOrder = async (till: Till, input: OrderInput) => {
   checkInput(input);
 
-  const { lines, total } = pricedLines(till.config, input);
+  const { lines, total } = priced(till, input);
   const now = new Date();
   const id = randomUUID();
 
@@ -127,7 +136,7 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
       return [{ ...item, status: old.status }];
     });
 
-    const { lines, total } = pricedLines(till.config, { ...input, items });
+    const { lines, total } = priced(till, { ...input, items });
     const now = new Date();
 
     await tx

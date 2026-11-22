@@ -54,6 +54,9 @@ export const OrderInput = z.object({
   buyerId: Id.nullish(),
   buyerName: z.string().trim().max(200).nullish(),
   deliveryInfo: z.record(z.string(), z.unknown()).nullish(),
+  /** The cashier's discount on the order, within their limit in the POS's permission settings. */
+  directDiscount: z.number().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+  directIsAmount: z.boolean().default(false),
   /** Which button saved it: `order` sends it to the kitchen, `pay` only keeps it for payment. */
   buttonType: z.enum(['order', 'pay', 'customer', 'kitchen', 'finish']).default('order'),
 });

@@ -69,6 +69,9 @@ export const orders = sqliteTable(
     registerNumber: text(),
     companyName: text(),
     totalAmount: integer().notNull().default(0),
+    /** The cashier's discount on the whole order: a percent, or an amount when `directIsAmount`. */
+    directDiscount: real().notNull().default(0),
+    directIsAmount: integer({ mode: 'boolean' }).notNull().default(false),
     cashAmount: integer().notNull().default(0),
     mobileAmount: integer().notNull().default(0),
     paidAmounts: text({ mode: 'json' }).$type<PaidAmount[]>().notNull().default([]),

@@ -103,7 +103,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 
 - [x] `ordersAdd`, `ordersEdit`, `orderChangeStatus`, `ordersFinish`
 - [x] Order totals, numbering and package lines: add-ons, delivery, service charge (`utils/orderUtils.ts`)
-- [ ] Direct discounts (`utils/discountInfos.ts`, `directDiscount`)
+- [x] Direct discounts (`utils/discountInfos.ts`, `directDiscount`): admins' and cashiers' limits in
+      the POS settings' Screens section; the hub checks them and spreads the discount on the lines
 - [ ] Coupons (`poscCouponCheck`), pricing (`getPriceInfo`, `poscPricingSchedule`,
       `poscProductConditions`)
 - [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)

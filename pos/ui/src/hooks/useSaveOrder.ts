@@ -8,6 +8,8 @@ import {
   activeOrderIdAtom,
   buyerAtom,
   descriptionAtom,
+  directDiscountAtom,
+  directIsAmountAtom,
   dueAtAtom,
   isPreAtom,
   openOrderAtom,
@@ -28,6 +30,8 @@ export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) =
   const isPre = useAtomValue(isPreAtom);
   const dueAt = useAtomValue(dueAtAtom);
   const buyer = useAtomValue(buyerAtom);
+  const directDiscount = useAtomValue(directDiscountAtom);
+  const directIsAmount = useAtomValue(directIsAmountAtom);
   const openOrder = useSetAtom(openOrderAtom);
 
   const mutation = useMutation(
@@ -54,6 +58,8 @@ export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) =
       buyerType: buyer?.kind ?? null,
       buyerId: buyer?.id ?? null,
       buyerName: buyer?.name ?? null,
+      directDiscount,
+      directIsAmount,
       items: cart.map((item) => ({
         id: item.id,
         productId: item.productId,

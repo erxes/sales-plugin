@@ -14,20 +14,32 @@ export interface Line {
   isTake: boolean;
   description: string | null;
   status: 'new' | 'confirm' | 'done';
+  /** The cashier's direct discount on the line: its percent and amount, in minor units. */
+  discountPercent: number;
+  discount: number;
 }
 
 const nameOf = (product: { code: string | null; name: string }) =>
   product.code ? `${product.code} - ${product.name}` : product.name;
 
-/** The amount of a line, rounded to a whole minor unit. */
-const lineAmount = (line: { quantity: number; unitPrice: number }) =>
+/** The amount of a line before its discount, rounded to a whole minor unit. */
+const grossOf = (line: { quantity: number; unitPrice: number }) =>
   Math.round(line.quantity * line.unitPrice);
+
+/** What a line costs: its amount less its discount. */
+const lineAmount = (line: Line) => grossOf(line) - line.discount;
 
 /**
  * The order's lines at the POS's prices, with what the hub adds: a taken-away product's add-on,
- * the delivery product, and the service charge. Unknown products and fractions a POS bans are refused.
+ * the delivery product, and the service charge. `discountOf` gives the percent the cashier's
+ * direct discount takes off each sold line, from their total. Unknown products and fractions a
+ * POS bans are refused.
  */
-export const pricedLines = (config: ClientConfig, input: Pick<OrderInput, 'items' | 'type'>) => {
+export const pricedLines = (
+  config: ClientConfig,
+  input: Pick<OrderInput, 'items' | 'type'>,
+  discountOf: (soldTotal: number) => number = () => 0,
+) => {
   const products = productsById(config);
   const taking = input.type === 'take' || input.type === 'delivery';
   const lines: Line[] = [];
@@ -56,6 +68,8 @@ export const pricedLines = (config: ClientConfig, input: Pick<OrderInput, 'items
       isTake: taking || item.isTake,
       description: item.description ?? null,
       status: item.status ?? 'new',
+      discountPercent: 0,
+      discount: 0,
     });
 
     const addOn = taking || item.isTake ? addOnOf(config, product) : undefined;
@@ -76,9 +90,18 @@ export const pricedLines = (config: ClientConfig, input: Pick<OrderInput, 'items
         isTake: true,
         description: null,
         status: 'done',
+        discountPercent: 0,
+        discount: 0,
       });
     }
   };
+
+  const percent = discountOf(lines.reduce((sum, line) => sum + grossOf(line), 0));
+
+  for (const line of lines) {
+    line.discountPercent = percent;
+    line.discount = Math.round((grossOf(line) * percent) / 100);
+  }
 
   for (const [productId, quantity] of addOns) extra(productId, quantity);
 

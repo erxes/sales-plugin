@@ -24,7 +24,14 @@ export interface UiOptions {
   colors?: { primary?: string };
 }
 
-/** What cashiers may do beyond selling. */
+/** A discount the cashier types on the till, up to `directDiscountLimit` percent of the order. */
+export interface StaffPermissions {
+  directDiscount?: boolean;
+  directDiscountLimit?: number;
+}
+
+/** What admins and cashiers may do beyond selling. */
 export interface PermissionConfig {
-  cashiers?: { seeReport?: boolean };
+  admins?: StaffPermissions;
+  cashiers?: StaffPermissions & { seeReport?: boolean };
 }

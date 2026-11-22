@@ -1458,5 +1458,8 @@
   "pos-waiting-screen": "Хүлээлгийн дэлгэц",
   "pos-waiting-screen-hint": "Үйлчлүүлэгч дугаараа бэлэн болоход харна",
   "pos-waiting-until-picked": "Авах хүртэл",
-  "pos-waiting-value": "Минут эсвэл тоо"
+  "pos-waiting-value": "Минут эсвэл тоо",
+  "pos-admin-discount": "Админ касс дээр хөнгөлөлт өгнө",
+  "pos-cashier-discount": "Кассчин касс дээр хөнгөлөлт өгнө",
+  "pos-discount-limit": "Дээд хязгаар"
 }

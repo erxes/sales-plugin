@@ -20,7 +20,7 @@ export interface CartItem {
 export const cartAtom = atomWithStorage<CartItem[]>('cart', []);
 
 /** Whether the cart has changes the hub doesn't have yet. */
-export const cartChangedAtom = atom(false);
+export const cartChangedAtom = atomWithStorage('cartChanged', false);
 
 export const cartTotalAtom = atom((get) =>
   get(cartAtom).reduce((sum, item) => sum + Math.round(item.quantity * item.unitPrice), 0),

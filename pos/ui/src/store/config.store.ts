@@ -63,3 +63,11 @@ export const userLabelAtom = atom((get) => {
 
   return user?.fullName || user?.email || '';
 });
+
+/** The percent of an order the cashier's role may take off by hand; 0 when it may not. */
+export const directDiscountLimitAtom = atom((get) => {
+  const config = get(configAtom);
+  const staff = config?.pos.permissionConfig[get(currentUserAtom)?.isAdmin ? 'admins' : 'cashiers'];
+
+  return staff?.directDiscount ? (staff.directDiscountLimit ?? 0) : 0;
+});

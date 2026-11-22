@@ -1,32 +1,12 @@
-import { createRouterClient } from '@orpc/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
-import { router } from '#/router.ts';
 import { pushOutbox } from '#/sync/push.ts';
 import { answer, config, PASSWORD, pushed, startSalesApi, TOKEN } from './salesApi.ts';
+import { hub, till } from './till.ts';
 
 const server = startSalesApi();
-
-const hub = (token?: string) =>
-  createRouterClient(router, { context: { authorization: token ? `Bearer ${token}` : undefined } });
-
-/** The hub set up with a POS whose settings `pos` changes, and a cashier signed in. */
-const till = async (pos: Record<string, unknown> = {}) => {
-  const base = config();
-
-  answer.body = { ...base, pos: { ...base.pos, ...pos } };
-  await hub().configs.fetch({ token: TOKEN });
-
-  const { token } = await hub().auth.login({
-    posId: 'pos-1',
-    email: 'cashier@shop.test',
-    password: PASSWORD,
-  });
-
-  return hub(token);
-};
 
 beforeAll(async () => {
   await runMigrations();

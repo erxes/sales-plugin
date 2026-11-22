@@ -27,6 +27,26 @@ const PaidType = ({ type, amount }: { type: string; amount: number }) => {
   );
 };
 
+/** The order before the cashier's discount, and the discount, when it has one. */
+const OrderDiscount = ({
+  items,
+}: {
+  items: { unitPrice: number; quantity: number; discount: number }[];
+}) => {
+  const discount = items.reduce((sum, item) => sum + item.discount, 0);
+
+  if (!discount) return null;
+
+  const gross = items.reduce((sum, item) => sum + Math.round(item.unitPrice * item.quantity), 0);
+
+  return (
+    <>
+      <PaidType type="Нийт дүн" amount={gross} />
+      <PaidType type="Хөнгөлөлт" amount={discount} />
+    </>
+  );
+};
+
 const PaymentSection = () => {
   const type = useAtomValue(currentPaymentTypeAtom);
   const { config } = useConfig();
@@ -86,6 +106,7 @@ const DetailSection = () => {
         {[...others].map(([type, amount]) => (
           <PaidType key={type} type={paymentLabel(config, type)} amount={amount} />
         ))}
+        <OrderDiscount items={order.items} />
         <PaidType type="Үлдэгдэл дүн" amount={unpaid} />
         {paid > 0 && (
           <Button

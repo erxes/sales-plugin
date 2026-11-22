@@ -71,7 +71,9 @@ const Lines = ({ order }: { order: Order }) => {
             <span>
               {item.quantity} x {formatMoney(item.unitPrice, currency)}
             </span>
-            <span>{formatMoney(Math.round(item.quantity * item.unitPrice), currency)}</span>
+            <span>
+              {formatMoney(Math.round(item.quantity * item.unitPrice) - item.discount, currency)}
+            </span>
           </div>
         </div>
       ))}
@@ -82,6 +84,7 @@ const Lines = ({ order }: { order: Order }) => {
 const Amounts = ({ order }: { order: Order }) => {
   const { config, currency } = useConfig();
   const money = (amount: number) => formatMoney(amount, currency);
+  const discount = order.items.reduce((sum, item) => sum + item.discount, 0);
 
   return (
     <div className="receipt-print__section font-base text-[11px]">
@@ -89,6 +92,7 @@ const Amounts = ({ order }: { order: Order }) => {
         <p>Нийт үнэ</p>
         <p className="receipt-print__value tabular-nums">{money(order.totalAmount)}</p>
       </div>
+      {discount > 0 && <Field text="Хөнгөлөлт" value={money(discount)} />}
       {order.cashAmount > 0 && <Field text="Бэлнээр" value={money(order.cashAmount)} />}
       {order.mobileAmount > 0 && <Field text="Мобайл" value={money(order.mobileAmount)} />}
       {paidByType(order.paidAmounts).map((paid) => (

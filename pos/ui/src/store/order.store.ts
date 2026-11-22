@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 import type { Order, OrderType } from '@/lib/types';
-import { cartAtom, cartChangedAtom } from './cart.store';
+import { cartAtom, cartChangedAtom, cartTotalAtom } from './cart.store';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom, selectedTabAtom } from './ui.store';
 
 /** The order the till has open, if it has been saved. */
@@ -12,6 +12,18 @@ export const slotCodeAtom = atom<string | null>(null);
 export const descriptionAtom = atom('');
 export const isPreAtom = atom(false);
 export const dueAtAtom = atom<string>('');
+
+/** The cashier's discount on the order: a percent, or an amount in minor units. */
+export const directDiscountAtom = atom(0);
+export const directIsAmountAtom = atomWithStorage('directIsAmount', false);
+
+/** The cart's total less the cashier's discount, as the hub will price it. */
+export const cartDueAtom = atom((get) => {
+  const total = get(cartTotalAtom);
+  const discount = get(directDiscountAtom);
+
+  return total - (get(directIsAmountAtom) ? discount : Math.round((total * discount) / 100));
+});
 
 /** Who buys: a core customer or company the cashier picked. */
 export interface Buyer {
@@ -34,6 +46,7 @@ export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
   set(descriptionAtom, '');
   set(isPreAtom, false);
   set(dueAtAtom, '');
+  set(directDiscountAtom, 0);
   set(buyerAtom, null);
   set(checkoutDialogOpenAtom, false);
   set(currentPaymentTypeAtom, null);
@@ -54,6 +67,10 @@ export const openOrderAtom = atom(null, (get, set, order: Order) => {
   set(descriptionAtom, order.description ?? '');
   set(isPreAtom, order.isPre);
   set(dueAtAtom, order.dueAt ? order.dueAt.toISOString().slice(0, 16) : '');
+  set(directDiscountAtom, order.directDiscount);
+
+  if (order.directDiscount) set(directIsAmountAtom, order.directIsAmount);
+
   set(
     buyerAtom,
     order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')

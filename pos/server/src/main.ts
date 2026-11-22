@@ -19,6 +19,8 @@ const start = async () => {
     server.close(() => {
       sqlite.close();
     });
+    // The screens' live streams never end on their own; close would wait for them forever.
+    server.closeAllConnections();
   };
 
   process.once('SIGTERM', stop);
