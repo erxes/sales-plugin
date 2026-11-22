@@ -73,19 +73,24 @@ const ChooseOrder = ({
   </TooltipProvider>
 );
 
-/** Opens a saved order in the till; asks first when the cart has changes not yet saved. */
-export const useOpenOrder = () => {
+/**
+ * Opens a saved order in the till, then runs `onOpened`; asks first when the cart has changes
+ * not yet saved.
+ */
+export const useOpenOrder = (onOpened?: () => void) => {
   const queryClient = useQueryClient();
   const changed = useAtomValue(cartChangedAtom);
   const openOrder = useSetAtom(openOrderAtom);
   const [asking, setAsking] = useState<string | null>(null);
 
-  const open = (id: string) =>
-    queryClient
-      .query(orpc.orders.detail.queryOptions({ input: { id } }))
-      .then(openOrder, (error: unknown) =>
-        onError(error instanceof Error ? error.message : String(error)),
-      );
+  const open = async (id: string) => {
+    try {
+      openOrder(await queryClient.query(orpc.orders.detail.queryOptions({ input: { id } })));
+      onOpened?.();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : String(error));
+    }
+  };
 
   const choose = (id: string) => (changed ? setAsking(id) : void open(id));
 

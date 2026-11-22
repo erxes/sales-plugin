@@ -12,6 +12,3 @@ export const dayInput = (date: Date) =>
 
 /** The start of the day a date input names, in local time. */
 export const startOfDay = (value: string) => new Date(`${value}T00:00:00`);
-
-/** The end of the day a date input names, in local time. */
-export const endOfDay = (value: string) => new Date(`${value}T23:59:59.999`);

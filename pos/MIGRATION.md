@@ -90,7 +90,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`)
 - [x] `/waiting`: the pick-up screen, live (`ordersOrdered`)
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,
-      `orderDetail`, `ordersReturn`, `ordersCancel`)
+      `orderDetail`, `ordersReturn`, `ordersCancel`), as the old filters, columns, actions menu,
+      detail sheet and return form; the hub checks the order password before a delete
 - [x] `/cover`: cash-up (`covers`, `coverDetail`, `coverAmounts`, `coversAdd`, `coversEdit`,
       `coversConfirm`, `coversRemove`), as the old list (date range, actions menu) and detail page
 - [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)

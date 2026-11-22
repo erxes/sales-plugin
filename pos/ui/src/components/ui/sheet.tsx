@@ -9,6 +9,8 @@ const Sheet = SheetPrimitive.Root;
 
 const SheetTrigger = SheetPrimitive.Trigger;
 
+const SheetClose = SheetPrimitive.Close;
+
 const SheetPortal = ({ ...props }: SheetPrimitive.DialogPortalProps) => (
   <SheetPrimitive.Portal {...props} />
 );
@@ -73,4 +75,4 @@ const SheetTitle = ({ className, ...props }: ComponentProps<typeof SheetPrimitiv
   />
 );
 
-export { Sheet, SheetTrigger, SheetContent, SheetTitle };
+export { Sheet, SheetTrigger, SheetClose, SheetContent, SheetTitle };

@@ -45,6 +45,28 @@ describe('orders', () => {
     expect(first.status).toBe('complete');
   });
 
+  it('lists orders sorted as asked, by due date, and without pre-orders', async () => {
+    const api = await till();
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    const now = await api.orders.save({ items: [{ productId: 'p1', quantity: 1 }] });
+
+    const pre = await api.orders.save({
+      items: [{ productId: 'p2', quantity: 1 }],
+      isPre: true,
+      dueAt: tomorrow,
+    });
+
+    const ids = async (filter: Parameters<typeof api.orders.list>[0]) =>
+      (await api.orders.list(filter)).orders.map((order) => order.id);
+
+    expect(await ids({ sortField: 'createdAt', sortDirection: 'asc' })).toEqual([now.id, pre.id]);
+    expect(await ids({ sortField: 'createdAt', sortDirection: 'desc' })).toEqual([pre.id, now.id]);
+    expect(await ids({ excludePre: true })).toEqual([now.id]);
+    expect(await ids({ dueFrom: new Date(), dueTo: new Date(tomorrow.getTime() + 1) })).toEqual([
+      pre.id,
+    ]);
+  });
+
   it('refuses a product the POS doesn’t sell, and fractions it bans', async () => {
     const api = await till({ banFractions: true });
 
@@ -186,6 +208,18 @@ describe('payments', () => {
     await api.orders.cancel({ id: order.id });
 
     await expect(api.orders.detail({ id: order.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('asks for the POS’s order password before deleting an order', async () => {
+    const api = await till({ orderPassword: '1234' });
+    const order = await api.orders.save({ items: [{ productId: 'p2', quantity: 1 }] });
+
+    await expect(api.orders.cancel({ id: order.id, password: '0000' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(api.orders.cancel({ id: order.id, password: '1234' })).resolves.toEqual({
+      id: order.id,
+    });
   });
 });
 

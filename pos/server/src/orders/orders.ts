@@ -15,7 +15,15 @@ import {
 } from './payments.ts';
 import { listOrders, orderDetail, ordersWithItems } from './queries.ts';
 import { addOrder, editOrder } from './save.ts';
-import { AddPayment, OrderFilter, OrderId, OrderInput, ReturnInput, Settle } from './shapes.ts';
+import {
+  AddPayment,
+  CancelInput,
+  OrderFilter,
+  OrderId,
+  OrderInput,
+  ReturnInput,
+  Settle,
+} from './shapes.ts';
 
 /** A signed-in cashier's till: `context.till` is who sells, where, with which config. */
 export const tillProcedure = signedIn.use(({ context, next }) =>
@@ -93,8 +101,8 @@ export const orderProcedures = {
     .input(OrderId)
     .handler(({ context: { till }, input }) => finish(till, input.id)),
   cancel: tillProcedure
-    .input(OrderId)
-    .handler(({ context: { till }, input }) => cancel(till, input.id)),
+    .input(CancelInput)
+    .handler(({ context: { till }, input }) => cancel(till, input)),
   return: tillProcedure
     .input(ReturnInput)
     .handler(({ context: { till }, input }) => returnOrder(till, input)),

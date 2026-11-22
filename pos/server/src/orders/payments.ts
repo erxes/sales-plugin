@@ -7,7 +7,7 @@ import { orderItems, orders } from '#/db/schema.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
 import type { Till } from './save.ts';
-import type { AddPayment, ReturnInput, Settle } from './shapes.ts';
+import type { AddPayment, CancelInput, ReturnInput, Settle } from './shapes.ts';
 import { statusAfter } from './status.ts';
 
 const SALES = new Set(['take', 'eat', 'save', 'delivery']);
@@ -141,8 +141,13 @@ export const finish = (till: Till, id: string) =>
     });
   });
 
-/** Deletes an unpaid order. */
-export const cancel = async (till: Till, id: string) => {
+/** Deletes an unpaid order, given the POS's order password when it has one. */
+export const cancel = async (till: Till, { id, password }: z.infer<typeof CancelInput>) => {
+  const { orderPassword } = till.config.pos;
+
+  if (orderPassword && password !== orderPassword)
+    throw new ORPCError('FORBIDDEN', { message: 'Баталгаажуулах нууц үг буруу байна' });
+
   unpaid(await orderDetail(db, till.posId, id));
   await db.delete(orders).where(and(eq(orders.posId, till.posId), eq(orders.id, id)));
   announce({ posId: till.posId, orderId: id, kind: 'order' });

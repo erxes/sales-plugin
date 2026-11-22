@@ -72,19 +72,26 @@ const whereOf = (posId: string, filter: z.infer<typeof OrderFilter>) => {
 
   if (filter.slotCode) conditions.push(eq(orders.slotCode, filter.slotCode));
 
+  if (filter.dueFrom) conditions.push(gte(orders.dueAt, filter.dueFrom));
+
+  if (filter.dueTo) conditions.push(lte(orders.dueAt, filter.dueTo));
+
+  if (filter.excludePre) conditions.push(eq(orders.isPre, false));
+
   return and(...conditions);
 };
 
-/** A page of the POS's orders, newest first, with how many match. */
+/** A page of the POS's orders in the order asked (newest first by default), with how many match. */
 export const listOrders = async (posId: string, filter: z.infer<typeof OrderFilter>) => {
   const where = whereOf(posId, filter);
+  const direction = filter.sortDirection === 'asc' ? asc : desc;
 
   const [rows, [total]] = await Promise.all([
     db
       .select()
       .from(orders)
       .where(where)
-      .orderBy(desc(orders.createdAt))
+      .orderBy(direction(orders[filter.sortField]), direction(orders.number))
       .limit(filter.perPage)
       .offset((filter.page - 1) * filter.perPage),
     db.select({ value: count() }).from(orders).where(where),

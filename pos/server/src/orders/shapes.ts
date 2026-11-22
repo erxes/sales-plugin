@@ -65,6 +65,9 @@ export type OrderInput = z.infer<typeof OrderInput>;
 
 export const OrderId = z.object({ id: Id });
 
+/** An order to delete, with the POS's order password when it has one. */
+export const CancelInput = OrderId.extend({ password: z.string().max(100).optional() });
+
 export const AddPayment = z.object({
   id: Id,
   cashAmount: Amount.default(0),
@@ -101,6 +104,13 @@ export const OrderFilter = z.object({
   to: z.coerce.date().optional(),
   userId: Id.optional(),
   slotCode: z.string().trim().max(50).optional(),
+  /** Orders due in this range. */
+  dueFrom: z.coerce.date().optional(),
+  dueTo: z.coerce.date().optional(),
+  /** Leaves pre-orders out. */
+  excludePre: z.boolean().optional(),
+  sortField: z.enum(['createdAt', 'updatedAt']).default('createdAt'),
+  sortDirection: z.enum(['asc', 'desc']).default('desc'),
   page: z.int().min(1).default(1),
   perPage: z.int().min(1).max(200).default(20),
 });

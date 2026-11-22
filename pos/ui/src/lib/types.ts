@@ -27,3 +27,6 @@ export type ReportPart = Outputs['report']['daily'][number];
 
 /** Which of an order's dates the report's range is of. */
 export type ReportDateType = NonNullable<Inputs['report']['daily']['dateType']>;
+
+/** What the order history asks the hub for. */
+export type OrderListInput = Inputs['orders']['list'];

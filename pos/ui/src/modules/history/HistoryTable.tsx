@@ -1,4 +1,6 @@
+import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -8,10 +10,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useConfig } from '@/hooks/useConfig';
-import { ORDER_STATUS_LABELS, ORDER_TYPE_LABELS } from '@/lib/constants';
-import { formatDate } from '@/lib/dates';
-import { formatMoney } from '@/lib/money';
+import { ORDER_TYPE_LABELS } from '@/lib/constants';
+import { formatNum, toMajor } from '@/lib/money';
 import type { OrderRow } from '@/lib/types';
+import { HistoryItemAction } from './HistoryItemAction';
 
 const HEADS = [
   'Дугаар',
@@ -19,25 +21,43 @@ const HEADS = [
   'Дүн',
   'Төрөл',
   'Үүсгэсэн огноо',
+  'Өөрчилсөн огноо',
   'Төлбөр төлсөн огноо',
   'Хэрэглэгч',
+  '',
 ];
 
-/** The orders of a history page; a row opens its details. */
+const when = (date: Date | null) => (date ? format(date, 'yyyy.MM.dd HH:mm') : '-');
+
+/** As many grey rows as a page holds, while it loads. */
+const LoadingList = ({ rows }: { rows: number }) =>
+  Array.from({ length: rows }, (_, row) => (
+    <TableRow key={row} style={{ height: 49 }}>
+      {HEADS.map((head) => (
+        <TableCell key={head}>
+          <Skeleton className="h-4 w-full" />
+        </TableCell>
+      ))}
+    </TableRow>
+  ));
+
+/** The orders of a history page, as the old client's columns; each row has its actions. */
 export const HistoryTable = ({
   orders,
   loading,
-  onOpen,
+  perPage,
+  onDetail,
 }: {
   orders: OrderRow[];
   loading: boolean;
-  onOpen: (id: string) => void;
+  perPage: number;
+  onDetail: (id: string) => void;
 }) => {
   const { config, currency } = useConfig();
-  const users = new Map(config.users.map((user) => [user.id, user.fullName ?? user.email ?? '']));
+  const emails = new Map(config.users.map((user) => [user.id, user.email ?? '']));
 
   return (
-    <div className="mx-4 rounded-md border mt-4">
+    <div className="mx-4 mt-4 rounded-md border">
       <Table>
         <TableHeader>
           <TableRow>
@@ -47,25 +67,26 @@ export const HistoryTable = ({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {orders.map((order) => (
-            <TableRow key={order.id} className="cursor-pointer" onClick={() => onOpen(order.id)}>
-              <TableCell>{order.number}</TableCell>
-              <TableCell>
-                <Badge>{ORDER_STATUS_LABELS[order.status]}</Badge>
-              </TableCell>
-              <TableCell>{formatMoney(order.totalAmount, currency)}</TableCell>
-              <TableCell>{ORDER_TYPE_LABELS[order.type]}</TableCell>
-              <TableCell>{formatDate(order.createdAt)}</TableCell>
-              <TableCell>{formatDate(order.paidAt)}</TableCell>
-              <TableCell>{(order.userId && users.get(order.userId)) || '-'}</TableCell>
-            </TableRow>
-          ))}
-          {!loading && !orders.length && (
-            <TableRow>
-              <TableCell colSpan={HEADS.length} className="text-center text-black/60">
-                Захиалга олдсонгүй
-              </TableCell>
-            </TableRow>
+          {loading ? (
+            <LoadingList rows={perPage} />
+          ) : (
+            orders.map((order) => (
+              <TableRow key={order.id}>
+                <TableCell>{order.number}</TableCell>
+                <TableCell>
+                  <Badge>{order.status}</Badge>
+                </TableCell>
+                <TableCell>{formatNum(toMajor(order.totalAmount, currency))}</TableCell>
+                <TableCell>{ORDER_TYPE_LABELS[order.type]}</TableCell>
+                <TableCell>{when(order.createdAt)}</TableCell>
+                <TableCell>{when(order.updatedAt)}</TableCell>
+                <TableCell>{when(order.paidAt)}</TableCell>
+                <TableCell>{(order.userId && emails.get(order.userId)) || '-'}</TableCell>
+                <TableCell>
+                  <HistoryItemAction order={order} onDetail={() => onDetail(order.id)} />
+                </TableCell>
+              </TableRow>
+            ))
           )}
         </TableBody>
       </Table>

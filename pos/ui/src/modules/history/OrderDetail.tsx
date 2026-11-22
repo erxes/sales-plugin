@@ -1,197 +1,145 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSetAtom } from 'jotai';
+import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import {
+  AlarmClockIcon,
   CalendarCheckIcon,
+  CalendarClockIcon,
+  CalendarIcon,
   CalendarPlusIcon,
+  CheckCircle,
+  CircleIcon,
+  GaugeCircle,
   HashIcon,
-  PrinterIcon,
+  LampIcon,
+  type LucideIcon,
+  Luggage,
+  StopCircle,
   StoreIcon,
+  TruckIcon,
   Undo2Icon,
+  User,
+  UserCog,
   XIcon,
 } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { onError, toast } from '@/components/ui/use-toast';
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useConfig } from '@/hooks/useConfig';
-import { ITEM_STATUS_LABELS, ORDER_STATUS_LABELS, ORDER_TYPE_LABELS } from '@/lib/constants';
-import { formatDate } from '@/lib/dates';
-import { formatMoney } from '@/lib/money';
-import { orpc, refreshOrders } from '@/lib/orpc';
-import type { Order } from '@/lib/types';
-import { PrintReceipt } from '@/modules/receipt/Receipt';
-import { paidByType, paymentLabel } from '@/modules/payment/labels';
-import { openOrderAtom } from '@/store/order.store';
+import { orpc } from '@/lib/orpc';
+import type { Order, OrderStatus } from '@/lib/types';
+import { OrderItems, OrderPayment } from './OrderTables';
 
-const Row = ({ Icon, label, value }: { Icon: typeof HashIcon; label: string; value: string }) => (
-  <div className="flex items-center justify-between py-1 text-sm">
-    <span className="flex items-center text-black/60">
-      <Icon className="mr-2 h-4 w-4" />
-      {label}
-    </span>
-    <span className="font-semibold">{value}</span>
-  </div>
+const STATUS_ICONS: Record<OrderStatus, LucideIcon> = {
+  new: CircleIcon,
+  doing: StopCircle,
+  reDoing: StopCircle,
+  pending: GaugeCircle,
+  done: CircleIcon,
+  complete: CheckCircle,
+  return: Undo2Icon,
+};
+
+const TYPE_ICONS: Partial<Record<Order['type'], LucideIcon>> = {
+  eat: StoreIcon,
+  take: Luggage,
+  delivery: TruckIcon,
+};
+
+const when = (date: Date | null) => (date ? format(date, 'yyyy.MM.dd HH:mm') : '');
+
+const DescriptionCard = ({
+  title,
+  value,
+  Icon,
+}: {
+  title: string;
+  value: string;
+  Icon?: LucideIcon;
+}) => (
+  <Card>
+    <CardHeader className="p-2 pb-1">
+      <CardTitle className="text-xs font-medium text-slate-500">{title}</CardTitle>
+    </CardHeader>
+    <CardContent className="flex items-center px-2 pb-2">
+      {Icon && <Icon className="mr-1 h-5 w-5 text-slate-800" strokeWidth={1.9} />}
+      <div className="text-sm font-semibold text-slate-800">{value}</div>
+    </CardContent>
+  </Card>
 );
 
-const Actions = ({ order, onClose }: { order: Order; onClose: () => void }) => {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const openOrder = useSetAtom(openOrderAtom);
-  const [printing, setPrinting] = useState(false);
-  const refresh = () => refreshOrders(queryClient);
-
-  const cancel = useMutation(
-    orpc.orders.cancel.mutationOptions({
-      onSuccess: async () => {
-        toast({ description: 'Захиалга цуцлагдлаа' });
-        onClose();
-        await refresh();
-      },
-      onError: ({ message }) => onError(message),
-    }),
-  );
-
-  const back = useMutation(
-    orpc.orders.return.mutationOptions({
-      onSuccess: async () => {
-        toast({ description: 'Захиалга буцаагдлаа' });
-        await refresh();
-      },
-      onError: ({ message }) => onError(message),
-    }),
-  );
-
-  if (!order.paidAt) {
-    return (
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          onClick={() => {
-            openOrder(order);
-            void navigate('/');
-          }}
-        >
-          <StoreIcon className="mr-2 h-4 w-4" /> Кассанд нээх
-        </Button>
-        <Button
-          variant="destructive"
-          loading={cancel.isPending}
-          onClick={() => cancel.mutate({ id: order.id })}
-        >
-          <XIcon className="mr-2 h-4 w-4" /> Цуцлах
-        </Button>
-      </div>
-    );
-  }
+/** What the order is: its number, status, type, dates, table, cashier, buyer and note. */
+const Descriptions = ({ order }: { order: Order }) => {
+  const { config } = useConfig();
+  const cashier = config.users.find((user) => user.id === order.userId);
 
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Button variant="outline" onClick={() => setPrinting(true)}>
-        <PrinterIcon className="mr-2 h-4 w-4" /> Баримт хэвлэх
-      </Button>
-      {order.status !== 'return' && (
-        <Button
-          variant="destructive"
-          loading={back.isPending}
-          onClick={() =>
-            back.mutate({
-              id: order.id,
-              cashAmount: order.cashAmount + order.mobileAmount,
-              paidAmounts: order.paidAmounts,
-            })
-          }
-        >
-          <Undo2Icon className="mr-2 h-4 w-4" /> Буцаалт
-        </Button>
+    <div className="grid gap-2 md:grid-cols-3">
+      <DescriptionCard title="Захиалгын дугаар" value={order.number} Icon={HashIcon} />
+      <DescriptionCard title="Төлөв" value={order.status} Icon={STATUS_ICONS[order.status]} />
+      <DescriptionCard title="Төрөл" value={order.type} Icon={TYPE_ICONS[order.type]} />
+      <DescriptionCard
+        title="Үүсгэсэн огноо"
+        value={when(order.createdAt)}
+        Icon={CalendarPlusIcon}
+      />
+      <DescriptionCard
+        title="Төлбөр төлсөн огноо"
+        value={when(order.paidAt)}
+        Icon={CalendarCheckIcon}
+      />
+      <DescriptionCard title="Өөрчилсөн огноо" value={when(order.updatedAt)} Icon={CalendarIcon} />
+      {order.dueAt && (
+        <DescriptionCard
+          title="Дуусах огноо /DueDate/"
+          value={when(order.dueAt)}
+          Icon={CalendarClockIcon}
+        />
       )}
-      {printing && (
-        <PrintReceipt orderId={order.id} kind="ebarimt" onDone={() => setPrinting(false)} />
+      {order.isPre && (
+        <DescriptionCard title="Урьдчилсан захиалга эсэх" value="Тийм" Icon={AlarmClockIcon} />
+      )}
+      {order.slotCode && <DescriptionCard title="Байрлал" value={order.slotCode} Icon={LampIcon} />}
+      <DescriptionCard title="Кассчин" value={cashier?.email ?? ''} Icon={UserCog} />
+      {order.buyerName && <DescriptionCard title="Харилцагч" value={order.buyerName} Icon={User} />}
+      {order.description && (
+        <Card className="col-span-3">
+          <CardHeader className="p-2 pb-1">
+            <CardTitle className="text-xs font-medium text-slate-500">Тайлбар</CardTitle>
+          </CardHeader>
+          <CardContent className="flex items-center px-2 pb-2">
+            <div className="text-sm text-slate-800">{order.description}</div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );
 };
 
-/** An order's details beside the history: dates, lines, payments and what can be done with it. */
+/** The order's detail in a side sheet, as the old history showed it. */
 export const OrderDetail = ({ id, onClose }: { id: string | null; onClose: () => void }) => {
-  const { config, currency } = useConfig();
-
   const { data: order } = useQuery({
     ...orpc.orders.detail.queryOptions({ input: { id: id ?? '' } }),
     enabled: Boolean(id),
   });
 
+  if (!id || !order) return null;
+
   return (
-    <Sheet open={Boolean(id)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="flex flex-col gap-3 overflow-y-auto sm:max-w-lg">
-        <SheetTitle>Захиалга #{order?.number.split('_')[1]}</SheetTitle>
-        {order && (
-          <>
-            <Card>
-              <CardContent className="pt-4">
-                <Row Icon={HashIcon} label="Дугаар" value={order.number} />
-                <Row Icon={StoreIcon} label="Төрөл" value={ORDER_TYPE_LABELS[order.type]} />
-                <Row Icon={CalendarPlusIcon} label="Үүсгэсэн" value={formatDate(order.createdAt)} />
-                <Row Icon={CalendarCheckIcon} label="Төлсөн" value={formatDate(order.paidAt)} />
-                <div className="flex justify-end pt-2">
-                  <Badge>{ORDER_STATUS_LABELS[order.status]}</Badge>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Бараа</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {order.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between border-b py-2 text-sm last:border-0"
-                  >
-                    <div>
-                      <p className="font-semibold">{item.name}</p>
-                      <p className="text-xs text-black/60">
-                        {item.quantity} x {formatMoney(item.unitPrice, currency)} ·{' '}
-                        {ITEM_STATUS_LABELS[item.status]}
-                      </p>
-                    </div>
-                    <span className="font-bold">
-                      {formatMoney(Math.round(item.quantity * item.unitPrice), currency)}
-                    </span>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Төлбөр</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm">
-                <div className="flex justify-between font-bold">
-                  <span>Нийт</span>
-                  <span>{formatMoney(order.totalAmount, currency)}</span>
-                </div>
-                {order.cashAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span>Бэлнээр</span>
-                    <span>{formatMoney(order.cashAmount, currency)}</span>
-                  </div>
-                )}
-                {paidByType(order.paidAmounts).map((paid) => (
-                  <div className="flex justify-between" key={paid.type}>
-                    <span>{paymentLabel(config, paid.type)}</span>
-                    <span>{formatMoney(paid.amount, currency)}</span>
-                  </div>
-                ))}
-                {order.syncError && (
-                  <p className="pt-2 text-destructive">Илгээгдээгүй: {order.syncError}</p>
-                )}
-              </CardContent>
-            </Card>
-            <Actions order={order} onClose={onClose} />
-          </>
-        )}
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-3xl">
+        <div className="flex items-start justify-between pb-3 text-sm font-bold">
+          <SheetTitle className="text-sm font-bold">Захиалгын дэлгэрэнгүй</SheetTitle>
+          <SheetClose asChild>
+            <Button variant="ghost" size="icon" className="-mt-2.5">
+              <XIcon className="h-5 w-5" />
+            </Button>
+          </SheetClose>
+        </div>
+        <div className="space-y-3">
+          <Descriptions order={order} />
+          <OrderPayment order={order} />
+          <OrderItems items={order.items} />
+        </div>
       </SheetContent>
     </Sheet>
   );
