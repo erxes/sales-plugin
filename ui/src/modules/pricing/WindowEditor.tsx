@@ -1,4 +1,4 @@
-import { Button, Input, Select } from 'erxes-ui';
+import { Button, Input, Select, TimeField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { ActiveWindow } from '~/lib/types.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
@@ -133,17 +133,16 @@ export const WindowEditor = ({
             ))}
           </Select.Content>
         </Select>
-        <Input
+        <TimeField
           aria-label={t('start-time', 'From')}
-          placeholder="HH:mm"
           value={value.startTime}
-          onChange={(event) => onChange({ ...value, startTime: event.target.value })}
+          onValueChange={(startTime) => onChange({ ...value, startTime })}
         />
-        <Input
+        <TimeField
           aria-label={t('end-time', 'Until')}
-          placeholder="HH:mm"
-          value={value.endTime}
-          onChange={(event) => onChange({ ...value, endTime: event.target.value })}
+          // A time box has no 24:00; midnight reads the same, as the end of the day.
+          value={value.endTime === '24:00' ? '00:00' : value.endTime}
+          onValueChange={(endTime) => onChange({ ...value, endTime })}
         />
       </div>
       {value.type === 'weekly' && (

@@ -1,17 +1,4 @@
-import {
-  and,
-  arrayContains,
-  asc,
-  eq,
-  gt,
-  inArray,
-  isNull,
-  lt,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, asc, eq, inArray, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { type ActiveWindow, pricingFixedValues, pricingPlans } from '#/db/schema/pricing.ts';
 import type { Party } from './eligibility.ts';
@@ -66,35 +53,66 @@ export interface LinePricing {
   reasons: PricingReason[];
 }
 
-/** Null on the plan, or this value: a plan scoped elsewhere is not open here. */
-const scoped = (column: AnyPgColumn, value?: string | null) =>
-  value ? or(isNull(column), eq(column, value)) : isNull(column);
+/** One side of a place: a value, or a column or expression holding one. */
+type At = SQLWrapper | string | null | undefined;
 
-/** No teams on the plan, or this one among them. */
-const inTeam = (column: AnyPgColumn, value?: string | null) =>
-  value
-    ? or(sql`cardinality(${column}) = 0`, arrayContains(column, [value]))
-    : sql`cardinality(${column}) = 0`;
+/** A value as a typed parameter, so Postgres knows it even when it is null. */
+const valueOf = (at: At): SQLWrapper =>
+  typeof at === 'string' || at === null || at === undefined ? sql`${at ?? null}::text` : at;
 
-/** Plans open at a moment and place: no other dates, places or deal stages than these. */
-export const openPlans = (query: {
-  date: Date;
-  branchId?: string | null | undefined;
-  departmentId?: string | null | undefined;
-  boardId?: string | null | undefined;
-  pipelineId?: string | null | undefined;
-  stageId?: string | null | undefined;
-}): SQL | undefined =>
-  and(
-    eq(pricingPlans.status, 'active'),
-    or(isNull(pricingPlans.startDate), lt(pricingPlans.startDate, query.date)),
-    or(isNull(pricingPlans.endDate), gt(pricingPlans.endDate, query.date)),
-    scoped(pricingPlans.boardId, query.boardId),
-    scoped(pricingPlans.pipelineId, query.pipelineId),
-    scoped(pricingPlans.stageId, query.stageId),
-    inTeam(pricingPlans.branchIds, query.branchId),
-    inTeam(pricingPlans.departmentIds, query.departmentId),
-  );
+/** Where a plan holds: its board, pipeline and stage, and its branches and departments. */
+export interface PlanPlace {
+  boardId: At;
+  pipelineId: At;
+  stageId: At;
+  /** A `text[]`: empty holds in any team. */
+  branchIds: SQLWrapper;
+  departmentIds: SQLWrapper;
+}
+
+/** Where a purchase is made: a deal's board, pipeline and stage, and the branch and department. */
+export interface SalePlace {
+  boardId?: At;
+  pipelineId?: At;
+  stageId?: At;
+  branchId?: At;
+  departmentId?: At;
+}
+
+/** Null on the plan, or the sale's: a plan scoped elsewhere is not open here. */
+const scoped = (plan: At, at: At) =>
+  sql<boolean>`(${valueOf(plan)} is null or ${valueOf(plan)} = ${valueOf(at)})`;
+
+/** No teams on the plan, or the sale's among them. */
+const inTeam = (plan: SQLWrapper, at: At) =>
+  sql<boolean>`(cardinality(${plan}) = 0 or ${valueOf(at)} = any(${plan}))`;
+
+/**
+ * Whether a plan holds at a place. Either side may be columns: a plan's row against a sale's
+ * values, or a plan being edited against the places a POS is in.
+ */
+export const holdsAt = (plan: PlanPlace, at: SalePlace) =>
+  sql<boolean>`(${scoped(plan.boardId, at.boardId)} and ${scoped(plan.pipelineId, at.pipelineId)} and ${scoped(plan.stageId, at.stageId)} and ${inTeam(plan.branchIds, at.branchId)} and ${inTeam(plan.departmentIds, at.departmentId)})`;
+
+/** A saved plan's places. */
+export const savedPlace: PlanPlace = {
+  boardId: pricingPlans.boardId,
+  pipelineId: pricingPlans.pipelineId,
+  stageId: pricingPlans.stageId,
+  branchIds: pricingPlans.branchIds,
+  departmentIds: pricingPlans.departmentIds,
+};
+
+/** Open at the moment: no start, or one before it, and no end, or one after it. */
+export const openOn = (date: Date) => {
+  const at = sql`${date.toISOString()}::timestamptz`;
+
+  return sql<boolean>`((${pricingPlans.startDate} is null or ${pricingPlans.startDate} < ${at}) and (${pricingPlans.endDate} is null or ${pricingPlans.endDate} > ${at}))`;
+};
+
+/** Plans open at a moment and place: active, and no other dates, places or deal stages. */
+export const openPlans = (query: SalePlace & { date: Date }): SQL | undefined =>
+  and(eq(pricingPlans.status, 'active'), openOn(query.date), holdsAt(savedPlace, query));
 
 const priorityOf = (rule: PrioritizeRule, conditionLines: boolean) =>
   rule === 'only'
@@ -112,7 +130,7 @@ const priorityOf = (rule: PrioritizeRule, conditionLines: boolean) =>
       );
 
 /** The plans that may price the purchase, weakest first, and their fixed prices. */
-const loadPlans = async (tx: Tx, query: PricingQuery) => {
+export const loadPlans = async (tx: Tx, query: PricingQuery) => {
   const plans = await tx
     .select()
     .from(pricingPlans)

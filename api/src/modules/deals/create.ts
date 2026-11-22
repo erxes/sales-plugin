@@ -121,7 +121,12 @@ export const createDeal = async (
 
   await assertContacts(member.orgId, input);
 
-  const prepared = await prepareLines(member, pipeline, lines, currency);
+  const prepared = await prepareLines(
+    member,
+    { pipeline, branchId: input.branchIds[0], departmentId: input.departmentIds[0] },
+    lines,
+    currency,
+  );
 
   return inOrg(async (tx, afterCommit) => {
     const deal = await insertDeal(tx, member, input, prepared, currency);

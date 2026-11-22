@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs } from '#/test/client.ts';
-import { addCategory, addCustomer, addProduct } from '#/test/fake-core.ts';
+import { addCategory, addCompany, addCustomer, addProduct } from '#/test/fake-core.ts';
 import { addView } from '#/test/fake-views.ts';
 
 // Prices are in the smallest unit: ₮1 = 100.
@@ -33,6 +33,8 @@ const setup = async (org: string, price = 1_000_000) => {
 };
 
 const buyer = (id: string) => ({ customer: { type: 'customer' as const, id } });
+
+const company = (id: string) => ({ customer: { type: 'company' as const, id } });
 
 describe('pricing rules', () => {
   it('gives each plan type its discount', async () => {
@@ -299,6 +301,40 @@ describe('pricing rules', () => {
     });
     expect(await price1(buyer(stranger.id))).toMatchObject({ value: 100_000 });
     expect(await price1(buyer(regular.id))).toMatchObject({ value: 0 });
+  });
+
+  it('holds for any kind of buyer it names, and refuses only the kind a tag is excluded from', async () => {
+    const org = 'org-pr10';
+    const { owner, product, plan, price1 } = await setup(org);
+    const vip = addCustomer(org, { tagIds: ['vip'] });
+    const partner = addCompany(org, 'Partner', null, 'customer', ['partner']);
+    const stranger = addCompany(org, 'Stranger');
+
+    const both = await plan({
+      type: 'percentage',
+      value: 10,
+      customerTagIds: ['vip'],
+      companyTagIds: ['partner'],
+    });
+
+    expect(await price1(buyer(vip.id))).toMatchObject({ value: 100_000 });
+    expect(await price1(company(partner.id))).toMatchObject({ value: 100_000 });
+    expect(await price1(company(stranger.id))).toMatchObject({ value: 0 });
+
+    await owner.pricing.update({
+      id: both.id,
+      plan: {
+        name: 'Plan',
+        productIds: [product.id],
+        type: 'percentage',
+        value: 10,
+        customerExcludeTagIds: ['vip'],
+      },
+    });
+
+    expect(await price1(buyer(vip.id))).toMatchObject({ value: 0 });
+    expect(await price1(company(stranger.id))).toMatchObject({ value: 100_000 });
+    expect(await price1()).toMatchObject({ value: 100_000 });
   });
 
   it('prices a line sold under a condition by its condition rule alone', async () => {

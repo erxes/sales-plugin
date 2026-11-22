@@ -102,28 +102,41 @@ describe('pricing schedules', () => {
     expect(await at('2026-11-20T09:30:00Z')).toMatchObject({ value: 0 });
   });
 
-  it('checks a schedule being edited at wall-clock times', async () => {
+  it("tries a schedule being edited at wall-clock times on the organisation's clock", async () => {
     const owner = clientAs('org-ps5');
+    const beer = await addProduct('org-ps5', { name: 'Beer', price: 1_000 });
     const window = { type: 'daily' as const, startTime: '18:00', endTime: '02:00' };
 
-    expect(
-      await owner.pricing.scheduleCheck({
-        activeWindows: [window],
-        checkoutAt: '2026-11-20T01:00',
-      }),
-    ).toEqual({ active: true, matchedMoment: 'checkout', window, timeZone: 'UTC' });
+    const plan = {
+      name: 'Late',
+      type: 'subtraction' as const,
+      value: 100,
+      productIds: [beer.id],
+      activeWindows: [window],
+    };
 
-    expect(
-      await owner.pricing.scheduleCheck({
-        activeWindows: [window],
-        closedDates: ['2026-11-19'],
-        checkoutAt: '2026-11-20T01:00',
-      }),
-    ).toMatchObject({ active: false, window: null });
+    const night = await owner.pricing.preview({
+      plan,
+      at: '2026-11-20T01:00',
+      items: [{ productId: beer.id, quantity: 1 }],
+    });
 
-    await expect(
-      owner.pricing.scheduleCheck({ activeWindows: [window], checkoutAt: '2026-02-30T01:00' }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(night).toMatchObject({ blocks: [], window, timeZone: 'UTC' });
+    expect(night.at).toEqual(new Date('2026-11-20T01:00:00Z'));
+    expect(night.lines).toEqual([expect.objectContaining({ planDiscount: 100, discount: 100 })]);
+
+    const closed = await owner.pricing.preview({
+      plan: { ...plan, closedDates: ['2026-11-19'] },
+      at: '2026-11-20T01:00',
+      items: [{ productId: beer.id, quantity: 1 }],
+    });
+
+    expect(closed).toMatchObject({ blocks: ['schedule'], window: null });
+    expect(closed.lines).toEqual([expect.objectContaining({ planDiscount: 0, discount: 0 })]);
+
+    await expect(owner.pricing.preview({ plan, at: '2026-02-30T01:00' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
   });
 
   it('refuses a priority on a scheduled plan', async () => {

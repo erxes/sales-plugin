@@ -526,7 +526,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `fieldsGroups.updateGroup` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/mutations/boards.ts:91`
 - [ ] core `fields.validateFieldValues` → plugin-owned `zod in the procedure input` `sales_api/src/modules/sales/graphql/resolvers/mutations/clientPortal.ts:35`
 - [x] loyalty `loyalty.checkLoyalties` `sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts:39` → in sales: a deal's coupon takes its discount off the lines and is restated as they change (`restateDealCoupon`)
-- [ ] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts:125`
+- [x] loyalty `pricing.checkPricing` → **gap**: plugins cannot call loyalty; listen to its events instead `sales_api/src/modules/sales/graphql/resolvers/mutations/loyaltyUtils.ts:125` → pricing plans live in sales: `repriceDeal` restates a deal's plan discounts and bonus lines as its lines change, and a line takes the pipeline base price where the deal is (`withBasePrices`)
 - [ ] core `fieldsGroups.find` → plugin-owned `sales_fields` `sales_api/src/modules/sales/graphql/resolvers/mutations/pipelines.ts:115`
 - [ ] core `fieldsGroups.updateGroup` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/graphql/resolvers/mutations/pipelines.ts:134`
 - [ ] core `fields.validateFieldValues` → plugin-owned `zod in the procedure input` `sales_api/src/modules/sales/graphql/resolvers/mutations/utils.ts:84`
