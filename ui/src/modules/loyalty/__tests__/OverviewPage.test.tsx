@@ -90,7 +90,7 @@ describe('the loyalty overview', () => {
       tierPos: ['Front till'],
     };
 
-    overview = { wallets: [wallet, staff], activeCouponCampaigns: 1 };
+    overview = { wallets: [wallet, staff], activeCouponCampaigns: 1, activeVoucherCampaigns: 2 };
 
     const text = await page();
 
@@ -103,10 +103,11 @@ describe('the loyalty overview', () => {
     expect(text).toContain('No pipeline or POS takes it as a payment yet.');
     expect(text).toContain('Nothing sets its tiers yet.');
     expect(text).toContain('1 coupon campaign runs.');
+    expect(text).toContain('2 voucher campaigns run.');
   });
 
   it('starts an organisation without wallets at adding one', async () => {
-    overview = { wallets: [], activeCouponCampaigns: 0 };
+    overview = { wallets: [], activeCouponCampaigns: 0, activeVoucherCampaigns: 0 };
 
     const text = await page();
 

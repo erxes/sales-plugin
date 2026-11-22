@@ -5,6 +5,7 @@ import {
   IconStairsUp,
   IconCashRegister,
   IconChecklist,
+  IconGiftCard,
   IconPackage,
   IconReceipt,
   IconReceiptTax,
@@ -35,6 +36,7 @@ import {
   LOYALTY_ACCOUNT_TIMELINE,
   LOYALTY_ACCOUNT_TYPE,
 } from '@/loyalty/record/accountRecord.ts';
+import { VOUCHER_TYPE, voucherPath } from '@/loyalty/vouchers/record/voucherRecord.ts';
 import { PLUGIN } from './orpc.ts';
 
 // The config's words, which core shows in the member's language: the English is the key.
@@ -54,6 +56,7 @@ getI18n().addResourceBundle(
     eBarimt: 'eBarimt',
     Payments: 'Төлбөр',
     'Loyalty account': 'Лоялти данс',
+    Voucher: 'Ваучер',
     Loyalty: 'Лоялти',
     History: 'Түүх',
     'Tier changes': 'Зэрэглэлийн өөрчлөлт',
@@ -84,6 +87,8 @@ const relationTabs = withText(() => import('@/contacts/RelationTabs.tsx'));
 const accountPanel = withText(() => import('@/loyalty/record/AccountPanel.tsx'));
 const accountTabs = withText(() => import('@/loyalty/record/AccountTabs.tsx'));
 const loyaltyTab = withText(() => import('@/loyalty/LoyaltyTab.tsx'));
+const voucherPanel = withText(() => import('@/loyalty/vouchers/record/VoucherPanel.tsx'));
+const voucherNew = withText(() => import('@/loyalty/vouchers/record/VoucherNew.tsx'));
 const dealLoyaltyTab = withText(() => import('@/loyalty/scores/DealLoyaltyTab.tsx'));
 
 const DealTitle = lazy(async () => ({ default: (await dealPanel()).DealTitle }));
@@ -106,6 +111,10 @@ const AccountTitle = lazy(async () => ({ default: (await accountPanel()).Account
 const AccountDetail = lazy(async () => ({ default: (await accountPanel()).AccountDetail }));
 const AccountHistoryTab = lazy(async () => ({ default: (await accountTabs()).AccountHistoryTab }));
 const AccountTiersTab = lazy(async () => ({ default: (await accountTabs()).AccountTiersTab }));
+const VoucherTitle = lazy(async () => ({ default: (await voucherPanel()).VoucherTitle }));
+const VoucherActions = lazy(async () => ({ default: (await voucherPanel()).VoucherActions }));
+const VoucherDetail = lazy(async () => ({ default: (await voucherPanel()).VoucherDetail }));
+const VoucherNew = lazy(async () => ({ default: (await voucherNew()).VoucherNew }));
 const LoyaltyTab = lazy(async () => ({ default: (await loyaltyTab()).LoyaltyTab }));
 const DealLoyaltyTab = lazy(async () => ({ default: (await dealLoyaltyTab()).DealLoyaltyTab }));
 
@@ -193,6 +202,17 @@ export const CONFIG: IUIConfig = {
       ],
       contacts: accountContacts,
       activity: LOYALTY_ACCOUNT_TIMELINE,
+    },
+    // Its history is its own: the Detail tab shows every step.
+    {
+      contentType: VOUCHER_TYPE,
+      title: 'Voucher',
+      icon: IconGiftCard,
+      detailPath: voucherPath,
+      Title: VoucherTitle,
+      Actions: VoucherActions,
+      Detail: VoucherDetail,
+      New: VoucherNew,
     },
   ],
   relationTabs: [

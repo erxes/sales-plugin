@@ -33,9 +33,9 @@ import {
   UpdateAssignment,
 } from './schemas.ts';
 
-// Loyalty assignments: a member gives a reward (points, a coupon, a tier) to an audience (a
-// segment or picked owners), once or daily. A draft never runs; activating it runs it on its
-// schedule, a batch at a time in jobs (`run.ts`), and each owner gets it once.
+// Loyalty assignments: a member gives a reward (points, a coupon, a voucher, a tier) to an
+// audience (a segment or picked owners), once or daily. A draft never runs; activating it runs it
+// on its schedule, a batch at a time in jobs (`run.ts`), and each owner gets it once.
 
 const view = permission('loyalty.view');
 const manage = permission('loyalty_assignment.manage');
@@ -143,10 +143,13 @@ const activate = writes(manage)
 
     if (previous.endsAt && previous.endsAt <= now) throw conflict('Its end date has passed');
 
-    await prepareReward(tx, previous);
+    const going = await runningRun(tx, previous.id);
+    const firstRun = previous.runAt && previous.runAt > now ? previous.runAt : now;
+
+    // Its reward must be there when its run comes: now for a paused run, else its first run.
+    await prepareReward(tx, previous, going ? now : firstRun);
 
     const assignment = await setStatus(tx, member.userId, previous.id, 'active');
-    const going = await runningRun(tx, assignment.id);
 
     if (going) await queueBatch(tx, member.orgId, going, true);
     else if (isDue(assignment, now)) await startRun(tx, member.orgId, assignment.id, member.userId);

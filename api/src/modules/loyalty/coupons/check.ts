@@ -9,6 +9,7 @@ import {
   couponUses,
 } from '#/db/schema/coupons.ts';
 import { categoryTree, lookupProducts } from '#/modules/deals/catalog.ts';
+import { moneyText } from '#/modules/pricing/rules.ts';
 
 export type Target = { targetType: (typeof COUPON_TARGETS)[number]; targetId: string };
 
@@ -56,24 +57,57 @@ const redeemedOn = async (tx: Tx, coupon: Coupon, target: Target | undefined) =>
 
 const OWNER_WORDS = { customer: 'customer', company: 'company', user: 'team member' } as const;
 
+/** What a sale takes off: a coupon or a voucher. */
+type Offer = 'coupon' | 'voucher';
+
 /**
- * A coupon given to someone (by an assignment, or bought with their points) works only on their
- * sales: `holders` are the sale's customer, company or member.
+ * A coupon or voucher given to someone (by an assignment, or bought with their points) works only
+ * on their sales: `holders` are the sale's customer, company or member.
  */
-const assertHolder = (coupon: Coupon, holders: NonNullable<Owner>[]) => {
-  if (!coupon.ownerType || !coupon.ownerId) return;
+export const assertHolder = (
+  what: Offer,
+  owner: { ownerType: NonNullable<Owner>['ownerType'] | null; ownerId: string | null },
+  holders: NonNullable<Owner>[],
+) => {
+  if (!owner.ownerType || !owner.ownerId) return;
 
-  const sameType = holders.filter((holder) => holder.ownerType === coupon.ownerType);
+  const sameType = holders.filter((holder) => holder.ownerType === owner.ownerType);
 
-  if (sameType.some((holder) => holder.ownerId === coupon.ownerId)) return;
+  if (sameType.some((holder) => holder.ownerId === owner.ownerId)) return;
 
-  const who = OWNER_WORDS[coupon.ownerType];
+  const who = OWNER_WORDS[owner.ownerType];
 
   throw refuse(
     sameType.length
-      ? `This coupon belongs to another ${who}: only their sales can use it`
-      : `This coupon belongs to one ${who}: add them to the sale to use it`,
+      ? `This ${what} belongs to another ${who}: only their sales can use it`
+      : `This ${what} belongs to one ${who}: add them to the sale to use it`,
   );
+};
+
+/** A sale's total in its currency's smallest unit, as spend limits are kept, and that currency. */
+export type Spend = { totalAmount: number; currency: string };
+
+/**
+ * Refuses a sale whose total is outside the spend the restrictions allow; no total given, no
+ * check. An empty sale's total is 0, which a minimum spend refuses.
+ */
+export const assertSpend = (
+  what: Offer,
+  restrictions: Pick<CouponRestrictions, 'minimumSpend' | 'maximumSpend'>,
+  spend: Spend | undefined,
+) => {
+  if (spend === undefined) return;
+
+  const { minimumSpend, maximumSpend } = restrictions;
+  const { totalAmount, currency } = spend;
+
+  if (maximumSpend !== null && maximumSpend < totalAmount) {
+    throw refuse(`This ${what} allows a maximum spend of ${moneyText(maximumSpend, currency)}`);
+  }
+
+  if (minimumSpend !== null && minimumSpend > totalAmount) {
+    throw refuse(`This ${what} requires a minimum spend of ${moneyText(minimumSpend, currency)}`);
+  }
 };
 
 const usesBy = async (tx: Tx, coupon: Coupon, owner: NonNullable<Owner>) => {
@@ -105,7 +139,7 @@ export const checkCoupon = async (
     code: string;
     owner: Owner;
     holders?: NonNullable<Owner>[];
-    totalAmount?: number;
+    spend?: Spend;
     target?: Target;
     lock?: boolean;
   },
@@ -113,7 +147,9 @@ export const checkCoupon = async (
   const { coupon, campaign } = await couponOf(tx, input.code, input.lock);
   const usedHere = await redeemedOn(tx, coupon, input.target);
 
-  if (!usedHere) assertHolder(coupon, input.holders ?? (input.owner ? [input.owner] : []));
+  if (!usedHere) {
+    assertHolder('coupon', coupon, input.holders ?? (input.owner ? [input.owner] : []));
+  }
 
   if (!usedHere && coupon.usageCount >= coupon.usageLimit) {
     throw refuse('Coupon code usage limit reached');
@@ -132,17 +168,7 @@ export const checkCoupon = async (
     throw refuse('Coupon code has already been used and cannot be reused');
   }
 
-  const { minimumSpend, maximumSpend } = campaign.restrictions;
-
-  if (input.totalAmount) {
-    if (maximumSpend !== null && maximumSpend < input.totalAmount) {
-      throw refuse(`This coupon allows a maximum spend of ${String(maximumSpend)}`);
-    }
-
-    if (minimumSpend !== null && minimumSpend > input.totalAmount) {
-      throw refuse(`This coupon requires a minimum spend of ${String(minimumSpend)}`);
-    }
-  }
+  assertSpend('coupon', campaign.restrictions, input.spend);
 
   if (campaign.status !== 'active') throw refuse('Campaign is not active');
 
@@ -194,40 +220,56 @@ export const redeemCoupon = async (
     .where(eq(coupons.id, coupon.id));
 };
 
-const hasCategories = (
-  restrictions: Pick<CouponRestrictions, 'categoryIds' | 'excludeCategoryIds'>,
-) => restrictions.categoryIds.length > 0 || restrictions.excludeCategoryIds.length > 0;
+/** What a campaign's or voucher's restrictions say about the products a sale's discount covers. */
+type Coverage = Pick<
+  CouponRestrictions,
+  'productIds' | 'excludeProductIds' | 'categoryIds' | 'excludeCategoryIds'
+>;
+
+/** Each product's category and the categories above it, as core's catalog has them. */
+export type CategoryPaths = ReadonlyMap<string, string[]>;
+
+const namesCategories = (restrictions: Coverage) =>
+  restrictions.categoryIds.length > 0 || restrictions.excludeCategoryIds.length > 0;
+
+/** Whether the restrictions' own product lists let the product in. */
+const byProduct = (restrictions: Coverage, id: string) =>
+  !restrictions.excludeProductIds.includes(id) &&
+  (!restrictions.productIds.length || restrictions.productIds.includes(id));
 
 /**
- * The sale's products the campaign's restrictions cover: in its products, if it names any, and in
- * its categories or the ones under them, if it names any; never an excluded product or category.
- * Reads core's products and categories when the restrictions name categories: call it outside
- * the transaction.
+ * What deciding coverage needs from core for these products, read once for any number of
+ * restrictions: each product's category path. Nothing is read unless one of `restrictions` names
+ * categories. Call it outside the transaction.
  */
-export const coveredProducts = async (
+export const categoryPathsOf = async (
   orgId: string,
-  restrictions: Pick<
-    CouponRestrictions,
-    'productIds' | 'excludeProductIds' | 'categoryIds' | 'excludeCategoryIds'
-  >,
   productIds: string[],
-) => {
-  const candidates = productIds.filter(
-    (id) =>
-      !restrictions.excludeProductIds.includes(id) &&
-      (!restrictions.productIds.length || restrictions.productIds.includes(id)),
-  );
-
-  if (!hasCategories(restrictions) || !candidates.length) return new Set(candidates);
+  restrictions: Coverage[],
+): Promise<CategoryPaths> => {
+  if (!productIds.length || !restrictions.some(namesCategories)) return new Map();
 
   const [products, pathOf] = await Promise.all([
-    lookupProducts(orgId, candidates),
+    lookupProducts(orgId, productIds),
     categoryTree(orgId),
   ]);
 
-  return new Set(
-    candidates.filter((id) => {
-      const path = pathOf(products.get(id)?.categoryId ?? null);
+  return new Map(productIds.map((id) => [id, pathOf(products.get(id)?.categoryId ?? null)]));
+};
+
+/**
+ * The products the restrictions cover: in its products, if it names any, and in its categories or
+ * the ones under them, if it names any; never an excluded product or category. Categories come
+ * from `paths`, read by `categoryPathsOf` for these products.
+ */
+export const coverageOf = (restrictions: Coverage, productIds: string[], paths: CategoryPaths) =>
+  new Set(
+    productIds.filter((id) => {
+      if (!byProduct(restrictions, id)) return false;
+
+      if (!namesCategories(restrictions)) return true;
+
+      const path = paths.get(id) ?? [];
 
       return (
         !path.some((category) => restrictions.excludeCategoryIds.includes(category)) &&
@@ -235,6 +277,24 @@ export const coveredProducts = async (
           path.some((category) => restrictions.categoryIds.includes(category)))
       );
     }),
+  );
+
+/**
+ * The sale's products the restrictions cover (`coverageOf`), reading core's catalog only for the
+ * products their own lists let in, and only when they name categories. Call it outside the
+ * transaction.
+ */
+export const coveredProducts = async (
+  orgId: string,
+  restrictions: Coverage,
+  productIds: string[],
+) => {
+  const candidates = productIds.filter((id) => byProduct(restrictions, id));
+
+  return coverageOf(
+    restrictions,
+    candidates,
+    await categoryPathsOf(orgId, candidates, [restrictions]),
   );
 };
 

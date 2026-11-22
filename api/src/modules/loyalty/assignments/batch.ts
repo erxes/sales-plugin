@@ -7,13 +7,20 @@ import {
 } from '#/db/schema/assignments.ts';
 import { logger } from '#/logger.ts';
 import type { FollowUp } from '#/orpc.ts';
-import type { Via } from '../events.ts';
 import { requalifyEarners } from '../qualify/run.ts';
 import type { Owner } from '../schemas.ts';
 import type { LoyaltyAssignment } from './assignments.service.ts';
 import type { AudiencePage } from './audience.ts';
 import { type AssignmentRun, queueBatch } from './queue.ts';
-import { giveReward, type Outcome, prepareReward, type Reward, skipped } from './rewards.ts';
+import {
+  type AssignmentVia,
+  giveReward,
+  nothingGiven,
+  type Outcome,
+  prepareReward,
+  type Reward,
+  skipped,
+} from './rewards.ts';
 
 // One batch of a run, in one transaction: each owner of the page not awarded yet gets the reward
 // in a savepoint, so one owner's failure undoes only theirs and is recorded with why; then the
@@ -30,8 +37,8 @@ export interface Batch {
 
 type Status = 'awarded' | 'skipped' | 'failed';
 
-/** How the ledger, tier log and timeline name an assignment's changes. */
-const viaOf = (assignment: LoyaltyAssignment, run: AssignmentRun): Via => ({
+/** How the ledger, tier log, timeline and vouchers name an assignment's changes. */
+const viaOf = (assignment: LoyaltyAssignment, run: AssignmentRun): AssignmentVia => ({
   createdBy: run.startedBy ?? assignment.createdBy,
   viaType: 'assignment',
   viaId: assignment.id,
@@ -99,9 +106,7 @@ const awardOwner = async (
     await saveAward(tx, orgId, batch, ownerId, {
       status: 'failed',
       reason: error instanceof Error ? error.message : String(error),
-      entryId: null,
-      couponId: null,
-      tier: null,
+      ...nothingGiven,
     });
 
     return 'failed';

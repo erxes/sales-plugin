@@ -1,9 +1,10 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, ne, or } from 'drizzle-orm';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { loyaltyWallets } from '#/db/schema/loyalty.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
+import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { LOYALTY_RECORD_TYPES } from '#/loyalty-manifest.ts';
 import { runInOrg } from '#/orpc.ts';
 
@@ -64,16 +65,44 @@ const walletRecords = async (tx: Tx, type: LoyaltyRecordType, parent: string) =>
 };
 
 /**
- * The choices of the loyalty actions' inputs: wallets and their tiers ("Wallet · Tier" with no
- * `parent`, for conditions), score campaigns and their earning rows.
+ * Voucher campaigns that give vouchers now or will, by title: active, with neither their end nor
+ * their finish date of use passed. One that has not started yet is there, so an automation can
+ * be ready for it.
  */
-export const loyaltyRecords = (member: PluginMember, type: LoyaltyRecordType, parent: string) =>
-  member.can(permission('loyalty.view')) ||
-  member.can(permission('loyalty_wallet.manage')) ||
-  member.can(permission('loyalty_campaign.manage'))
+const voucherCampaignRecords = (tx: Tx) => {
+  const now = new Date();
+
+  return tx
+    .select({ value: voucherCampaigns.id, label: voucherCampaigns.title })
+    .from(voucherCampaigns)
+    .where(
+      and(
+        eq(voucherCampaigns.status, 'active'),
+        or(isNull(voucherCampaigns.endDate), gte(voucherCampaigns.endDate, now)),
+        or(isNull(voucherCampaigns.finishDateOfUse), gte(voucherCampaigns.finishDateOfUse, now)),
+      ),
+    )
+    .orderBy(asc(voucherCampaigns.title), asc(voucherCampaigns.createdAt));
+};
+
+/**
+ * The choices of the loyalty actions' inputs: wallets and their tiers ("Wallet · Tier" with no
+ * `parent`, for conditions), score campaigns and their earning rows, and voucher campaigns.
+ */
+export const loyaltyRecords = (member: PluginMember, type: LoyaltyRecordType, parent: string) => {
+  if (type === LOYALTY_RECORD_TYPES.voucherCampaign) {
+    return member.can(permission('voucher.view')) || member.can(permission('voucher.manage'))
+      ? runInOrg(member.orgId, voucherCampaignRecords)
+      : Promise.resolve([]);
+  }
+
+  return member.can(permission('loyalty.view')) ||
+    member.can(permission('loyalty_wallet.manage')) ||
+    member.can(permission('loyalty_campaign.manage'))
     ? runInOrg(member.orgId, (tx) =>
         type === LOYALTY_RECORD_TYPES.campaign || type === LOYALTY_RECORD_TYPES.earnRow
           ? campaignRecords(tx, type, parent)
           : walletRecords(tx, type, parent),
       )
     : Promise.resolve([]);
+};

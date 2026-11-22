@@ -123,6 +123,8 @@ export const pos = table(
     issueEbarimt: boolean().notNull().default(false),
     /** The till takes loyalty coupons; off by default, so a POS without them never asks for one. */
     acceptCoupons: boolean().notNull().default(false),
+    /** The till takes the buyer's loyalty vouchers; off by default, like coupons. */
+    acceptVouchers: boolean().notNull().default(false),
     /** The score campaign a paid order earns from; none: orders earn nothing here. */
     earnCampaignId: text(),
     /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */

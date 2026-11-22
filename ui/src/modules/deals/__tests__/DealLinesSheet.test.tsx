@@ -2,7 +2,7 @@ import { setPluginRuntime } from 'erxes-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import type { DealLine } from '~/lib/types.ts';
-import { dealOf, noLoyalty, now } from '~/test/deal.ts';
+import { dealOf, noLoyalty, noVouchers, now } from '~/test/deal.ts';
 import { click, render, typeInto } from '~/test/render.ts';
 import { DealLines } from '@/deals/record/DealLines.tsx';
 
@@ -55,6 +55,7 @@ const lineOf = (fields: Partial<DealLine>): DealLine => ({
   manualDiscount: 0,
   pricingDiscount: 0,
   couponDiscount: 0,
+  voucherDiscount: 0,
   discount: 0,
   taxPercent: 0,
   tax: 0,
@@ -101,6 +102,7 @@ const answers: Record<string, unknown> = {
   },
   '/rpc/pipelines/get': { id: 'pipe-1', name: 'Sales', paymentTypes: [], stages: [] },
   '/rpc/coupons/ofDeal': null,
+  '/rpc/vouchers/ofDeal': noVouchers,
   '/rpc/loyaltyPoints/ofDeal': noLoyalty,
 };
 
@@ -185,6 +187,7 @@ describe("a deal's lines with every column", () => {
       'Discount',
       'Pricing plan',
       'Coupon',
+      'Vouchers',
       'Total discount',
       'Amount',
       'Tax %',

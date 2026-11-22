@@ -33,6 +33,10 @@ type Action =
   | 'coupon.view'
   | 'coupon.manage'
   | 'coupon.export'
+  | 'voucher.view'
+  | 'voucher.manage'
+  | 'voucher.issue'
+  | 'voucher.export'
   | 'pricing.view'
   | 'pricing.manage';
 

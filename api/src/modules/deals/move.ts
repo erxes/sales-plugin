@@ -7,13 +7,15 @@ import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/convert.ts';
-import { redeemDealCoupon, withoutCoupon } from '#/modules/loyalty/coupons/deals.ts';
+import { redeemDealCoupon } from '#/modules/loyalty/coupons/deals.ts';
+import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
+import { moveDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
 import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, assertStageExit, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
 import { applyDefaultTick, dealColumns, dealFor } from './deals.service.ts';
-import { refreshTotals } from './lines.service.ts';
+import { refreshTotals, withoutOffers } from './lines.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
 import { onlineTypes } from './payments.ts';
@@ -39,7 +41,8 @@ export const convertWhenWon = async (
 /**
  * Moves a deal to `stageId`, just before `beforeId` or last without it. Entering another
  * stage publishes moved, won or lost, splits and places its lines when the stage has product
- * places, and issues or returns eBarimt receipts when the stage is set up for it.
+ * places, issues or returns eBarimt receipts when the stage is set up for it, and settles the
+ * deal's coupon and vouchers as it is won, lost or reopened.
  */
 export const moveDeal = async (
   tx: Tx,
@@ -78,13 +81,22 @@ export const moveDeal = async (
     await queueDealErkhet(tx, member, moved, afterCommit, 'moved');
     await convertWhenWon(tx, member.orgId, moved.id, to, afterCommit);
     await redeemDealCoupon(tx, moved, to);
+    await moveDealVouchers(tx, moved, { from, to, by: member.userId }, afterCommit);
   }
 
   return found('deal')(await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id)));
 };
 
-/** A copy in the same stage with its lines and checklists, numbered anew. */
-export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
+/**
+ * A copy in the same stage with its lines and checklists, numbered anew. It starts with no
+ * coupon or vouchers; once it commits, its customer's bonus vouchers give their free units.
+ */
+export const copyDeal = async (
+  tx: Tx,
+  member: PluginMember,
+  id: string,
+  afterCommit: (work: FollowUp) => void,
+) => {
   const { deal, stage, pipeline } = await dealFor(tx, member, id);
   // A copy is a new sale: it doesn't pay with the original's points or invoices.
   const online = onlineTypes(pipeline.paymentTypes);
@@ -121,7 +133,8 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
 
   await recordStageEntry(tx, member, copy, null, stage);
 
-  const lines = withoutCoupon(
+  // A copy is a new sale: it starts with no coupon or vouchers, so none of their discounts.
+  const lines = withoutOffers(
     await tx.select().from(dealLines).where(eq(dealLines.dealId, deal.id)),
   );
 
@@ -133,6 +146,7 @@ export const copyDeal = async (tx: Tx, member: PluginMember, id: string) => {
       })),
     );
     await refreshTotals(tx, copy.id);
+    afterCommit(() => restateDealVouchersQuietly(member.orgId, copy.id, member.userId));
   }
 
   const lists = await tx.select().from(checklists).where(eq(checklists.dealId, deal.id));

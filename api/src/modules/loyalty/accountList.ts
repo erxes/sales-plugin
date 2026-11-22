@@ -28,7 +28,7 @@ const accountFilterFields: ListFields = {
 const Found = z.object({ data: z.array(z.object({ id: z.string() })) });
 
 /** The ids of owners of `type` whose name or contacts match, as core searches them. */
-const matchingOwners = async (orgId: string, type: OwnerType, search: string) => {
+export const matchingOwners = async (orgId: string, type: OwnerType, search: string) => {
   const client = core.forOrg(orgId);
   const input = { search, limit: OWNER_SEARCH_LIMIT };
 

@@ -1,7 +1,8 @@
 import type { DataField, PluginManifest } from '@erxes/core-contract';
 
 // What loyalty adds to the manifest (`core.ts` spreads it in): its events, their timeline
-// entries, the record timeline of an account, its automation actions and its period job.
+// entries, the record timeline of an account, its jobs, and the names of its automation actions
+// and of what their inputs pick (`loyalty-actions.ts` holds the actions).
 
 export const LOYALTY_EVENTS = {
   pointsAdded: 'sales.loyalty.points_added',
@@ -13,6 +14,10 @@ export const LOYALTY_EVENTS = {
   tierReset: 'sales.loyalty.tier_reset',
   accountFrozen: 'sales.loyalty.account_frozen',
   accountUnfrozen: 'sales.loyalty.account_unfrozen',
+  voucherIssued: 'sales.loyalty.voucher_issued',
+  voucherUsed: 'sales.loyalty.voucher_used',
+  voucherReturned: 'sales.loyalty.voucher_returned',
+  voucherCancelled: 'sales.loyalty.voucher_cancelled',
 } as const;
 
 /** A loyalty account's Activity tab in core. */
@@ -32,14 +37,19 @@ export const LOYALTY_ACTIONS = {
   givePoints: 'sales.loyalty.give_points',
   earnPoints: 'sales.loyalty.earn_points',
   setTier: 'sales.loyalty.set_tier',
+  giveVoucher: 'sales.loyalty.give_voucher',
 } as const;
 
-/** What the wallet and tier inputs of the actions pick (`GET <api>/automations/records/<type>`). */
+/**
+ * What the wallet, tier and campaign inputs of the actions and conditions pick
+ * (`GET <api>/automations/records/<type>`).
+ */
 export const LOYALTY_RECORD_TYPES = {
   wallet: 'loyalty_wallet',
   tier: 'loyalty_tier',
   campaign: 'loyalty_score_campaign',
   earnRow: 'loyalty_earn_row',
+  voucherCampaign: 'loyalty_voucher_campaign',
 } as const;
 
 const POINTS_DATA: DataField[] = [
@@ -60,13 +70,35 @@ const TIER_DATA: DataField[] = [
   { key: 'direction', label: 'Direction (up or down)', type: 'text' },
 ];
 
+/** What the voucher events carry (`modules/loyalty/vouchers/history.ts`). */
+const VOUCHER_DATA: DataField[] = [
+  { key: 'voucherId', label: 'Voucher', type: 'text' },
+  {
+    key: 'campaignId',
+    label: 'Voucher campaign',
+    type: 'text',
+    recordType: LOYALTY_RECORD_TYPES.voucherCampaign,
+  },
+  { key: 'campaignTitle', label: 'Voucher campaign title', type: 'text' },
+  { key: 'voucherType', label: 'Voucher type (discount or bonus)', type: 'text' },
+  { key: 'expiresAt', label: 'Works until', type: 'date' },
+];
+
+/** A use also names the sale and, for a bonus voucher, the free units. */
+const VOUCHER_USE_DATA: DataField[] = [
+  ...VOUCHER_DATA,
+  { key: 'targetType', label: 'Sale type (deal or pos_order)', type: 'text' },
+  { key: 'targetId', label: 'Deal or POS order', type: 'text' },
+  { key: 'quantity', label: 'Free units', type: 'number' },
+];
+
 export const LOYALTY_EVENT_TYPES = [
   { type: LOYALTY_EVENTS.pointsAdded, label: 'Loyalty points added', fields: POINTS_DATA },
   { type: LOYALTY_EVENTS.pointsSpent, label: 'Loyalty points spent', fields: POINTS_DATA },
   { type: LOYALTY_EVENTS.pointsRefunded, label: 'Loyalty points refunded', fields: POINTS_DATA },
   { type: LOYALTY_EVENTS.pointsExpired, label: 'Loyalty points expired', fields: POINTS_DATA },
   { type: LOYALTY_EVENTS.pointsReset, label: 'Loyalty balance reset', fields: POINTS_DATA },
-  // The only loyalty trigger: a period reset moves everyone at once, so it is its own event.
+  // A trigger: a period reset moves everyone at once, so it is its own event.
   {
     type: LOYALTY_EVENTS.tierChanged,
     label: 'Loyalty tier changed',
@@ -76,6 +108,32 @@ export const LOYALTY_EVENT_TYPES = [
   { type: LOYALTY_EVENTS.tierReset, label: 'Loyalty tier reset', fields: TIER_DATA },
   { type: LOYALTY_EVENTS.accountFrozen, label: 'Loyalty account frozen' },
   { type: LOYALTY_EVENTS.accountUnfrozen, label: 'Loyalty account unfrozen' },
+  // A trigger too: what a customer was given starts the automation that tells them.
+  {
+    type: LOYALTY_EVENTS.voucherIssued,
+    label: 'Loyalty voucher given',
+    subject: 'customer',
+    record: 'Voucher',
+    fields: VOUCHER_DATA,
+  },
+  {
+    type: LOYALTY_EVENTS.voucherUsed,
+    label: 'Loyalty voucher used',
+    record: 'Voucher',
+    fields: VOUCHER_USE_DATA,
+  },
+  {
+    type: LOYALTY_EVENTS.voucherReturned,
+    label: 'Loyalty voucher returned',
+    record: 'Voucher',
+    fields: VOUCHER_USE_DATA,
+  },
+  {
+    type: LOYALTY_EVENTS.voucherCancelled,
+    label: 'Loyalty voucher cancelled',
+    record: 'Voucher',
+    fields: VOUCHER_DATA,
+  },
 ] satisfies NonNullable<PluginManifest['events']>;
 
 const GREEN = '#27AE60';
@@ -104,131 +162,18 @@ export const LOYALTY_ACTIVITY_TYPES = [
     icon: 'IconLockOpen',
     color: GREEN,
   },
+  { type: LOYALTY_EVENTS.voucherIssued, label: 'Voucher given', icon: 'IconTicket', color: GREEN },
+  { type: LOYALTY_EVENTS.voucherUsed, label: 'Voucher used', icon: 'IconTicket', color: BLUE },
+  {
+    type: LOYALTY_EVENTS.voucherReturned,
+    label: 'Voucher returned',
+    icon: 'IconArrowBackUp',
+    color: GREY,
+  },
+  {
+    type: LOYALTY_EVENTS.voucherCancelled,
+    label: 'Voucher cancelled',
+    icon: 'IconTicketOff',
+    color: RED,
+  },
 ] satisfies NonNullable<PluginManifest['activityTypes']>;
-
-export const LOYALTY_AUTOMATION_ACTIONS = [
-  {
-    type: LOYALTY_ACTIONS.givePoints,
-    label: 'Give loyalty points',
-    description: 'A set number of points into a wallet of the run’s customer or company',
-    subject: 'any',
-    fields: [
-      {
-        key: 'walletId',
-        label: 'Wallet',
-        type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.wallet,
-        required: true,
-      },
-      { key: 'points', label: 'Points', type: 'number', required: true },
-      { key: 'description', label: 'Description', type: 'text', required: false },
-    ],
-    outputs: [
-      { key: 'entryId', label: 'Entry', type: 'text' },
-      { key: 'points', label: 'Points given', type: 'number' },
-      { key: 'balance', label: 'Balance after', type: 'number' },
-      { key: 'skipped', label: 'Why nothing was given', type: 'text' },
-    ],
-  },
-  {
-    type: LOYALTY_ACTIONS.earnPoints,
-    label: 'Earn loyalty points by a campaign',
-    description:
-      'What a deal or POS order earns the run’s customer or company under a score campaign’s earning table',
-    subject: 'any',
-    fields: [
-      {
-        key: 'campaignId',
-        label: 'Score campaign',
-        type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.campaign,
-        required: true,
-      },
-      {
-        key: 'rowKeys',
-        label: 'Earning rows',
-        type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.earnRow,
-        dependsOn: 'campaignId',
-        multiple: true,
-        required: false,
-        description: 'Leave empty to use every row',
-      },
-      {
-        key: 'dealId',
-        label: 'Deal',
-        type: 'text',
-        required: false,
-        placeholder: 'Insert data → Deal',
-        description:
-          'The purchase: a deal, or a POS order below; neither earns only fixed bonus rows',
-      },
-      {
-        key: 'orderId',
-        label: 'POS order',
-        type: 'text',
-        required: false,
-        placeholder: 'Insert data → POS order',
-      },
-    ],
-    outputs: [
-      { key: 'entryId', label: 'Entry', type: 'text' },
-      { key: 'points', label: 'Points earned', type: 'number' },
-      { key: 'skipped', label: 'Why nothing was earned', type: 'text' },
-    ],
-  },
-  {
-    type: LOYALTY_ACTIONS.setTier,
-    label: 'Set loyalty tier',
-    description: 'A fixed tier, or the tier whose amount band holds the purchase',
-    subject: 'any',
-    fields: [
-      {
-        key: 'walletId',
-        label: 'Wallet',
-        type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.wallet,
-        required: true,
-      },
-      {
-        key: 'tier',
-        label: 'Tier',
-        type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.tier,
-        dependsOn: 'walletId',
-        required: false,
-        description: 'A fixed tier; leave it empty to pick by amount',
-      },
-      {
-        key: 'keepHigherTier',
-        label: 'Keep a higher tier',
-        type: 'boolean',
-        required: false,
-        description: 'An owner whose tier would go down keeps it',
-      },
-      {
-        key: 'bands',
-        label: 'Amount bands',
-        type: 'json',
-        required: false,
-        description:
-          '[{ "tier": "<tier key>", "min": 0, "max": 100000 }]; the higher tier wins where they meet',
-      },
-      {
-        key: 'totalAmount',
-        label: 'Amount',
-        type: 'text',
-        required: false,
-        placeholder: 'Insert data → Amount',
-      },
-      { key: 'startDate', label: 'Bands start', type: 'date', required: false },
-      { key: 'endDate', label: 'Bands end', type: 'date', required: false },
-    ],
-    outputs: [
-      { key: 'changed', label: 'Changed', type: 'boolean' },
-      { key: 'fromTier', label: 'Previous tier', type: 'text' },
-      { key: 'toTier', label: 'New tier', type: 'text' },
-      { key: 'skipped', label: 'Why nothing changed', type: 'text' },
-    ],
-  },
-] satisfies NonNullable<PluginManifest['actions']>;

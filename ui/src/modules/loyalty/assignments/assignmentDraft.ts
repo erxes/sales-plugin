@@ -20,6 +20,7 @@ export type AssignmentDraft = Pick<
   | 'walletId'
   | 'points'
   | 'couponCampaignId'
+  | 'voucherCampaignId'
   | 'tier'
   | 'schedule'
   | 'runAt'
@@ -38,6 +39,7 @@ export const assignmentDraftOf = (assignment?: Assignment): AssignmentDraft => (
   walletId: assignment?.walletId ?? null,
   points: assignment?.points ?? null,
   couponCampaignId: assignment?.couponCampaignId ?? null,
+  voucherCampaignId: assignment?.voucherCampaignId ?? null,
   tier: assignment?.tier ?? null,
   schedule: assignment?.schedule ?? 'once',
   runAt: assignment?.runAt ?? null,
@@ -54,6 +56,7 @@ const Fields = z.object({
   walletId: z.string().nullable(),
   points: z.number().nullable(),
   couponCampaignId: z.string().nullable(),
+  voucherCampaignId: z.string().nullable(),
   tier: z.string().nullable(),
   schedule: z.enum(ASSIGNMENT_SCHEDULES),
   runAt: z.date().nullable(),
@@ -89,7 +92,7 @@ export const useAssignmentSchema = () => {
     {
       path: 'walletId',
       message: t('pick-wallet', 'Pick a wallet'),
-      fails: (draft) => draft.reward !== 'coupon' && !draft.walletId,
+      fails: (draft) => (draft.reward === 'points' || draft.reward === 'tier') && !draft.walletId,
     },
     {
       path: 'points',
@@ -100,6 +103,11 @@ export const useAssignmentSchema = () => {
       path: 'couponCampaignId',
       message: t('pick-coupon-campaign', 'Pick a coupon campaign'),
       fails: (draft) => draft.reward === 'coupon' && !draft.couponCampaignId,
+    },
+    {
+      path: 'voucherCampaignId',
+      message: t('voucher-campaign-needed', 'Pick a campaign'),
+      fails: (draft) => draft.reward === 'voucher' && !draft.voucherCampaignId,
     },
     {
       path: 'tier',

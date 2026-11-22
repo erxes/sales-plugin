@@ -65,6 +65,20 @@ export const Quantity = (max: number) =>
 
 export const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
+/**
+ * Runs `work` for each item, one after another: a transaction holds one connection, and each
+ * step may lock or move what the next reads.
+ */
+export const inSequence = <T>(items: T[], work: (item: T) => Promise<unknown>) =>
+  items.reduce<Promise<unknown>>((done, item) => done.then(() => work(item)), Promise.resolve());
+
+/** `inSequence`, keeping what each step gives, in the items' order. */
+export const mapInSequence = <T, R>(items: T[], work: (item: T) => Promise<R>) =>
+  items.reduce<Promise<R[]>>(
+    (done, item) => done.then(async (results) => [...results, await work(item)]),
+    Promise.resolve([]),
+  );
+
 /** New positions for rows the member dragged: the list's ids in their new order. */
 export const Reorder = z.object({ ids: z.array(Id).min(1).max(500) });
 

@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { posOrderLines, type posOrders } from '#/db/schema/pos.ts';
 import type { ClientOrder } from './schemas.ts';
+import { pickedVoucherOf } from './vouchers.ts';
 
 // A paid order is a sale: eBarimt and Erkhet have it as it was paid. A POS client pushing it
 // again may move it along (status, kitchen and delivery details) or return it, but never
@@ -72,6 +73,11 @@ export const paidChange = async (
     .where(eq(posOrderLines.orderId, stored.id))
     .orderBy(asc(posOrderLines.order));
 
+  // The voucher it was paid with; a return gave it back, so a returned order has none to keep.
+  const voucherChanged =
+    stored.status !== 'return' &&
+    (await pickedVoucherOf(tx, stored.id)) !== (order.voucherId ?? null);
+
   const changed = [
     stored.number !== order.number && 'number',
     stored.paidAt?.getTime() !== order.paidAt?.getTime() && 'payment time',
@@ -80,6 +86,7 @@ export const paidChange = async (
       (stored.buyerId ?? null) !== (order.buyerId ?? null)) &&
       'buyer',
     billToText(stored.billTo) !== billToText(order.billTo) && 'receipt buyer',
+    voucherChanged && 'voucher',
   ].filter((what) => typeof what === 'string');
 
   return changed.length

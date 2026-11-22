@@ -4,15 +4,14 @@ import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
 import { fakePayments } from './fake-payments.ts';
+import { type ProductFields, products } from './fake-products.ts';
 import { fakeUnits } from './fake-units.ts';
 import {
   assertListLimit,
   type ContactQuery,
   contactPage,
   fakeViews,
-  listedProducts,
   putView,
-  type ProductQuery,
 } from './fake-views.ts';
 
 /**
@@ -31,6 +30,8 @@ interface OrgData {
   contactsError: ORPCError<string, unknown> | null;
   /** Team members' emails by id. */
   users: Map<string, string | null>;
+  /** How often the plugin read the catalog: product lookups and category lists. */
+  catalogReads: { lookups: number; categoryLists: number };
 }
 
 interface FakeCompany {
@@ -55,122 +56,13 @@ const dataOf = (orgId: string) => {
       contactUpdates: [],
       contactsError: null,
       users: new Map(),
+      catalogReads: { lookups: 0, categoryLists: 0 },
     };
     orgs.set(orgId, data);
   }
 
   return data;
 };
-
-const now = () => new Date().toISOString();
-
-type ProductFields = Partial<Omit<Product, 'id' | 'createdAt' | 'updatedAt'>>;
-
-const assertCodeFree = (data: OrgData, code: string | null | undefined, id?: string) => {
-  const taken = [...data.products.values()].find(
-    (product) => code && product.code?.toLowerCase() === code.toLowerCase() && product.id !== id,
-  );
-
-  if (taken) {
-    throw new ORPCError('PRODUCT_CODE_EXISTS', { status: 409, data: { productId: taken.id } });
-  }
-};
-
-const assertCategory = (data: OrgData, categoryId: string | null | undefined) => {
-  if (categoryId && !data.categories.has(categoryId)) {
-    throw new ORPCError('INVALID_CATEGORY', { status: 400 });
-  }
-};
-
-const products = (data: OrgData) => ({
-  create: async (input: ProductFields & { name: string }) => {
-    assertCodeFree(data, input.code);
-    assertCategory(data, input.categoryId);
-
-    const product: Product = {
-      id: randomUUID(),
-      kind: 'goods',
-      status: 'active',
-      code: null,
-      barcode: null,
-      categoryId: null,
-      description: null,
-      unit: 'pcs',
-      price: 0,
-      currency: 'MNT',
-      imageIds: [],
-      weightGrams: null,
-      lengthMm: null,
-      widthMm: null,
-      heightMm: null,
-      plugins: ['ecommerce'],
-      customFields: {},
-      archivedAt: null,
-      ...input,
-      parentId: input.parentId ?? null,
-      variantOptions: input.variantOptions ?? {},
-      tagIds: input.tagIds ?? [],
-      createdAt: now(),
-      updatedAt: now(),
-    };
-
-    data.products.set(product.id, product);
-
-    return product;
-  },
-  update: async ({ id, ...input }: ProductFields & { id: string }) => {
-    const product = data.products.get(id);
-
-    if (!product) throw new ORPCError('NOT_FOUND', { status: 404 });
-
-    assertCodeFree(data, input.code, id);
-    assertCategory(data, input.categoryId);
-
-    const updated = { ...product, ...input, updatedAt: now() };
-
-    data.products.set(id, updated);
-
-    return updated;
-  },
-  get: async ({ id }: { id: string }) => {
-    const product = data.products.get(id);
-
-    if (!product) throw new ORPCError('NOT_FOUND', { status: 404 });
-
-    return product;
-  },
-  lookup: async ({ ids }: { ids: string }) => ({
-    data: ids.split(',').flatMap((id) => {
-      const product = data.products.get(id);
-
-      return product ? [product] : [];
-    }),
-  }),
-  // Core's paging: up to `limit` (30 unless given) after the `cursor` product.
-  list: async (query: ProductQuery) => {
-    const found = listedProducts([...data.products.values()], [...data.categories.values()], query);
-    const start = query.cursor ? found.findIndex((product) => product.id === query.cursor) + 1 : 0;
-    const page = found.slice(start, start + (query.limit ?? 30));
-
-    return {
-      data: page,
-      pageInfo: {
-        hasNextPage: start + page.length < found.length,
-        hasPreviousPage: start > 0,
-        startCursor: page[0]?.id ?? null,
-        endCursor: page.at(-1)?.id ?? null,
-      },
-      totalCount: found.length,
-    };
-  },
-  use: async ({ ids }: { ids: string[]; used: boolean }) => ({
-    data: ids.flatMap((id) => {
-      const product = data.products.get(id);
-
-      return product ? [product] : [];
-    }),
-  }),
-});
 
 const assertUp = (data: OrgData) => {
   if (data.contactsError) throw data.contactsError;
@@ -232,7 +124,7 @@ const customers = (data: OrgData) => ({
 
     if (!customer) throw new ORPCError('NOT_FOUND', { status: 404 });
 
-    const updated = { ...customer, ...(state && { state }), updatedAt: now() };
+    const updated = { ...customer, ...(state && { state }), updatedAt: new Date().toISOString() };
 
     data.customers.set(id, updated);
 
@@ -363,6 +255,24 @@ export const addCategory = (orgId: string, name: string, parentId?: string) =>
 /** Puts a product in core's catalog. */
 export const addProduct = (orgId: string, fields: ProductFields & { name: string }) =>
   products(dataOf(orgId)).create(fields);
+
+/**
+ * What `work` answered, and what it read of the organisation's catalog in core meanwhile: product
+ * lookups and category lists.
+ */
+export const catalogReadsDuring = async <T>(orgId: string, work: () => Promise<T>) => {
+  const { catalogReads } = dataOf(orgId);
+  const before = { ...catalogReads };
+  const result = await work();
+
+  return {
+    result,
+    reads: {
+      lookups: catalogReads.lookups - before.lookups,
+      categoryLists: catalogReads.categoryLists - before.categoryLists,
+    },
+  };
+};
 
 /** The customer and company updates the plugin made in core, oldest first. */
 export const contactUpdates = (orgId: string) => dataOf(orgId).contactUpdates;

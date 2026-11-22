@@ -20,6 +20,7 @@ import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
 import { assertPayments, typedPayments } from './payments.ts';
 import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
+import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
 import type { CreateDeal } from './schemas.ts';
 import { recordStageEntry } from './stage-history.ts';
@@ -103,7 +104,10 @@ export const insertDeal = async (
   return created;
 };
 
-/** Checks with core first, then writes in one transaction. */
+/**
+ * Checks with core first, then writes in one transaction. Once it commits, pricing plans price
+ * its lines and its customer's bonus vouchers give their free units on them.
+ */
 export const createDeal = async (
   member: PluginMember,
   inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) => Promise<T>,
@@ -125,7 +129,12 @@ export const createDeal = async (
 
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
 
-    if (prepared.length) afterCommit(() => repriceDeal(member.orgId, deal.id));
+    if (prepared.length) {
+      afterCommit(async () => {
+        await repriceDeal(member.orgId, deal.id);
+        await restateDealVouchersQuietly(member.orgId, deal.id, member.userId);
+      });
+    }
 
     await queueDealReceipt(tx, member, deal, afterCommit);
     await queueDealErkhet(tx, member, deal, afterCommit, 'created');

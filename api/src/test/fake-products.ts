@@ -1,0 +1,120 @@
+import { randomUUID } from 'node:crypto';
+import type { Product } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
+import type { Catalog } from './fake-categories.ts';
+import { listedProducts, type ProductQuery } from './fake-views.ts';
+
+const now = () => new Date().toISOString();
+
+export type ProductFields = Partial<Omit<Product, 'id' | 'createdAt' | 'updatedAt'>>;
+
+const assertCodeFree = (data: Catalog, code: string | null | undefined, id?: string) => {
+  const taken = [...data.products.values()].find(
+    (product) => code && product.code?.toLowerCase() === code.toLowerCase() && product.id !== id,
+  );
+
+  if (taken) {
+    throw new ORPCError('PRODUCT_CODE_EXISTS', { status: 409, data: { productId: taken.id } });
+  }
+};
+
+const assertCategory = (data: Catalog, categoryId: string | null | undefined) => {
+  if (categoryId && !data.categories.has(categoryId)) {
+    throw new ORPCError('INVALID_CATEGORY', { status: 400 });
+  }
+};
+
+/** Core's products: codes are unique, and a category must exist. */
+export const products = (data: Catalog) => ({
+  create: async (input: ProductFields & { name: string }) => {
+    assertCodeFree(data, input.code);
+    assertCategory(data, input.categoryId);
+
+    const product: Product = {
+      id: randomUUID(),
+      kind: 'goods',
+      status: 'active',
+      code: null,
+      barcode: null,
+      categoryId: null,
+      description: null,
+      unit: 'pcs',
+      price: 0,
+      currency: 'MNT',
+      imageIds: [],
+      weightGrams: null,
+      lengthMm: null,
+      widthMm: null,
+      heightMm: null,
+      plugins: ['ecommerce'],
+      customFields: {},
+      archivedAt: null,
+      ...input,
+      parentId: input.parentId ?? null,
+      variantOptions: input.variantOptions ?? {},
+      tagIds: input.tagIds ?? [],
+      createdAt: now(),
+      updatedAt: now(),
+    };
+
+    data.products.set(product.id, product);
+
+    return product;
+  },
+  update: async ({ id, ...input }: ProductFields & { id: string }) => {
+    const product = data.products.get(id);
+
+    if (!product) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    assertCodeFree(data, input.code, id);
+    assertCategory(data, input.categoryId);
+
+    const updated = { ...product, ...input, updatedAt: now() };
+
+    data.products.set(id, updated);
+
+    return updated;
+  },
+  get: async ({ id }: { id: string }) => {
+    const product = data.products.get(id);
+
+    if (!product) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    return product;
+  },
+  lookup: async ({ ids }: { ids: string }) => {
+    data.catalogReads.lookups += 1;
+
+    return {
+      data: ids.split(',').flatMap((id) => {
+        const product = data.products.get(id);
+
+        return product ? [product] : [];
+      }),
+    };
+  },
+  // Core's paging: up to `limit` (30 unless given) after the `cursor` product.
+  list: async (query: ProductQuery) => {
+    const found = listedProducts([...data.products.values()], [...data.categories.values()], query);
+    const start = query.cursor ? found.findIndex((product) => product.id === query.cursor) + 1 : 0;
+    const page = found.slice(start, start + (query.limit ?? 30));
+
+    return {
+      data: page,
+      pageInfo: {
+        hasNextPage: start + page.length < found.length,
+        hasPreviousPage: start > 0,
+        startCursor: page[0]?.id ?? null,
+        endCursor: page.at(-1)?.id ?? null,
+      },
+      totalCount: found.length,
+    };
+  },
+  use: async ({ ids }: { ids: string[]; used: boolean }) => ({
+    data: ids.flatMap((id) => {
+      const product = data.products.get(id);
+
+      return product ? [product] : [];
+    }),
+  }),
+});

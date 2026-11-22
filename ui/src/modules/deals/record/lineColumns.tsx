@@ -7,6 +7,7 @@ import {
   IconCurrency,
   IconDiscount,
   IconFileCheck,
+  IconGiftCard,
   IconHash,
   IconReceipt2,
   IconRosetteDiscount,
@@ -52,7 +53,7 @@ interface Columns {
 
 /**
  * Before the amount, "All columns" shows each discount apart: the member's own as a percent and
- * an amount, what pricing plans and the coupon took off, and all of them together.
+ * an amount, what pricing plans, the coupon and the vouchers took off, and all of them together.
  */
 const useDiscountColumns = ({ disabled, change }: Columns) => {
   const { t } = useTranslation('sales');
@@ -84,6 +85,13 @@ const useDiscountColumns = ({ disabled, change }: Columns) => {
     column<DealLine>('couponDiscount', t('coupon-discount', 'Coupon'), IconTicket, 110, (line) => (
       <MoneyCell value={line.couponDiscount} currency={line.currency} />
     )),
+    column<DealLine>(
+      'voucherDiscount',
+      t('voucher-discount', 'Vouchers'),
+      IconGiftCard,
+      110,
+      (line) => <MoneyCell value={line.voucherDiscount} currency={line.currency} />,
+    ),
     column<DealLine>(
       'discount',
       t('total-discount', 'Total discount'),

@@ -64,6 +64,8 @@ export const PosFields = z.object({
   banFractions: z.boolean().default(false),
   issueEbarimt: z.boolean().default(false),
   acceptCoupons: z.boolean().default(false),
+  /** The cashier picks the buyer's vouchers, and their bonus vouchers give free units by themselves. */
+  acceptVouchers: z.boolean().default(false),
   /** Paid orders earn this score campaign's points for their buyer. */
   earnCampaignId: Id.nullish(),
   /** Paid orders set the buyer's tier in this wallet by the order's amount. */

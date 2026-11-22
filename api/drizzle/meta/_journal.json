@@ -120,6 +120,13 @@
       "when": 1795161293623,
       "tag": "0016_loyalty_ux",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795359404355,
+      "tag": "0017_loyalty_vouchers",
+      "breakpoints": true
     }
   ]
 }

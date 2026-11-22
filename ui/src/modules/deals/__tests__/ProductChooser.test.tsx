@@ -1,7 +1,7 @@
 import { setPluginRuntime } from 'erxes-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { dealOf, noLoyalty } from '~/test/deal.ts';
+import { dealOf, noLoyalty, noVouchers } from '~/test/deal.ts';
 import { click, render, typeInto } from '~/test/render.ts';
 import { DealLines } from '@/deals/record/DealLines.tsx';
 
@@ -62,6 +62,7 @@ const answers: Record<string, unknown> = {
   },
   '/rpc/pipelines/get': { id: 'pipe-1', name: 'Sales', paymentTypes: [], stages: [] },
   '/rpc/coupons/ofDeal': null,
+  '/rpc/vouchers/ofDeal': noVouchers,
   '/rpc/loyaltyPoints/ofDeal': noLoyalty,
 };
 

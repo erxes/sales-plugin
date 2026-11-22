@@ -19,6 +19,7 @@ export const ASSIGNMENT_STATUSES = [
 export const ASSIGNMENT_REWARDS = [
   'points',
   'coupon',
+  'voucher',
   'tier',
 ] as const satisfies Assignment['reward'][];
 
@@ -54,6 +55,7 @@ export const useAssignmentLabels = () => {
     reward: {
       points: t('points', 'Points'),
       coupon: t('coupon', 'Coupon'),
+      voucher: t('voucher', 'Voucher'),
       tier: t('tier', 'Tier'),
     } satisfies Record<Assignment['reward'], string>,
     audience: {

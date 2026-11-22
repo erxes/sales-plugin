@@ -43,11 +43,15 @@ export const paths = {
   settingsLoyaltyWallet: (id: string) => `/sales/settings/loyalty/wallets/${id}`,
   settingsLoyaltyRuns: '/sales/settings/loyalty/runs',
   coupons: '/sales/loyalty/coupons',
+  vouchers: '/sales/loyalty/vouchers',
   loyaltyAssignments: '/sales/loyalty/assignments',
   /** An assignment's page; `new` for a blank one. */
   loyaltyAssignment: (id: string) => `/sales/loyalty/assignments/${id}`,
   settingsCouponCampaigns: '/sales/settings/loyalty/coupons',
   settingsCouponCampaign: (id: string) => `/sales/settings/loyalty/coupons/${id}`,
+  settingsVoucherCampaigns: '/sales/settings/loyalty/vouchers',
+  /** A voucher campaign's page; `new` for a blank one. */
+  settingsVoucherCampaign: (id: string) => `/sales/settings/loyalty/vouchers/${id}`,
   settingsScoreCampaigns: '/sales/settings/loyalty/scores',
   settingsScoreCampaign: (id: string) => `/sales/settings/loyalty/scores/${id}`,
   settingsTierRules: '/sales/settings/loyalty/tier-rules',

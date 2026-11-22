@@ -92,7 +92,7 @@ export const nextPeriodStart = (now: Date, period: Period, timeZone = config.tim
   return periodStart(new Date(current.getTime() + days * DAY_MS), period, timeZone);
 };
 
-const addMonths = (from: Date, months: number) => {
+export const addMonths = (from: Date, months: number) => {
   const date = new Date(from);
 
   date.setUTCMonth(date.getUTCMonth() + months);

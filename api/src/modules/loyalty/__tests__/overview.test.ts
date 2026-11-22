@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs } from '#/test/client.ts';
 import { campaignIn, dealIn } from '../scores/__tests__/helpers.ts';
+import { bonusCampaign, discountCampaign } from '../vouchers/__tests__/helpers.ts';
 
 const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
 
 describe('the loyalty overview', () => {
-  it('shows each wallet’s members, campaigns, payments and tier setters', async () => {
+  it('shows each wallet’s members, campaigns, payments and tier setters, and the campaigns that run', async () => {
     const org = 'org-ov1';
     const client = clientAs(org);
 
@@ -30,6 +31,11 @@ describe('the loyalty overview', () => {
         onlyUpgrade: false,
       },
     });
+
+    // Two voucher campaigns run; a draft doesn't.
+    await client.voucherCampaigns.create(discountCampaign());
+    await client.voucherCampaigns.create(bonusCampaign());
+    await client.voucherCampaigns.create(discountCampaign({ title: 'Later', status: 'draft' }));
 
     const overview = await client.loyaltyOverview.get();
 
@@ -58,6 +64,12 @@ describe('the loyalty overview', () => {
         },
       ],
       activeCouponCampaigns: 0,
+      activeVoucherCampaigns: 2,
+    });
+    expect(await clientAs('org-ov1-other').loyaltyOverview.get()).toEqual({
+      wallets: [],
+      activeCouponCampaigns: 0,
+      activeVoucherCampaigns: 0,
     });
   });
 });

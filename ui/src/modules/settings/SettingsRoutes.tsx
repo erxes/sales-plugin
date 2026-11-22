@@ -6,6 +6,7 @@ import {
   IconChevronLeft,
   IconCoins,
   IconDiscount,
+  IconGiftCard,
   IconLayoutKanban,
   IconPackages,
   IconPercentage,
@@ -38,6 +39,8 @@ import { CampaignsPage } from '@/loyalty/coupons/settings/CampaignsPage.tsx';
 import { TierRulesPage } from '@/loyalty/scores/settings/TierRulesPage.tsx';
 import { ScoreCampaignPage } from '@/loyalty/scores/settings/ScoreCampaignPage.tsx';
 import { ScoreCampaignsPage } from '@/loyalty/scores/settings/ScoreCampaignsPage.tsx';
+import { VoucherCampaignPage } from '@/loyalty/vouchers/settings/VoucherCampaignPage.tsx';
+import { VoucherCampaignsPage } from '@/loyalty/vouchers/settings/VoucherCampaignsPage.tsx';
 import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PlanPage } from '@/pricing/PlanPage.tsx';
@@ -82,7 +85,8 @@ const ErkhetSettingsGroup = () => {
 
 /**
  * Loyalty's settings, in the order a program is set up: wallets, the campaigns that earn into
- * them, the deal stages that set tiers, coupon campaigns, and the runs that expire and reset.
+ * them, the deal stages that set tiers, coupon and voucher campaigns, and the runs that expire
+ * and reset.
  */
 const LoyaltySettingsGroup = () => {
   const { t } = useTranslation('sales');
@@ -118,6 +122,13 @@ const LoyaltySettingsGroup = () => {
               to={paths.settingsCouponCampaigns}
               name={t('coupon-campaigns', 'Coupon campaigns')}
               icon={IconTicket}
+            />
+          )}
+          {me.sees('voucher.view') && (
+            <NavigationMenuLinkItem
+              to={paths.settingsVoucherCampaigns}
+              name={t('voucher-campaigns', 'Voucher campaigns')}
+              icon={IconGiftCard}
             />
           )}
           {wallets && (
@@ -234,7 +245,8 @@ const SettingsSidebar = () => {
         {me.sees('erkhet.view') && <ErkhetSettingsGroup />}
         {(me.sees('loyalty.view') ||
           me.sees('loyalty_wallet.manage') ||
-          me.sees('coupon.view')) && <LoyaltySettingsGroup />}
+          me.sees('coupon.view') ||
+          me.sees('voucher.view')) && <LoyaltySettingsGroup />}
       </Sidebar.Content>
     </>
   );
@@ -278,6 +290,8 @@ export const SettingsRoutes = () => {
         <Route path="loyalty/tier-rules" element={<TierRulesPage />} />
         <Route path="loyalty/coupons" element={<CampaignsPage />} />
         <Route path="loyalty/coupons/:id" element={<CampaignPage />} />
+        <Route path="loyalty/vouchers" element={<VoucherCampaignsPage />} />
+        <Route path="loyalty/vouchers/:id" element={<VoucherCampaignPage />} />
         <Route path="erkhet" element={<Navigate to={paths.settingsErkhet} replace />} />
         <Route path="ebarimt" element={<Navigate to={paths.settingsEbarimt} replace />} />
         <Route path="*" element={<Navigate to={paths.settingsBoards} replace />} />

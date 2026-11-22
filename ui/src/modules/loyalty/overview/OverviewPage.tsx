@@ -209,11 +209,17 @@ export const OverviewPage = () => {
       {overview.data.wallets.map((wallet) => (
         <WalletCard key={wallet.id} wallet={wallet} />
       ))}
-      <p className="text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
         <Link to={paths.settingsCouponCampaigns} className="hover:underline">
           {t('overview-coupons', '{{count}} coupon campaigns run.', {
             count: overview.data.activeCouponCampaigns,
             defaultValue_one: '{{count}} coupon campaign runs.',
+          })}
+        </Link>
+        <Link to={paths.settingsVoucherCampaigns} className="hover:underline">
+          {t('voucher-overview-campaigns', '{{count}} voucher campaigns run.', {
+            count: overview.data.activeVoucherCampaigns,
+            defaultValue_one: '{{count}} voucher campaign runs.',
           })}
         </Link>
       </p>

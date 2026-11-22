@@ -48,6 +48,21 @@ export const pointsTo = (
   ...fields,
 });
 
+/** A voucher of the campaign to each of `owners`, picked customers, once; `fields` change it. */
+export const voucherTo = (
+  voucherCampaignId: string,
+  owners: { id: string }[],
+  fields: Partial<AssignmentInput> = {},
+): AssignmentInput => ({
+  title: 'Welcome voucher',
+  ownerType: 'customer',
+  audience: 'owners',
+  ownerIds: owners.map(({ id }) => id),
+  reward: 'voucher',
+  voucherCampaignId,
+  ...fields,
+});
+
 /**
  * Core delivering the assignment jobs queued in the organisation until no new one is queued: each
  * batch queues the next. Jobs delivered before come again, as a retry would.

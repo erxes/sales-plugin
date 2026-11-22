@@ -4,8 +4,10 @@ import type { Tx } from '#/db/client.ts';
 import { loyaltyAssignmentAwards, loyaltyAssignments } from '#/db/schema/assignments.ts';
 import { couponCampaigns } from '#/db/schema/coupons.ts';
 import type { OwnerType } from '#/db/schema/loyalty.ts';
+import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { columnsOf, notFound } from '#/modules/shared.ts';
 import type { Wallet } from '../schemas.ts';
+import { notIssuing } from '../vouchers/terms.ts';
 import { walletFor } from '../wallets.service.ts';
 import type { Audience, AssignmentFields } from './schemas.ts';
 
@@ -116,9 +118,38 @@ export const rewardCampaign = async (tx: Tx, campaignId: string, live = false) =
   return campaign;
 };
 
+/**
+ * The campaign a voucher reward gives from: any but a trashed one. Given `at`, a run's time, it
+ * must give vouchers then: active, and `at` within its dates.
+ */
+export const rewardVoucherCampaign = async (tx: Tx, campaignId: string, at: Date | null = null) => {
+  const [campaign] = await tx
+    .select()
+    .from(voucherCampaigns)
+    .where(eq(voucherCampaigns.id, campaignId));
+
+  if (!campaign) throw notFound('voucher campaign');
+
+  if (campaign.status === 'trash') {
+    throw badRequest(`Voucher campaign ${campaign.title} is in the trash`);
+  }
+
+  const why = at ? notIssuing(campaign, at) : null;
+
+  if (why) throw badRequest(why);
+
+  return campaign;
+};
+
 /** What each owner gets, as the row keeps it, checked against its wallet or campaign. */
 const rewardValues = async (tx: Tx, fields: AssignmentFields) => {
-  const none = { walletId: null, points: null, couponCampaignId: null, tier: null };
+  const none = {
+    walletId: null,
+    points: null,
+    couponCampaignId: null,
+    voucherCampaignId: null,
+    tier: null,
+  };
 
   if (fields.reward === 'coupon') {
     const campaign = await rewardCampaign(
@@ -127,6 +158,15 @@ const rewardValues = async (tx: Tx, fields: AssignmentFields) => {
     );
 
     return { ...none, reward: fields.reward, couponCampaignId: campaign.id };
+  }
+
+  if (fields.reward === 'voucher') {
+    const campaign = await rewardVoucherCampaign(
+      tx,
+      need(fields.voucherCampaignId, 'Pick a voucher campaign'),
+    );
+
+    return { ...none, reward: fields.reward, voucherCampaignId: campaign.id };
   }
 
   const wallet = await rewardWallet(tx, need(fields.walletId, 'Pick a wallet'), fields.ownerType);
@@ -179,6 +219,7 @@ const REWARD_COLUMNS = [
   'walletId',
   'points',
   'couponCampaignId',
+  'voucherCampaignId',
   'tier',
 ] as const;
 

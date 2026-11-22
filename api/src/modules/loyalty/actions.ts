@@ -1,10 +1,12 @@
 import type { CoreCall } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import type { ActionOutput } from '#/db/schema/automations.ts';
+import { VALIDITY_UNITS, voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { LOYALTY_ACTIONS } from '#/loyalty-manifest.ts';
-import { Id } from '#/modules/shared.ts';
+import { Id, notFound } from '#/modules/shared.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
 import { mayEarn } from './eligibility.ts';
 import type { Via } from './events.ts';
@@ -16,6 +18,8 @@ import { recordPurchase } from './scores/purchases.ts';
 import type { Owner } from './schemas.ts';
 import type { TierBand } from '#/db/schema/scores.ts';
 import { applyOwnerTier, tierForPurchase } from './tiers.ts';
+import { issueVouchers } from './vouchers/lifecycle.ts';
+import { addValidity, type Campaign, expiresAt, notIssuing } from './vouchers/terms.ts';
 import { activeWallet } from './wallets.service.ts';
 
 // Loyalty's automation actions; `modules/automations/actions.ts` runs them once per key.
@@ -82,13 +86,30 @@ const SetTier = z.object({
   endDate: optional(z.coerce.date()),
 });
 
+const GiveVoucher = z.object({
+  campaignId: Id,
+  /** The step's own term, from when the voucher is given; none: the campaign's. */
+  validityCount: optional(z.coerce.number().int().min(1).max(1000)),
+  validityUnit: optional(z.enum(VALIDITY_UNITS)),
+});
+
+/** The run's customer or company; null for a run about anything else. */
+const subjectOwner = (subject: Subject): Owner | null =>
+  subject?.type === 'customer' || subject?.type === 'company'
+    ? { ownerType: subject.type, ownerId: subject.id }
+    : null;
+
 /** The run's customer or company owns the account; a run without one cannot act. */
 const ownerOf = (subject: Subject): Owner => {
-  if (subject?.type === 'customer' || subject?.type === 'company') {
-    return { ownerType: subject.type, ownerId: subject.id };
+  const owner = subjectOwner(subject);
+
+  if (!owner) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'This step needs the run’s customer or company',
+    });
   }
 
-  throw new ORPCError('BAD_REQUEST', { message: 'This step needs the run’s customer or company' });
+  return owner;
 };
 
 /** An automation acts for its owner; the entries say which automation did it. */
@@ -223,8 +244,69 @@ const setTier: Handler = async (caller, once, input, subject) => {
   });
 };
 
+/** The step's own term from `now`, never past the campaign's finish date of use; null: none. */
+const stepEnd = (campaign: Campaign, fields: z.infer<typeof GiveVoucher>, now: Date) => {
+  if (!fields.validityCount) return null;
+
+  const end = addValidity(now, fields.validityCount, fields.validityUnit ?? 'day');
+  const { finishDateOfUse } = campaign;
+
+  return finishDateOfUse && finishDateOfUse < end ? finishDateOfUse : end;
+};
+
+/**
+ * One voucher of a campaign for the run's customer or company, in the automation's name. A run
+ * about neither, a campaign that gives none now and an owner at its limit are skipped with why.
+ */
+const giveVoucher: Handler = async (caller, once, input, subject) => {
+  const fields = GiveVoucher.parse(input);
+  const owner = subjectOwner(subject);
+
+  if (!owner) return { voucherId: null, skipped: 'The run has no customer or company' };
+
+  return once(async (tx): Promise<ActionOutput> => {
+    const now = new Date();
+
+    // Locked, as issuing locks it: it can't stop giving between this check and the voucher.
+    const [campaign] = await tx
+      .select()
+      .from(voucherCampaigns)
+      .where(eq(voucherCampaigns.id, fields.campaignId))
+      .for('update');
+
+    if (!campaign) throw notFound('voucher campaign');
+
+    const why = notIssuing(campaign, now);
+
+    if (why) return { voucherId: null, skipped: why };
+
+    const { issued, refused } = await issueVouchers(tx, caller.orgId, campaign, [owner], {
+      by: caller.userId,
+      source: 'automation',
+      sourceId: caller.runId ?? null,
+      endsAt: stepEnd(campaign, fields, now),
+    });
+
+    const [voucher] = issued;
+
+    if (voucher) {
+      return {
+        voucherId: voucher.id,
+        expiresAt: expiresAt(voucher, campaign)?.toISOString() ?? null,
+      };
+    }
+
+    const [refusal] = refused;
+
+    if (!refusal) throw new Error('No voucher was given');
+
+    return { voucherId: null, skipped: refusal.reason };
+  });
+};
+
 export const LOYALTY_HANDLERS: Record<string, Handler> = {
   [LOYALTY_ACTIONS.givePoints]: givePoints,
   [LOYALTY_ACTIONS.earnPoints]: earnPoints,
   [LOYALTY_ACTIONS.setTier]: setTier,
+  [LOYALTY_ACTIONS.giveVoucher]: giveVoucher,
 };

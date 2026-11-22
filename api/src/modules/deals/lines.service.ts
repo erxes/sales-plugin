@@ -18,12 +18,13 @@ export interface LineMoney {
   manualDiscount: number;
   pricingDiscount: number;
   couponDiscount: number;
+  voucherDiscount: number;
   taxPercent: number;
 }
 
 /**
  * The money on a line, in the smallest unit: gross − discount + tax. The member's own discount,
- * the pricing plans' and the coupon's add up, and together never pass the gross.
+ * the pricing plans', the coupon's and the vouchers' add up, and together never pass the gross.
  */
 export const lineAmounts = (line: LineMoney) => {
   const gross = Math.round(line.quantity * line.unitPrice);
@@ -35,11 +36,29 @@ export const lineAmounts = (line: LineMoney) => {
       : line.manualDiscount,
   );
 
-  const discount = Math.min(gross, manualDiscount + line.pricingDiscount + line.couponDiscount);
+  const discount = Math.min(
+    gross,
+    manualDiscount + line.pricingDiscount + line.couponDiscount + line.voucherDiscount,
+  );
+
   const tax = Math.round(((gross - discount) * line.taxPercent) / 100);
 
   return { manualDiscount, discount, tax, amount: gross - discount + tax };
 };
+
+/** What the coupon and vouchers take off, set to none: the line as it is before them. */
+const NO_OFFERS = { couponDiscount: 0, voucherDiscount: 0 };
+
+/**
+ * The line's amount before the coupon and the vouchers take anything off: what their minimum
+ * and maximum spend count, so neither depends on the other.
+ */
+export const amountBeforeOffers = (line: LineMoney) =>
+  lineAmounts({ ...line, ...NO_OFFERS }).amount;
+
+/** The lines without the coupon's and the vouchers' discounts, as a copy of the deal starts. */
+export const withoutOffers = <T extends LineMoney>(lines: T[]) =>
+  lines.map((line) => ({ ...line, ...NO_OFFERS, ...lineAmounts({ ...line, ...NO_OFFERS }) }));
 
 /** Whether the pipeline lets deals use the product (empty lists: any). */
 export const productAllowed = (
@@ -88,8 +107,8 @@ export const lineValues = (
   if (!name) throw new ORPCError('BAD_REQUEST', { message: 'A line needs a product or a name' });
 
   const unitPrice = input.unitPrice ?? product?.price ?? 0;
-  // Pricing and the coupon restate their own discounts once the line is saved.
-  const money = { ...input, unitPrice, pricingDiscount: 0, couponDiscount: 0 };
+  // Pricing, the coupon and the vouchers restate their own discounts once the line is saved.
+  const money = { ...input, unitPrice, pricingDiscount: 0, couponDiscount: 0, voucherDiscount: 0 };
 
   return {
     productId: input.productId ?? null,
@@ -109,6 +128,7 @@ export const lineValues = (
     endDate: input.endDate ?? null,
     pricingDiscount: 0,
     couponDiscount: 0,
+    voucherDiscount: 0,
     ...lineAmounts(money),
   };
 };
