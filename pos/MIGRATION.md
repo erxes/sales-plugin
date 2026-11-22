@@ -107,7 +107,9 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       printing only new lines on the kitchen ticket that ordering prints without a kitchen screen
 - [x] Remainders on the products, the in-stock filter and Fetch remainders
 - [ ] Printers (QZ Tray), paper width
-- [ ] `/extended`: the customer-facing screen showing the active order and its payment
+- [x] `/extended`: the customer-facing screen beside the till, as the old one: the cart, the buyer,
+      the payments so far, what is left, and a thank-you once paid; it reads the till's cart and open
+      order from the device's storage and payments live from the hub
 - [x] Printouts: the sale's receipt, the kitchen ticket and the customer's bill (`/reciept/ebarimt`,
       `/reciept/progress`), printed in place
 - [x] The cash-up's receipt (`/reciept/cover`): in a side sheet from the list, printed in place
