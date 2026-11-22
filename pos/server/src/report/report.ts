@@ -1,24 +1,83 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq, gte, inArray, isNotNull, lte, ne } from 'drizzle-orm';
+import type { ClientConfig } from '@sales/api/pos-client';
 import { z } from 'zod';
-import { db } from '#/db/client.ts';
-import { orderItems, orders } from '#/db/schema.ts';
+import { productsById } from '#/orders/catalog.ts';
 import { tillProcedure } from '#/orders/orders.ts';
 import { mayReport } from '#/orders/screens.ts';
+import { DATE_TYPES, reportOrders } from './orders.ts';
+
+type Found = Awaited<ReturnType<typeof reportOrders>>;
+
+interface Sold {
+  name: string;
+  code: string | null;
+  unitPrice: number;
+  count: number;
+  totalAmount: number;
+}
 
 const add = (totals: Map<string, number>, key: string, amount: number) => {
   if (amount) totals.set(key, (totals.get(key) ?? 0) + amount);
 };
 
+/** One cashier's part: their orders' payments, and the products sold by category. */
+const cashierPart = (config: ClientConfig, { orders, items }: Found, userId: string) => {
+  const own = orders.filter((order) => (order.userId ?? '') === userId);
+  const ids = new Set(own.map((order) => order.id));
+  const byType = new Map<string, number>();
+  const products = productsById(config);
+  const names = new Map(config.categories.map((category) => [category.id, category.name]));
+
+  const categories = new Map<string, Map<string, Sold>>();
+
+  for (const order of own) {
+    for (const one of order.paidAmounts) add(byType, one.type, one.amount);
+  }
+
+  for (const item of items.filter((line) => ids.has(line.orderId))) {
+    const product = products.get(item.productId);
+    const categoryId = product?.categoryId ?? '';
+    const sold = categories.get(categoryId) ?? new Map<string, Sold>();
+    const before = sold.get(item.productId);
+
+    sold.set(item.productId, {
+      name: product?.name ?? item.name,
+      code: product?.code ?? null,
+      unitPrice: item.unitPrice,
+      count: (before?.count ?? 0) + item.quantity,
+      totalAmount:
+        (before?.totalAmount ?? 0) + Math.round(item.quantity * item.unitPrice) - item.discount,
+    });
+    categories.set(categoryId, sold);
+  }
+
+  return {
+    userId,
+    amounts: {
+      cashAmount: own.reduce((sum, order) => sum + order.cashAmount, 0),
+      mobileAmount: own.reduce((sum, order) => sum + order.mobileAmount, 0),
+      totalAmount: own.reduce((sum, order) => sum + order.totalAmount, 0),
+      count: own.length,
+      byType: [...byType].map(([type, amount]) => ({ type, amount })),
+    },
+    categories: [...categories].map(([categoryId, sold]) => ({
+      categoryId,
+      name: names.get(categoryId) ?? 'Unknown',
+      products: [...sold].map(([productId, product]) => ({ productId, ...product })),
+    })),
+  };
+};
+
 /**
- * The day's sales per cashier, as the old daily report: paid orders in the range, their payments
- * by type and the products sold.
+ * The report per cashier, as the old daily report: the orders whose chosen date is in the range,
+ * their payments by type and the products sold, by category. Orders no cashier took come last.
  */
 const daily = tillProcedure
   .input(
     z.object({
       from: z.coerce.date(),
       to: z.coerce.date(),
+      dateType: z.enum(DATE_TYPES).default('paid'),
       userIds: z.array(z.string()).max(100).default([]),
     }),
   )
@@ -26,65 +85,13 @@ const daily = tillProcedure
     if (!mayReport(till.config, till.userId))
       throw new ORPCError('FORBIDDEN', { message: 'Тайлан харах эрхгүй байна' });
 
-    const paid = await db
-      .select()
-      .from(orders)
-      .where(
-        and(
-          eq(orders.posId, till.posId),
-          isNotNull(orders.paidAt),
-          ne(orders.status, 'return'),
-          gte(orders.paidAt, input.from),
-          lte(orders.paidAt, input.to),
-          input.userIds.length ? inArray(orders.userId, input.userIds) : undefined,
-        ),
-      );
+    const found = await reportOrders(till.posId, input);
 
-    const items = paid.length
-      ? await db
-          .select()
-          .from(orderItems)
-          .where(
-            inArray(
-              orderItems.orderId,
-              paid.map((order) => order.id),
-            ),
-          )
-      : [];
+    const users = [...new Set(found.orders.map((order) => order.userId ?? ''))].toSorted((a, b) =>
+      a === '' ? 1 : b === '' ? -1 : a.localeCompare(b),
+    );
 
-    const users = [...new Set(paid.map((order) => order.userId ?? ''))];
-
-    return users.map((userId) => {
-      const own = paid.filter((order) => (order.userId ?? '') === userId);
-      const ids = new Set(own.map((order) => order.id));
-      const amounts = new Map<string, number>();
-      const products = new Map<string, { name: string; quantity: number; amount: number }>();
-
-      for (const order of own) {
-        add(amounts, 'total', order.totalAmount);
-        add(amounts, 'cash', order.cashAmount);
-        add(amounts, 'mobile', order.mobileAmount);
-
-        for (const one of order.paidAmounts) add(amounts, one.type, one.amount);
-      }
-
-      for (const item of items.filter((line) => ids.has(line.orderId))) {
-        const sold = products.get(item.productId) ?? { name: item.name, quantity: 0, amount: 0 };
-
-        products.set(item.productId, {
-          name: item.name,
-          quantity: sold.quantity + item.quantity,
-          amount: sold.amount + Math.round(item.quantity * item.unitPrice),
-        });
-      }
-
-      return {
-        userId,
-        count: own.length,
-        amounts: [...amounts].map(([type, amount]) => ({ type, amount })),
-        products: [...products].map(([productId, sold]) => ({ productId, ...sold })),
-      };
-    });
+    return users.map((userId) => cashierPart(till.config, found, userId));
   });
 
 export const reportProcedures = { daily };

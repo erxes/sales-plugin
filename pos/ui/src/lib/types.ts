@@ -21,3 +21,9 @@ export type BillType = Inputs['orders']['settle']['billType'];
 export type Cover = Outputs['covers']['detail'];
 
 export type CoverDetail = Cover['details'][number];
+
+/** One cashier's part of the daily report. */
+export type ReportPart = Outputs['report']['daily'][number];
+
+/** Which of an order's dates the report's range is of. */
+export type ReportDateType = NonNullable<Inputs['report']['daily']['dateType']>;

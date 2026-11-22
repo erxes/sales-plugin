@@ -90,7 +90,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] `/cover`: cash-up (`covers`, `coverDetail`, `coverAmounts`, `coversAdd`, `coversEdit`,
       `coversConfirm`, `coversRemove`)
 - [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)
-- [x] `/report`: daily report (`dailyReport`)
+- [x] `/report`: daily report (`dailyReport`) by cashier, date type and time range, printed as the
+      old receipt
 - [ ] `/order-logs`: order change logs and cart audit (`posclientOrderChangeLogs`,
       `posclientOrderAuditLogs`, `posclientCartAuditRecord`)
 - [x] `/settings`: layout, sync config, send orders, delete old orders

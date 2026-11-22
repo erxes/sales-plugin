@@ -65,3 +65,17 @@ export const CommandItem = ({
     {...props}
   />
 );
+
+export const CommandEmpty = (props: ComponentProps<typeof CommandPrimitive.Empty>) => (
+  <CommandPrimitive.Empty className="py-6 text-center" {...props} />
+);
+
+export const CommandSeparator = ({
+  className,
+  ...props
+}: ComponentProps<typeof CommandPrimitive.Separator>) => (
+  <CommandPrimitive.Separator
+    className={cn('-mx-1 h-px bg-slate-200 dark:bg-slate-800', className)}
+    {...props}
+  />
+);

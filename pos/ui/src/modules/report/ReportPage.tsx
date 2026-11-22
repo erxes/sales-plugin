@@ -1,93 +1,56 @@
 import { useQuery } from '@tanstack/react-query';
-import { FileBarChart2Icon, PrinterIcon } from 'lucide-react';
+import { FileBarChart2Icon, ShieldXIcon } from 'lucide-react';
+import { useAtomValue } from 'jotai';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Link } from 'react-router';
 import { useConfig } from '@/hooks/useConfig';
-import { dayInput, endOfDay, startOfDay } from '@/lib/dates';
-import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import { HeaderLayout } from '@/modules/header/HeaderLayout';
-import { paymentLabel } from '@/modules/payment/labels';
+import { currentUserAtom } from '@/store/config.store';
+import { type ReportFilter, ReportForm } from './ReportForm';
+import { ReportReceipt } from './ReportReceipt';
 
-const amountLabel = (type: string, label: (type: string) => string) =>
-  type === 'total' ? 'Нийт дүн' : label(type);
+const Denied = () => (
+  <div className="flex flex-auto items-center justify-center shadow-inner bg-neutral-50">
+    <div className="flex items-center flex-col shadow-xl py-12 px-20 rounded-lg bg-white">
+      <ShieldXIcon className="h-16 w-16 text-neutral-600" strokeWidth={1.2} />
+      <p className="mt-4">Permission denied</p>
+    </div>
+  </div>
+);
 
-/** The daily report: each cashier's paid orders, payments by type and products sold. */
+/** The daily report: the filter on the left, the printable report beside it. */
 export const ReportPage = () => {
-  const { config, currency } = useConfig();
-  const today = dayInput(new Date());
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
-  const users = new Map(config.users.map((user) => [user.id, user.fullName ?? user.email ?? '']));
+  const { config } = useConfig();
+  const user = useAtomValue(currentUserAtom);
+  const [filter, setFilter] = useState<ReportFilter | null>(null);
 
-  const { data, error } = useQuery(
-    orpc.report.daily.queryOptions({ input: { from: startOfDay(from), to: endOfDay(to) } }),
-  );
+  const allowed =
+    Boolean(user?.isAdmin) || Boolean(config.pos.permissionConfig.cashiers?.seeReport);
+
+  const report = useQuery({
+    ...orpc.report.daily.queryOptions({ input: filter ?? { from: new Date(), to: new Date() } }),
+    enabled: allowed && filter !== null,
+  });
 
   return (
     <>
       <HeaderLayout>
-        <span className="inline-flex items-end text-sm font-semibold">
+        <Link to="/report" className="inline-flex items-end text-sm font-semibold">
           <FileBarChart2Icon className="mr-1" />
           Тайлан
-        </span>
+        </Link>
       </HeaderLayout>
-      <div className="flex-auto overflow-y-auto">
-        <div className="mx-auto max-w-xl space-y-4 p-4">
-          <div className="flex items-end gap-2 print:hidden">
-            <div className="space-y-1">
-              <Label htmlFor="report-from">Эхлэх</Label>
-              <Input
-                id="report-from"
-                type="date"
-                value={from}
-                onChange={(event) => setFrom(event.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="report-to">Дуусах</Label>
-              <Input
-                id="report-to"
-                type="date"
-                value={to}
-                onChange={(event) => setTo(event.target.value)}
-              />
-            </div>
-            <Button variant="outline" onClick={() => window.print()}>
-              <PrinterIcon className="mr-2 h-4 w-4" />
-              Хэвлэх
-            </Button>
-          </div>
-          {error && <p className="text-destructive">{error.message}</p>}
-          {data?.length === 0 && <p className="text-black/60">Энэ хугацаанд борлуулалт алга</p>}
-          {(data ?? []).map((cashier) => (
-            <div key={cashier.userId} className="space-y-2 rounded-lg border p-4 text-sm">
-              <div className="flex justify-between font-bold">
-                <span>{users.get(cashier.userId) || 'Тодорхойгүй'}</span>
-                <span>{cashier.count} захиалга</span>
-              </div>
-              <div className="border-y border-dashed py-2">
-                {cashier.amounts.map((one) => (
-                  <div key={one.type} className="flex justify-between">
-                    <span>{amountLabel(one.type, (type) => paymentLabel(config, type))}</span>
-                    <span className="font-semibold">{formatMoney(one.amount, currency)}</span>
-                  </div>
-                ))}
-              </div>
-              {cashier.products.map((product) => (
-                <div key={product.productId} className="flex justify-between text-xs">
-                  <span>
-                    {product.name} x{product.quantity}
-                  </span>
-                  <span>{formatMoney(product.amount, currency)}</span>
-                </div>
-              ))}
-            </div>
-          ))}
+      {allowed ? (
+        <div className="md:flex flex-auto w-full px-5 py-4 print:w-[72mm] print:px-0 print:py-0 print:overflow-visible overflow-hidden print:block">
+          <ReportForm onFilter={setFilter} loading={report.isFetching} />
+          {filter && report.data && (
+            <ReportReceipt report={report.data} from={filter.from} to={filter.to} />
+          )}
         </div>
-      </div>
+      ) : (
+        <Denied />
+      )}
     </>
   );
 };

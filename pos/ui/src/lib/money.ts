@@ -16,4 +16,5 @@ export const toMinor = (amount: number, currency: string) =>
 export const formatMoney = (amount: number, currency: string) =>
   `${toMajor(amount, currency).toLocaleString()}${symbols[currency] ?? ` ${currency}`}`;
 
-/** A number with grouping, as the old client showed counts and amounts. */
+/** A count with grouping, as the old client showed it: `1,250.5`. */
+export const formatNum = (value: number) => value.toLocaleString();
