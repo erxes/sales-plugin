@@ -44,7 +44,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       and with `checkRemainder` sells no more than it, offline too.
 - [x] Customers. `poscCustomers`, `poscCustomerDetail`, `poscCustomersAdd`, `poscCustomerForm`
       searched and made core contacts. Now `/pos-client/buyers` and `/pos-client/buyers/search`
-      reach core through the SDK; offline, the till sells without a buyer.
+      reach core through the SDK; offline, the till sells without a buyer. The till's buyer field
+      searches as the cashier types (F9); adding a customer opens a form.
 
 ## Package
 
@@ -74,10 +75,11 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 
 - [x] Login screen (`posLogin`, `posCurrentUser`), clear session
 - [x] Logout in the menu
-- [ ] The cashier switch (`posUsers`, `posUserChanged`)
+- [x] The cashier switch: the old till had none past logout and sign-in. `posUsers` only fed the
+      report's cashier filter, now the config's users; nothing used `posUserChanged`
 - [x] `/`: the till, with the main, coffee shop and restaurant layouts and the barcode scanner
-- [ ] The market, kiosk and mobile layouts (`modules/kiosk`, `modules/mobile`)
-- [ ] `/choose-type`: eat in, take away, delivery
+- [ ] The market, kiosk and mobile layouts (`modules/kiosk`, `modules/mobile`), with the kiosk's
+      `/choose-type`: eat in or take away
 - [x] Slots: tables and their status, live (`poscSlots`, `slotsStatusUpdated`)
 - [x] Payment dialog: cash and the POS's payment types, split amounts, eBarimt buyer
       (`ordersAddPayment`, `ordersSettlePayment`)

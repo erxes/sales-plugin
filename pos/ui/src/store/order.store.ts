@@ -7,14 +7,15 @@ import { checkoutDialogOpenAtom, currentPaymentTypeAtom, selectedTabAtom } from 
 /** The order the till has open, if it has been saved. */
 export const activeOrderIdAtom = atomWithStorage<string | null>('activeOrderId', null);
 
-export const orderTypeAtom = atom<OrderType>('eat');
-export const slotCodeAtom = atom<string | null>(null);
-export const descriptionAtom = atom('');
-export const isPreAtom = atom(false);
-export const dueAtAtom = atom<string>('');
+// The order being made outlives a reload like its cart, so saving after one keeps them.
+export const orderTypeAtom = atomWithStorage<OrderType>('orderType', 'eat');
+export const slotCodeAtom = atomWithStorage<string | null>('slotCode', null);
+export const descriptionAtom = atomWithStorage('orderDescription', '');
+export const isPreAtom = atomWithStorage('isPre', false);
+export const dueAtAtom = atomWithStorage('dueAt', '');
 
 /** The cashier's discount on the order: a percent, or an amount in minor units. */
-export const directDiscountAtom = atom(0);
+export const directDiscountAtom = atomWithStorage('directDiscount', 0);
 export const directIsAmountAtom = atomWithStorage('directIsAmount', false);
 
 /** The cart's total less the cashier's discount, as the hub will price it. */
@@ -34,7 +35,7 @@ export interface Buyer {
   code?: string | null;
 }
 
-export const buyerAtom = atom<Buyer | null>(null);
+export const buyerAtom = atomWithStorage<Buyer | null>('buyer', null);
 
 /** Clears the till for the next order. */
 export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
