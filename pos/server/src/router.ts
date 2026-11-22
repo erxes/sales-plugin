@@ -4,6 +4,7 @@ import { buyerProcedures } from '#/buyers/buyers.ts';
 import { configProcedures } from '#/configs/configs.ts';
 import { coverProcedures } from '#/covers/covers.ts';
 import { orderProcedures } from '#/orders/orders.ts';
+import { remainderProcedures } from '#/remainders/procedures.ts';
 import { reportProcedures } from '#/report/report.ts';
 import { syncProcedures } from '#/sync/sync.ts';
 
@@ -14,6 +15,7 @@ export const router = {
   buyers: buyerProcedures,
   orders: orderProcedures,
   covers: coverProcedures,
+  remainders: remainderProcedures,
   report: reportProcedures,
   sync: syncProcedures,
 };

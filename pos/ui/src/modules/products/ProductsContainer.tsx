@@ -1,6 +1,7 @@
 import { InitialCategories, ProductCategories } from './CategoriesSheet';
 import { Products } from './Products';
 import { Search } from './Search';
+import { ToggleRemainder } from './ToggleRemainder';
 
 /** Search, categories and the menu: the left of the till. */
 export const ProductsContainer = () => (
@@ -10,6 +11,7 @@ export const ProductsContainer = () => (
       <div className="flex flex-auto overflow-hidden">
         <ProductCategories />
         <InitialCategories />
+        <ToggleRemainder />
       </div>
     </div>
     <div className="flex flex-auto overflow-hidden relative">

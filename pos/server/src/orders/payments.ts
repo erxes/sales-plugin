@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
+import { takeSold } from '#/remainders/remainders.ts';
 import { db } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
 import { announce } from './events.ts';
@@ -75,21 +76,24 @@ const markPaid = async (
 ) => {
   const now = new Date();
 
-  await db
-    .update(orders)
-    .set({
-      ...fields,
-      paidAt: now,
-      updatedAt: now,
-      syncState: 'pending',
-      syncError: null,
-      status: statusAfter(
-        till.config,
-        { button: 'settle', isPre: false, paid: true, hasNewItems: false },
-        { status: order.status, isPre: order.isPre, paid: false },
-      ),
-    })
-    .where(eq(orders.id, order.id));
+  await db.transaction(async (tx) => {
+    await takeSold(tx, till.posId, order.items);
+    await tx
+      .update(orders)
+      .set({
+        ...fields,
+        paidAt: now,
+        updatedAt: now,
+        syncState: 'pending',
+        syncError: null,
+        status: statusAfter(
+          till.config,
+          { button: 'settle', isPre: false, paid: true, hasNewItems: false },
+          { status: order.status, isPre: order.isPre, paid: false },
+        ),
+      })
+      .where(eq(orders.id, order.id));
+  });
 };
 
 /** Closes a sale its payments cover exactly, with the eBarimt receipt the buyer asked for. */

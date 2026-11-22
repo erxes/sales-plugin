@@ -22,6 +22,13 @@
       "when": 1795340540682,
       "tag": "0002_direct_discount",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795341118228,
+      "tag": "0003_remainders",
+      "breakpoints": true
     }
   ]
 }

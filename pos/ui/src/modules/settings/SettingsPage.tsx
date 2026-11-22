@@ -14,6 +14,7 @@ import { orpc } from '@/lib/orpc';
 import { HeaderLayout } from '@/modules/header/HeaderLayout';
 import { modeAtom } from '@/store/ui.store';
 import { SettingsButton } from './components/Button';
+import { FetchRemainders } from './FetchRemainders';
 import { SyncConfig } from './SyncConfig';
 
 const isMode = (value: string): value is Mode => MODES.some((mode) => mode === value);
@@ -138,6 +139,11 @@ export const SettingsPage = () => {
               erxes дээрх тохиргоо руу очих
             </a>
           </Section>
+          {config.pos.showRemainder && (
+            <Section title="Үлдэгдэл">
+              <FetchRemainders />
+            </Section>
+          )}
           <Section title="Захиалга илгээх">
             <SyncOrders />
           </Section>

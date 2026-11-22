@@ -66,4 +66,24 @@ export type PosBuyer = z.infer<typeof PosBuyer>;
 /** `POST /pos-client/buyers/search`. */
 export const PosBuyers = z.object({ buyers: z.array(PosBuyer) });
 
-export { ClientOrder, PosBuyerCreate, PosBuyerSearch, PushCover, PushOrders } from './schemas.ts';
+/** `POST /pos-client/remainders`: each product's stock in Erkhet, in total and by account and location. */
+export const PosRemainders = z.object({
+  remainders: z.array(
+    z.object({
+      productId: z.string(),
+      remainder: z.number(),
+      remainders: z.array(
+        z.object({ account: z.string(), location: z.string(), remainder: z.number() }),
+      ),
+    }),
+  ),
+});
+
+export {
+  ClientOrder,
+  PosBuyerCreate,
+  PosBuyerSearch,
+  PosRemainderQuery,
+  PushCover,
+  PushOrders,
+} from './schemas.ts';

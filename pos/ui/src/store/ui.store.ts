@@ -9,6 +9,9 @@ export const modeAtom = atomWithStorage<Mode>('mode', 'main');
 export const searchAtom = atom('');
 export const activeCategoryAtom = atom<string | null>(null);
 
+/** Only products with stock left, when the till shows stock. */
+export const toggleRemainderAtom = atom(false);
+
 /** The payment dialog over the till, and the payment type being taken in it. */
 export const checkoutDialogOpenAtom = atom(false);
 export const currentPaymentTypeAtom = atom<string | null>(null);

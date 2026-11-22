@@ -4,6 +4,7 @@ import type { ClientConfig } from '@sales/api/pos-client';
 import { eq } from 'drizzle-orm';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
+import { checkStock, stockOf } from '#/remainders/remainders.ts';
 import { directDiscountPercent } from './discount.ts';
 import { announce } from './events.ts';
 import { type Line, pricedLines } from './lines.ts';
@@ -71,6 +72,8 @@ const checkInput = (input: OrderInput) => {
 export const addOrder = async (till: Till, input: OrderInput) => {
   checkInput(input);
 
+  if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
+
   const { lines, total } = priced(till, input);
   const now = new Date();
   const id = randomUUID();
@@ -107,6 +110,8 @@ export const addOrder = async (till: Till, input: OrderInput) => {
 /** The order again from the till's cart; a line it had keeps its kitchen status. */
 export const editOrder = async (till: Till, id: string, input: OrderInput) => {
   checkInput(input);
+
+  if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
   const saved = await db.transaction(async (tx) => {
     const before = await orderDetail(tx, till.posId, id);

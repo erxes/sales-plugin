@@ -123,3 +123,6 @@ export const PosBuyerCreate = z
     message: 'Give a phone or an email',
     path: ['primaryPhone'],
   });
+
+/** `POST /pos-client/remainders`: the products to count in Erkhet, by the POS's account and location. */
+export const PosRemainderQuery = z.object({ productIds: z.array(Id).min(1).max(100) });

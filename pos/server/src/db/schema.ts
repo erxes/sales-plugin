@@ -1,4 +1,12 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  primaryKey,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 import type { PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
 import type { CoverDetail } from '#/covers/shapes.ts';
 
@@ -11,6 +19,27 @@ export const poses = sqliteTable('poses', {
   config: text({ mode: 'json' }).notNull(),
   pulledAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
+
+/**
+ * A product's stock in Erkhet, as the hub last fetched it for a POS, less what the hub sold since:
+ * the till shows it and, with `checkRemainder`, sells no more than it, offline too.
+ */
+export const remainders = sqliteTable(
+  'remainders',
+  {
+    posId: text()
+      .notNull()
+      .references(() => poses.id, { onDelete: 'cascade' }),
+    productId: text().notNull(),
+    remainder: real().notNull(),
+    /** By Erkhet account and location. */
+    places: text({ mode: 'json' })
+      .$type<{ account: string; location: string; remainder: number }[]>()
+      .notNull(),
+    fetchedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.posId, t.productId] })],
+);
 
 /** A cashier signed in on a device: the till keeps the token, the hub its hash. */
 export const sessions = sqliteTable('sessions', {

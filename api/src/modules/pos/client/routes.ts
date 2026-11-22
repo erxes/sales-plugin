@@ -14,8 +14,15 @@ import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modul
 import { posOfToken } from '../tokens.ts';
 import { createBuyer, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
-import type { ClientConfig } from './contract.ts';
-import { PosBuyerCreate, PosBuyerSearch, PushCover, PushOrders } from './schemas.ts';
+import type { ClientConfig, PosRemainders } from './contract.ts';
+import {
+  PosBuyerCreate,
+  PosBuyerSearch,
+  PosRemainderQuery,
+  PushCover,
+  PushOrders,
+} from './schemas.ts';
+import { remainders } from '#/modules/erkhet/stock.ts';
 import { saveCover, saveOrders } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
@@ -114,6 +121,16 @@ export const posClientRoutes = () => {
 
   /** A customer the cashier adds, or the one core has with that phone or email. */
   post(router, '/buyers', PosBuyerCreate, createBuyer);
+
+  /** Erkhet's stock of these products, in the POS's Erkhet account and location. */
+  post(
+    router,
+    '/remainders',
+    PosRemainderQuery,
+    async (pos, body): Promise<z.input<typeof PosRemainders>> => ({
+      remainders: await remainders(pos.orgId, { productIds: body.productIds, posId: pos.posId }),
+    }),
+  );
 
   /** A cash-up the cashier confirmed. */
   post(router, '/covers', PushCover, saveCover);

@@ -176,6 +176,23 @@ app.post('/pos-client/buyers', (_req, res) => {
   res.json(BOLD);
 });
 
+/** Erkhet's stock, by product id, that `/pos-client/remainders` answers; tests change it. */
+export const stock = new Map<string, number>();
+
+app.post('/pos-client/remainders', (req, res) => {
+  const { productIds } = z.object({ productIds: z.array(z.string()) }).parse(req.body);
+
+  res.json({
+    remainders: productIds.flatMap((productId) => {
+      const remainder = stock.get(productId);
+
+      return remainder === undefined
+        ? []
+        : [{ productId, remainder, remainders: [{ account: '1201', location: '01', remainder }] }];
+    }),
+  });
+});
+
 app.post('/pos-client/covers', (req, res) => {
   pushed.covers.push(z.unknown().parse(req.body));
   res.json({ id: 'sales-cover' });

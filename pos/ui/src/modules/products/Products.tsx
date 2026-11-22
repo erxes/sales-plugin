@@ -3,25 +3,30 @@ import { Image } from '@/components/ui/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useConfig } from '@/hooks/useConfig';
+import { useRemainders } from '@/hooks/useRemainders';
 import { formatMoney } from '@/lib/money';
 import type { Product } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { addToCartAtom } from '@/store/cart.store';
-import { activeCategoryAtom, modeAtom, searchAtom } from '@/store/ui.store';
+import { activeCategoryAtom, modeAtom, searchAtom, toggleRemainderAtom } from '@/store/ui.store';
 import { filterProducts } from './catalog';
+import { type Kept, Remainder } from './Remainder';
 
 const label = (product: Product) =>
   product.code ? `${product.code} - ${product.name}` : product.name;
 
 /** A product card of the main layout: picture, name and price; a click adds one to the cart. */
-const ProductItem = ({ product }: { product: Product }) => {
+const ProductItem = ({ product, kept }: { product: Product; kept?: Kept }) => {
   const addToCart = useSetAtom(addToCartAtom);
-  const { currency } = useConfig();
+  const { config, currency } = useConfig();
 
   return (
     <button
       type="button"
-      className="relative rounded-lg border p-3 text-center"
+      className={cn(
+        'relative rounded-lg border p-3 text-center',
+        config.pos.checkRemainder && kept?.remainder === 0 && 'opacity-70',
+      )}
       onClick={() => addToCart(product)}
     >
       <div className="relative mb-3 aspect-[4/3] w-full">
@@ -40,7 +45,9 @@ const ProductItem = ({ product }: { product: Product }) => {
         </Tooltip>
       </TooltipProvider>
       <div className="flex items-center justify-between gap-2 text-left">
-        <p className="font-extrabold">{formatMoney(product.price, currency)}</p>
+        <p className="font-extrabold">
+          {formatMoney(product.price, currency)} <Remainder kept={kept} />
+        </p>
       </div>
     </button>
   );
@@ -77,7 +84,12 @@ export const Products = () => {
   const mode = useAtomValue(modeAtom);
   const category = useAtomValue(activeCategoryAtom);
   const search = useAtomValue(searchAtom);
-  const products = filterProducts(config, category, search);
+  const onlyInStock = useAtomValue(toggleRemainderAtom);
+  const remainders = useRemainders();
+
+  const products = filterProducts(config, category, search).filter(
+    (product) => !onlyInStock || (remainders.byProduct.get(product.id)?.remainder ?? 0) > 0,
+  );
 
   if (!products.length) {
     return (
@@ -99,7 +111,11 @@ export const Products = () => {
           mode === 'coffee-shop' ? (
             <CoffeeShopItem key={product.id} product={product} />
           ) : (
-            <ProductItem key={product.id} product={product} />
+            <ProductItem
+              key={product.id}
+              product={product}
+              kept={remainders.shown ? remainders.byProduct.get(product.id) : undefined}
+            />
           ),
         )}
       </div>

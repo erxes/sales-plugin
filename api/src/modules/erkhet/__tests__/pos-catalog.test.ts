@@ -146,6 +146,43 @@ describe('erkhet for POS orders', () => {
   });
 });
 
+describe('erkhet stock for the POS client', () => {
+  it('answers the till’s POS token with the stock in its account and location', async () => {
+    const orgId = 'org-ep4';
+    const client = await connect(orgId, erkhet);
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T2' });
+    const { id: posId, token } = await client.pos.create({ name: 'Till' });
+
+    await client.erkhet.savePosConfig({ posId, account: '1301', location: '01' });
+    erkhet.stock['1301'] = { '01': { T2: 7 } };
+
+    await expect(app.callPos(token, '/remainders', { productIds: [tea.id] })).resolves.toEqual({
+      status: 200,
+      json: {
+        remainders: [
+          {
+            productId: tea.id,
+            code: 'T2',
+            remainder: 7,
+            remainders: [{ account: '1301', location: '01', remainder: 7 }],
+          },
+        ],
+      },
+    });
+  });
+
+  it('says so when the POS has no Erkhet account and location', async () => {
+    const orgId = 'org-ep5';
+    const client = await connect(orgId, erkhet);
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T3' });
+    const { token } = await client.pos.create({ name: 'Till' });
+
+    await expect(
+      app.callPos(token, '/remainders', { productIds: [tea.id] }),
+    ).resolves.toMatchObject({ status: 400 });
+  });
+});
+
 describe('erkhet for core’s catalog', () => {
   it('copies products, customers and companies with a code, once per event', async () => {
     const orgId = 'org-ec1';

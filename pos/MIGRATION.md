@@ -39,8 +39,9 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       the receipt with the order; `/pos-client/orders` takes it and skips `queuePosReceipt`.
 - [ ] Online payments. `GenerateInvoiceUrl` and `invoiceUpdated` came from the old payment
       plugin (QPay and others). Find what core offers plugins for invoices; a **gap** if none.
-- [ ] Remainders. `refetchRemainder` read stock from Erkhet. `erkhet.remainders` exists in the
-      API; expose it on `/pos-client`.
+- [x] Remainders. `refetchRemainder` read stock from Erkhet. Now `/pos-client/remainders` counts
+      it in the POS's Erkhet account and location; the hub keeps it, takes paid orders off it,
+      and with `checkRemainder` sells no more than it, offline too.
 - [x] Customers. `poscCustomers`, `poscCustomerDetail`, `poscCustomersAdd`, `poscCustomerForm`
       searched and made core contacts. Now `/pos-client/buyers` and `/pos-client/buyers/search`
       reach core through the SDK; offline, the till sells without a buyer.
@@ -93,7 +94,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [ ] `/order-logs`: order change logs and cart audit (`posclientOrderChangeLogs`,
       `posclientOrderAuditLogs`, `posclientCartAuditRecord`)
 - [x] `/settings`: layout, sync config, send orders, delete old orders
-- [ ] Remainders, printers (QZ Tray), paper width
+- [x] Remainders on the products, the in-stock filter and Fetch remainders
+- [ ] Printers (QZ Tray), paper width
 - [ ] `/extended`: the customer-facing screen showing the active order and its payment
 - [x] Printouts: the sale's receipt, the kitchen ticket and the customer's bill (`/reciept/ebarimt`,
       `/reciept/progress`), printed in place

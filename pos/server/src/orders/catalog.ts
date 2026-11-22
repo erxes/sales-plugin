@@ -17,7 +17,7 @@ export const productsById = (config: ClientConfig) => {
 };
 
 /** The product's category and its ancestors, nearest first. */
-const categoryChain = (config: ClientConfig, categoryId: string | null) => {
+export const categoryChain = (config: ClientConfig, categoryId: string | null) => {
   const parents = new Map(config.categories.map((category) => [category.id, category.parentId]));
   const chain: string[] = [];
 
