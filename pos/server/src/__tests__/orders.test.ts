@@ -3,7 +3,7 @@ import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
 import { pushOutbox } from '#/sync/push.ts';
-import { answer, config, PASSWORD, pushed, startSalesApi, TOKEN } from './salesApi.ts';
+import { ACME, answer, config, PASSWORD, pushed, startSalesApi, TOKEN } from './salesApi.ts';
 import { hub, till } from './till.ts';
 
 const server = startSalesApi();
@@ -210,6 +210,19 @@ describe('buyers', () => {
     await pushOutbox();
 
     expect(pushed.orders).toMatchObject([{ buyerType: 'customer', buyerId: 'cust-1' }]);
+  });
+
+  it('finds the company a receipt is made out to, or says the number is unknown', async () => {
+    const api = await till();
+
+    await expect(api.buyers.findCompany({ no: ACME.regNo })).resolves.toEqual({
+      tin: ACME.tin,
+      name: ACME.name,
+    });
+    await expect(api.buyers.findCompany({ no: '7654321' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'No company with registration number 7654321',
+    });
   });
 
   it('asks for a phone or an email before adding a customer', async () => {

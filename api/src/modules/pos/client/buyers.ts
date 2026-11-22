@@ -1,5 +1,9 @@
 import type { z } from 'zod';
 import { core } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { taxpayerUrl } from '#/modules/ebarimt/config.ts';
+import { findCompany } from '#/modules/ebarimt/posapi.ts';
+import type { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
 import type { PosRef } from './config.ts';
 import type { PosBuyerCreate, PosBuyerSearch } from './schemas.ts';
 
@@ -56,3 +60,7 @@ export const createBuyer = async ({ orgId }: PosRef, input: z.infer<typeof PosBu
     code: customer.code,
   };
 };
+
+/** A company's tax number and name for its receipt, asked of the organisation's tax office. */
+export const findBuyerCompany = async ({ orgId }: PosRef, input: z.infer<typeof CompanyLookup>) =>
+  findCompany(await withOrg(orgId, taxpayerUrl), input.no);

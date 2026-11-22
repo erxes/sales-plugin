@@ -176,6 +176,16 @@ app.post('/pos-client/buyers', (_req, res) => {
   res.json(BOLD);
 });
 
+/** The one company the stand-in tax office knows. */
+export const ACME = { regNo: '1234567', tin: '10000000001', name: 'Acme LLC' };
+
+app.post('/pos-client/companies/find', (req, res) => {
+  const { no } = z.object({ no: z.string() }).parse(req.body);
+
+  if (no === ACME.regNo) res.json({ tin: ACME.tin, name: ACME.name });
+  else res.status(400).json({ message: `No company with registration number ${no}` });
+});
+
 /** Erkhet's stock, by product id, that `/pos-client/remainders` answers; tests change it. */
 export const stock = new Map<string, number>();
 

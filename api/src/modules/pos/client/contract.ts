@@ -79,6 +79,8 @@ export const PosRemainders = z.object({
   ),
 });
 
+export { CompanyLookup, TaxpayerCompany } from '#/modules/ebarimt/schemas.ts';
+
 export {
   ClientOrder,
   PosBuyerCreate,

@@ -10,64 +10,58 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { onError } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
+import { useHotkey } from '@/hooks/useHotkey';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { BillType } from '@/lib/types';
 import { buyerAtom, setInitialAtom } from '@/store/order.store';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
+import { CheckRegister, useCompanyCheck } from './CheckRegister';
 
 const isBillType = (value: string): value is NonNullable<BillType> =>
   value === 'person' || value === 'company' || value === 'inner';
 
-/** A person's or a company's receipt, the company's registration number, and the inner one. */
+/** A person's or a company's receipt (F10), the company's registration number, and the inner one. */
 const BillChoice = ({
   billType,
   onBillType,
-  registerNumber,
-  onRegisterNumber,
+  check,
   inner,
 }: {
   billType: NonNullable<BillType>;
   onBillType: (type: NonNullable<BillType>) => void;
-  registerNumber: string;
-  onRegisterNumber: (value: string) => void;
+  check: ReturnType<typeof useCompanyCheck>;
   inner: ReactNode;
-}) => (
-  <div className="space-y-3 h-36 min-h-fit">
-    <RadioGroup
-      className="flex items-center justify-between pb-4 pt-3"
-      value={billType}
-      onValueChange={(value) => isBillType(value) && onBillType(value)}
-    >
-      <div className="flex items-center space-x-2">
-        <RadioGroupItem value="person" id="bill-person" />
-        <Label htmlFor="bill-person">Хувь хүн</Label>
-      </div>
-      <div className="flex items-center space-x-2">
-        <RadioGroupItem value="company" id="bill-company" />
-        <Label htmlFor="bill-company">Байгууллага</Label>
-      </div>
-      {inner}
-    </RadioGroup>
-    {billType === 'company' && (
-      <div className="space-y-1">
-        <Label htmlFor="bill-register">Байгууллагын регистр</Label>
-        <Input
-          id="bill-register"
-          inputMode="numeric"
-          placeholder="1234567"
-          value={registerNumber}
-          onChange={(event) => onRegisterNumber(event.target.value.replace(/\D/g, ''))}
-        />
-      </div>
-    )}
-  </div>
-);
+}) => {
+  useHotkey('F10', () => onBillType('company'));
+
+  return (
+    <div className="space-y-3 h-36 min-h-fit">
+      <RadioGroup
+        className="flex items-center justify-between pb-4 pt-3"
+        value={billType}
+        onValueChange={(value) => isBillType(value) && onBillType(value)}
+      >
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="person" id="bill-person" />
+          <Label htmlFor="bill-person">Хувь хүн</Label>
+        </div>
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="company" id="bill-company" />
+          <Label htmlFor="bill-company">
+            Байгууллага <kbd className="rounded-sm bg-neutral-200/70 px-1 text-xs">F10</kbd>
+          </Label>
+        </div>
+        {inner}
+      </RadioGroup>
+      {billType === 'company' && <CheckRegister check={check} />}
+    </div>
+  );
+};
 
 /** Settles the order, then closes the dialog and prints its receipt. */
 const useSettle = (setOpen: (open: boolean) => void, setPrinting: (id: string) => void) => {
@@ -101,7 +95,7 @@ export const Ebarimt = () => {
     companyCode ? 'company' : 'person',
   );
 
-  const [registerNumber, setRegisterNumber] = useState(companyCode ?? '');
+  const check = useCompanyCheck(companyCode ?? null);
   const [printing, setPrinting] = useState<string | null>(null);
   const ready = Boolean(order && order.totalAmount > 0 && unpaid === 0);
 
@@ -117,7 +111,8 @@ export const Ebarimt = () => {
     settle.mutate({
       id: order.id,
       billType: type,
-      registerNumber: type === 'company' ? registerNumber : null,
+      registerNumber: type === 'company' ? (check.company?.registerNumber ?? null) : null,
+      companyName: type === 'company' ? (check.company?.name ?? null) : null,
     });
 
   return (
@@ -134,8 +129,7 @@ export const Ebarimt = () => {
         <BillChoice
           billType={billType}
           onBillType={setBillType}
-          registerNumber={registerNumber}
-          onRegisterNumber={setRegisterNumber}
+          check={check}
           inner={
             config.pos.issueEbarimt ? null : (
               <Button
@@ -150,7 +144,7 @@ export const Ebarimt = () => {
         />
         <DialogFooter>
           <Button
-            disabled={billType === 'company' && registerNumber.length < 7}
+            disabled={billType === 'company' && !check.company}
             onClick={() => print(billType)}
             loading={settle.isPending}
             className="font-semibold"

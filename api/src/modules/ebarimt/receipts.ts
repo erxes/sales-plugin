@@ -3,14 +3,15 @@ import { ORPCError } from '@orpc/server';
 import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
-import { ebarimtReceipts, ebarimtSettings } from '#/db/schema/ebarimt.ts';
+import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { columnsOf, CursorPage, found, Id } from '#/modules/shared.ts';
+import { taxpayerUrl } from './config.ts';
 import { findCompany } from './posapi.ts';
 import { queueReturns } from './queue.ts';
 import { sendReceipt } from './send.ts';
-import { ReceiptFilters, ReceiptRow, TAXPAYER_URL } from './schemas.ts';
+import { CompanyLookup, ReceiptFilters, ReceiptRow, TaxpayerCompany } from './schemas.ts';
 
 const view = permission('ebarimt.view');
 const manage = permission('ebarimt.manage');
@@ -178,15 +179,11 @@ const returnOne = callsCore(manage)
 
 /** A company's tax number and name from its registration or tax number. */
 const lookupCompany = callsCore(view)
-  .input(z.object({ no: z.string().trim().min(7).max(20) }))
-  .output(z.object({ tin: z.string(), name: z.string().nullable() }))
-  .handler(async ({ input, context: { inOrg } }) => {
-    const [settings] = await inOrg((tx) =>
-      tx.select({ url: ebarimtSettings.checkTaxpayerUrl }).from(ebarimtSettings),
-    );
-
-    return findCompany(settings?.url ?? TAXPAYER_URL, input.no);
-  });
+  .input(CompanyLookup)
+  .output(TaxpayerCompany)
+  .handler(async ({ input, context: { inOrg } }) =>
+    findCompany(await inOrg(taxpayerUrl), input.no),
+  );
 
 export const receiptProcedures = {
   receipts: list,

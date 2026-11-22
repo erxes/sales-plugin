@@ -1,12 +1,17 @@
 import { afterAll, describe, expect, it } from 'vite-plus/test';
-import { PosBuyer, PosBuyers } from '#/modules/pos/client/contract.ts';
+import { PosBuyer, PosBuyers, TaxpayerCompany } from '#/modules/pos/client/contract.ts';
 import { clientAs } from '#/test/client.ts';
 import { startApp } from '#/test/app.ts';
 import { addCompany, addCustomer } from '#/test/fake-core.ts';
+import { startPosApi, TAXPAYER } from '#/test/fake-posapi.ts';
 
 const app = await startApp();
+const posApi = await startPosApi();
 
-afterAll(app.close);
+afterAll(async () => {
+  app.close();
+  await posApi.close();
+});
 
 const till = async (orgId: string) => {
   const { token } = await clientAs(orgId).pos.create({ name: 'Till' });
@@ -49,5 +54,25 @@ describe('pos client buyers', () => {
 
     expect(again.id).toBe(first.id);
     expect((await call('/buyers', { firstName: 'Nobody' })).status).toBe(400);
+  });
+
+  it('finds the company a receipt is made out to at the tax office', async () => {
+    await clientAs('org-b3').ebarimt.saveSettings({
+      companyName: 'Shop LLC',
+      posApiUrl: posApi.url,
+      checkTaxpayerUrl: posApi.checkTaxpayerUrl,
+      merchantTin: '12345678901',
+      districtCode: '0101',
+      classificationCode: '1234567',
+    });
+
+    const call = await till('org-b3');
+    const found = await call('/companies/find', { no: TAXPAYER.regNo });
+
+    expect(TaxpayerCompany.parse(found.json)).toEqual({ tin: TAXPAYER.tin, name: TAXPAYER.name });
+    expect(await call('/companies/find', { no: '7654321' })).toMatchObject({
+      status: 400,
+      json: { message: 'No company with registration number 7654321' },
+    });
   });
 });

@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { posOfToken } from '../tokens.ts';
-import { createBuyer, searchBuyers } from './buyers.ts';
+import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
 import type { ClientConfig, PosRemainders } from './contract.ts';
 import {
@@ -22,6 +22,7 @@ import {
   PushCover,
   PushOrders,
 } from './schemas.ts';
+import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
 import { remainders } from '#/modules/erkhet/stock.ts';
 import { saveCover, saveOrders } from './sync.ts';
 
@@ -121,6 +122,9 @@ export const posClientRoutes = () => {
 
   /** A customer the cashier adds, or the one core has with that phone or email. */
   post(router, '/buyers', PosBuyerCreate, createBuyer);
+
+  /** The company a receipt is made out to, by its registration or tax number. */
+  post(router, '/companies/find', CompanyLookup, findBuyerCompany);
 
   /** Erkhet's stock of these products, in the POS's Erkhet account and location. */
   post(

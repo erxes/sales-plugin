@@ -5,6 +5,13 @@ import { config } from '#/config.ts';
 
 const Refusal = z.object({ message: z.string() });
 
+/** The sales API's refusal for the till: its token, its request, or the API itself failing. */
+const refusalCode = (status: number) => {
+  if (status === 401) return 'UNAUTHORIZED';
+
+  return status < 500 ? 'BAD_REQUEST' : 'BAD_GATEWAY';
+};
+
 /** Calls the sales API's `/pos-client` signed with the POS token, and parses its answer. */
 export const callSales = async <T extends z.ZodType>(
   token: string,
@@ -32,7 +39,7 @@ export const callSales = async <T extends z.ZodType>(
   const answer: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ORPCError(response.status === 401 ? 'UNAUTHORIZED' : 'BAD_GATEWAY', {
+    throw new ORPCError(refusalCode(response.status), {
       message:
         Refusal.safeParse(answer).data?.message ?? `The sales API answered ${response.status}`,
     });

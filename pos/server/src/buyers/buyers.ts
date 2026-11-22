@@ -1,4 +1,11 @@
-import { PosBuyer, PosBuyerCreate, PosBuyers, PosBuyerSearch } from '@sales/api/pos-client';
+import {
+  CompanyLookup,
+  PosBuyer,
+  PosBuyerCreate,
+  PosBuyers,
+  PosBuyerSearch,
+  TaxpayerCompany,
+} from '@sales/api/pos-client';
 import { callSales } from '#/configs/cloud.ts';
 import { tillProcedure } from '#/orders/orders.ts';
 
@@ -17,4 +24,11 @@ const create = tillProcedure
   .input(PosBuyerCreate)
   .handler(({ context: { till }, input }) => callSales(till.token, '/buyers', PosBuyer, input));
 
-export const buyerProcedures = { search, create };
+/** The company a receipt is made out to, by its registration or tax number, from the tax office. */
+const findCompany = tillProcedure
+  .input(CompanyLookup)
+  .handler(({ context: { till }, input }) =>
+    callSales(till.token, '/companies/find', TaxpayerCompany, input),
+  );
+
+export const buyerProcedures = { search, create, findCompany };

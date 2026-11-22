@@ -83,8 +83,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] Slots: tables and their status, live (`poscSlots`, `slotsStatusUpdated`)
 - [x] Payment dialog: cash and the POS's payment types, split amounts, eBarimt buyer
       (`ordersAddPayment`, `ordersSettlePayment`)
-- [ ] Bank terminals (Khan, Golomt, TDB, Capitron), pay by product, company name lookup
-      (`ordersCheckCompany`)
+- [x] Company lookup on the receipt dialog (`ordersCheckCompany`): F10 picks a company's receipt,
+      Enter checks its number at the tax office through `/pos-client/companies/find`, and the
+      receipt prints its name
+- [ ] Bank terminals (Khan, Golomt, TDB, Capitron), pay by product
 - [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`)
 - [x] `/waiting`: the pick-up screen, live (`ordersOrdered`)
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,

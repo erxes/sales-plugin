@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Command as CommandPrimitive } from 'cmdk';
 import { useAtom, useSetAtom } from 'jotai';
 import { Building2Icon, CheckIcon, PlusIcon, UserCircleIcon, XIcon } from 'lucide-react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDebounce } from 'use-debounce';
 import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
+import { useHotkey } from '@/hooks/useHotkey';
 import { orpc } from '@/lib/orpc';
 import { cn } from '@/lib/utils';
 import { cartChangedAtom } from '@/store/cart.store';
@@ -15,21 +16,6 @@ import { BuyerAdd } from './BuyerAdd';
 type Kind = Buyer['kind'];
 
 const KIND_LABELS: Record<Kind, string> = { customer: 'Хэрэглэгч', company: 'Байгууллага' };
-
-/** F9 puts the cashier in the buyer search, as in the old till. */
-const useF9 = (input: RefObject<HTMLInputElement | null>) =>
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'F9') return;
-
-      event.preventDefault();
-      input.current?.focus();
-    };
-
-    window.addEventListener('keydown', onKey);
-
-    return () => window.removeEventListener('keydown', onKey);
-  }, [input]);
 
 /** The add row's value among the buyers' ids. */
 const ADD = 'add';
@@ -186,7 +172,8 @@ export const BuyerPicker = () => {
     search.buyers[0]?.id ?? ADD,
   );
 
-  useF9(input);
+  // F9 puts the cashier in the search, as in the old till.
+  useHotkey('F9', () => input.current?.focus());
 
   const choose = (next: Buyer | null) => {
     setBuyer(next && { id: next.id, kind: next.kind, name: next.name, code: next.code });

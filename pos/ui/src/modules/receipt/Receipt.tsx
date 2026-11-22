@@ -52,6 +52,7 @@ const Header = ({ order }: { order: Order }) => {
           <div className="flex items-center gap-1">
             <div>Байгууллага:</div>
             <span>{order.registerNumber}</span>
+            {order.companyName && <span className="font-semibold">{order.companyName}</span>}
           </div>
         )}
       </div>
