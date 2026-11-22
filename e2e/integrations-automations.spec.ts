@@ -31,7 +31,7 @@ test("an automation on a deal's move is conditioned on its stage", async ({
   const automationId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
 
   await page.getByRole('textbox', { name: 'Name' }).fill(name);
-  await page.getByRole('button', { name: /^Trigger / }).click();
+  await page.getByRole('button', { name: /^When / }).click();
 
   const inspector = page.getByRole('complementary').last();
 
@@ -90,7 +90,7 @@ test("an automation on a deal's move is conditioned on its stage", async ({
 
   // Opened again, the condition reads the stage's name.
   await page.reload();
-  await page.getByRole('button', { name: /^Trigger / }).click();
+  await page.getByRole('button', { name: /^When / }).click();
   await expect(inspector.getByRole('button', { name: /^Value:/ })).toContainText(
     `${pipelineName} · Won`,
   );
