@@ -1,29 +1,29 @@
 import { ConditionGroup, type ConditionRule } from '@erxes/core-contract';
 import { escapeLike } from '@erxes/plugin-sdk/filter';
-import { ORPCError } from '@orpc/server';
-import { and, count, desc, eq, ilike, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
-import { config } from '#/config.ts';
 import { permission } from '#/core.ts';
 import { pricingPlans } from '#/db/schema/pricing.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { columnsOf, CountedCursorPage, found, Id, Ids, Removed } from '#/modules/shared.ts';
-import { readsCore, writes } from '#/orpc.ts';
-import { checkPricing } from './check.ts';
+import { posFor } from '#/modules/pos/pos.service.ts';
+import { reads, readsCore, writes } from '#/orpc.ts';
+import { checkPricing, holdsAt, savedPlace } from './check.ts';
 import { productDiscounts } from './discounts.ts';
 import { pricingLookups } from './lookups.ts';
-import { planValues } from './plans.service.ts';
+import { planValues, reachOf } from './plans.service.ts';
 import { allowedProducts } from './products.ts';
-import { matchMoment, wallClockFromLocal, windowOnClock } from './schedule.ts';
+import { previewSale } from './preview.ts';
 import {
   CheckInput,
   LinePricingRow,
   PlanInput,
   PlanRow,
-  ScheduleCheckInput,
-  ScheduleCheckRow,
+  PreviewInput,
+  PreviewRow,
+  ReachInput,
 } from './schemas.ts';
 
 const view = permission('pricing.view');
@@ -209,33 +209,41 @@ const check = readsCore(view)
     checkPricing(member.orgId, { ...input, currency: await orgCurrency(member.orgId) }),
   );
 
-/** Whether a schedule being edited holds at wall-clock times, on the organisation's clock. */
-const scheduleCheck = readsCore(view)
-  .input(ScheduleCheckInput)
-  .output(ScheduleCheckRow)
-  .handler(({ input }) => {
-    const checkout = wallClockFromLocal(input.checkoutAt);
+/** A sale priced with the plan as it is being edited, as if saved and active; nothing is kept. */
+const preview = readsCore(view)
+  .input(PreviewInput)
+  .output(PreviewRow)
+  .handler(({ input, context: { member } }) => previewSale(member, input));
 
-    const orderCreated = input.orderCreatedAt
-      ? wallClockFromLocal(input.orderCreatedAt)
-      : undefined;
+/** The POS a plan being edited prices at; null for a member who may not see POS. */
+const reach = reads(view)
+  .input(ReachInput)
+  .output(z.object({ pos: z.array(z.object({ id: z.string(), name: z.string() })).nullable() }))
+  .handler(async ({ input, context: { tx, member } }) => ({
+    pos: member.can(permission('pos.view')) ? await reachOf(tx, input) : null,
+  }));
 
-    if (!checkout || orderCreated === null) {
-      throw new ORPCError('BAD_REQUEST', { message: 'Times are YYYY-MM-DDTHH:mm' });
-    }
+/** The plans that price at a POS: its branch and department, never a deal's pipeline. */
+const atPos = reads(view)
+  .input(z.object({ posId: Id }))
+  .output(z.array(PlanRow))
+  .handler(async ({ input, context: { tx } }) => {
+    const till = await posFor(tx, input.posId);
 
-    const moment = matchMoment(input.scheduleMoment, { checkout, orderCreated }, (clock) =>
-      Boolean(windowOnClock(input, clock)),
-    );
-
-    return {
-      active: Boolean(moment),
-      matchedMoment: moment,
-      window: moment
-        ? windowOnClock(input, moment === 'orderCreated' ? (orderCreated ?? checkout) : checkout)
-        : null,
-      timeZone: config.timeZone,
-    };
+    return tx
+      .select(columns)
+      .from(pricingPlans)
+      .where(
+        and(
+          or(isNull(pricingPlans.priority), ne(pricingPlans.priority, 'pipelineBase')),
+          holdsAt(savedPlace, { branchId: till.branchId, departmentId: till.departmentId }),
+        ),
+      )
+      .orderBy(
+        sql`${pricingPlans.status} = 'active' desc`,
+        asc(pricingPlans.name),
+        asc(pricingPlans.id),
+      );
   });
 
 /**
@@ -272,6 +280,8 @@ export const planProcedures = {
   update,
   remove,
   check,
-  scheduleCheck,
+  preview,
+  reach,
+  atPos,
   productDiscounts: discounts,
 };

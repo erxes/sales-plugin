@@ -4,15 +4,10 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ProductSelect } from '~/components/catalogPickers.tsx';
 import { NumberSetting, SettingField, TextSetting } from '~/components/SettingsFields.tsx';
+import { Rounding } from './DiscountSection.tsx';
 import type { PlanDraft } from './draft.ts';
 import { ChoiceSetting, MoneyInput } from './fields.tsx';
-import {
-  EXPIRY_TYPES,
-  PRICE_ADJUST_TYPES,
-  RULE_DISCOUNT_TYPES,
-  RULE_TYPES,
-  usePricingLabels,
-} from './labels.ts';
+import { EXPIRY_TYPES, RULE_DISCOUNT_TYPES, RULE_TYPES, usePricingLabels } from './labels.ts';
 
 export type RuleList = 'priceRules' | 'quantityRules' | 'expiryRules' | 'conditionRules';
 
@@ -24,11 +19,13 @@ const Threshold = ({ list, index }: { list: RuleList; index: number }) => {
 
   if (list === 'conditionRules') {
     return (
-      <TextSetting
-        control={control}
-        name={`conditionRules.${index}.conditionCode`}
-        label={t('condition-code', 'Condition code')}
-      />
+      <div className="sm:col-span-2">
+        <TextSetting
+          control={control}
+          name={`conditionRules.${index}.conditionCode`}
+          label={t('sold-as-condition', 'Sold under the condition code')}
+        />
+      </div>
     );
   }
 
@@ -46,7 +43,11 @@ const Threshold = ({ list, index }: { list: RuleList; index: number }) => {
         <ChoiceSetting
           control={control}
           name={`${list}.${index}.type`}
-          label={list === 'priceRules' ? t('total', 'Total') : t('quantity', 'Quantity')}
+          label={
+            list === 'priceRules'
+              ? t('total-is', 'The total is')
+              : t('quantity-is', 'The quantity is')
+          }
           values={RULE_TYPES}
           labels={labels.threshold}
         />
@@ -66,23 +67,19 @@ const Threshold = ({ list, index }: { list: RuleList; index: number }) => {
           blank="undefined"
           min={0}
           step={list === 'quantityRules' ? 'any' : 1}
-          label={t('how-many', 'How many')}
+          label={list === 'expiryRules' ? t('how-long', 'How long') : t('how-many', 'How many')}
         />
       )}
     </>
   );
 };
 
-/** What the rule gives once it holds. */
+/** What the rule gives once it holds, and its value. */
 const Gives = ({ list, index }: { list: RuleList; index: number }) => {
   const { t } = useTranslation('sales');
   const labels = usePricingLabels();
   const { control } = useFormContext<PlanDraft>();
-
-  const [type, adjust] = useWatch({
-    control,
-    name: [`${list}.${index}.discountType`, `${list}.${index}.priceAdjustType`],
-  });
+  const type = useWatch({ control, name: `${list}.${index}.discountType` });
 
   return (
     <>
@@ -101,6 +98,7 @@ const Gives = ({ list, index }: { list: RuleList; index: number }) => {
           min={0}
           max={100}
           step="any"
+          unit="%"
           label={t('percent', 'Percent')}
         />
       )}
@@ -131,30 +129,11 @@ const Gives = ({ list, index }: { list: RuleList; index: number }) => {
           )}
         </SettingField>
       )}
-      {type !== 'bonus' && (
-        <ChoiceSetting
-          control={control}
-          name={`${list}.${index}.priceAdjustType`}
-          label={t('price-adjust', 'Round the price')}
-          values={PRICE_ADJUST_TYPES}
-          labels={labels.adjust}
-        />
-      )}
-      {type !== 'bonus' && adjust !== 'none' && (
-        <NumberSetting
-          control={control}
-          name={`${list}.${index}.priceAdjustFactor`}
-          blank="undefined"
-          min={0}
-          max={9}
-          label={t('price-adjust-factor', 'To 10 to the power of')}
-        />
-      )}
     </>
   );
 };
 
-/** One rule of a list: when it holds and what it gives, and its remove button. */
+/** One rule: when it holds and what it gives, its rounding, and its remove button. */
 export const RuleRow = ({
   list,
   index,
@@ -165,12 +144,22 @@ export const RuleRow = ({
   onRemove: () => void;
 }) => {
   const { t } = useTranslation('sales');
+  const { control } = useFormContext<PlanDraft>();
+  const type = useWatch({ control, name: `${list}.${index}.discountType` });
 
   return (
     <div className="flex items-start gap-2 rounded-md border p-3">
-      <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-        <Threshold list={list} index={index} />
-        <Gives list={list} index={index} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <Threshold list={list} index={index} />
+          <Gives list={list} index={index} />
+        </div>
+        {(type === 'percentage' || type === 'subtraction') && (
+          <Rounding
+            type={`${list}.${index}.priceAdjustType`}
+            factor={`${list}.${index}.priceAdjustFactor`}
+          />
+        )}
       </div>
       <Button
         type="button"

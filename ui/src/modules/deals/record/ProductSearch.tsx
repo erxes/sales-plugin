@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next';
 import type { LineProduct } from '~/lib/types.ts';
 import { useLineProductSearch } from './lineProducts.ts';
 
-/** A product as the pickers list it: its code, its name, then its price. */
+/**
+ * A product as the pickers list it: its code, its name, then the price a line takes here, with
+ * core's struck through when a base price plan changed it.
+ */
 export const ProductName = ({ product }: { product: LineProduct }) => {
   const money = useMoney();
 
@@ -15,6 +18,9 @@ export const ProductName = ({ product }: { product: LineProduct }) => {
         {product.name}
       </span>
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+        {product.listPrice !== null && (
+          <span className="mr-1 line-through">{money(product.listPrice, product.currency)}</span>
+        )}
         {money(product.price, product.currency)}
       </span>
     </>

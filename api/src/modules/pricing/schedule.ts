@@ -8,7 +8,7 @@ type Plan = typeof pricingPlans.$inferSelect;
 
 type Schedule = Pick<Plan, 'activeWindows' | 'closedDates'>;
 
-export type ScheduleMoment = (typeof SCHEDULE_MOMENTS)[number];
+type ScheduleMoment = (typeof SCHEDULE_MOMENTS)[number];
 
 export type MatchedMoment = 'checkout' | 'orderCreated';
 
@@ -23,7 +23,7 @@ const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 
 type CalendarDay = { date: string; weekDay: number; monthDay: number };
 
 /** A day and a minute of it, as a clock on the wall shows them. */
-export type WallClock = CalendarDay & { minute: number };
+type WallClock = CalendarDay & { minute: number };
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -66,8 +66,8 @@ const wallClock = (at: Date, timeZone: string): WallClock => {
 
 const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
-/** `YYYY-MM-DDTHH:mm` as a wall clock, to check a schedule without a real moment; null when it is no time. */
-export const wallClockFromLocal = (local: string): WallClock | null => {
+/** `YYYY-MM-DDTHH:mm` as a wall clock; null when it is no time. */
+const wallClockFromLocal = (local: string): WallClock | null => {
   const match = LOCAL_TIME.exec(local);
 
   if (!match) return null;
@@ -108,7 +108,7 @@ const startsOn = (window: ActiveWindow, day: CalendarDay, closed: Set<string>) =
 };
 
 /** The window the schedule is in on a wall clock, or null. */
-export const windowOnClock = (schedule: Schedule, today: WallClock): ActiveWindow | null => {
+const windowOnClock = (schedule: Schedule, today: WallClock): ActiveWindow | null => {
   const closed = new Set(schedule.closedDates);
   const yesterday = addDays(today, -1);
 
@@ -135,7 +135,7 @@ export const windowOnClock = (schedule: Schedule, today: WallClock): ActiveWindo
  * Which of a purchase's moments the schedule holds at, by the plan's choice, or null. Without
  * an order start the purchase is new, so it started at checkout.
  */
-export const matchMoment = <T>(
+const matchMoment = <T>(
   scheduleMoment: ScheduleMoment,
   moments: { checkout: T; orderCreated?: T | undefined },
   holdsAt: (moment: T) => boolean,
@@ -188,6 +188,16 @@ const instantOf = (date: string, minute: number, timeZone: string) => {
   const guess = wall - zoneOffset(new Date(wall), timeZone);
 
   return new Date(wall - zoneOffset(new Date(guess), timeZone));
+};
+
+/**
+ * The moment a wall-clock time `YYYY-MM-DDTHH:mm` is in the zone, as a member types one to try a
+ * schedule on the organisation's clock; null when it is no time.
+ */
+export const momentFromLocal = (local: string, timeZone: string) => {
+  const clock = wallClockFromLocal(local);
+
+  return clock ? instantOf(clock.date, clock.minute, timeZone) : null;
 };
 
 const spanOf = (window: ActiveWindow, day: CalendarDay, timeZone: string) => {

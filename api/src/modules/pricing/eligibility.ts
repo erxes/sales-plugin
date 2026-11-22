@@ -1,8 +1,8 @@
 import type { pricingPlans } from '#/db/schema/pricing.ts';
 import type { ContactKind, PricingLookups } from './lookups.ts';
 
-// Who a plan prices for: the buyer and the broker, each a customer, company or team member.
-// A kind the plan names nothing for holds for anyone; one it names fails without that kind.
+// Who a plan prices for: the buyer and the broker, each a customer, company or team member. Per
+// kind a plan names who holds (by id, tag or shared view) and which tags refuse.
 
 type Plan = typeof pricingPlans.$inferSelect;
 
@@ -12,6 +12,7 @@ export interface Party {
   id: string;
 }
 
+/** What a plan says of one kind of buyer or broker. */
 interface Dimension {
   kind: ContactKind;
   ids: string[];
@@ -57,29 +58,57 @@ const dimensionsOf = (plan: Plan, broker: boolean): Dimension[] =>
         { kind: 'user', ids: plan.userIds, tagIds: [], excludeTagIds: [], segmentIds: [] },
       ];
 
+/** Whether the dimension names who holds, rather than only who is refused. */
+const names = (dimension: Dimension) =>
+  dimension.ids.length > 0 || dimension.tagIds.length > 0 || dimension.segmentIds.length > 0;
+
 /**
- * An excluded tag refuses; with only exclusions everyone else holds; otherwise the party must
- * be named, carry a tag, or be in one of the views.
+ * Whether a party passes what the plan says of buyers (or brokers). A tag excluded for the
+ * party's kind refuses it. When the plan names who holds, of any kind, the party must be one of
+ * those named for its own kind: by id, a tag, or a shared view. So "VIP customers" and "partner
+ * companies" hold for either, and "anyone but banned customers" still holds for a company. No
+ * party passes only when nobody is named.
  */
-const holds = async (dimension: Dimension, party: Party | undefined, lookups: PricingLookups) => {
-  const { ids, tagIds, excludeTagIds, segmentIds } = dimension;
+const partyHolds = async (
+  dimensions: Dimension[],
+  party: Party | undefined,
+  lookups: PricingLookups,
+) => {
+  const named = dimensions.some(names);
+  const own = party && dimensions.find((dimension) => dimension.kind === party.type);
 
-  if (!ids.length && !tagIds.length && !excludeTagIds.length && !segmentIds.length) return true;
-
-  if (!party || party.type !== dimension.kind) return false;
+  if (!party || !own) return !named;
 
   const tags =
-    tagIds.length || excludeTagIds.length ? await lookups.tagsOf(party.type, party.id) : [];
+    own.tagIds.length || own.excludeTagIds.length ? await lookups.tagsOf(party.type, party.id) : [];
 
-  if (tags.some((tag) => excludeTagIds.includes(tag))) return false;
+  if (tags.some((tag) => own.excludeTagIds.includes(tag))) return false;
 
-  if (!ids.length && !tagIds.length && !segmentIds.length) return true;
+  if (!named) return true;
 
-  if (ids.includes(party.id) || tags.some((tag) => tagIds.includes(tag))) return true;
+  if (!names(own)) return false;
 
-  const inViews = await Promise.all(segmentIds.map((viewId) => lookups.inView(viewId, party.id)));
+  if (own.ids.includes(party.id) || tags.some((tag) => own.tagIds.includes(tag))) return true;
+
+  const inViews = await Promise.all(
+    own.segmentIds.map((viewId) => lookups.inView(viewId, party.id)),
+  );
 
   return inViews.some(Boolean);
+};
+
+/** Whether the plan holds for this buyer and for this broker, each on its own. */
+export const audienceHolds = async (
+  plan: Plan,
+  parties: { customer?: Party | undefined; broker?: Party | undefined },
+  lookups: PricingLookups,
+) => {
+  const [buyer, broker] = await Promise.all([
+    partyHolds(dimensionsOf(plan, false), parties.customer, lookups),
+    partyHolds(dimensionsOf(plan, true), parties.broker, lookups),
+  ]);
+
+  return { buyer, broker };
 };
 
 /** Whether the plan prices for this buyer and broker. */
@@ -88,10 +117,7 @@ export const planFor = async (
   parties: { customer?: Party | undefined; broker?: Party | undefined },
   lookups: PricingLookups,
 ) => {
-  const checks = await Promise.all([
-    ...dimensionsOf(plan, false).map((dimension) => holds(dimension, parties.customer, lookups)),
-    ...dimensionsOf(plan, true).map((dimension) => holds(dimension, parties.broker, lookups)),
-  ]);
+  const { buyer, broker } = await audienceHolds(plan, parties, lookups);
 
-  return checks.every(Boolean);
+  return buyer && broker;
 };
