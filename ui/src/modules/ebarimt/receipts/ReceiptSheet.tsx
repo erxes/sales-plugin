@@ -119,7 +119,7 @@ export const ReceiptSheet = ({ id, onClose }: { id: string; onClose: () => void 
           {receipt.data && <ReceiptActions receipt={receipt.data} />}
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content className="min-h-0 overflow-y-auto">
+        <Sheet.Content>
           <div className="flex flex-col gap-2">
             {receipt.error && (
               <ErrorState error={receipt.error} retry={() => void receipt.refetch()} />
