@@ -1,13 +1,10 @@
 import { useAtomValue } from 'jotai';
-import { z } from 'zod';
 import { Image } from '@/components/ui/image';
 import { configAtom } from '@/store/config.store';
 
-const Logo$ = z.object({ logo: z.string().optional() });
-
 export const Logo = () => {
   const config = useAtomValue(configAtom);
-  const { logo } = Logo$.safeParse(config?.pos.uiOptions).data ?? {};
+  const logo = config?.pos.uiOptions.logo;
 
   return (
     <Image

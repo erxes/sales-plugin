@@ -64,9 +64,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 
 ## Settings erxes doesn't edit yet
 
-- [ ] The kitchen and waiting screens, `uiOptions` and `permissionConfig` are JSON the till reads
-      (`pos/server/src/orders/screens.ts`), but erxes' POS settings have no form for them: the
-      kitchen menu stays hidden until one exists.
+- [x] The kitchen and waiting screens, `uiOptions` and `permissionConfig`: typed in
+      `api/src/db/schema/posSettings.ts`, edited in the POS settings' Screens section
 
 ## Pages
 

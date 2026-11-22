@@ -4,13 +4,7 @@ import { z } from 'zod';
 import { db } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
 import { tillProcedure } from '#/orders/orders.ts';
-import { permissions } from '#/orders/screens.ts';
-import type { Till } from '#/orders/save.ts';
-
-/** Admins see the report; cashiers when the POS's permissions let them. */
-const mayReport = (till: Till) =>
-  till.config.pos.adminIds.includes(till.userId) ||
-  (till.config.pos.cashierIds.includes(till.userId) && permissions(till.config).cashiers.seeReport);
+import { mayReport } from '#/orders/screens.ts';
 
 const add = (totals: Map<string, number>, key: string, amount: number) => {
   if (amount) totals.set(key, (totals.get(key) ?? 0) + amount);
@@ -29,7 +23,7 @@ const daily = tillProcedure
     }),
   )
   .handler(async ({ context: { till }, input }) => {
-    if (!mayReport(till))
+    if (!mayReport(till.config, till.userId))
       throw new ORPCError('FORBIDDEN', { message: 'Тайлан харах эрхгүй байна' });
 
     const paid = await db

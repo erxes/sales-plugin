@@ -12,7 +12,6 @@ import {
   TimerResetIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
-import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -27,12 +26,6 @@ import { orpc } from '@/lib/orpc';
 import { cn } from '@/lib/utils';
 import { sessionTokenAtom } from '@/store/session.store';
 import { modeAtom } from '@/store/ui.store';
-
-const Screen = z.object({ isActive: z.boolean().optional() });
-
-const Permissions = z.object({
-  cashiers: z.object({ seeReport: z.boolean().optional() }).optional(),
-});
 
 interface Item {
   href: string;
@@ -85,9 +78,9 @@ const Logout = () => {
 export const HeaderMenu = () => {
   const mode = useAtomValue(modeAtom);
   const { config, isAdmin } = useConfig();
-  const kitchen = Screen.safeParse(config.pos.kitchenScreen).data?.isActive;
-  const waiting = Screen.safeParse(config.pos.waitingScreen).data?.isActive;
-  const seeReport = Permissions.safeParse(config.pos.permissionConfig).data?.cashiers?.seeReport;
+  const kitchen = config.pos.kitchenScreen.isActive;
+  const waiting = config.pos.waitingScreen.isActive;
+  const seeReport = config.pos.permissionConfig.cashiers?.seeReport;
 
   const menu: Item[] = [
     { href: 'history', Icon: HistoryIcon, text: 'Захиалгын түүх' },

@@ -24,6 +24,38 @@ export const PosCover = createSelectSchema(posCovers).omit({ orgId: true });
 const Text = z.string().trim().max(2000);
 const Settings = z.record(z.string(), z.unknown());
 
+const Url = z.string().trim().max(1000);
+
+export const KitchenScreen = z.object({
+  isActive: z.boolean().optional(),
+  showType: z.enum(['paid', 'click']).nullish(),
+  isPrint: z.boolean().optional(),
+});
+
+export const WaitingScreen = z.object({
+  isActive: z.boolean().optional(),
+  type: z.enum(['time', 'count']).nullish(),
+  value: z.int().min(0).max(10_000).nullish(),
+  contentUrl: Url.optional(),
+});
+
+export const UiOptions = z.object({
+  logo: Url.optional(),
+  receiptIcon: Url.optional(),
+  colors: z
+    .object({
+      primary: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/, 'A colour such as #5629b6')
+        .optional(),
+    })
+    .optional(),
+});
+
+export const PermissionConfig = z.object({
+  cashiers: z.object({ seeReport: z.boolean().optional() }).optional(),
+});
+
 export const PosFields = z.object({
   name: Name,
   description: Text.nullish(),
@@ -83,13 +115,13 @@ export const PosFields = z.object({
       onlyUpgrade: z.boolean().default(false),
     })
     .nullish(),
-  waitingScreen: Settings.default({}),
+  waitingScreen: WaitingScreen.default({}),
   kioskMachine: Settings.default({}),
-  kitchenScreen: Settings.default({}),
-  uiOptions: Settings.default({}),
+  kitchenScreen: KitchenScreen.default({}),
+  uiOptions: UiOptions.default({}),
   deliveryConfig: Settings.default({}),
   cardsConfig: Settings.default({}),
-  permissionConfig: Settings.default({}),
+  permissionConfig: PermissionConfig.default({}),
   customerCreateConfig: Settings.default({}),
 });
 

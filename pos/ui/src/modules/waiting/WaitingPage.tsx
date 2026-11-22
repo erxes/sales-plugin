@@ -1,10 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { z } from 'zod';
 import { useConfig } from '@/hooks/useConfig';
 import { useLiveOrders } from '@/hooks/useLiveOrders';
 import { orpc } from '@/lib/orpc';
-
-const WaitingScreen = z.object({ contentUrl: z.string().optional() });
 
 const Numbers = ({
   title,
@@ -51,7 +48,7 @@ export const WaitingPage = () => {
   useLiveOrders();
 
   const { config } = useConfig();
-  const { contentUrl } = WaitingScreen.safeParse(config.pos.waitingScreen).data ?? {};
+  const { contentUrl } = config.pos.waitingScreen;
 
   const { data: making } = useQuery(
     orpc.orders.list.queryOptions({

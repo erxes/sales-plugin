@@ -2,15 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router';
-import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import type { Order } from '@/lib/types';
 import { paidByType, paymentLabel } from '@/modules/payment/labels';
-
-const UiOptions = z.object({ receiptIcon: z.string().optional() });
 
 const stamp = (date: Date | null) =>
   date
@@ -27,7 +24,7 @@ const Field = ({ text, value }: { text: string; value: string }) => (
 /** The receipt's head: the shop, the date and the order's number. */
 const Header = ({ order }: { order: Order }) => {
   const { config, user } = useConfig();
-  const { receiptIcon } = UiOptions.safeParse(config.pos.uiOptions).data ?? {};
+  const { receiptIcon } = config.pos.uiOptions;
 
   return (
     <>
