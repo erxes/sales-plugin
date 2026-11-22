@@ -57,7 +57,8 @@ export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
 /** Opens a saved order in the till: its lines become the cart, keeping the keys of lines it had. */
 export const openOrderAtom = atom(null, (get, set, order: Order) => {
   const known = new Map(get(cartAtom).flatMap((item) => (item.id ? [[item.id, item.key]] : [])));
-  const lines = order.items.filter((item) => !item.isPackage);
+  // The hub adds its own lines and the free units plans give on every save.
+  const lines = order.items.filter((item) => !item.isPackage && !item.isBonus);
   const sameOrder = get(activeOrderIdAtom) === order.id || !get(activeOrderIdAtom);
   // A cart just saved comes back line for line: its lines keep their keys.
   const drafts = sameOrder && get(cartAtom).length === lines.length ? get(cartAtom) : [];
@@ -91,6 +92,8 @@ export const openOrderAtom = atom(null, (get, set, order: Order) => {
       isTake: item.isTake,
       description: item.description ?? '',
       status: item.status,
+      planUnitDiscount: item.quantity ? item.planDiscount / item.quantity : 0,
+      planNames: item.planNames,
     })),
   );
 });

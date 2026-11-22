@@ -12,12 +12,16 @@ const refusalCode = (status: number) => {
   return status < 500 ? 'BAD_REQUEST' : 'BAD_GATEWAY';
 };
 
-/** Calls the sales API's `/pos-client` signed with the POS token, and parses its answer. */
+/**
+ * Calls the sales API's `/pos-client` signed with the POS token, and parses its answer. Past
+ * `timeout` ms the API counts as out of reach.
+ */
 export const callSales = async <T extends z.ZodType>(
   token: string,
   path: string,
   schema: T,
   body?: unknown,
+  timeout = 30_000,
 ): Promise<z.infer<T>> => {
   const url = `${config.salesUrl}/pos-client${path}`;
 
@@ -28,7 +32,7 @@ export const callSales = async <T extends z.ZodType>(
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeout),
   }).catch((error: unknown) => {
     throw new ORPCError('SERVICE_UNAVAILABLE', {
       message: `Could not reach ${url}: check the internet`,

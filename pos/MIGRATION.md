@@ -118,6 +118,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] Order totals, numbering and package lines: add-ons, delivery, service charge (`utils/orderUtils.ts`)
 - [x] Direct discounts (`utils/discountInfos.ts`, `directDiscount`): admins' and cashiers' limits in
       the POS settings' Screens section; the hub checks them and spreads the discount on the lines
+- [x] Pricing plans on a sale (`checkPricing`, `utils/pricing.ts`): each save asks
+      `/pos-client/pricing`, takes each line's plan discount before the direct discount, adds the
+      free units as lines the cashier can't edit, and names the plans on the cart and the receipt.
+      Offline, the till sells at the config's prices and says the plans were not applied
 - [ ] Coupons (`poscCouponCheck`), pricing (`getPriceInfo`, `poscPricingSchedule`,
       `poscProductConditions`)
 - [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)

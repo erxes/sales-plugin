@@ -15,6 +15,9 @@ export interface CartItem {
   isTake: boolean;
   description: string;
   status: ItemStatus;
+  /** What pricing plans took off each unit at the last save, and which plans. */
+  planUnitDiscount: number;
+  planNames: string[];
 }
 
 export const cartAtom = atomWithStorage<CartItem[]>('cart', []);
@@ -22,8 +25,15 @@ export const cartAtom = atomWithStorage<CartItem[]>('cart', []);
 /** Whether the cart has changes the hub doesn't have yet. */
 export const cartChangedAtom = atomWithStorage('cartChanged', false);
 
+/** The cart's total less what pricing plans took off at the last save, as the hub prices it. */
 export const cartTotalAtom = atom((get) =>
-  get(cartAtom).reduce((sum, item) => sum + Math.round(item.quantity * item.unitPrice), 0),
+  get(cartAtom).reduce(
+    (sum, item) =>
+      sum +
+      Math.round(item.quantity * item.unitPrice) -
+      Math.round(item.quantity * item.planUnitDiscount),
+    0,
+  ),
 );
 
 const nameOf = (product: Product) =>
@@ -59,6 +69,8 @@ export const addToCartAtom = atom(null, (get, set, product: Product) => {
       isTake: false,
       description: '',
       status: 'new',
+      planUnitDiscount: 0,
+      planNames: [],
     },
     ...cart,
   ]);

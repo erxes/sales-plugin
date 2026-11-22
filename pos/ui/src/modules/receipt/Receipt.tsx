@@ -75,6 +75,7 @@ const Lines = ({ order }: { order: Order }) => {
               {formatMoney(Math.round(item.quantity * item.unitPrice) - item.discount, currency)}
             </span>
           </div>
+          {item.planNames.length > 0 && <p className="text-[10px]">{item.planNames.join(' + ')}</p>}
         </div>
       ))}
     </div>

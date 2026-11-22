@@ -36,6 +36,13 @@
       "when": 1795343716839,
       "tag": "0004_cover_updated_by",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795349006244,
+      "tag": "0005_pricing_plans",
+      "breakpoints": true
     }
   ]
 }

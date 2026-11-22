@@ -3,14 +3,12 @@ import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { takeSold } from '#/remainders/remainders.ts';
 import { db } from '#/db/client.ts';
-import { orderItems, orders } from '#/db/schema.ts';
+import { orderItems, orders, SALE_TYPES } from '#/db/schema.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
 import type { Till } from './save.ts';
 import type { AddPayment, CancelInput, ReturnInput, Settle } from './shapes.ts';
 import { statusAfter } from './status.ts';
-
-const SALES = new Set(['take', 'eat', 'save', 'delivery']);
 
 const unpaid = (order: OrderDetail) => {
   if (order.paidAt) throw new ORPCError('CONFLICT', { message: 'Захиалга төлөгдсөн байна' });
@@ -101,7 +99,7 @@ export const settle = (till: Till, input: z.infer<typeof Settle>) =>
   changed(till, input.id, async (found) => {
     const order = unpaid(found);
 
-    if (!SALES.has(order.type)) {
+    if (!SALE_TYPES.includes(order.type)) {
       throw new ORPCError('BAD_REQUEST', { message: 'Зөвхөн борлуулах төрөлтэй захиалгыг төлнө' });
     }
 
@@ -127,7 +125,7 @@ export const finish = (till: Till, id: string) =>
   changed(till, id, async (found) => {
     const order = unpaid(found);
 
-    if (SALES.has(order.type)) {
+    if (SALE_TYPES.includes(order.type)) {
       throw new ORPCError('BAD_REQUEST', {
         message: 'Зөвхөн зарлагадах төрөлтэй захиалгыг шууд хаана',
       });

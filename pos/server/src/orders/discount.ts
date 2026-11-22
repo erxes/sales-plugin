@@ -3,7 +3,8 @@ import type { ClientConfig } from '@sales/api/pos-client';
 
 /**
  * The percent the cashier's direct discount takes off each sold line, checked against what the
- * POS lets their role give: an amount turns into its percent of `base`, the order before it.
+ * POS lets their role give: an amount turns into its percent of `base`, what pricing plans left of
+ * the sold lines.
  */
 export const directDiscountPercent = (
   config: ClientConfig,

@@ -28,6 +28,41 @@ const itemVariants = {
   exit: { opacity: 0, height: 0, transition: { opacity: { delay: 0, duration: 0.1 } } },
 };
 
+/** What pricing plans took off each unit at the last save, as a percent: `−10%`. */
+const PlanBadge = ({ item }: { item: Item }) => {
+  if (item.planUnitDiscount <= 0 || item.unitPrice <= 0) return null;
+
+  const percent = Math.round((item.planUnitDiscount * 1000) / item.unitPrice) / 10;
+
+  return (
+    <span className="ml-1 rounded bg-green-100 px-1 text-[10px] font-semibold text-green-700">
+      −{percent}%
+    </span>
+  );
+};
+
+/** The plans that priced the line, each in full on hover. */
+const PlanReason = ({ names }: { names: string[] }) => {
+  if (!names.length) return null;
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <small className="mt-0.5 block truncate text-[10px] leading-3 text-green-700">
+            {names.join(' + ')}
+          </small>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          {names.map((name) => (
+            <p key={name}>{name}</p>
+          ))}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
 /** The line's count: minus, the number, plus. */
 const Count = ({ item }: { item: Item }) => {
   const change = useSetAtom(updateCartAtom);
@@ -112,7 +147,9 @@ export const CartItem = ({ item, first }: { item: Item; first: boolean }) => {
             <div className="mt-1 flex items-center">
               <span className={statusVariants({ status })} title={ITEM_STATUS_LABELS[status]} />
               <span className="ml-2 text-xs">{formatMoney(unitPrice, currency)}</span>
+              <PlanBadge item={item} />
             </div>
+            <PlanReason names={item.planNames} />
           </div>
           <Count item={item} />
         </div>

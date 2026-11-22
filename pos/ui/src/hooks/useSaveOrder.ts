@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { onError } from '@/components/ui/use-toast';
+import { onError, toast } from '@/components/ui/use-toast';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { Order } from '@/lib/types';
 import { cartAtom } from '@/store/cart.store';
@@ -18,6 +18,10 @@ import {
 } from '@/store/order.store';
 
 type Button = 'order' | 'pay' | 'customer' | 'kitchen' | 'finish';
+
+/** What the till says when the hub couldn't ask the sales API about pricing plans. */
+const PRICING_SKIPPED =
+  'Үнийн хямдрал тооцогдсонгүй: борлуулалтын системд холбогдож чадсангүй, захиалга үндсэн үнээр хадгалагдлаа';
 
 /** Saves the cart as the open order (a new one when none is open). */
 export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) => {
@@ -40,6 +44,9 @@ export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) =
         openOrder(order);
         queryClient.setQueryData(orpc.orders.detail.queryKey({ input: { id: order.id } }), order);
         await refreshOrders(queryClient);
+
+        if (order.pricingSkipped) toast({ description: PRICING_SKIPPED, variant: 'destructive' });
+
         onSaved?.(order, input.buttonType ?? 'order');
       },
       onError: ({ message }) => onError(message),
