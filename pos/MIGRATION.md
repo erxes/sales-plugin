@@ -1,0 +1,131 @@
+# Migrating the POS client
+
+From erxes/erxes `f83fdc6069` (the commit `MIGRATION.md` ports): `apps/posclient-front`
+(Next.js, 426 files) and `backend/plugins/posclient_api` (GraphQL, 17k lines, its own Mongo).
+Both become the POS hub: `pos/server` and `pos/ui`. Core's Postgres commit `8d0ccd5b4e` deleted both
+unchanged, so read them from git: `git show f83fdc6069:apps/posclient-front/<file>`.
+
+## Shape
+
+The hub runs in the shop, one per branch: `pos/server` (Express 5, oRPC, Drizzle on SQLite
+through libSQL) serves `pos/ui` (React, built with rsbuild) with the old client's look: its
+components, theme and classes, upgraded to Tailwind v4 by `@tailwindcss/upgrade`. The same stack as
+`api/` and `ui/`; Next.js was dropped, since its server rendering gives a LAN nothing.
+
+- Its pages are the till, kitchen and waiting screens. Every device in the shop opens the
+  hub's URL, so they share orders while the internet is down.
+- Its oRPC procedures are the devices' API. Live updates (kitchen, waiting, slots) go over
+  server-sent events from the hub.
+- It pulls `GET /pos-client/config` and pushes orders and covers to `/pos-client/orders` and
+  `/pos-client/covers` through an outbox. The client id keeps a resent order from becoming a
+  second one.
+- Coupons, pricing plans and loyalty need the internet (`/pos-client/coupons/check`,
+  `/pricing`, `/loyalty/*`). Offline, the till sells at the config's prices and says these are
+  unavailable.
+- Bank terminals (Khan, Golomt, TDB, Capitron) are apps on the cashier's machine; the browser
+  calls them on localhost, as before.
+
+The old posclient's client-portal operations (`cp*`) served ecommerce and are not ported,
+the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
+
+## Agreed changes to the API
+
+- [x] Cashier sign-in. Old: `posUsers` synced from erxes with their password hash, `posLogin`
+      by email and password. New: each admin and cashier gets a till password in the POS
+      settings (`posPasswords`, `sales_pos_passwords`, scrypt); the config carries the hashes
+      and the hub checks a sign-in itself, so it works offline. Same email and password screen.
+- [ ] eBarimt. Old: the posclient called the shop's PosAPI (`ebarimtUrl/rest/receipt`), which
+      works offline and prints the receipt at the till. New: the hub does the same and pushes
+      the receipt with the order; `/pos-client/orders` takes it and skips `queuePosReceipt`.
+- [ ] Online payments. `GenerateInvoiceUrl` and `invoiceUpdated` came from the old payment
+      plugin (QPay and others). Find what core offers plugins for invoices; a **gap** if none.
+- [x] Remainders. `refetchRemainder` read stock from Erkhet. Now `/pos-client/remainders` counts
+      it in the POS's Erkhet account and location; the hub keeps it, takes paid orders off it,
+      and with `checkRemainder` sells no more than it, offline too.
+- [x] Customers. `poscCustomers`, `poscCustomerDetail`, `poscCustomersAdd`, `poscCustomerForm`
+      searched and made core contacts. Now `/pos-client/buyers` and `/pos-client/buyers/search`
+      reach core through the SDK; offline, the till sells without a buyer. The till's buyer field
+      searches as the cashier types (F9); adding a customer opens a form.
+
+## Package
+
+- [x] `pos/server` and `pos/ui` workspace packages, SQLite with Drizzle, zod at every edge
+- [x] Root `build`, knip, React Doctor, `check:generated` and the lint preset cover `pos/`
+- [x] `pos/AGENTS.md`
+- [x] `pos/Dockerfile`: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .`; the
+      SQLite file on the `/data` volume
+- [x] Contract types for `/pos-client/config` imported from `api/` (`@sales/api/pos-client`), written once
+- [x] The same for the push routes' answers (`PushOrdersAnswer`, `PushCoverAnswer`)
+
+## Setup and sync
+
+- [x] First run: the POS token, as the old Init screen; the sales API is the hub's `SALES_URL` (`posConfigsFetch`)
+- [x] Several POSes on one hub: the login screen's POS picker (`posclientConfigs`, `currentConfig`,
+      `posChooseConfig`)
+- [x] Pull the config again on a timer (`syncConfig`), hourly, and on demand (Sync Config)
+- [x] Outbox: push orders and covers every 30 s, retry, show what is waiting or refused (`syncOrders`)
+- [x] Delete synced orders older than a date (`deleteOrders`)
+
+## Settings erxes doesn't edit yet
+
+- [x] The kitchen and waiting screens, `uiOptions` and `permissionConfig`: typed in
+      `api/src/db/schema/posSettings.ts`, edited in the POS settings' Screens section
+
+## Pages
+
+- [x] Login screen (`posLogin`, `posCurrentUser`), clear session
+- [x] Logout in the menu
+- [x] The cashier switch: the old till had none past logout and sign-in. `posUsers` only fed the
+      report's cashier filter, now the config's users; nothing used `posUserChanged`
+- [x] `/`: the till, with the main, coffee shop and restaurant layouts and the barcode scanner
+- [ ] The market, kiosk and mobile layouts (`modules/kiosk`, `modules/mobile`), with the kiosk's
+      `/choose-type`: eat in or take away
+- [x] Slots: tables and their status, live (`poscSlots`, `slotsStatusUpdated`)
+- [x] Payment dialog: cash and the POS's payment types, split amounts, eBarimt buyer
+      (`ordersAddPayment`, `ordersSettlePayment`)
+- [x] Company lookup on the receipt dialog (`ordersCheckCompany`): F10 picks a company's receipt,
+      Enter checks its number at the tax office through `/pos-client/companies/find`, and the
+      receipt prints its name
+- [ ] Bank terminals (Khan, Golomt, TDB, Capitron), pay by product
+- [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`), as the
+      old header of ready orders and view settings, filter, columns and cards; the hub starts and
+      readies an order as its lines are done, and the kitchen ticket prints when it is ready
+- [x] `/waiting`: the pick-up screen, live (`ordersOrdered`), as the old grid of numbers; a ready
+      order completes once it has shown the POS's waiting time
+- [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,
+      `orderDetail`, `ordersReturn`, `ordersCancel`), as the old filters, columns, actions menu,
+      detail sheet and return form; the hub checks the order password before a delete
+- [x] `/cover`: cash-up (`covers`, `coverDetail`, `coverAmounts`, `coversAdd`, `coversEdit`,
+      `coversConfirm`, `coversRemove`), as the old list (date range, actions menu) and detail page
+- [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)
+- [x] `/report`: daily report (`dailyReport`) by cashier, date type and time range, printed as the
+      old receipt
+- [ ] `/order-logs`: order change logs and cart audit (`posclientOrderChangeLogs`,
+      `posclientOrderAuditLogs`, `posclientCartAuditRecord`)
+- [x] `/settings`: as the old card over the till: who is signed in, the layout, resync config and
+      orders, fetch remainders, the outbox and deleting sent orders, the scroll bars' width, and
+      printing only new lines on the kitchen ticket that ordering prints without a kitchen screen
+- [x] Remainders on the products, the in-stock filter and Fetch remainders
+- [ ] Printers (QZ Tray), paper width
+- [ ] `/extended`: the customer-facing screen showing the active order and its payment
+- [x] Printouts: the sale's receipt, the kitchen ticket and the customer's bill (`/reciept/ebarimt`,
+      `/reciept/progress`), printed in place
+- [x] The cash-up's receipt (`/reciept/cover`): in a side sheet from the list, printed in place
+
+## Orders
+
+- [x] `ordersAdd`, `ordersEdit`, `orderChangeStatus`, `ordersFinish`
+- [x] Order totals, numbering and package lines: add-ons, delivery, service charge (`utils/orderUtils.ts`)
+- [x] Direct discounts (`utils/discountInfos.ts`, `directDiscount`): admins' and cashiers' limits in
+      the POS settings' Screens section; the hub checks them and spreads the discount on the lines
+- [x] Pricing plans on a sale (`checkPricing`, `utils/pricing.ts`): each save asks
+      `/pos-client/pricing`, takes each line's plan discount before the direct discount, adds the
+      free units as lines the cashier can't edit, and names the plans on the cart and the receipt.
+      Offline, the till sells at the config's prices and says the plans were not applied
+- [ ] Coupons (`poscCouponCheck`), pricing (`getPriceInfo`, `poscPricingSchedule`,
+      `poscProductConditions`)
+- [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)
+- [x] Product search and categories (`poscProducts`, `poscProductCategories`)
+- [ ] Product images (core's file ids need a URL the hub can serve) and similar products
+      (`poscProductSimilarities`, `poscProductBulkSimilarity`)
+- [ ] `ordersConvertToDeal`: the old front never called it; tick with no port unless a page needs it

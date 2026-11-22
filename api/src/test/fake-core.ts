@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Customer, Product, ProductCategory } from '@erxes/core-contract';
+import type { Company, Customer, Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
@@ -34,13 +34,13 @@ interface OrgData {
   catalogReads: { lookups: number; categoryLists: number };
 }
 
-interface FakeCompany {
-  id: string;
-  primaryName: string;
-  code: string | null;
-  state: 'lead' | 'customer';
-  tagIds: string[];
-}
+type FakeCompany = Pick<
+  Company,
+  'id' | 'primaryName' | 'primaryPhone' | 'primaryEmail' | 'code' | 'state' | 'tagIds'
+>;
+
+/** A fake company has no phone or email. */
+const NO_REACH = { primaryPhone: null, primaryEmail: null };
 
 const orgs = new Map<string, OrgData>();
 
@@ -241,7 +241,7 @@ export const addCompany = (
   state: FakeCompany['state'] = 'customer',
   tagIds: string[] = [],
 ) => {
-  const company: FakeCompany = { id: randomUUID(), primaryName, code, state, tagIds };
+  const company: FakeCompany = { id: randomUUID(), primaryName, code, state, tagIds, ...NO_REACH };
 
   dataOf(orgId).companies.set(company.id, company);
 

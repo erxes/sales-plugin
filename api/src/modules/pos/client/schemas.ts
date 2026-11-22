@@ -112,3 +112,25 @@ export const PushCover = z.object({
   userId: Id.nullish(),
   details: z.array(CoverDetail).max(50).default([]),
 });
+
+const BuyerText = z.string().trim().max(200);
+
+export const PosBuyerSearch = z.object({
+  kind: z.enum(['customer', 'company']),
+  search: BuyerText.min(1),
+});
+
+export const PosBuyerCreate = z
+  .object({
+    firstName: BuyerText.min(1),
+    lastName: BuyerText.optional(),
+    primaryPhone: BuyerText.optional(),
+    primaryEmail: z.email().optional(),
+  })
+  .refine((buyer) => Boolean(buyer.primaryPhone ?? buyer.primaryEmail), {
+    message: 'Give a phone or an email',
+    path: ['primaryPhone'],
+  });
+
+/** `POST /pos-client/remainders`: the products to count in Erkhet, by the POS's account and location. */
+export const PosRemainderQuery = z.object({ productIds: z.array(Id).min(1).max(100) });

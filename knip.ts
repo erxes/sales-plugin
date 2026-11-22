@@ -18,6 +18,9 @@ const config: KnipConfig = {
       entry: ['src/config.tsx', 'src/Sales.tsx'],
       project: ['src/**/*.{ts,tsx,css}'],
     },
+    // Their package.json scripts and exports name the entries.
+    'pos/server': { project: ['src/**/*.ts'] },
+    'pos/ui': { project: ['src/**/*.{ts,tsx,css}'] },
   },
 };
 

@@ -11,6 +11,7 @@ import type { PosDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
 import { PosLoyaltyFields } from './PosLoyaltyFields.tsx';
+import { PosScreenFields } from './PosScreenFields.tsx';
 import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
 import { PosTeamFields } from './PosTeamFields.tsx';
 import { groupsOf, type PosValues, slotsOf, valuesOf } from './posDraft.ts';
@@ -108,6 +109,7 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
       />
       <PosLoyaltyFields />
       <RuleFields />
+      <PosScreenFields />
       <ProductGroupsEditor />
       <SlotsEditor />
     </SettingsForm>

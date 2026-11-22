@@ -18,8 +18,19 @@ import {
 import { z } from 'zod';
 import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { posOfToken } from '../tokens.ts';
+import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
-import { CancelOrder, PushCover, PushOrders } from './schemas.ts';
+import type { ClientConfig, PosRemainders } from './contract.ts';
+import {
+  CancelOrder,
+  PosBuyerCreate,
+  PosBuyerSearch,
+  PosRemainderQuery,
+  PushCover,
+  PushOrders,
+} from './schemas.ts';
+import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
+import { remainders } from '#/modules/erkhet/stock.ts';
 import { cancelOrder, saveCover, saveOrders } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
@@ -81,7 +92,9 @@ export const posClientRoutes = () => {
   router.get(
     '/config',
     signedIn(async (_req, res, pos) => {
-      res.json(await clientConfig(pos));
+      const config: z.input<typeof ClientConfig> = await clientConfig(pos);
+
+      res.json(config);
     }),
   );
 
@@ -117,6 +130,27 @@ export const posClientRoutes = () => {
 
   /** How much of the order a points payment type may pay. */
   post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
+
+  /** Core's customers or companies matching the till's search. */
+  post(router, '/buyers/search', PosBuyerSearch, async (pos, body) => ({
+    buyers: await searchBuyers(pos, body),
+  }));
+
+  /** A customer the cashier adds, or the one core has with that phone or email. */
+  post(router, '/buyers', PosBuyerCreate, createBuyer);
+
+  /** The company a receipt is made out to, by its registration or tax number. */
+  post(router, '/companies/find', CompanyLookup, findBuyerCompany);
+
+  /** Erkhet's stock of these products, in the POS's Erkhet account and location. */
+  post(
+    router,
+    '/remainders',
+    PosRemainderQuery,
+    async (pos, body): Promise<z.input<typeof PosRemainders>> => ({
+      remainders: await remainders(pos.orgId, { productIds: body.productIds, posId: pos.posId }),
+    }),
+  );
 
   /** A cash-up the cashier confirmed. */
   post(router, '/covers', PushCover, saveCover);
