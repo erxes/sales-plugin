@@ -20,6 +20,9 @@ import { loyaltyPointProcedures } from '#/modules/loyalty/scores/points.ts';
 import { dealRuleProcedures } from '#/modules/loyalty/scores/rules.ts';
 import { couponCampaignProcedures } from '#/modules/loyalty/coupons/campaigns.ts';
 import { couponProcedures } from '#/modules/loyalty/coupons/coupons.ts';
+import { voucherCampaignProcedures } from '#/modules/loyalty/vouchers/campaigns.ts';
+import { dealVoucherProcedures } from '#/modules/loyalty/vouchers/deals.ts';
+import { voucherProcedures } from '#/modules/loyalty/vouchers/vouchers.ts';
 import { me } from '#/modules/me.ts';
 import { posCoverProcedures } from '#/modules/pos/covers.ts';
 import { posOrderProcedures } from '#/modules/pos/orders.ts';
@@ -62,6 +65,8 @@ export const router = {
   loyaltyPoints: loyaltyPointProcedures,
   couponCampaigns: couponCampaignProcedures,
   coupons: couponProcedures,
+  voucherCampaigns: voucherCampaignProcedures,
+  vouchers: { ...voucherProcedures, ...dealVoucherProcedures },
   pricing: planProcedures,
   pricingFixedValues: fixedValueProcedures,
 };

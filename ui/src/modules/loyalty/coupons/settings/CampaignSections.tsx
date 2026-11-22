@@ -1,45 +1,18 @@
-import { DateField } from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Picker } from '~/components/Picker.tsx';
-import { ScopeFields } from '~/components/ScopeFields.tsx';
 import {
+  DaySetting,
   FieldGrid,
   NumberSetting,
   SettingField,
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
-import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import { CAMPAIGN_STATUSES, COUPON_KINDS, useCouponLabels } from '@/loyalty/coupons/labels.ts';
+import { RestrictionFields } from '@/loyalty/RestrictionFields.tsx';
 import { useWalletOptions } from '@/loyalty/scores/labels.ts';
 import type { CampaignDraft } from './campaignDraft.ts';
-
-/** A day of the campaign, picked from a calendar. */
-const DaySetting = ({
-  name,
-  label,
-  description,
-}: {
-  name: 'startDate' | 'endDate' | 'finishDateOfUse';
-  label: string;
-  description?: string;
-}) => {
-  const { control } = useFormContext<CampaignDraft>();
-
-  return (
-    <SettingField control={control} name={name} label={label} description={description}>
-      {(field) => (
-        <DateField
-          aria-label={label}
-          placeholder={label}
-          value={isoDayOf(field.value)}
-          onSave={(day) => field.onChange(fromIsoDay(day))}
-        />
-      )}
-    </SettingField>
-  );
-};
 
 export const CampaignSection = () => {
   const { t } = useTranslation('sales');
@@ -76,9 +49,10 @@ export const CampaignSection = () => {
         multiline
       />
       <FieldGrid columns={3}>
-        <DaySetting name="startDate" label={t('start-date', 'Start date')} />
-        <DaySetting name="endDate" label={t('end-date', 'End date')} />
+        <DaySetting control={control} name="startDate" label={t('start-date', 'Start date')} />
+        <DaySetting control={control} name="endDate" label={t('end-date', 'End date')} />
         <DaySetting
+          control={control}
           name="finishDateOfUse"
           label={t('finish-date-of-use', 'Codes work until')}
           description={t('finish-date-of-use-hint', 'Empty: until the end date.')}
@@ -155,7 +129,6 @@ export const DiscountSection = ({ currency }: { currency: string }) => {
 
 export const RestrictionsSection = ({ currency }: { currency: string }) => {
   const { t } = useTranslation('sales');
-  const { control } = useFormContext<CampaignDraft>();
 
   return (
     <SettingsSection
@@ -165,30 +138,7 @@ export const RestrictionsSection = ({ currency }: { currency: string }) => {
         'The sales a code works on, and the products its discount covers. Empty: every product.',
       )}
     >
-      <FieldGrid>
-        <NumberSetting
-          control={control}
-          name="minimumSpend"
-          label={`${t('minimum-spend', 'Minimum spend')} (${currency})`}
-          min={0}
-          step="any"
-        />
-        <NumberSetting
-          control={control}
-          name="maximumSpend"
-          label={`${t('maximum-spend', 'Maximum spend')} (${currency})`}
-          min={0}
-          step="any"
-        />
-      </FieldGrid>
-      <SettingField control={control} name="scope">
-        {(field) => (
-          <ScopeFields
-            value={field.value}
-            onChange={(patch) => field.onChange({ ...field.value, ...patch })}
-          />
-        )}
-      </SettingField>
+      <RestrictionFields currency={currency} />
     </SettingsSection>
   );
 };

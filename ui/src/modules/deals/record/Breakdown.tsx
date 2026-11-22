@@ -41,6 +41,7 @@ const sumsOf = (lines: DealLine[], currency: string) => {
     manual: sum(used, (line) => line.manualDiscount),
     pricing: sum(used, (line) => line.pricingDiscount),
     coupon: sum(used, (line) => line.couponDiscount),
+    voucher: sum(used, (line) => line.voucherDiscount),
     tax: sum(used, (line) => line.tax),
     total: sum(used, (line) => line.amount),
     unused: sum(
@@ -54,13 +55,12 @@ const sumsOf = (lines: DealLine[], currency: string) => {
 
 type Sums = ReturnType<typeof sumsOf>;
 
-/** `dealLines.adjust`, refetching the deal, its board and its coupon. */
+/** What changing every line at once refetches: the deal, its board, its coupon and vouchers. */
+const LINE_KEYS = [orpc.deals.key(), orpc.stages.key(), orpc.coupons.key(), orpc.vouchers.key()];
+
+/** `dealLines.adjust`, refetching what follows the lines. */
 const useAdjust = () =>
-  useMutation(
-    orpc.dealLines.adjust.mutationOptions(
-      useMutationHandlers([orpc.deals.key(), orpc.stages.key(), orpc.coupons.key()]),
-    ),
-  );
+  useMutation(orpc.dealLines.adjust.mutationOptions(useMutationHandlers(LINE_KEYS)));
 
 /** A box that changes every line at once: typed, then Enter or leaving it applies. */
 const AdjustInput = ({
@@ -204,30 +204,39 @@ const CurrencyFigures = ({
   const money = useMoney();
   const sums = sumsOf(deal.lines, currency);
 
+  // The currency names its figures from outside the list: a `dl` holds only terms and values.
   return (
-    <dl className="flex flex-col gap-1.5 text-sm">
+    <div className="flex flex-col gap-1.5 text-sm">
       <span className="text-xs font-semibold uppercase text-accent-foreground">{currency}</span>
-      <Row label={t('subtotal', 'Subtotal')} value={money(sums.gross, currency)} />
-      <Row label={t('manual-discount', 'Manual discount')} value={money(-sums.manual, currency)}>
-        {editable && <DiscountInputs deal={deal} currency={currency} sums={sums} />}
-      </Row>
-      {sums.pricing > 0 && (
-        <Row label={t('plan-discounts', 'Pricing plans')} value={money(-sums.pricing, currency)} />
-      )}
-      {sums.coupon > 0 && (
-        <Row label={t('coupon-discount', 'Coupon')} value={money(-sums.coupon, currency)} />
-      )}
-      <Row label={t('tax', 'Tax')} value={money(sums.tax, currency)}>
-        {editable && <TaxInput deal={deal} currency={currency} sums={sums} />}
-      </Row>
-      <div className="flex justify-between gap-3 border-t pt-1.5 font-medium">
-        <dt>{t('total', 'Total')}</dt>
-        <dd className="tabular-nums">{money(sums.total, currency)}</dd>
-      </div>
-      {sums.unused > 0 && (
-        <Row label={t('unused', 'Unused')} value={money(sums.unused, currency)} />
-      )}
-    </dl>
+      <dl className="flex flex-col gap-1.5">
+        <Row label={t('subtotal', 'Subtotal')} value={money(sums.gross, currency)} />
+        <Row label={t('manual-discount', 'Manual discount')} value={money(-sums.manual, currency)}>
+          {editable && <DiscountInputs deal={deal} currency={currency} sums={sums} />}
+        </Row>
+        {sums.pricing > 0 && (
+          <Row
+            label={t('plan-discounts', 'Pricing plans')}
+            value={money(-sums.pricing, currency)}
+          />
+        )}
+        {sums.coupon > 0 && (
+          <Row label={t('coupon-discount', 'Coupon')} value={money(-sums.coupon, currency)} />
+        )}
+        {sums.voucher > 0 && (
+          <Row label={t('voucher-discount', 'Vouchers')} value={money(-sums.voucher, currency)} />
+        )}
+        <Row label={t('tax', 'Tax')} value={money(sums.tax, currency)}>
+          {editable && <TaxInput deal={deal} currency={currency} sums={sums} />}
+        </Row>
+        <div className="flex justify-between gap-3 border-t pt-1.5 font-medium">
+          <dt>{t('total', 'Total')}</dt>
+          <dd className="tabular-nums">{money(sums.total, currency)}</dd>
+        </div>
+        {sums.unused > 0 && (
+          <Row label={t('unused', 'Unused')} value={money(sums.unused, currency)} />
+        )}
+      </dl>
+    </div>
   );
 };
 
@@ -240,9 +249,7 @@ const ApplyVat = ({ deal }: { deal: DealDetail }) => {
   const value = Number(percent);
 
   const apply = useMutation(
-    orpc.dealLines.applyVat.mutationOptions(
-      useMutationHandlers([orpc.deals.key(), orpc.stages.key(), orpc.coupons.key()]),
-    ),
+    orpc.dealLines.applyVat.mutationOptions(useMutationHandlers(LINE_KEYS)),
   );
 
   return (
@@ -298,7 +305,7 @@ export const Breakdown = ({
         {t('breakdown', 'Breakdown')}
         <IconChevronDown />
       </Popover.Trigger>
-      <Popover.Content align="start" className="w-96">
+      <Popover.Content align="start" className="w-96" aria-label={t('breakdown', 'Breakdown')}>
         <div className="flex flex-col gap-4">
           {currencies.map((currency) => (
             <CurrencyFigures key={currency} deal={deal} currency={currency} editable={!disabled} />

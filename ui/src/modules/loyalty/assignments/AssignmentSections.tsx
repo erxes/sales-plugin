@@ -1,16 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { DateField } from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Picker } from '~/components/Picker.tsx';
 import {
+  DaySetting,
   FieldGrid,
   NumberSetting,
   SettingField,
   TextSetting,
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
-import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
 import { useWallets } from '@/loyalty/record/accountRecord.ts';
@@ -105,7 +104,7 @@ const TierSetting = () => {
 };
 
 /** Running campaigns that make a code for each owner: one shared code can't be given. */
-const CampaignSetting = () => {
+const CouponCampaignSetting = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<AssignmentDraft>();
   const campaigns = useQuery(orpc.couponCampaigns.list.queryOptions({ input: { limit: 100 } }));
@@ -139,7 +138,50 @@ const CampaignSetting = () => {
   );
 };
 
-/** What each owner gets: points into a wallet, their own coupon code, or a tier. */
+/** Running campaigns whose vouchers each owner gets one of, within the campaign's limit. */
+const VoucherCampaignSetting = () => {
+  const { t } = useTranslation('sales');
+  const { control } = useFormContext<AssignmentDraft>();
+  const campaigns = useQuery(orpc.voucherCampaigns.list.queryOptions({ input: { limit: 100 } }));
+
+  return (
+    <SettingField
+      control={control}
+      name="voucherCampaignId"
+      label={t('voucher-campaign', 'Voucher campaign')}
+      description={t(
+        'voucher-assignment-hint',
+        'Each owner gets one voucher; those at the campaign’s limit are skipped.',
+      )}
+    >
+      {(field) => (
+        <Picker
+          variant="outline"
+          className="w-full"
+          label={t('voucher-campaign', 'Voucher campaign')}
+          placeholder={t('voucher-pick-campaign', 'Pick a campaign')}
+          loading={campaigns.isPending}
+          options={(campaigns.data?.items ?? [])
+            .filter((campaign) => campaign.status === 'active' || campaign.id === field.value)
+            .map((campaign) => ({ value: campaign.id, label: campaign.title }))}
+          value={field.value}
+          onChange={field.onChange}
+        />
+      )}
+    </SettingField>
+  );
+};
+
+/** Where the reward comes from: a coupon or voucher campaign, else a wallet. */
+const RewardSource = ({ reward }: { reward: AssignmentDraft['reward'] }) => {
+  if (reward === 'coupon') return <CouponCampaignSetting />;
+
+  if (reward === 'voucher') return <VoucherCampaignSetting />;
+
+  return <WalletSetting tiered={reward === 'tier'} />;
+};
+
+/** What each owner gets: points into a wallet, their own coupon code, a voucher, or a tier. */
 export const RewardSection = ({ locked }: { locked: boolean }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<AssignmentDraft>();
@@ -172,7 +214,7 @@ export const RewardSection = ({ locked }: { locked: boolean }) => {
               />
             )}
           </SettingField>
-          {reward === 'coupon' ? <CampaignSetting /> : <WalletSetting tiered={reward === 'tier'} />}
+          <RewardSource reward={reward} />
         </FieldGrid>
         {reward === 'points' && (
           <FieldGrid>
@@ -192,32 +234,6 @@ export const RewardSection = ({ locked }: { locked: boolean }) => {
         )}
       </fieldset>
     </SettingsSection>
-  );
-};
-
-/** A day, picked from a calendar. */
-const DaySetting = ({
-  name,
-  label,
-  description,
-}: {
-  name: 'runAt' | 'endsAt';
-  label: string;
-  description: string;
-}) => {
-  const { control } = useFormContext<AssignmentDraft>();
-
-  return (
-    <SettingField control={control} name={name} label={label} description={description}>
-      {(field) => (
-        <DateField
-          aria-label={label}
-          placeholder={label}
-          value={isoDayOf(field.value)}
-          onSave={(day) => field.onChange(fromIsoDay(day))}
-        />
-      )}
-    </SettingField>
   );
 };
 
@@ -251,6 +267,7 @@ export const ScheduleSection = () => {
           )}
         </SettingField>
         <DaySetting
+          control={control}
           name="runAt"
           label={
             schedule === 'once'
@@ -261,6 +278,7 @@ export const ScheduleSection = () => {
         />
         {schedule === 'daily' && (
           <DaySetting
+            control={control}
             name="endsAt"
             label={t('assignment-stops-on', 'Stops on')}
             description={t('assignment-stops-on-hint', 'Empty: until it is paused or archived.')}

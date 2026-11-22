@@ -62,11 +62,19 @@ export const ClientOrder = Payments.extend({
   lines: z.array(ClientLine).max(500),
   /** The loyalty coupon on the order, checked at `/coupons/check`; redeemed once the order is paid. */
   couponCode: z.string().trim().min(1).max(100).nullish(),
+  /**
+   * The buyer's discount voucher picked on the order, checked at `/vouchers/check`: held for it
+   * while open, used once it is paid. None lets go of the one it held.
+   */
+  voucherId: Id.nullish(),
 });
 
 export type ClientOrder = z.infer<typeof ClientOrder>;
 
 export const PushOrders = z.object({ orders: z.array(ClientOrder).min(1).max(100) });
+
+/** An order the till cancelled before it was paid: the client's id, and the cashier. */
+export const CancelOrder = z.object({ id: Id, userId: Id.nullish() });
 
 const CoverDetail = z.object({
   paidType: z.string().trim().min(1).max(50),

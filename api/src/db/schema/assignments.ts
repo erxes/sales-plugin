@@ -12,6 +12,7 @@ import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { couponCampaigns } from './coupons.ts';
 import { loyaltyWallets, OWNER_TYPES, points } from './loyalty.ts';
+import { voucherCampaigns } from './vouchers.ts';
 
 // Loyalty assignments: a reward given to an audience at once, such as welcome points to a
 // segment or a coupon to picked customers. Each run walks the audience in batches and records
@@ -20,8 +21,11 @@ import { loyaltyWallets, OWNER_TYPES, points } from './loyalty.ts';
 /** Who an assignment reaches: the members of a shared view (segment) in core, or picked owners. */
 export const ASSIGNMENT_AUDIENCES = ['segment', 'owners'] as const;
 
-/** What each owner gets: points into a wallet, a coupon code of a campaign, or a wallet's tier. */
-export const ASSIGNMENT_REWARDS = ['points', 'coupon', 'tier'] as const;
+/**
+ * What each owner gets: points into a wallet, a coupon code of a campaign, a voucher of a
+ * campaign, or a wallet's tier.
+ */
+export const ASSIGNMENT_REWARDS = ['points', 'coupon', 'voucher', 'tier'] as const;
 
 /** `once`: one run, now or at `runAt`. `daily`: a run every day, for the segment's newcomers. */
 export const ASSIGNMENT_SCHEDULES = ['once', 'daily'] as const;
@@ -54,6 +58,8 @@ export const loyaltyAssignments = table(
     points: points(),
     /** The campaign whose new code each owner gets. */
     couponCampaignId: text(),
+    /** The campaign whose new voucher each owner gets. */
+    voucherCampaignId: text(),
     /** The tier's key; an account above it keeps its own. */
     tier: text(),
     schedule: text({ enum: ASSIGNMENT_SCHEDULES }).notNull().default('once'),
@@ -78,6 +84,7 @@ export const loyaltyAssignments = table(
       'sales_loyalty_assignments_reward_check',
       sql`(${t.reward} = 'points' and ${t.walletId} is not null and ${t.points} > 0)
         or (${t.reward} = 'coupon' and ${t.couponCampaignId} is not null)
+        or (${t.reward} = 'voucher' and ${t.voucherCampaignId} is not null)
         or (${t.reward} = 'tier' and ${t.walletId} is not null and ${t.tier} is not null)`,
     ),
     foreignKey({
@@ -89,6 +96,11 @@ export const loyaltyAssignments = table(
       columns: [t.orgId, t.couponCampaignId],
       foreignColumns: [couponCampaigns.orgId, couponCampaigns.id],
       name: 'sales_loyalty_assignments_coupon_campaign_fk',
+    }),
+    foreignKey({
+      columns: [t.orgId, t.voucherCampaignId],
+      foreignColumns: [voucherCampaigns.orgId, voucherCampaigns.id],
+      name: 'sales_loyalty_assignments_voucher_campaign_fk',
     }),
   ],
 );
@@ -144,6 +156,8 @@ export const loyaltyAssignmentAwards = table(
     entryId: text(),
     /** The code a coupon reward gave. */
     couponId: text(),
+    /** The voucher a voucher reward gave. */
+    voucherId: text(),
     /** The tier a tier reward set. */
     tier: text(),
     createdAt: createdAt(),

@@ -15,6 +15,7 @@ import {
   redeemCoupon,
 } from './check.ts';
 import { Code } from './schemas.ts';
+import { orgCurrency } from '#/modules/deals/catalog.ts';
 
 // The POS client checks a code the cashier types and takes its discount off the order; the
 // coupon is redeemed when the order is pushed paid.
@@ -80,11 +81,13 @@ export const checkPosCoupon = async (ref: PosRef, input: z.infer<typeof PosCoupo
   const gross = (lines: typeof input.lines) =>
     lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitPrice), 0);
 
+  const currency = await orgCurrency(ref.orgId);
+
   const { coupon, campaign } = await withOrg(ref.orgId, (tx) =>
     checkCoupon(tx, {
       code: input.code,
       owner: ownerOf(input),
-      totalAmount: gross(input.lines),
+      spend: { totalAmount: gross(input.lines), currency },
       target: orderId ? { targetType: 'pos_order', targetId: orderId } : undefined,
     }),
   );

@@ -8,9 +8,11 @@ import {
   loyaltyAssignments as assignments,
 } from '#/db/schema/assignments.ts';
 import { coupons } from '#/db/schema/coupons.ts';
+import { voucherCampaigns, vouchers } from '#/db/schema/vouchers.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { columnsOf } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
+import { stateSql } from '../vouchers/terms.ts';
 import { assignmentColumns, type LoyaltyAssignment } from './assignments.service.ts';
 import { runColumns } from './queue.ts';
 import type { AssignmentFilters } from './schemas.ts';
@@ -117,9 +119,10 @@ export const runPage = async (
     input.limit,
   );
 
-const awardColumns = { ...columnsOf(awards), couponCode: coupons.code };
+/** An award with the code a coupon reward gave and the state of the voucher a voucher reward gave. */
+const awardColumns = { ...columnsOf(awards), couponCode: coupons.code, voucherState: stateSql };
 
-/** An assignment's awards, newest first, with the code a coupon reward gave. */
+/** An assignment's awards, newest first, with the code or voucher each gave. */
 export const awardPage = async (
   tx: Tx,
   input: {
@@ -140,6 +143,8 @@ export const awardPage = async (
     .select(awardColumns)
     .from(awards)
     .leftJoin(coupons, eq(coupons.id, awards.couponId))
+    .leftJoin(vouchers, eq(vouchers.id, awards.voucherId))
+    .leftJoin(voucherCampaigns, eq(voucherCampaigns.id, vouchers.campaignId))
     .where(and(where, before(awards, awards.createdAt, awards.id, input.cursor)))
     .orderBy(desc(awards.createdAt), desc(awards.id))
     .limit(input.limit + 1);
@@ -162,6 +167,8 @@ export const ownerAwards = (tx: Tx, owner: Owner, limit: number) =>
     .from(awards)
     .innerJoin(assignments, eq(assignments.id, awards.assignmentId))
     .leftJoin(coupons, eq(coupons.id, awards.couponId))
+    .leftJoin(vouchers, eq(vouchers.id, awards.voucherId))
+    .leftJoin(voucherCampaigns, eq(voucherCampaigns.id, vouchers.campaignId))
     .where(and(eq(awards.ownerType, owner.ownerType), eq(awards.ownerId, owner.ownerId)))
     .orderBy(desc(awards.createdAt), desc(awards.id))
     .limit(limit);

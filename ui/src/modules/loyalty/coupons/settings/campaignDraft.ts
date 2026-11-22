@@ -1,9 +1,14 @@
-import { fromAmountInput, toAmountInput } from 'erxes-ui';
-import type { ProductScope } from '~/components/ScopeFields.tsx';
 import type { CampaignInput, CouponCampaign } from '@/loyalty/coupons/labels.ts';
+import {
+  type RestrictionsDraft,
+  restrictionsDraftOf,
+  restrictionsInputOf,
+  toMain,
+  toSmallest,
+} from '@/loyalty/restrictionsDraft.ts';
 
 /** The campaign form: amounts in the currency's main unit as typed, dates as days. */
-export type CampaignDraft = {
+export type CampaignDraft = RestrictionsDraft & {
   title: string;
   description: string;
   status: CouponCampaign['status'];
@@ -14,9 +19,6 @@ export type CampaignDraft = {
   value: number | null;
   buyScore: number | null;
   buyWalletId: string | null;
-  minimumSpend: number | null;
-  maximumSpend: number | null;
-  scope: Required<ProductScope>;
   /** One code everyone types, instead of generated ones. */
   oneCode: boolean;
   staticCode: string;
@@ -30,17 +32,10 @@ export type CampaignDraft = {
   redemptionLimitPerUser: number | null;
 };
 
-const toMain = (amount: number | null, currency: string) =>
-  amount === null ? null : Number(toAmountInput(amount, currency));
-
-const toSmallest = (amount: number | null, currency: string) =>
-  amount === null ? null : fromAmountInput(String(amount), currency);
-
 /** The form's values for a campaign, or a blank one running from today for a month. */
 export const campaignDraftOf = (campaign: CouponCampaign | undefined, currency: string) => {
   const today = new Date();
   const rule = campaign?.codeRule;
-  const restrictions = campaign?.restrictions;
 
   return {
     title: campaign?.title ?? '',
@@ -54,14 +49,7 @@ export const campaignDraftOf = (campaign: CouponCampaign | undefined, currency: 
       campaign?.kind === 'amount' ? toMain(campaign.value, currency) : (campaign?.value ?? null),
     buyScore: campaign?.buyScore ?? null,
     buyWalletId: campaign?.buyWalletId ?? null,
-    minimumSpend: toMain(restrictions?.minimumSpend ?? null, currency),
-    maximumSpend: toMain(restrictions?.maximumSpend ?? null, currency),
-    scope: {
-      productIds: restrictions?.productIds ?? [],
-      categoryIds: restrictions?.categoryIds ?? [],
-      excludeCategoryIds: restrictions?.excludeCategoryIds ?? [],
-      excludeProductIds: restrictions?.excludeProductIds ?? [],
-    },
+    ...restrictionsDraftOf(campaign?.restrictions, currency),
     oneCode: Boolean(rule?.staticCode),
     staticCode: rule?.staticCode ?? '',
     size: rule?.size ?? 1,
@@ -87,11 +75,7 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): Campaig
   value: (draft.kind === 'amount' ? toSmallest(draft.value, currency) : draft.value) ?? 0,
   buyScore: draft.buyScore,
   buyWalletId: draft.buyScore === null ? null : draft.buyWalletId,
-  restrictions: {
-    ...draft.scope,
-    minimumSpend: toSmallest(draft.minimumSpend, currency),
-    maximumSpend: toSmallest(draft.maximumSpend, currency),
-  },
+  restrictions: restrictionsInputOf(draft, currency),
   codeRule: {
     staticCode: draft.oneCode ? draft.staticCode : null,
     size: draft.size ?? 1,

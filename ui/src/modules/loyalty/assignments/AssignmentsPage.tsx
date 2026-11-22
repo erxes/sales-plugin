@@ -222,7 +222,7 @@ export const AssignmentsPage = () => {
             title={t('no-assignments', 'No assignments yet')}
             description={t(
               'no-assignments-hint',
-              'An assignment gives points, a coupon or a tier to a segment or to picked owners, each once.',
+              'An assignment gives points, a coupon, a voucher or a tier to a segment or to picked owners, each once.',
             )}
             action={addButton}
           />

@@ -5,8 +5,13 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { coupons, couponUses } from '#/db/schema/coupons.ts';
 import { logger } from '#/logger.ts';
-import { dealFor } from '#/modules/deals/deals.service.ts';
-import { lineAmounts, lockDeal, refreshTotals } from '#/modules/deals/lines.service.ts';
+import { dealFor, dealHolders } from '#/modules/deals/deals.service.ts';
+import {
+  amountBeforeOffers,
+  lineAmounts,
+  lockDeal,
+  refreshTotals,
+} from '#/modules/deals/lines.service.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import {
   checkCoupon,
@@ -33,12 +38,6 @@ const ownerOf = (deal: { customerId: string | null; companyId: string | null }):
 
   return null;
 };
-
-/** Who on the deal may hold a coupon given to them: its customer and its company. */
-const holdersOf = (deal: { customerId: string | null; companyId: string | null }) => [
-  ...(deal.customerId ? [{ ownerType: 'customer' as const, ownerId: deal.customerId }] : []),
-  ...(deal.companyId ? [{ ownerType: 'company' as const, ownerId: deal.companyId }] : []),
-];
 
 /** The deal's coupon with its code, redeemed or not; undefined without one. */
 export const dealCouponUse = async (tx: Tx, dealId: string) => {
@@ -77,7 +76,7 @@ const withCoupon = (line: Line, couponDiscount: number) => ({
 
 /**
  * Which lines the coupon covers (used products in the deal's currency it names), the sale's
- * total without the coupon, and the covered lines' gross.
+ * total before the coupon and vouchers, and the covered lines' gross.
  */
 const planLines = (lines: Line[], covered: Set<string>, currency: string) => {
   const inCurrency = lines.filter((line) => line.used && line.currency === currency);
@@ -91,7 +90,7 @@ const planLines = (lines: Line[], covered: Set<string>, currency: string) => {
       covered.has(line.productId),
   }));
 
-  const totalAmount = inCurrency.reduce((sum, line) => sum + withCoupon(line, 0).amount, 0);
+  const totalAmount = inCurrency.reduce((sum, line) => sum + amountBeforeOffers(line), 0);
 
   const coveredGross = planned
     .filter(({ covers }) => covers)
@@ -160,8 +159,8 @@ const restate = async (
     ? await checkCoupon(tx, {
         code,
         owner,
-        holders: holdersOf(deal),
-        totalAmount,
+        holders: dealHolders(deal),
+        spend: { totalAmount, currency: deal.currency },
         target: targetOf(dealId),
       })
         .then((found) => ({ ...found, percent: couponPercent(found.campaign, coveredGross) }))
@@ -208,10 +207,6 @@ const restate = async (
 
   return checked.coupon && checked.campaign ? checkedOf(checked.coupon, checked.campaign) : null;
 };
-
-/** The deal's lines without its coupon's discount, as a copy of the deal starts with no coupon. */
-export const withoutCoupon = (lines: Line[]) =>
-  lines.map((line) => ({ ...line, ...withCoupon(line, 0) }));
 
 /**
  * Puts the coupon with `code` on the deal, or takes it off with null, and restates the deal's
@@ -284,7 +279,7 @@ export const redeemDealCoupon = async (
   await redeemCoupon(tx, {
     code: use.code,
     owner: ownerOf(deal),
-    holders: holdersOf(deal),
+    holders: dealHolders(deal),
     target: targetOf(deal.id),
   });
 };

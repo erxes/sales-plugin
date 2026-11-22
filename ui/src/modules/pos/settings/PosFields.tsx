@@ -256,6 +256,15 @@ export const RuleFields = () => {
           'The cashier can type a coupon code; its discount comes off the order and it is used once the order is paid.',
         )}
       />
+      <SwitchSetting
+        control={control}
+        name="acceptVouchers"
+        label={t('voucher-pos-accept', 'Accept loyalty vouchers')}
+        description={t(
+          'voucher-pos-accept-hint',
+          'The cashier can pick one of the buyer’s vouchers and the buyer’s free units come off by themselves; vouchers are used once the order is paid.',
+        )}
+      />
     </SettingsSection>
   );
 };

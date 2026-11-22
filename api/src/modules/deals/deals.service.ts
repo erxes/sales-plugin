@@ -26,6 +26,12 @@ export const dealFor = async (tx: Tx, member: PluginMember, id: string) => {
   return row;
 };
 
+/** Who on the deal may hold a coupon or voucher given to them: its customer and its company. */
+export const dealHolders = (deal: { customerId: string | null; companyId: string | null }) => [
+  ...(deal.customerId ? [{ ownerType: 'customer' as const, ownerId: deal.customerId }] : []),
+  ...(deal.companyId ? [{ ownerType: 'company' as const, ownerId: deal.companyId }] : []),
+];
+
 /** A stage with "default tick" marks every line used when a deal enters it. */
 export const applyDefaultTick = async (tx: Tx, dealId: string, stage: Stage) => {
   if (!stage.defaultTick) return;

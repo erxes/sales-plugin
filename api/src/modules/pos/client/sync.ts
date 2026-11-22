@@ -17,7 +17,8 @@ import { coverEntity } from '../activity.ts';
 import { orderEffects } from './effects.ts';
 import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
-import type { ClientOrder, PushCover } from './schemas.ts';
+import type { CancelOrder, ClientOrder, PushCover } from './schemas.ts';
+import { pickedCoverage, releaseOrderVouchers, syncOrderVouchers } from './vouchers.ts';
 
 /** The order's lines priced, or why they can't be. */
 const priced = (order: ClientOrder) => {
@@ -97,9 +98,15 @@ const upsertOrder = async (
   ref: PosRef,
   currency: string,
   order: ClientOrder,
-  prices: Priced,
+  { prices, covered }: { prices: Priced; covered: Set<string> | null },
 ) => {
-  const { id: clientId, lines: _lines, couponCode: _couponCode, ...fields } = order;
+  const {
+    id: clientId,
+    lines: _lines,
+    couponCode: _couponCode,
+    voucherId: _voucherId,
+    ...fields
+  } = order;
 
   await lockOrder(tx, ref.posId, clientId);
 
@@ -125,6 +132,15 @@ const upsertOrder = async (
   if (order.paidAt && !paid && order.status !== 'return') {
     await redeemPosCoupon(tx, ref, order, saved.id);
   }
+
+  await syncOrderVouchers(tx, ref, {
+    order,
+    orderId: saved.id,
+    wasPaid: paid,
+    lines: prices.lines,
+    currency,
+    covered,
+  });
 
   // A paid order's lines are the ones it was paid with.
   if (!paid) {
@@ -162,7 +178,11 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
   if ('error' in prices) return { clientId: order.id, error: prices.error };
 
   try {
-    const saved = await withOrg(ref.orgId, (tx) => upsertOrder(tx, ref, currency, order, prices));
+    const covered = await pickedCoverage(ref, order);
+
+    const saved = await withOrg(ref.orgId, (tx) =>
+      upsertOrder(tx, ref, currency, order, { prices, covered }),
+    );
 
     if ('error' in saved) return { clientId: order.id, error: saved.error };
 
@@ -176,7 +196,7 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
 
     return { clientId: order.id, id: saved.id };
   } catch (error) {
-    // A coupon used up or a POS that takes none: the till says why.
+    // A coupon used up, a voucher taken, or a POS that takes neither: the till says why.
     if (error instanceof ORPCError && error.status < 500) {
       return { clientId: order.id, error: error.message };
     }
@@ -200,6 +220,33 @@ export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
 
   return Promise.all(orders.map((order) => saveOrder(ref, currency, order)));
 };
+
+/**
+ * Deletes an order the till cancelled before it was paid, and lets go of the vouchers it held.
+ * One never pushed, or cancelled already, leaves nothing to do; a paid one is returned instead.
+ */
+export const cancelOrder = (ref: PosRef, { id: clientId, userId }: z.infer<typeof CancelOrder>) =>
+  withOrg(ref.orgId, async (tx) => {
+    await lockOrder(tx, ref.posId, clientId);
+
+    const [order] = await tx
+      .select({ id: posOrders.id, number: posOrders.number, paidAt: posOrders.paidAt })
+      .from(posOrders)
+      .where(and(eq(posOrders.posId, ref.posId), eq(posOrders.clientId, clientId)));
+
+    if (!order) return { clientId };
+
+    if (order.paidAt) {
+      throw new ORPCError('CONFLICT', {
+        message: `Order ${order.number} is paid: return it instead`,
+      });
+    }
+
+    await releaseOrderVouchers(tx, ref, order.id, userId);
+    await tx.delete(posOrders).where(eq(posOrders.id, order.id));
+
+    return { clientId };
+  });
 
 /** Saves a cash-up the POS client confirmed; the office's note is kept. */
 export const saveCover = async (

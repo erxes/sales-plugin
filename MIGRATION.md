@@ -370,8 +370,8 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] loyalty `score.earn` `sales_api/src/modules/pos/utils.ts:217` → in sales: a paid push earns the POS's `earnCampaignId` after commit (`api/src/modules/loyalty/scores/selling.ts`)
 - [x] loyalty `score.applyPurchaseTier` `sales_api/src/modules/pos/utils.ts:242` → in sales: the POS's `earnTier` and deal tier rules set the tier by amount (`applyPurchaseTier`)
 - [x] loyalty `score.refund` `sales_api/src/modules/pos/utils.ts:274` → in sales: a returned order refunds what it earned and paid (`refundTarget`)
-- [x] loyalty `voucher.returnTarget` `sales_api/src/modules/pos/utils.ts:303` → not ported: vouchers are out of scope (coupons replace them)
-- [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/pos/utils.ts:330` → in sales: a paid push redeems the order's coupon (`redeemPosCoupon`); vouchers are out of scope
+- [x] loyalty `voucher.returnTarget` `sales_api/src/modules/pos/utils.ts:303` → in sales: a returned order gives its vouchers back (`syncOrderVouchers`, `returnTarget`)
+- [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/pos/utils.ts:330` → in sales: a paid push redeems the order's coupon (`redeemPosCoupon`) and its vouchers (`syncOrderVouchers`, `redeemTarget`)
 - [ ] core `<moduleTxt>.updateOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:404`
 - [ ] sales `deal.updateOne` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:482`
 - [ ] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:495`
@@ -569,10 +569,10 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [ ] core `fields.validateFieldValues` → plugin-owned `zod in the procedure input` `sales_api/src/modules/sales/utils.ts:1072`
 - [ ] core `automation.count` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/boardArchive.ts:130`
 - [x] loyalty `score.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:257` → in sales: a deal's point payments are spent in its transaction, it earns in its rules' earning stages and refunds in their refund stages (`syncDealPoints`)
-- [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/sales/utils/dealPoints.ts:314` → in sales: a won deal redeems its coupon (`redeemDealCoupon`); vouchers are out of scope
-- [x] loyalty `voucher.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:340` → not ported: vouchers are out of scope (coupons replace them)
-- [x] loyalty `voucher.releaseTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:408` → not ported: vouchers are out of scope
-- [x] loyalty `voucher.returnTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:423` → not ported: vouchers are out of scope
+- [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/sales/utils/dealPoints.ts:314` → in sales: a won deal redeems its coupon (`redeemDealCoupon`) and its vouchers (`moveDealVouchers`, `redeemTarget`)
+- [x] loyalty `voucher.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:340` → in sales: `vouchers.setOnDeal` holds the picked voucher for the deal and releases the one it replaces; the customer's bonus vouchers follow the lines by themselves
+- [x] loyalty `voucher.releaseTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:408` → in sales: a lost, archived or removed open deal releases its vouchers (`releaseTarget`)
+- [x] loyalty `voucher.returnTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:423` → in sales: a won deal moved out of won, or removed, gives its vouchers back (`returnTarget`)
 - [x] loyalty `score.timelineByIds` `sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts:133` → read in SQL by `loyaltyPoints.timeline`
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils/pipelineProperties.ts:15`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/utils/pipelineVisibility.ts:37`

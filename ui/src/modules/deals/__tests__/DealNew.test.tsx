@@ -2,7 +2,7 @@ import { STANDARD_RPC_JSON_SERIALIZER_BUILT_IN_TYPES } from '@orpc/client/standa
 import { setPluginRuntime, toIsoDay } from 'erxes-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { calendarDay, click, render, typeInto } from '~/test/render.ts';
+import { calendarDay, click, dateField, render, typeInto } from '~/test/render.ts';
 import { DealNew } from '@/deals/record/DealNew.tsx';
 
 /** `deals.create`'s body in oRPC's RPC format: the input, and `meta` naming what is a Date. */
@@ -54,14 +54,6 @@ afterEach(() => {
   setPluginRuntime(null);
 });
 
-/** Found by its name each time: the popover's trigger is a new button once first pressed. */
-const closeDate = () =>
-  [...document.querySelectorAll('button[aria-labelledby]')].find((button) => {
-    const [label] = button.getAttribute('aria-labelledby')?.split(' ') ?? [];
-
-    return document.getElementById(label ?? '')?.textContent === 'Close date';
-  });
-
 describe('DealNew', () => {
   it('sends the close date picked in the draft as a Date on that local day', async () => {
     const onCreated = vi.fn<(id: string) => void>();
@@ -77,11 +69,11 @@ describe('DealNew', () => {
 
     await typeInto(document.querySelector('#deal-name'), 'Two phones');
 
-    await click(closeDate());
+    await click(dateField('Close date'));
     await click(calendarDay(14));
 
     expect(document.querySelector('[role="grid"]')).toBeNull();
-    expect(closeDate()?.textContent).toContain('14');
+    expect(dateField('Close date')?.textContent).toContain('14');
 
     await click(document.querySelector('button[type="submit"]'));
     await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('deal-1'));

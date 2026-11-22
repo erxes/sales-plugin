@@ -27,10 +27,13 @@ export const viaColumns = (via: Via) => ({
 });
 
 interface AccountRef {
-  id: string;
+  /** Null for an owner with no account yet: the event shows on the owner alone. */
+  id: string | null;
   ownerType: OwnerType;
   ownerId: string;
 }
+
+type RecordRef = { targetType: string | null; targetId: string | null };
 
 const subjectOf = (account: AccountRef) =>
   account.ownerType === 'user'
@@ -41,33 +44,35 @@ const isTimeline = (type: string | null): type is keyof typeof TIMELINE_OF =>
   type !== null && type in TIMELINE_OF;
 
 /** The event on the owner and the account, and a copy on the record it was for. */
+export const eventsAbout = (
+  account: AccountRef,
+  event: Omit<EventInput, 'entityType' | 'entityId'>,
+  target: RecordRef = { targetType: null, targetId: null },
+): EventInput[] => [
+  {
+    ...event,
+    ...subjectOf(account),
+    ...(account.id ? { entityType: TIMELINES.loyaltyAccount, entityId: account.id } : {}),
+  },
+  ...(isTimeline(target.targetType) && target.targetId
+    ? [
+        {
+          ...event,
+          summary: `${event.summary ?? ''} of the ${account.ownerType}`,
+          entityType: TIMELINE_OF[target.targetType],
+          entityId: target.targetId,
+        },
+      ]
+    : []),
+];
+
+/** Publishes `eventsAbout` the account. */
 export const publishAbout = (
   tx: Tx,
   account: AccountRef,
   event: Omit<EventInput, 'entityType' | 'entityId'>,
-  target: { targetType: string | null; targetId: string | null } = {
-    targetType: null,
-    targetId: null,
-  },
-) =>
-  publishEvents(tx, [
-    {
-      ...event,
-      ...subjectOf(account),
-      entityType: TIMELINES.loyaltyAccount,
-      entityId: account.id,
-    },
-    ...(isTimeline(target.targetType) && target.targetId
-      ? [
-          {
-            ...event,
-            summary: `${event.summary ?? ''} of the ${account.ownerType}`,
-            entityType: TIMELINE_OF[target.targetType],
-            entityId: target.targetId,
-          },
-        ]
-      : []),
-  ]);
+  target?: RecordRef,
+) => publishEvents(tx, eventsAbout(account, event, target));
 
 const POINT_EVENTS: Record<EntryAction, string> = {
   add: LOYALTY_EVENTS.pointsAdded,

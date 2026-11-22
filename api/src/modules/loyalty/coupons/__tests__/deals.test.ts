@@ -159,7 +159,9 @@ describe('coupons on deals', () => {
     await expect(apply('OLD')).rejects.toThrow('The campaign has ended');
     await expect(apply('SOON')).rejects.toThrow('The campaign has not started yet');
     await expect(apply('DRAFT')).rejects.toThrow('Campaign is not active');
-    await expect(apply('BIG')).rejects.toThrow('This coupon requires a minimum spend of 50000');
+    await expect(apply('BIG')).rejects.toThrow(
+      'This coupon requires a minimum spend of MNT\u00a0500.00',
+    );
 
     expect(await client.coupons.ofDeal({ dealId: deal.id })).toBeNull();
     expect((await client.deals.get({ id: deal.id })).totalAmount).toBe(20_000);

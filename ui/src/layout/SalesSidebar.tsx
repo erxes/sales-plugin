@@ -5,6 +5,7 @@ import {
   IconCoins,
   IconAward,
   IconGift,
+  IconGiftCard,
   IconHistory,
   IconLayoutDashboard,
   IconLayoutKanban,
@@ -186,6 +187,11 @@ const LoyaltyGroup = () => {
       icon: IconTicket,
       label: t('coupons', 'Coupons'),
     },
+    me.sees('voucher.view') && {
+      to: paths.vouchers,
+      icon: IconGiftCard,
+      label: t('vouchers', 'Vouchers'),
+    },
     loyalty && {
       to: paths.loyaltyAssignments,
       icon: IconGift,
@@ -227,7 +233,9 @@ export const SalesSidebar = () => {
       <PosSidebar />
       {me.sees('ebarimt.view') && <EbarimtGroup />}
       {(me.sees('erkhet.view') || me.sees('deal.view') || me.sees('pos.view')) && <ErkhetGroup />}
-      {(me.sees('loyalty.view') || me.sees('coupon.view')) && <LoyaltyGroup />}
+      {(me.sees('loyalty.view') || me.sees('coupon.view') || me.sees('voucher.view')) && (
+        <LoyaltyGroup />
+      )}
     </>
   );
 };

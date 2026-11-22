@@ -4,6 +4,7 @@ import { auditOf, clientAs } from '#/test/client.ts';
 import { addCompany } from '#/test/fake-core.ts';
 import { campaign, staticCoupon } from '../../coupons/__tests__/helpers.ts';
 import { walletIn } from '../../__tests__/helpers.ts';
+import { discountCampaign } from '../../vouchers/__tests__/helpers.ts';
 import { customersIn, pointsTo, segmentOf } from './helpers.ts';
 
 describe('loyalty assignments', () => {
@@ -34,6 +35,7 @@ describe('loyalty assignments', () => {
       points: 500,
       tier: null,
       couponCampaignId: null,
+      voucherCampaignId: null,
       schedule: 'once',
       lastRunAt: null,
       createdBy: `user-${org}`,
@@ -104,6 +106,36 @@ describe('loyalty assignments', () => {
     const coupon = await create({ reward: 'coupon', couponCampaignId: codes.id });
 
     expect(coupon).toMatchObject({ reward: 'coupon', walletId: null, couponCampaignId: codes.id });
+
+    await expect(create({ reward: 'voucher' })).rejects.toThrow('Pick a voucher campaign');
+    await expect(
+      create({ reward: 'voucher', voucherCampaignId: 'no-such-campaign' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'No such voucher campaign' });
+
+    const trashed = await client.voucherCampaigns.create(discountCampaign({ title: 'Old' }));
+
+    await client.voucherCampaigns.update({ id: trashed.id, status: 'trash' });
+    await expect(create({ reward: 'voucher', voucherCampaignId: trashed.id })).rejects.toThrow(
+      'Voucher campaign Old is in the trash',
+    );
+
+    // Another organisation's campaign is not one this organisation has.
+    const theirs = await clientAs('org-as2-other').voucherCampaigns.create(discountCampaign());
+
+    await expect(create({ reward: 'voucher', voucherCampaignId: theirs.id })).rejects.toMatchObject(
+      { code: 'NOT_FOUND' },
+    );
+
+    const vouchers = await client.voucherCampaigns.create(discountCampaign());
+    const voucher = await create({ reward: 'voucher', voucherCampaignId: vouchers.id });
+
+    expect(voucher).toMatchObject({
+      reward: 'voucher',
+      walletId: null,
+      points: null,
+      couponCampaignId: null,
+      voucherCampaignId: vouchers.id,
+    });
   });
 
   it('keeps a draft editable, and archived ones as they are', async () => {

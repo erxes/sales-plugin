@@ -33,7 +33,8 @@ const CodeRuleInput = z.object({
   redemptionLimitPerUser: Count.nullable().default(1),
 }) satisfies z.ZodType<CodeRule>;
 
-const RestrictionsInput = z.object({
+/** The sales a coupon or voucher applies to, as a campaign form sends them. */
+export const RestrictionsInput = z.object({
   minimumSpend: Money.nullable().default(null),
   maximumSpend: Money.nullable().default(null),
   categoryIds: Ids.default([]),

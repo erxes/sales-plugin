@@ -17,3 +17,6 @@ export const isoDayOf = (value: DateValue) => (value ? toIsoDay(new Date(value))
 
 /** A day `DateField` saved, as that local day's midnight: what its calendar picked. */
 export const fromIsoDay = (day: string | null) => (day ? new Date(`${day}T00:00:00`) : null);
+
+/** A last day `DateField` saved, as the end of that local day: it works all of that day. */
+export const endOfIsoDay = (day: string | null) => (day ? new Date(`${day}T23:59:59.999`) : null);

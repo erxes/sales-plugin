@@ -39,6 +39,7 @@ const draftOf = (pos: PosDetail): PosDraft => ({
   banFractions: pos.banFractions,
   issueEbarimt: pos.issueEbarimt,
   acceptCoupons: pos.acceptCoupons,
+  acceptVouchers: pos.acceptVouchers,
   earnCampaignId: pos.earnCampaignId,
   earnTier: pos.earnTier,
   waitingScreen: pos.waitingScreen,

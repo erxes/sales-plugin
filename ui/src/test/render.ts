@@ -65,6 +65,17 @@ export const click = async (element: Element | null | undefined) => {
   await act(async () => new Promise((done) => setTimeout(done, 20)));
 };
 
+/**
+ * The date field labelled `label`: erxes-ui names its button by the field's label
+ * (`aria-labelledby`). Found afresh each time, as the trigger is a new button once pressed.
+ */
+export const dateField = (label: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button[aria-labelledby]')].find((button) => {
+    const [labelId] = button.getAttribute('aria-labelledby')?.split(' ') ?? [];
+
+    return document.getElementById(labelId ?? '')?.textContent === label;
+  });
+
 /** The day button for `day` of the open calendar's month. */
 export const calendarDay = (day: number) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="grid"] button')].find(
