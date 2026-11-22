@@ -1,45 +1,27 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { addDays, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SearchIcon, XIcon } from 'lucide-react';
-import type { DateRange } from 'react-day-picker';
-import { type Control, useForm } from 'react-hook-form';
-import { z } from 'zod';
+import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
-import { DatePickerWithRange } from '@/components/ui/date-range-picker';
-import { FacetedFilter } from '@/components/ui/faceted-filter';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+import { Form } from '@/components/ui/form';
 import { useConfig } from '@/hooks/useConfig';
 import { ORDER_STATUS_LABELS } from '@/lib/constants';
 import type { OrderListInput, OrderStatus, OrderType } from '@/lib/types';
+import {
+  FacetField,
+  FormSchema,
+  PAID_OPTIONS,
+  PreField,
+  RangeField,
+  SearchField,
+  SelectField,
+  SORT_OPTIONS,
+  type Values,
+} from './HistoryFilterFields';
 
 const STATUSES = Object.keys(ORDER_STATUS_LABELS).filter(
   (status): status is OrderStatus => status in ORDER_STATUS_LABELS,
 );
-
-const SORTS = {
-  createdAt_desc: 'Сүүлд нэмэгдсэн',
-  createdAt_asc: 'Эхэлж нэмэгдсэн',
-  updatedAt_desc: 'Сүүлд өөрчилсөн',
-  updatedAt_asc: 'Эхэлж өөрчилсөн',
-} as const;
-
-type Sort = keyof typeof SORTS;
 
 /** The history at first: the last ten days, last changed first, ten a page. */
 export const defaultFilter = (): OrderListInput => ({
@@ -51,25 +33,11 @@ export const defaultFilter = (): OrderListInput => ({
   perPage: 10,
 });
 
-const FormSchema = z.object({
-  searchValue: z.string(),
-  range: z.custom<DateRange | undefined>(),
-  dueRange: z.custom<DateRange | undefined>(),
-  statuses: z.custom<OrderStatus[]>(),
-  types: z.custom<OrderType[]>(),
-  isPaid: z.enum(['all', 'paid', 'notPaid']),
-  sort: z.custom<Sort>(),
-  slotCode: z.string(),
-  isPreExclude: z.boolean(),
-});
-
-type Values = z.infer<typeof FormSchema>;
-
-const startValues = (): Values => ({
+const startValues = (statuses: OrderStatus[]): Values => ({
   searchValue: '',
   range: { from: subDays(new Date(), 10), to: addDays(new Date(), 1) },
   dueRange: undefined,
-  statuses: STATUSES,
+  statuses,
   types: [],
   isPaid: 'all',
   sort: 'updatedAt_desc',
@@ -95,158 +63,44 @@ const filterOf = (values: Values, perPage: number): OrderListInput => ({
   perPage,
 });
 
-const RangeField = ({
-  control,
-  name,
-  label,
-}: {
-  control: Control<Values>;
-  name: 'range' | 'dueRange';
-  label: string;
-}) => (
-  <FormField
-    control={control}
-    name={name}
-    render={({ field }) => (
-      <FormItem>
-        <FormLabel>{label}</FormLabel>
-        <FormControl>
-          <DatePickerWithRange
-            date={field.value}
-            setDate={field.onChange}
-            toDate={name === 'range' ? new Date() : undefined}
-          />
-        </FormControl>
-        <FormMessage />
-      </FormItem>
-    )}
-  />
+/** Хайх, and Цэвэрлэх back to the start. */
+const FilterButtons = ({ loading, onClear }: { loading: boolean; onClear: () => void }) => (
+  <>
+    <Button type="submit" disabled={loading} className="md:col-start-3">
+      <SearchIcon className="mr-1 h-5 w-5" />
+      Хайх
+    </Button>
+    <Button type="button" variant="secondary" disabled={loading} onClick={onClear}>
+      <XIcon className="mr-1 h-5 w-5" />
+      Цэвэрлэх
+    </Button>
+  </>
 );
-
-const SelectField = ({
-  control,
-  name,
-  label,
-  options,
-}: {
-  control: Control<Values>;
-  name: 'sort' | 'isPaid' | 'slotCode';
-  label: string;
-  options: { value: string; label: string }[];
-}) => (
-  <FormField
-    control={control}
-    name={name}
-    render={({ field }) => (
-      <FormItem>
-        <FormLabel>{label}</FormLabel>
-        <FormControl>
-          <Select value={field.value} onValueChange={field.onChange}>
-            <SelectTrigger className="col-span-2">
-              <SelectValue placeholder={name === 'slotCode' ? 'Ширээ сонгох' : 'Ангилал сонгох'} />
-            </SelectTrigger>
-            <SelectContent className={name === 'slotCode' ? 'max-h-[200px]' : undefined}>
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormControl>
-        <FormMessage />
-      </FormItem>
-    )}
-  />
-);
-
-/** Picks some of the values `options` lists; what is picked stays typed as `isValue` says. */
-const FacetField = <T extends string>({
-  control,
-  name,
-  label,
-  options,
-  isValue,
-}: {
-  control: Control<Values>;
-  name: 'statuses' | 'types';
-  label: string;
-  options: T[];
-  isValue: (value: string) => value is T;
-}) => (
-  <FormField
-    control={control}
-    name={name}
-    render={({ field }) => (
-      <FormItem>
-        <FormLabel>{label}</FormLabel>
-        <FormControl>
-          <FacetedFilter
-            options={options.map((value) => ({ label: value, value }))}
-            values={field.value}
-            onSelect={(values) => field.onChange(values.filter(isValue))}
-          />
-        </FormControl>
-        <FormMessage />
-      </FormItem>
-    )}
-  />
-);
-
-const SearchField = ({ control }: { control: Control<Values> }) => (
-  <FormField
-    control={control}
-    name="searchValue"
-    render={({ field }) => (
-      <FormItem>
-        <FormLabel>Хайх</FormLabel>
-        <FormControl>
-          <Input placeholder="Хайх..." {...field} />
-        </FormControl>
-        <FormMessage />
-      </FormItem>
-    )}
-  />
-);
-
-const PreField = ({ control }: { control: Control<Values> }) => (
-  <FormField
-    control={control}
-    name="isPreExclude"
-    render={({ field }) => (
-      <FormItem className="flex h-10 items-center gap-x-2 space-y-0">
-        <FormControl>
-          <Switch id="isPreExclude" checked={field.value} onCheckedChange={field.onChange} />
-        </FormControl>
-        <FormLabel htmlFor="isPreExclude">Урьдчилсан захиалгыг нуух</FormLabel>
-        <FormMessage />
-      </FormItem>
-    )}
-  />
-);
-
-const SORT_OPTIONS = Object.entries(SORTS).map(([value, label]) => ({ value, label }));
-
-const PAID_OPTIONS = [
-  { value: 'all', label: 'Бүгд' },
-  { value: 'paid', label: 'Төлөгдсөн' },
-  { value: 'notPaid', label: 'Төлөгдөөгүй' },
-];
 
 const isStatus = (value: string): value is OrderStatus => value in ORDER_STATUS_LABELS;
 
-/** The history's filters, as the old client laid them out; Хайх asks for the first page. */
+/**
+ * The order filters, as the old client laid them out; Хайх asks for the first page. `statuses`
+ * limits the ones offered, as the kitchen screen does.
+ */
 export const HistoryFilter = ({
   loading,
   perPage,
+  statuses = STATUSES,
   onFilter,
 }: {
   loading: boolean;
   perPage: number;
+  statuses?: OrderStatus[];
   onFilter: (filter: OrderListInput) => void;
 }) => {
   const { config } = useConfig();
-  const form = useForm<Values>({ resolver: zodResolver(FormSchema), defaultValues: startValues() });
+
+  const form = useForm<Values>({
+    resolver: zodResolver(FormSchema),
+    defaultValues: startValues(statuses),
+  });
+
   const types = config.pos.allowTypes;
   const isType = (value: string): value is OrderType => types.some((type) => type === value);
 
@@ -265,7 +119,7 @@ export const HistoryFilter = ({
             control={form.control}
             name="statuses"
             label="Төлөв"
-            options={STATUSES}
+            options={statuses}
             isValue={isStatus}
           />
           <FacetField
@@ -292,22 +146,17 @@ export const HistoryFilter = ({
             label="Дуусах огноо /DueDate/ - ны хүрээ"
           />
           <PreField control={form.control} />
-          <Button type="submit" disabled={loading} className="md:col-start-3">
-            <SearchIcon className="mr-1 h-5 w-5" />
-            Хайх
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={loading}
-            onClick={() => {
-              form.reset(startValues());
-              onFilter({ ...defaultFilter(), perPage });
+          <FilterButtons
+            loading={loading}
+            onClear={() => {
+              form.reset(startValues(statuses));
+              onFilter({
+                ...defaultFilter(),
+                statuses: statuses === STATUSES ? undefined : statuses,
+                perPage,
+              });
             }}
-          >
-            <XIcon className="mr-1 h-5 w-5" />
-            Цэвэрлэх
-          </Button>
+          />
         </form>
       </Form>
     </div>

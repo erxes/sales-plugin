@@ -1,186 +1,104 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckIcon, ChevronsUpDownIcon, PackagePlus, SoupIcon, TruckIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { useQuery } from '@tanstack/react-query';
+import { useAtomValue } from 'jotai';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Toggle } from '@/components/ui/toggle';
-import { onError } from '@/components/ui/use-toast';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLiveOrders } from '@/hooks/useLiveOrders';
-import { ACTIVE_STATUSES, ORDER_STATUS_LABELS } from '@/lib/constants';
-import { orpc, refreshOrders } from '@/lib/orpc';
-import type { Order, OrderItem } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { HeaderLayout } from '@/modules/header/HeaderLayout';
+import { ACTIVE_STATUSES } from '@/lib/constants';
+import { orpc } from '@/lib/orpc';
+import type { OrderListInput } from '@/lib/types';
+import { defaultFilter, HistoryFilter } from '@/modules/history/HistoryFilter';
+import { HeaderLogo } from '@/modules/header/HeaderLogo';
+import { HeaderMenu } from '@/modules/header/HeaderMenu';
+import { PrintReceipt } from '@/modules/receipt/Receipt';
+import { columnNumberAtom, showFilterAtom } from '@/store/progress.store';
+import { ActiveOrder } from './ActiveOrder';
+import { Customize } from './Customize';
+import { DoneOrders } from './DoneOrders';
 
-const COLUMNS = 3;
+const PAGE = 10;
 
-/** How long ago, as `12:05`, ticking each second. */
-const TimerBadge = ({ since }: { since: Date }) => {
-  const [now, setNow] = useState(() => Date.now());
+/** The orders to make in the chosen columns, more on demand, live from every till. */
+const ActiveOrders = ({ filter }: { filter: OrderListInput }) => {
+  const columns = useAtomValue(columnNumberAtom);
+  const [shown, setShown] = useState(PAGE);
+  // The ready order's kitchen ticket; kept here, as its card leaves the list once it is ready.
+  const [printing, setPrinting] = useState<string | null>(null);
 
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1_000);
-
-    return () => clearInterval(tick);
-  }, []);
-
-  const seconds = Math.max(0, Math.floor((now - since.getTime()) / 1_000));
-  const late = seconds > 15 * 60;
-
-  return (
-    <Badge variant={late ? 'destructive' : 'secondary'} className="tabular-nums">
-      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-    </Badge>
-  );
-};
-
-const useRefresh = () => {
-  const queryClient = useQueryClient();
-
-  return () => refreshOrders(queryClient);
-};
-
-const ActiveOrderItem = ({ item }: { item: OrderItem }) => {
-  const refresh = useRefresh();
-
-  const change = useMutation(
-    orpc.orders.changeItemStatus.mutationOptions({
-      onSuccess: refresh,
-      onError: ({ message }) => onError(message),
-    }),
+  const { data } = useQuery(
+    orpc.orders.withItems.queryOptions({ input: { ...filter, page: 1, perPage: shown } }),
   );
 
-  const Icon = item.isTake ? TruckIcon : SoupIcon;
-  const isDone = item.status === 'done';
+  if (!data) return null;
+
+  const byColumn = Array.from({ length: columns }, (_, column) =>
+    data.orders.filter((_order, index) => index % columns === column),
+  );
 
   return (
-    <div className="hover:bg-slate-100 rounded-sm">
-      <Toggle
-        disabled={change.isPending}
-        pressed={isDone}
-        className="flex-col w-full items-start h-auto py-2"
-        onPressedChange={() => change.mutate({ id: item.id, status: isDone ? 'confirm' : 'done' })}
-      >
-        <div className="w-full justify-between flex">
-          <span className={cn('inline-flex items-end text-xs', isDone && 'line-through')}>
-            <Icon className="h-5 w-5 mr-1" />
-            {item.name}
-          </span>
-          <b>x{item.quantity}</b>
+    <div
+      className="mx-4 my-3 grid flex-auto gap-3"
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    >
+      {byColumn.map((orders, column) => (
+        <div className="space-y-3" key={column}>
+          {orders.map((order) => (
+            <ActiveOrder order={order} key={order.id} onReady={setPrinting} />
+          ))}
         </div>
-      </Toggle>
-      {item.description && <p className="px-3 pb-2 text-left text-xs">{item.description}</p>}
+      ))}
+      {data.total > data.orders.length && (
+        <Button className="my-1" onClick={() => setShown(shown + PAGE)}>
+          Цааш үзэх {data.orders.length}/{data.total}
+        </Button>
+      )}
+      {printing && (
+        <PrintReceipt orderId={printing} kind="kitchen" onDone={() => setPrinting(null)} />
+      )}
     </div>
   );
 };
 
-const ActiveOrder = ({ order }: { order: Order }) => {
-  const refresh = useRefresh();
-  const [show, setShow] = useState(true);
-  const [day, count] = order.number.split('_');
-  const TypeIcon = order.type === 'eat' ? SoupIcon : TruckIcon;
-
-  const change = useMutation(
-    orpc.orders.changeStatus.mutationOptions({
-      onSuccess: refresh,
-      onError: ({ message }) => onError(message),
-    }),
-  );
-
-  const next = order.status === 'new' || order.status === 'pending' ? 'doing' : 'done';
-
-  return (
-    <Collapsible open={show} onOpenChange={setShow}>
-      <Card>
-        <CardHeader className="pb-2 flex-row space-y-0 gap-1 items-start">
-          <CardTitle className="flex items-center justify-between flex-wrap flex-auto flex-row gap-1">
-            <div className="inline-flex items-center">
-              <TypeIcon className="mr-1 h-5 w-5" />
-              <span>
-                <span className="text-base">{count}</span>{' '}
-                <small className="text-slate-600 font-normal">{day}</small>
-                {order.slotCode && <small className="pl-1">({order.slotCode})</small>}
-              </span>
-            </div>
-            <div className="inline-flex items-center space-x-1">
-              <TimerBadge since={order.dueAt ?? order.updatedAt} />
-              <Badge>{ORDER_STATUS_LABELS[order.status]}</Badge>
-            </div>
-          </CardTitle>
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" size="sm" className="-mr-1 px-2 h-8" aria-label="Дэлгэх">
-              <ChevronsUpDownIcon className="h-4 w-4" />
-            </Button>
-          </CollapsibleTrigger>
-        </CardHeader>
-        <CollapsibleContent>
-          <CardContent className="pb-2">
-            <div className="border-y border-dashed py-1 space-y-0.5">
-              {order.items
-                .filter((item) => !item.isPackage)
-                .map((item) => (
-                  <ActiveOrderItem key={item.id} item={item} />
-                ))}
-            </div>
-          </CardContent>
-        </CollapsibleContent>
-        <CardFooter className="justify-between gap-2">
-          <p className="text-xs text-black/60">{order.description}</p>
-          <Button
-            size="sm"
-            className={next === 'done' ? 'bg-green-500 hover:bg-green-500/90' : undefined}
-            loading={change.isPending}
-            onClick={() => change.mutate({ id: order.id, status: next })}
-          >
-            {next === 'done' && <CheckIcon className="mr-1 h-4 w-4" />}
-            {next === 'done' ? 'Бэлэн' : 'Хийж эхлэх'}
-          </Button>
-        </CardFooter>
-      </Card>
-    </Collapsible>
-  );
-};
-
-/** The kitchen screen: orders still to make, oldest first, live from every till. */
+/** The kitchen screen: its own header with the ready orders, an optional filter, the orders. */
 export const ProgressPage = () => {
   useLiveOrders();
 
-  const { data } = useQuery(
-    orpc.orders.withItems.queryOptions({
-      input: { statuses: ACTIVE_STATUSES.filter((one) => one !== 'pending'), perPage: 100 },
-    }),
-  );
+  const showFilter = useAtomValue(showFilterAtom);
 
-  const orders = (data ?? []).toReversed();
-
-  const columns = Array.from({ length: COLUMNS }, (_, at) =>
-    orders.filter((_order, index) => index % COLUMNS === at),
-  );
+  const [filter, setFilter] = useState<OrderListInput>(() => ({
+    ...defaultFilter(),
+    statuses: ACTIVE_STATUSES,
+  }));
 
   return (
     <>
-      <HeaderLayout>
-        <span className="inline-flex items-end text-sm font-semibold">
-          <PackagePlus className="mr-1" />
-          Бэлтгэл
-        </span>
-      </HeaderLayout>
-      <div className="flex-auto overflow-y-auto">
-        {!orders.length && <p className="p-8 text-center text-black/60">Бэлтгэх захиалга алга</p>}
-        <div
-          className="mx-4 grid gap-3 my-3"
-          style={{ gridTemplateColumns: `repeat(${COLUMNS}, minmax(0, 1fr))` }}
-        >
-          {columns.map((column, index) => (
-            <div className="space-y-3" key={index}>
-              {column.map((order) => (
-                <ActiveOrder order={order} key={order.id} />
-              ))}
-            </div>
-          ))}
+      <header className="flex flex-none items-center border-b px-4 py-3 print:hidden">
+        <div className="flex w-auto flex-none items-center space-x-2">
+          <HeaderMenu />
+          <HeaderLogo />
         </div>
+        <div className="flex flex-auto items-center gap-1 overflow-hidden pl-4">
+          <div className="flex-auto overflow-hidden">
+            <DoneOrders />
+          </div>
+          <Customize />
+        </div>
+      </header>
+      <div className="flex-auto overflow-hidden">
+        <ScrollArea className="h-full">
+          <Collapsible open={showFilter}>
+            <CollapsibleContent className="pt-3">
+              <HistoryFilter
+                loading={false}
+                perPage={PAGE}
+                statuses={ACTIVE_STATUSES}
+                onFilter={setFilter}
+              />
+            </CollapsibleContent>
+          </Collapsible>
+          <ActiveOrders filter={filter} />
+        </ScrollArea>
       </div>
     </>
   );

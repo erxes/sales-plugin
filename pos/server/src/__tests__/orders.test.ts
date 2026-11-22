@@ -131,6 +131,29 @@ describe('orders', () => {
   });
 });
 
+describe('kitchen', () => {
+  it('starts an order when a line is done, and readies it when every line is', async () => {
+    const api = await till({ kitchenScreen: { isActive: true } });
+
+    const order = await api.orders.save({
+      items: [
+        { productId: 'p1', quantity: 1 },
+        { productId: 'p2', quantity: 1 },
+      ],
+    });
+
+    const [latte, tea] = order.items;
+
+    const started = await api.orders.changeItemStatus({ id: latte?.id ?? '', status: 'done' });
+
+    expect(started.status).toBe('doing');
+
+    const ready = await api.orders.changeItemStatus({ id: tea?.id ?? '', status: 'done' });
+
+    expect(ready.status).toBe('done');
+  });
+});
+
 describe('payments', () => {
   it('takes payments up to the total, settles, and pushes the paid order once online', async () => {
     const api = await till();

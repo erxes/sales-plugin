@@ -87,7 +87,9 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       Enter checks its number at the tax office through `/pos-client/companies/find`, and the
       receipt prints its name
 - [ ] Bank terminals (Khan, Golomt, TDB, Capitron), pay by product
-- [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`)
+- [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`), as the
+      old header of ready orders and view settings, filter, columns and cards; the hub starts and
+      readies an order as its lines are done, and the kitchen ticket prints when it is ready
 - [x] `/waiting`: the pick-up screen, live (`ordersOrdered`)
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,
       `orderDetail`, `ordersReturn`, `ordersCancel`), as the old filters, columns, actions menu,

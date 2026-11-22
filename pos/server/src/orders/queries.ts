@@ -100,9 +100,9 @@ export const listOrders = async (posId: string, filter: z.infer<typeof OrderFilt
   return { orders: rows, total: total?.value ?? 0 };
 };
 
-/** Orders with their lines, for the kitchen, waiting and active-order screens. */
+/** A page of orders with their lines, for the kitchen screen, with how many match. */
 export const ordersWithItems = async (posId: string, filter: z.infer<typeof OrderFilter>) => {
-  const { orders: rows } = await listOrders(posId, filter);
+  const { orders: rows, total } = await listOrders(posId, filter);
   const ids = rows.map((order) => order.id);
 
   const items = ids.length
@@ -113,8 +113,11 @@ export const ordersWithItems = async (posId: string, filter: z.infer<typeof Orde
         .orderBy(asc(orderItems.position))
     : [];
 
-  return rows.map((order) => ({
-    ...order,
-    items: items.filter((item) => item.orderId === order.id),
-  }));
+  return {
+    orders: rows.map((order) => ({
+      ...order,
+      items: items.filter((item) => item.orderId === order.id),
+    })),
+    total,
+  };
 };

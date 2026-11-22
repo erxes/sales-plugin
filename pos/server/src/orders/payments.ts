@@ -214,7 +214,20 @@ export const changeStatus = (
     });
   });
 
-/** Moves one line along in the kitchen. */
+/**
+ * The order's status once its lines changed, as the old kitchen screen moved it: started when a
+ * line is done, done when every line is.
+ */
+const statusOfLines = (order: OrderDetail): OrderDetail['status'] => {
+  const lines = order.items.filter((line) => !line.isPackage);
+  const done = lines.filter((line) => line.status === 'done').length;
+
+  if (lines.length && done === lines.length) return 'done';
+
+  return done && order.status !== 'doing' ? 'doing' : order.status;
+};
+
+/** Moves one line along in the kitchen, and its order with it. */
 export const changeItemStatus = async (
   till: Till,
   itemId: string,
@@ -228,7 +241,24 @@ export const changeItemStatus = async (
 
   if (!item) throw new ORPCError('NOT_FOUND', { message: 'Захиалгын мөр олдсонгүй' });
 
-  await db.update(orderItems).set({ status }).where(eq(orderItems.id, itemId));
+  await db.transaction(async (tx) => {
+    await tx.update(orderItems).set({ status }).where(eq(orderItems.id, itemId));
+
+    const order = await orderDetail(tx, till.posId, item.orderId);
+    const next = statusOfLines(order);
+
+    if (next !== order.status) {
+      await tx
+        .update(orders)
+        .set({
+          status: next,
+          updatedAt: new Date(),
+          ...(order.paidAt ? { syncState: 'pending' as const } : {}),
+        })
+        .where(eq(orders.id, order.id));
+    }
+  });
+
   announce({ posId: till.posId, orderId: item.orderId, kind: 'item' });
 
   return orderDetail(db, till.posId, item.orderId);

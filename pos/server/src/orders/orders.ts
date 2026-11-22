@@ -55,7 +55,7 @@ const list = tillProcedure
   .input(OrderFilter)
   .handler(({ context: { till }, input }) => listOrders(till.posId, input));
 
-/** Orders with their lines, for the kitchen, waiting and active-order screens. */
+/** A page of orders with their lines, for the kitchen screen, with how many match. */
 const withItems = tillProcedure
   .input(OrderFilter)
   .handler(({ context: { till }, input }) => ordersWithItems(till.posId, input));

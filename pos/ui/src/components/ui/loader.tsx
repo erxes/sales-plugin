@@ -2,7 +2,7 @@ import { Loader2Icon, type LucideProps } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-const LoaderIcon = ({ className, ...rest }: LucideProps) => (
+export const LoaderIcon = ({ className, ...rest }: LucideProps) => (
   <Loader2Icon className={cn('animate-spin h-5 w-5 mr-2', className)} {...rest} />
 );
 
