@@ -1,6 +1,7 @@
 import { Outlet, Route, Routes } from 'react-router';
 import { CheckAuth } from '@/modules/auth/checkAuth';
 import { Configs } from '@/modules/auth/configs';
+import { CoverDetailPage } from '@/modules/cover/CoverDetailPage';
 import { CoverPage } from '@/modules/cover/CoverPage';
 import { HistoryPage } from '@/modules/history/HistoryPage';
 import { ProgressPage } from '@/modules/progress/ProgressPage';
@@ -38,6 +39,7 @@ export const AppRoutes = () => (
       <Route path="progress" element={<ProgressPage />} />
       <Route path="waiting" element={<WaitingPage />} />
       <Route path="cover" element={<CoverPage />} />
+      <Route path="cover/detail" element={<CoverDetailPage />} />
       <Route path="report" element={<ReportPage />} />
       <Route path="settings" element={<SettingsPage />} />
     </Route>

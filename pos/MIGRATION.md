@@ -92,7 +92,7 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,
       `orderDetail`, `ordersReturn`, `ordersCancel`)
 - [x] `/cover`: cash-up (`covers`, `coverDetail`, `coverAmounts`, `coversAdd`, `coversEdit`,
-      `coversConfirm`, `coversRemove`)
+      `coversConfirm`, `coversRemove`), as the old list (date range, actions menu) and detail page
 - [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)
 - [x] `/report`: daily report (`dailyReport`) by cashier, date type and time range, printed as the
       old receipt
@@ -104,7 +104,7 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [ ] `/extended`: the customer-facing screen showing the active order and its payment
 - [x] Printouts: the sale's receipt, the kitchen ticket and the customer's bill (`/reciept/ebarimt`,
       `/reciept/progress`), printed in place
-- [ ] `/reciept/cover`
+- [x] The cash-up's receipt (`/reciept/cover`): in a side sheet from the list, printed in place
 
 ## Orders
 

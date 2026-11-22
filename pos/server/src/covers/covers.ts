@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
-import { and, desc, eq, gt, isNotNull, lte, ne, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNotNull, lte, ne, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '#/db/client.ts';
 import { covers, orders } from '#/db/schema.ts';
@@ -40,9 +40,15 @@ const editable = async (till: Till, id: string) => {
   return cover;
 };
 
+/** The cash-ups that ended in the range, newest first. */
 const list = tillProcedure
   .input(
-    z.object({ page: z.int().min(1).default(1), perPage: z.int().min(1).max(100).default(20) }),
+    z.object({
+      from: z.coerce.date().optional(),
+      to: z.coerce.date().optional(),
+      page: z.int().min(1).default(1),
+      perPage: z.int().min(1).max(100).default(20),
+    }),
   )
   .handler(({ context: { till }, input }) =>
     db
@@ -52,6 +58,8 @@ const list = tillProcedure
         and(
           eq(covers.posId, till.posId),
           isAdmin(till) ? undefined : eq(covers.userId, till.userId),
+          input.from ? gte(covers.endAt, input.from) : undefined,
+          input.to ? lte(covers.endAt, input.to) : undefined,
         ),
       )
       .orderBy(desc(covers.endAt))
@@ -65,7 +73,8 @@ const detail = tillProcedure
 
 /**
  * What the cashier's paid orders took by payment type since their last cash-up, up to `endAt`:
- * the amounts a new cash-up counts against.
+ * the amounts a new cash-up counts against. It begins where the last one ended, or at the first
+ * of these orders.
  */
 const amounts = tillProcedure
   .input(z.object({ id: z.string().optional(), endAt: z.coerce.date() }))
@@ -94,7 +103,12 @@ const amounts = tillProcedure
     if (last) conditions.push(gt(orders.paidAt, last.endAt));
 
     const paid = await db
-      .select({ cash: orders.cashAmount, mobile: orders.mobileAmount, other: orders.paidAmounts })
+      .select({
+        cash: orders.cashAmount,
+        mobile: orders.mobileAmount,
+        other: orders.paidAmounts,
+        paidAt: orders.paidAt,
+      })
       .from(orders)
       .where(and(...conditions));
 
@@ -111,8 +125,15 @@ const amounts = tillProcedure
       for (const one of order.other) add(one.type, one.amount);
     }
 
+    const first = paid
+      .flatMap((order) => (order.paidAt ? [order.paidAt] : []))
+      .reduce<Date | null>(
+        (earliest, paidAt) => (earliest && earliest <= paidAt ? earliest : paidAt),
+        null,
+      );
+
     return {
-      beginAt: last?.endAt ?? null,
+      beginAt: last?.endAt ?? first ?? input.endAt,
       endAt: input.endAt,
       amounts: [...byType].map(([paidType, amount]) => ({ paidType, amount })),
     };
@@ -127,6 +148,7 @@ const save = tillProcedure.input(CoverInput).handler(async ({ context: { till },
     endAt: input.endAt,
     description: input.description ?? null,
     details: input.details,
+    updatedBy: till.userId,
     updatedAt: now,
   };
 
@@ -151,7 +173,13 @@ const confirm = tillProcedure.input(CoverId).handler(async ({ context: { till },
   await editable(till, input.id);
   await db
     .update(covers)
-    .set({ status: 'confirm', syncState: 'pending', syncError: null, updatedAt: new Date() })
+    .set({
+      status: 'confirm',
+      syncState: 'pending',
+      syncError: null,
+      updatedBy: till.userId,
+      updatedAt: new Date(),
+    })
     .where(eq(covers.id, input.id));
 
   return coverOf(till, input.id);

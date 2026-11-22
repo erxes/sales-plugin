@@ -1,186 +1,142 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlarmCheckIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { onError, toast } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
-import { formatDate } from '@/lib/dates';
-import { formatMoney, toMajor, toMinor } from '@/lib/money';
+import { toMajor } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import type { Cover } from '@/lib/types';
-import { paymentLabel } from '@/modules/payment/labels';
-import { cashOf, coverDetails, NOTES } from './coverDetails';
+import { type Counting, CoverAmounts } from './CoverAmounts';
+import { CoverDates } from './CoverDates';
+import { coverDetails } from './coverDetails';
 
-type Counts = Record<number, string>;
+/** The stretch the cash-up counts, and what each payment type's sales came to in it. */
+interface Fetched {
+  beginAt: Date;
+  endAt: Date;
+  expected: Map<string, number>;
+}
 
-const CashCount = ({
-  counts,
-  onChange,
-}: {
-  counts: Counts;
-  onChange: (counts: Counts) => void;
-}) => (
-  <div className="grid grid-cols-3 gap-2">
-    {NOTES.map((note) => (
-      <div key={note} className="flex items-center gap-2">
-        <Label htmlFor={`note-${note}`} className="w-16 text-right">
-          {note.toLocaleString()} x
-        </Label>
-        <Input
-          id={`note-${note}`}
-          inputMode="numeric"
-          value={counts[note] ?? ''}
-          onChange={(event) =>
-            onChange({ ...counts, [note]: event.target.value.replace(/\D/g, '') })
-          }
-        />
-      </div>
-    ))}
-  </div>
-);
+const fetchedOf = (cover: Cover | undefined): Fetched | null =>
+  cover
+    ? {
+        beginAt: cover.beginAt,
+        endAt: cover.endAt,
+        expected: new Map(cover.details.map((detail) => [detail.paidType, detail.expected])),
+      }
+    : null;
 
-/** One payment type of the cash-up: what was sold, what is counted, and the difference. */
-const TypeCard = ({
-  type,
-  expected,
-  counted,
-  children,
-}: {
-  type: string;
-  expected: number;
-  counted: number;
-  children: React.ReactNode;
-}) => {
-  const { config, currency } = useConfig();
-
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle>{paymentLabel(config, type)}</CardTitle>
-        <span className="text-sm">
-          Борлуулалт: <b>{formatMoney(expected, currency)}</b>
-        </span>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {children}
-        <div className="flex justify-between text-sm">
-          <span>Тоолсон: {formatMoney(counted, currency)}</span>
-          <span>Зөрүү: {formatMoney(counted - expected, currency)}</span>
-        </div>
-      </CardContent>
-    </Card>
-  );
-};
-
-const startState = (cover: Cover | undefined, currency: string) => ({
+const countingOf = (cover: Cover | undefined, currency: string): Counting => ({
   counts: Object.fromEntries(
-    (cover?.details.find((detail) => detail.paidType === 'cash')?.paidSummary ?? []).map((one) => [
-      one.kindOfVal,
-      String(one.value),
-    ]),
+    (cover?.details.find((detail) => detail.paidType === 'cash')?.paidSummary ?? [])
+      .filter((note) => note.value)
+      .map((note) => [note.kindOfVal, String(note.value)]),
   ),
   counted: Object.fromEntries(
     (cover?.details ?? [])
-      .filter((one) => one.paidType !== 'cash')
-      .map((one) => [one.paidType, String(toMajor(one.counted, currency))]),
+      .filter((detail) => detail.paidType !== 'cash' && detail.counted)
+      .map((detail) => [detail.paidType, String(toMajor(detail.counted, currency))]),
   ),
+  description: cover?.description ?? '',
 });
 
-const useSaveCover = (onSaved: (cover: Cover) => void) => {
+/** Saves the cash-up, then goes back to the list. */
+const useSaveCover = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   return useMutation(
     orpc.covers.save.mutationOptions({
-      onSuccess: async (saved) => {
+      onSuccess: async () => {
         toast({ description: 'Хаалт хадгалагдлаа' });
         await queryClient.invalidateQueries({ queryKey: orpc.covers.key() });
-        onSaved(saved);
+        void navigate('/cover');
       },
       onError: ({ message }) => onError(message),
     }),
   );
 };
 
-/** Counts a cash-up: cash by notes, each other payment type by its total, against what was sold. */
-export const CoverForm = ({
-  cover,
-  onSaved,
-}: {
-  cover?: Cover;
-  onSaved: (cover: Cover) => void;
-}) => {
+/**
+ * A cash-up being made or changed: its end, the sales fetched up to it, and what the cashier
+ * counted. A confirmed one only shows.
+ */
+export const CoverForm = ({ cover }: { cover?: Cover }) => {
   const { config, currency } = useConfig();
-  const [endAt] = useState(() => cover?.endAt ?? new Date());
-  const [counts, setCounts] = useState<Counts>(() => startState(cover, currency).counts);
+  const [fetched, setFetched] = useState(() => fetchedOf(cover));
+  const [counting, setCounting] = useState(() => countingOf(cover, currency));
+  const confirmed = cover?.status === 'confirm';
 
-  const [counted, setCounted] = useState<Record<string, string>>(
-    () => startState(cover, currency).counted,
-  );
+  const amounts = useMutation({
+    mutationFn: (endAt: Date) => orpc.covers.amounts.call({ id: cover?.id, endAt }),
+    onSuccess: (found) =>
+      setFetched({
+        beginAt: found.beginAt,
+        endAt: found.endAt,
+        expected: new Map(found.amounts.map((one) => [one.paidType, one.amount])),
+      }),
+    onError: ({ message }) => onError(message),
+  });
 
-  const [description, setDescription] = useState(cover?.description ?? '');
-  const { data } = useQuery(orpc.covers.amounts.queryOptions({ input: { id: cover?.id, endAt } }));
-  const expected = new Map((data?.amounts ?? []).map((one) => [one.paidType, one.amount]));
-  const types = [...new Set(['cash', ...expected.keys()])];
+  const save = useSaveCover();
 
-  const save = useSaveCover(onSaved);
+  const types = [
+    ...new Set([
+      'cash',
+      ...config.pos.paymentTypes.map((one) => one.type),
+      ...(fetched?.expected.keys() ?? []),
+    ]),
+  ];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <p className="text-sm text-black/60">
-        {formatDate(data?.beginAt ?? null)} — {formatDate(endAt)}
-      </p>
-      {types.map((type) => (
-        <TypeCard
-          key={type}
-          type={type}
-          expected={expected.get(type) ?? 0}
-          counted={
-            type === 'cash'
-              ? cashOf(counts, currency)
-              : toMinor(Number(counted[type]) || 0, currency)
-          }
-        >
-          {type === 'cash' ? (
-            <CashCount counts={counts} onChange={setCounts} />
-          ) : (
-            <Input
-              aria-label={`${paymentLabel(config, type)} тоолсон`}
-              inputMode="decimal"
-              value={counted[type] ?? ''}
-              onChange={(event) =>
-                setCounted({ ...counted, [type]: event.target.value.replace(/[^0-9.]/g, '') })
+    <div className="flex-auto overflow-hidden">
+      <ScrollArea className="h-full max-h-full px-5 py-4">
+        <div className="flex items-start justify-between">
+          <CoverDates
+            beginAt={fetched?.beginAt ?? null}
+            endAt={fetched?.endAt ?? null}
+            disabled={confirmed}
+            loading={amounts.isPending}
+            onFetch={amounts.mutate}
+          />
+          {fetched && (
+            <Button
+              className="mt-4"
+              loading={save.isPending}
+              disabled={confirmed}
+              onClick={() =>
+                save.mutate({
+                  id: cover?.id,
+                  beginAt: fetched.beginAt,
+                  endAt: fetched.endAt,
+                  description: counting.description || null,
+                  details: coverDetails({
+                    types,
+                    expected: fetched.expected,
+                    ...counting,
+                    currency,
+                  }),
+                })
               }
-            />
+            >
+              <AlarmCheckIcon className="mr-1 h-4 w-4 -translate-x-1" />
+              Хадгалах
+            </Button>
           )}
-        </TypeCard>
-      ))}
-      <div className="space-y-1">
-        <Label htmlFor="cover-description">Тайлбар</Label>
-        <Textarea
-          id="cover-description"
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
-      </div>
-      <Button
-        className="w-full"
-        size="lg"
-        loading={save.isPending}
-        onClick={() =>
-          save.mutate({
-            id: cover?.id,
-            beginAt: data?.beginAt ?? cover?.beginAt ?? new Date(new Date().setHours(0, 0, 0, 0)),
-            endAt,
-            description: description || null,
-            details: coverDetails({ types, expected, counts, counted, currency }),
-          })
-        }
-      >
-        Хадгалах
-      </Button>
+        </div>
+        {fetched && (
+          <CoverAmounts
+            types={types}
+            expected={fetched.expected}
+            counting={counting}
+            onCounting={setCounting}
+            disabled={confirmed}
+          />
+        )}
+      </ScrollArea>
     </div>
   );
 };

@@ -6,6 +6,8 @@ import { buttonVariants, type ButtonProps } from '@/components/ui/button';
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
+const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
+
 const AlertDialogPortal = ({ ...props }: AlertDialogPrimitive.AlertDialogPortalProps) => (
   <AlertDialogPrimitive.Portal {...props} />
 );
@@ -88,6 +90,7 @@ const AlertDialogCancel = ({
 
 export {
   AlertDialog,
+  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogFooter,

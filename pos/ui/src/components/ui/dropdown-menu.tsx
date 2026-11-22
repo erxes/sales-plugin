@@ -39,6 +39,17 @@ const DropdownMenuItem = ({
   />
 );
 
+const DropdownMenuLabel = ({
+  className,
+  inset,
+  ...props
+}: ComponentProps<typeof DropdownMenuPrimitive.Label> & { inset?: boolean }) => (
+  <DropdownMenuPrimitive.Label
+    className={cn('px-2 py-1.5 text-xs font-semibold', inset && 'pl-8', className)}
+    {...props}
+  />
+);
+
 const DropdownMenuSeparator = ({
   className,
   ...props
@@ -54,5 +65,6 @@ export {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
 };

@@ -160,6 +160,8 @@ export const covers = sqliteTable(
       .notNull()
       .references(() => poses.id, { onDelete: 'cascade' }),
     userId: text().notNull(),
+    /** Who saved or confirmed it last. */
+    updatedBy: text(),
     status: text({ enum: COVER_STATUSES }).notNull().default('new'),
     beginAt: integer({ mode: 'timestamp_ms' }).notNull(),
     endAt: integer({ mode: 'timestamp_ms' }).notNull(),

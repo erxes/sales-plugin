@@ -1,11 +1,11 @@
 import { toMinor } from '@/lib/money';
 import type { CoverDetail } from '@/lib/types';
 
-/** The notes and coins a cashier counts, in major units. */
-export const NOTES = [20_000, 10_000, 5_000, 1_000, 500, 100, 50, 20, 10];
+/** The notes and coins a cashier counts, in major units, smallest first as the old client listed. */
+export const NOTES = [10, 20, 50, 100, 500, 1000, 5000, 10_000, 20_000];
 
 /** The cash the notes add up to, in minor units. */
-export const cashOf = (counts: Record<number, string>, currency: string) =>
+const cashOf = (counts: Record<number, string>, currency: string) =>
   toMinor(
     NOTES.reduce((sum, note) => sum + note * (Number(counts[note]) || 0), 0),
     currency,
@@ -31,11 +31,11 @@ export const coverDetails = ({
           paidType: 'cash',
           expected: expected.get('cash') ?? 0,
           counted: cashOf(counts, currency),
-          paidSummary: NOTES.filter((note) => Number(counts[note])).map((note) => ({
+          paidSummary: NOTES.map((note) => ({
             kind: 'cash',
             kindOfVal: note,
-            value: Number(counts[note]),
-            amount: toMinor(note * Number(counts[note]), currency),
+            value: Number(counts[note]) || 0,
+            amount: toMinor(note * (Number(counts[note]) || 0), currency),
           })),
         }
       : {

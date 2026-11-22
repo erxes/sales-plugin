@@ -242,9 +242,12 @@ describe('covers', () => {
     await api.orders.addPayment({ id: order.id, cashAmount: 400_000 });
     await api.orders.settle({ id: order.id });
 
-    const { amounts } = await api.covers.amounts({ endAt: new Date() });
+    const { amounts, beginAt } = await api.covers.amounts({ endAt: new Date() });
+    const { paidAt } = await api.orders.detail({ id: order.id });
 
     expect(amounts).toEqual([{ paidType: 'cash', amount: 400_000 }]);
+    // The first cash-up begins at the first sale it counts.
+    expect(beginAt).toEqual(paidAt);
 
     const cover = await api.covers.save({
       beginAt: new Date(Date.now() - 3_600_000),
@@ -257,5 +260,25 @@ describe('covers', () => {
 
     expect(pushed.covers).toMatchObject([{ id: cover.id, status: 'confirm' }]);
     await expect(api.covers.remove({ id: cover.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('lists the cash-ups that ended in the range, with who changed each last', async () => {
+    const api = await till();
+    const hour = 3_600_000;
+    const now = Date.now();
+
+    const saveEnding = (agoHours: number) =>
+      api.covers.save({
+        beginAt: new Date(now - (agoHours + 1) * hour),
+        endAt: new Date(now - agoHours * hour),
+      });
+
+    const recent = await saveEnding(1);
+
+    await saveEnding(48);
+
+    expect(
+      await api.covers.list({ from: new Date(now - 24 * hour), to: new Date(now) }),
+    ).toMatchObject([{ id: recent.id, userId: 'cashier-1', updatedBy: 'cashier-1' }]);
   });
 });

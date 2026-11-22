@@ -1,6 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useConfig } from '@/hooks/useConfig';
@@ -8,6 +6,7 @@ import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import type { Order } from '@/lib/types';
 import { paidByType, paymentLabel } from '@/modules/payment/labels';
+import { PrintPortal } from './PrintPortal';
 
 const stamp = (date: Date | null) =>
   date
@@ -140,10 +139,7 @@ const ReceiptContent = ({ order, kind }: { order: Order; kind: ReceiptKind }) =>
   </div>
 );
 
-/**
- * Prints an order's receipt without leaving the page: it shows only in print (`print-portal`),
- * the print dialog opens once the order is loaded, and `onDone` runs when it closes.
- */
+/** Prints an order's receipt without leaving the page, once the order is loaded. */
 export const PrintReceipt = ({
   orderId,
   kind,
@@ -154,27 +150,12 @@ export const PrintReceipt = ({
   onDone: () => void;
 }) => {
   const { data: order } = useQuery(orpc.orders.detail.queryOptions({ input: { id: orderId } }));
-  const done = useEffectEvent(onDone);
-  const printed = useRef(false);
 
-  useEffect(() => {
-    if (!order || printed.current) return;
-
-    printed.current = true;
-
-    // print() returns once its dialog closes.
-    window.print();
-    done();
-  }, [order]);
-
-  return order
-    ? createPortal(
-        <div className="print-portal">
-          <ReceiptContent order={order} kind={kind} />
-        </div>,
-        document.body,
-      )
-    : null;
+  return order ? (
+    <PrintPortal onDone={onDone}>
+      <ReceiptContent order={order} kind={kind} />
+    </PrintPortal>
+  ) : null;
 };
 
 /** A receipt as a page of its own (`/reciept/ebarimt?id=`), to print again by hand. */

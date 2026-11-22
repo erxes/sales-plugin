@@ -1,0 +1,1 @@
+ALTER TABLE `covers` ADD `updated_by` text;
