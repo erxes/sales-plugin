@@ -32,7 +32,7 @@ export const TokenSheet = ({ token, onClose }: { token: string; onClose: () => v
           </Sheet.Description>
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content className="min-h-0 flex-1 overflow-y-auto">
+        <Sheet.Content>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="pos-client-token">{t('client-token', 'Client token')}</Label>
             <span className="flex gap-1">

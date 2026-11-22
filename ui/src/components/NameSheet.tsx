@@ -54,7 +54,7 @@ export const NameSheet = ({
               <Sheet.Description className="sr-only">{title}</Sheet.Description>
               <Sheet.Close />
             </Sheet.Header>
-            <Sheet.Content className="min-h-0 flex-1 overflow-y-auto">
+            <Sheet.Content>
               <SettingField control={form.control} name="name" label={t('name', 'Name')}>
                 {(field) => (
                   <Input

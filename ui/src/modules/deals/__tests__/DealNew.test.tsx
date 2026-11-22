@@ -55,7 +55,12 @@ afterEach(() => {
 });
 
 /** Found by its name each time: the popover's trigger is a new button once first pressed. */
-const closeDate = () => document.querySelector('button[aria-label="Close date"]');
+const closeDate = () =>
+  [...document.querySelectorAll('button[aria-labelledby]')].find((button) => {
+    const [label] = button.getAttribute('aria-labelledby')?.split(' ') ?? [];
+
+    return document.getElementById(label ?? '')?.textContent === 'Close date';
+  });
 
 describe('DealNew', () => {
   it('sends the close date picked in the draft as a Date on that local day', async () => {
