@@ -53,14 +53,12 @@ export const lookupProducts = async (orgId: string, ids: string[]) => {
   );
 };
 
-const categoryParents = async (orgId: string) => {
-  const result = await core
-    .forOrg(orgId)
-    .productCategories.list()
-    .catch(passCoreError('categories'));
+/** Core's product categories, all of them. */
+export const productCategories = async (orgId: string) =>
+  (await core.forOrg(orgId).productCategories.list().catch(passCoreError('categories'))).data;
 
-  return new Map(result.data.map((category) => [category.id, category.parentId]));
-};
+const categoryParents = async (orgId: string) =>
+  new Map((await productCategories(orgId)).map((category) => [category.id, category.parentId]));
 
 const pathIn = (parents: Map<string, string | null>) => (categoryId: string | null) => {
   const path: string[] = [];

@@ -17,37 +17,37 @@ const scratch = join(root, '.scratch');
 mkdirSync(scratch, { recursive: true });
 
 const dir = mkdtempSync(join(scratch, 'generated-'));
-const api = join(root, 'api');
-const drizzle = join(api, 'node_modules/drizzle-kit/bin.cjs');
 
-const run = (entry: string, ...args: string[]) => {
-  const output = execFileSync(process.execPath, [entry, ...args], {
-    cwd: api,
-    encoding: 'utf8',
-  });
+/** Regenerates one package's migrations from its schema and fails on any difference. */
+const check = (pkg: string) => {
+  const cwd = join(root, pkg);
+  const drizzle = join(cwd, 'node_modules/drizzle-kit/bin.cjs');
 
-  process.stdout.write(output);
+  const run = (...args: string[]) => {
+    const output = execFileSync(process.execPath, [drizzle, ...args], { cwd, encoding: 'utf8' });
 
-  return output;
-};
+    process.stdout.write(output);
 
-try {
-  const migrations = join(root, 'api/drizzle');
-  const generated = join(dir, 'drizzle');
-  const config = join(dir, 'drizzle.config.ts');
+    return output;
+  };
+
+  const out = join(dir, pkg);
+  const migrations = join(cwd, 'drizzle');
+  const generated = join(out, 'drizzle');
+  const config = join(out, 'drizzle.config.ts');
 
   cpSync(migrations, generated, { recursive: true });
   writeFileSync(
     config,
-    `import config from ${JSON.stringify(join(root, 'api/drizzle.config.ts'))};\nexport default { ...config, out: ${JSON.stringify(relative(join(root, 'api'), generated))} };\n`,
+    `import config from ${JSON.stringify(join(cwd, 'drizzle.config.ts'))};\nexport default { ...config, out: ${JSON.stringify(relative(cwd, generated))} };\n`,
   );
-  run(drizzle, 'check');
+  run('check');
 
-  const result = run(drizzle, 'generate', '--config', config);
+  const result = run('generate', '--config', config);
 
   // Drizzle sometimes prints an error and exits zero. Require its completion message too.
   if (!/No schema changes, nothing to migrate|Your SQL migration file/.test(result))
-    throw new Error('Drizzle did not complete schema generation.');
+    throw new Error(`Drizzle did not complete schema generation for ${pkg}.`);
 
   const files = globSync('**/*', { cwd: generated, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -61,8 +61,13 @@ try {
 
   if (drift.length > 0)
     throw new Error(
-      `Migration drift in ${drift.join(', ')}. Run pnpm db:generate and commit api/drizzle.`,
+      `Migration drift in ${pkg}: ${drift.join(', ')}. Run pnpm db:generate there and commit ${pkg}/drizzle.`,
     );
+};
+
+try {
+  // The plugin's Postgres tables and the POS hub's SQLite ones.
+  for (const pkg of ['api', 'pos/server']) check(pkg);
 
   process.stdout.write('Migrations match the schema.\n');
 } finally {

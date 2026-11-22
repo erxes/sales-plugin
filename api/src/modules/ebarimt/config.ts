@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { ebarimtSettings, ebarimtStageConfigs } from '#/db/schema/ebarimt.ts';
+import { TAXPAYER_URL } from './schemas.ts';
 
 type Settings = typeof ebarimtSettings.$inferSelect;
 
@@ -31,6 +32,15 @@ const mergeConfig = (
 });
 
 export type ReceiptConfig = ReturnType<typeof mergeConfig>;
+
+/** Where the organisation looks companies up: its settings' tax office, or the national one. */
+export const taxpayerUrl = async (tx: Tx) => {
+  const [settings] = await tx
+    .select({ url: ebarimtSettings.checkTaxpayerUrl })
+    .from(ebarimtSettings);
+
+  return settings?.url ?? TAXPAYER_URL;
+};
 
 /** The organisation's settings when eBarimt is on; null otherwise. */
 export const enabledSettings = async (tx: Tx) => {

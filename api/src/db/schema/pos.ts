@@ -12,6 +12,7 @@ import {
 import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import type { TierBand } from './scores.ts';
+import type { KitchenScreen, PermissionConfig, UiOptions, WaitingScreen } from './posSettings.ts';
 import type { PaymentType } from './pipelines.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
@@ -128,13 +129,13 @@ export const pos = table(
     /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */
     earnTier: jsonb().$type<PosEarnTier>(),
     /** Settings only the POS client reads, kept as it sends them. */
-    waitingScreen: jsonb().$type<Settings>().notNull().default({}),
+    waitingScreen: jsonb().$type<WaitingScreen>().notNull().default({}),
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),
-    kitchenScreen: jsonb().$type<Settings>().notNull().default({}),
-    uiOptions: jsonb().$type<Settings>().notNull().default({}),
+    kitchenScreen: jsonb().$type<KitchenScreen>().notNull().default({}),
+    uiOptions: jsonb().$type<UiOptions>().notNull().default({}),
     deliveryConfig: jsonb().$type<Settings>().notNull().default({}),
     cardsConfig: jsonb().$type<Settings>().notNull().default({}),
-    permissionConfig: jsonb().$type<Settings>().notNull().default({}),
+    permissionConfig: jsonb().$type<PermissionConfig>().notNull().default({}),
     customerCreateConfig: jsonb().$type<Settings>().notNull().default({}),
     /** When the POS client last pulled its settings. */
     lastSyncedAt: timestamp({ withTimezone: true }),
@@ -169,6 +170,23 @@ export const posTokens = table(
       name: 'sales_pos_tokens_pos_fk',
     }).onDelete('cascade'),
   ],
+);
+
+/**
+ * A team member's password for signing in at a till, set in the POS settings. The till checks it
+ * itself, offline too, so it gets the hash with its config; core's own password never leaves core.
+ */
+export const posPasswords = table(
+  'pos_passwords',
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text().notNull(),
+    /** `scrypt$<salt>$<key>`, both base64url (modules/pos/passwords.ts). */
+    passwordHash: text().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('sales_pos_passwords_org_user_key').on(t.orgId, t.userId)],
 );
 
 /** A menu section on the till: core products picked by category and id. */

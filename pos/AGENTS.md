@@ -1,0 +1,27 @@
+# pos
+
+The POS hub: one per shop, selling while the internet is down. It ports the old posclient
+(`apps/posclient-front` and `backend/plugins/posclient_api`); `MIGRATION.md` here lists what is
+ported.
+
+- `server/` is the hub's API, shaped like `api/`: Express 5, oRPC procedures in
+  `server/src/router.ts`, Drizzle on a local SQLite file through libSQL (`DATA_URL`). Settings
+  come from `server/src/config.ts` only; `SALES_URL` is the sales API it syncs with.
+- The hub talks to the sales API only over `/pos-client` (`api/src/modules/pos/client`), signed
+  with the POS token. It parses every answer with the schemas in
+  `api/src/modules/pos/client/contract.ts` (`@sales/api/pos-client`).
+- Cashiers sign in with their email and the till password set in erxes' POS settings. The hub
+  checks it against the hash in the config, so sign-in works offline (`server/src/auth`).
+- `ui/` is the till, a single-page app the hub serves (`UI_DIR`). Its look is the old POS
+  client's: same screens, layout and classes, ported to React Router, oRPC and Tailwind v4.
+  Don't redesign a screen while porting it. Its components live in `ui/src/components/ui`
+  (Radix through `radix-ui`); data goes through `ui/src/lib/orpc.ts` and the atoms in
+  `ui/src/store`.
+- Lint: every preset rule for `api/` holds for `pos/server/`; `pos/ui/` gets every React rule of
+  `ui/`, but not the ones that keep a plugin page on erxes-ui (`vite.config.ts`).
+- Schema: edit `server/src/db/schema.ts`, then run `pnpm db:generate` in `pos/server`. The hub
+  applies migrations on start; `pnpm check:generated` fails on drift.
+- Development: `SALES_URL=http://localhost:3399 pnpm dev:pos` runs the hub on 3499 and
+  `pnpm dev:pos-ui` the till on 3498, proxying `/rpc` to the hub.
+- Image: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .` from the repo root.
+  The sales API is bundled into the hub's `dist`; libSQL's native module installs in the image.

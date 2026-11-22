@@ -25,6 +25,7 @@ import { posCoverProcedures } from '#/modules/pos/covers.ts';
 import { posOrderProcedures } from '#/modules/pos/orders.ts';
 import { placeProcedures } from '#/modules/places/places.ts';
 import { posProcedures } from '#/modules/pos/pos.ts';
+import { posPasswordProcedures } from '#/modules/pos/passwords.ts';
 import { pipelineProcedures } from '#/modules/pipelines/pipelines.ts';
 import { fixedValueProcedures } from '#/modules/pricing/fixedValues.ts';
 import { planProcedures } from '#/modules/pricing/plans.ts';
@@ -45,6 +46,7 @@ export const router = {
   checklists: checklistProcedures,
   places: placeProcedures,
   pos: posProcedures,
+  posPasswords: posPasswordProcedures,
   posOrders: posOrderProcedures,
   posCovers: posCoverProcedures,
   ebarimt: { ...settingsProcedures, ...receiptProcedures },

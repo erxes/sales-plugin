@@ -10,6 +10,7 @@ import { useRemoveHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { ClientToken } from './ClientToken.tsx';
+import { TillPasswords } from './TillPasswords.tsx';
 import { PosForm } from './PosForm.tsx';
 
 /** Removing the POS; one that took orders stays. */
@@ -75,6 +76,9 @@ export const PosPage = () => {
           {/* Not keyed by updatedAt: a new token changes it, and must not drop unsaved edits. */}
           <PosForm pos={pos.data} />
           {canChange && <ClientToken posId={pos.data.id} />}
+          {canChange && (
+            <TillPasswords userIds={[...new Set([...pos.data.adminIds, ...pos.data.cashierIds])]} />
+          )}
           {canChange && <DeleteSection pos={pos.data} />}
         </>
       )}

@@ -2,7 +2,7 @@
 // create-erxes gives every plugin this file, with its ui/ as the one project.
 {
   "$schema": "https://react.doctor/schema/config.json",
-  "projects": ["ui"],
+  "projects": ["ui", "pos/ui"],
   "rules": {
     // How big or branchy a component grows is opinion; max-lines-per-function already caps it.
     "react-doctor/no-high-complexity-react-function": "off",
