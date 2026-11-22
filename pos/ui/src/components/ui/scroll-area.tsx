@@ -1,44 +1,60 @@
+import { useAtomValue } from 'jotai';
 import type { ComponentProps } from 'react';
 import { ScrollArea as ScrollAreaPrimitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
+import { scrollWidthAtom } from '@/store/ui.store';
 
+// The vertical bar takes the device's scroll width, as the old client let a touch screen widen it.
 const ScrollBar = ({
   className,
   orientation = 'vertical',
   ...props
-}: ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) => (
-  <ScrollAreaPrimitive.ScrollAreaScrollbar
-    orientation={orientation}
-    className={cn(
-      'flex touch-none select-none transition-colors bg-neutral-100 rounded-sm',
-      orientation === 'vertical' && 'h-full w-2.5 max-w-[10px] p-[1px]',
-      orientation === 'horizontal' && 'h-1 border-t border-t-transparent p-[1px]',
-      className,
-    )}
-    {...props}
-  >
-    <ScrollAreaPrimitive.ScrollAreaThumb
-      className={cn('relative rounded-full bg-neutral-300', orientation === 'vertical' && 'flex-1')}
-    />
-  </ScrollAreaPrimitive.ScrollAreaScrollbar>
-);
+}: ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) => {
+  const width = useAtomValue(scrollWidthAtom);
+  const vertical = orientation === 'vertical';
+
+  return (
+    <ScrollAreaPrimitive.ScrollAreaScrollbar
+      orientation={orientation}
+      className={cn(
+        'flex touch-none select-none transition-colors bg-neutral-100 rounded-sm',
+        vertical && 'h-full p-[1px]',
+        vertical && width <= 8 && 'w-2.5 max-w-[10px]',
+        !vertical && 'h-1 border-t border-t-transparent p-[1px]',
+        className,
+      )}
+      style={vertical ? { width } : undefined}
+      {...props}
+    >
+      <ScrollAreaPrimitive.ScrollAreaThumb
+        className={cn('relative rounded-full bg-neutral-300', vertical && 'flex-1')}
+      />
+    </ScrollAreaPrimitive.ScrollAreaScrollbar>
+  );
+};
 
 export const ScrollArea = ({
   className,
   children,
   orientation,
+  type,
   ...props
 }: ComponentProps<typeof ScrollAreaPrimitive.Root> & {
   orientation?: 'vertical' | 'horizontal';
-}) => (
-  <ScrollAreaPrimitive.Root
-    className={cn('relative overflow-hidden rounded-xs', className)}
-    {...props}
-  >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
-      {children}
-    </ScrollAreaPrimitive.Viewport>
-    <ScrollBar orientation={orientation} />
-    <ScrollAreaPrimitive.Corner />
-  </ScrollAreaPrimitive.Root>
-);
+}) => {
+  const width = useAtomValue(scrollWidthAtom);
+
+  return (
+    <ScrollAreaPrimitive.Root
+      className={cn('relative overflow-hidden rounded-xs', className)}
+      type={type ?? (width > 8 ? 'always' : undefined)}
+      {...props}
+    >
+      <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar orientation={orientation} />
+      <ScrollAreaPrimitive.Corner />
+    </ScrollAreaPrimitive.Root>
+  );
+};

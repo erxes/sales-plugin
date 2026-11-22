@@ -15,6 +15,7 @@ import { cartAtom, cartChangedAtom } from '@/store/cart.store';
 import { orderTypeAtom, setInitialAtom } from '@/store/order.store';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom } from '@/store/ui.store';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
+import { useKitchenTicket } from './KitchenTicket';
 import { OrderSettings } from './OrderSettings';
 
 /** Closes a stock-out order (spend, loss, reject): saved and closed with nothing paid. */
@@ -63,10 +64,14 @@ export const BuyAction = () => {
     setDialogOpen(true);
   };
 
+  const kitchen = useKitchenTicket();
+
   const { save, loading, button } = useSaveOrder((saved, pressed) => {
     if (pressed === 'pay') openPayment();
 
     if (pressed === 'customer') setPrinting(saved.id);
+
+    if (pressed === 'order') kitchen.printFor(saved);
   });
 
   const disabled = loading || !cart.length;
@@ -112,6 +117,7 @@ export const BuyAction = () => {
       {printing && (
         <PrintReceipt orderId={printing} kind="customer" onDone={() => setPrinting(null)} />
       )}
+      {kitchen.element}
     </>
   );
 };

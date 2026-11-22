@@ -63,6 +63,14 @@ export const ORDER_STATUSES = [
 
 export const ORDER_TYPES = ['take', 'eat', 'save', 'delivery', 'spend', 'loss', 'reject'] as const;
 
+/** Order types that sell; the rest take stock out with nothing paid. */
+export const SALE_TYPES: readonly (typeof ORDER_TYPES)[number][] = [
+  'take',
+  'eat',
+  'save',
+  'delivery',
+];
+
 /** The kitchen's progress on a line: just ordered, cooking, ready. */
 export const ITEM_STATUSES = ['new', 'confirm', 'done'] as const;
 
@@ -101,6 +109,11 @@ export const orders = sqliteTable(
     /** The cashier's discount on the whole order: a percent, or an amount when `directIsAmount`. */
     directDiscount: real().notNull().default(0),
     directIsAmount: integer({ mode: 'boolean' }).notNull().default(false),
+    /**
+     * The sales API couldn't price the sale when it was last saved (offline or failing): it is at
+     * the config's prices, without pricing plans.
+     */
+    pricingSkipped: integer({ mode: 'boolean' }).notNull().default(false),
     cashAmount: integer().notNull().default(0),
     mobileAmount: integer().notNull().default(0),
     paidAmounts: text({ mode: 'json' }).$type<PaidAmount[]>().notNull().default([]),
@@ -136,10 +149,17 @@ export const orderItems = sqliteTable(
     name: text().notNull(),
     quantity: real().notNull(),
     unitPrice: integer().notNull(),
+    /** The whole discount: pricing plans' and then the cashier's, and its percent of the line. */
     discountPercent: real().notNull().default(0),
     discount: integer().notNull().default(0),
+    /** What pricing plans took off, a part of `discount`. */
+    planDiscount: integer().notNull().default(0),
+    /** The plans that priced the line or gave it free, for the cart and the receipt. */
+    planNames: text({ mode: 'json' }).$type<string[]>().notNull().default([]),
     /** A line the hub adds: service charge or a category's add-on. */
     isPackage: integer({ mode: 'boolean' }).notNull().default(false),
+    /** Free units a pricing plan gives: the hub adds them on each save; the cashier can't edit them. */
+    isBonus: integer({ mode: 'boolean' }).notNull().default(false),
     isTake: integer({ mode: 'boolean' }).notNull().default(false),
     status: text({ enum: ITEM_STATUSES }).notNull().default('new'),
     description: text(),

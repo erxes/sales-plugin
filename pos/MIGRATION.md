@@ -90,7 +90,8 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`), as the
       old header of ready orders and view settings, filter, columns and cards; the hub starts and
       readies an order as its lines are done, and the kitchen ticket prints when it is ready
-- [x] `/waiting`: the pick-up screen, live (`ordersOrdered`)
+- [x] `/waiting`: the pick-up screen, live (`ordersOrdered`), as the old grid of numbers; a ready
+      order completes once it has shown the POS's waiting time
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,
       `orderDetail`, `ordersReturn`, `ordersCancel`), as the old filters, columns, actions menu,
       detail sheet and return form; the hub checks the order password before a delete
@@ -101,7 +102,9 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       old receipt
 - [ ] `/order-logs`: order change logs and cart audit (`posclientOrderChangeLogs`,
       `posclientOrderAuditLogs`, `posclientCartAuditRecord`)
-- [x] `/settings`: layout, sync config, send orders, delete old orders
+- [x] `/settings`: as the old card over the till: who is signed in, the layout, resync config and
+      orders, fetch remainders, the outbox and deleting sent orders, the scroll bars' width, and
+      printing only new lines on the kitchen ticket that ordering prints without a kitchen screen
 - [x] Remainders on the products, the in-stock filter and Fetch remainders
 - [ ] Printers (QZ Tray), paper width
 - [ ] `/extended`: the customer-facing screen showing the active order and its payment
@@ -115,6 +118,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] Order totals, numbering and package lines: add-ons, delivery, service charge (`utils/orderUtils.ts`)
 - [x] Direct discounts (`utils/discountInfos.ts`, `directDiscount`): admins' and cashiers' limits in
       the POS settings' Screens section; the hub checks them and spreads the discount on the lines
+- [x] Pricing plans on a sale (`checkPricing`, `utils/pricing.ts`): each save asks
+      `/pos-client/pricing`, takes each line's plan discount before the direct discount, adds the
+      free units as lines the cashier can't edit, and names the plans on the cart and the receipt.
+      Offline, the till sells at the config's prices and says the plans were not applied
 - [ ] Coupons (`poscCouponCheck`), pricing (`getPriceInfo`, `poscPricingSchedule`,
       `poscProductConditions`)
 - [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)

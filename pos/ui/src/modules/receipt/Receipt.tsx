@@ -75,6 +75,7 @@ const Lines = ({ order }: { order: Order }) => {
               {formatMoney(Math.round(item.quantity * item.unitPrice) - item.discount, currency)}
             </span>
           </div>
+          {item.planNames.length > 0 && <p className="text-[10px]">{item.planNames.join(' + ')}</p>}
         </div>
       ))}
     </div>
@@ -105,10 +106,11 @@ const Amounts = ({ order }: { order: Order }) => {
 /** What a printout holds: the sale's receipt, the kitchen's ticket, or the bill before paying. */
 export type ReceiptKind = 'ebarimt' | 'kitchen' | 'customer';
 
-const KitchenLines = ({ order }: { order: Order }) => (
+/** The kitchen's lines; `onlyNew` leaves out those a ticket already carried. */
+const KitchenLines = ({ order, onlyNew }: { order: Order; onlyNew?: boolean }) => (
   <div className="receipt-print__section text-sm">
     {order.items
-      .filter((item) => !item.isPackage)
+      .filter((item) => !item.isPackage && !(onlyNew && item.status === 'done'))
       .map((item) => (
         <div key={item.id} className="flex justify-between font-semibold">
           <span>
@@ -122,11 +124,19 @@ const KitchenLines = ({ order }: { order: Order }) => (
   </div>
 );
 
-const ReceiptContent = ({ order, kind }: { order: Order; kind: ReceiptKind }) => (
+const ReceiptContent = ({
+  order,
+  kind,
+  onlyNew,
+}: {
+  order: Order;
+  kind: ReceiptKind;
+  onlyNew?: boolean;
+}) => (
   <div className="receipt-print space-y-2">
     <Header order={order} />
     {kind === 'kitchen' ? (
-      <KitchenLines order={order} />
+      <KitchenLines order={order} onlyNew={onlyNew} />
     ) : (
       <>
         <Lines order={order} />
@@ -139,21 +149,26 @@ const ReceiptContent = ({ order, kind }: { order: Order; kind: ReceiptKind }) =>
   </div>
 );
 
-/** Prints an order's receipt without leaving the page, once the order is loaded. */
+/**
+ * Prints an order's receipt without leaving the page, once the order is loaded; a kitchen ticket
+ * `onlyNew` carries only the lines no ticket carried before.
+ */
 export const PrintReceipt = ({
   orderId,
   kind,
+  onlyNew,
   onDone,
 }: {
   orderId: string;
   kind: ReceiptKind;
+  onlyNew?: boolean;
   onDone: () => void;
 }) => {
   const { data: order } = useQuery(orpc.orders.detail.queryOptions({ input: { id: orderId } }));
 
   return order ? (
     <PrintPortal onDone={onDone}>
-      <ReceiptContent order={order} kind={kind} />
+      <ReceiptContent order={order} kind={kind} onlyNew={onlyNew} />
     </PrintPortal>
   ) : null;
 };

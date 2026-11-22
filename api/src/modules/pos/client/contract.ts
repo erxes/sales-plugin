@@ -1,5 +1,7 @@
 import { Product, ProductCategory } from '@erxes/core-contract';
 import { z } from 'zod';
+import type { PosCheck } from '#/modules/pricing/pos.ts';
+import { LinePricingRow } from '#/modules/pricing/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
 // What `/pos-client` sends and takes, as JSON on the wire: the POS hub (pos/server) imports these
@@ -65,6 +67,15 @@ export type PosBuyer = z.infer<typeof PosBuyer>;
 
 /** `POST /pos-client/buyers/search`. */
 export const PosBuyers = z.object({ buyers: z.array(PosBuyer) });
+
+/** `POST /pos-client/pricing`'s body: the sale's lines at the POS's prices, its total and its buyer. */
+export type PosPricingQuery = z.input<typeof PosCheck>;
+
+/**
+ * `POST /pos-client/pricing`: what pricing plans give each line beyond the POS base plans in its
+ * prices. `value` comes off each unit; each bonus id is one free unit of that product.
+ */
+export const PosPricing = z.object({ lines: z.array(LinePricingRow) });
 
 /** `POST /pos-client/remainders`: each product's stock in Erkhet, in total and by account and location. */
 export const PosRemainders = z.object({
