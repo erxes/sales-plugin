@@ -59,7 +59,7 @@ test("an automation on a deal's move is conditioned on its stage", async ({
   await stages.getByRole('option', { name: `${pipelineName} · Won` }).click();
   await page.keyboard.press('Escape');
   await expect(
-    inspector.getByRole('button', { name: `${pipelineName} · Won`, exact: true }),
+    inspector.getByRole('button', { name: `${board.name} · ${pipelineName} · Won`, exact: true }),
   ).toBeVisible();
   await expectAccessible(page);
 
@@ -75,11 +75,11 @@ test("an automation on a deal's move is conditioned on its stage", async ({
       conditions: { rules: [{ path: 'event.payload.stageId', value: [won?.id] }] },
     });
 
-  // Opened again, the stage picker reads the stage's name.
+  // Opened again, the stage picker reads the stage's full name, board first.
   await page.reload();
   await page.getByRole('button', { name: /^When / }).click();
   await expect(
-    inspector.getByRole('button', { name: `${pipelineName} · Won`, exact: true }),
+    inspector.getByRole('button', { name: `${board.name} · ${pipelineName} · Won`, exact: true }),
   ).toBeVisible();
 
   // The other conditions offer sales' customer totals and what the move carries.
