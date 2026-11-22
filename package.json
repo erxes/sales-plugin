@@ -5,7 +5,7 @@
   "description": "Deals, pipelines and point of sale",
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter @sales/api build && pnpm --filter @sales/ui build",
+    "build": "pnpm --filter @sales/api build && pnpm --filter @sales/ui build && pnpm --filter @sales/pos-server build && pnpm --filter @sales/pos-ui build",
     "db:generate": "pnpm --filter @sales/api db:generate",
     "db:check": "pnpm --filter @sales/api db:check",
     "db:migrate": "pnpm --filter @sales/api db:migrate",
@@ -16,7 +16,9 @@
     "image:context": "pnpm build && rm -rf .runtime && pnpm --filter @sales/api deploy --prod .runtime",
     "migrate:inventory": "node migration/inventory.ts",
     "migrate:checklist": "node migration/checklist.ts && vp fmt MIGRATION.md migration",
-    "check:generated": "node tools/check-generated.ts"
+    "check:generated": "node tools/check-generated.ts",
+    "dev:pos": "pnpm --filter @sales/pos-server dev",
+    "dev:pos-ui": "pnpm --filter @sales/pos-ui dev"
   },
   "devDependencies": {
     "@ast-grep/napi": "^0.51.2",

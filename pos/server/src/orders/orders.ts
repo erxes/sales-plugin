@@ -1,0 +1,102 @@
+import { eventIterator } from '@orpc/server';
+import { z } from 'zod';
+import { signedIn } from '#/auth/sessions.ts';
+import { db } from '#/db/client.ts';
+import { changes } from './events.ts';
+import {
+  addPayment,
+  cancel,
+  changeItemStatus,
+  changeStatus,
+  clearPayments,
+  finish,
+  returnOrder,
+  settle,
+} from './payments.ts';
+import { listOrders, orderDetail, ordersWithItems } from './queries.ts';
+import { addOrder, editOrder } from './save.ts';
+import { AddPayment, OrderFilter, OrderId, OrderInput, ReturnInput, Settle } from './shapes.ts';
+
+/** A signed-in cashier's till: `context.till` is who sells, where, with which config. */
+export const tillProcedure = signedIn.use(({ context, next }) =>
+  next({
+    context: {
+      till: { posId: context.pos.id, config: context.pos.config, userId: context.user.id },
+    },
+  }),
+);
+
+/** Saves the till's cart: a new order, or the same one again. */
+const save = tillProcedure
+  .input(OrderInput)
+  .handler(({ context: { till }, input }) =>
+    input.id ? editOrder(till, input.id, input) : addOrder(till, input),
+  );
+
+const detail = tillProcedure
+  .input(OrderId)
+  .handler(({ context: { till }, input }) => orderDetail(db, till.posId, input.id));
+
+/** A page of orders, for history. */
+const list = tillProcedure
+  .input(OrderFilter)
+  .handler(({ context: { till }, input }) => listOrders(till.posId, input));
+
+/** Orders with their lines, for the kitchen, waiting and active-order screens. */
+const withItems = tillProcedure
+  .input(OrderFilter)
+  .handler(({ context: { till }, input }) => ordersWithItems(till.posId, input));
+
+/** Changes to the POS's orders as they happen, for every device to refetch what it shows. */
+const watch = tillProcedure
+  .output(
+    eventIterator(
+      z.object({ seq: z.number(), orderId: z.string(), kind: z.enum(['order', 'item']) }),
+    ),
+  )
+  .handler(async function* ({ context: { till }, signal }) {
+    for await (const change of changes.subscribe('change', { signal })) {
+      if (change.posId === till.posId) {
+        yield { seq: change.seq, orderId: change.orderId, kind: change.kind };
+      }
+    }
+  });
+
+const Status = z.object({
+  id: z.string().min(1),
+  status: z.enum(['new', 'doing', 'reDoing', 'done', 'complete']),
+});
+
+const ItemStatus = z.object({ id: z.string().min(1), status: z.enum(['new', 'confirm', 'done']) });
+
+export const orderProcedures = {
+  save,
+  detail,
+  list,
+  withItems,
+  watch,
+  addPayment: tillProcedure
+    .input(AddPayment)
+    .handler(({ context: { till }, input }) => addPayment(till, input)),
+  clearPayments: tillProcedure
+    .input(OrderId)
+    .handler(({ context: { till }, input }) => clearPayments(till, input.id)),
+  settle: tillProcedure
+    .input(Settle)
+    .handler(({ context: { till }, input }) => settle(till, input)),
+  finish: tillProcedure
+    .input(OrderId)
+    .handler(({ context: { till }, input }) => finish(till, input.id)),
+  cancel: tillProcedure
+    .input(OrderId)
+    .handler(({ context: { till }, input }) => cancel(till, input.id)),
+  return: tillProcedure
+    .input(ReturnInput)
+    .handler(({ context: { till }, input }) => returnOrder(till, input)),
+  changeStatus: tillProcedure
+    .input(Status)
+    .handler(({ context: { till }, input }) => changeStatus(till, input.id, input.status)),
+  changeItemStatus: tillProcedure
+    .input(ItemStatus)
+    .handler(({ context: { till }, input }) => changeItemStatus(till, input.id, input.status)),
+};

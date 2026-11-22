@@ -171,6 +171,23 @@ export const posTokens = table(
   ],
 );
 
+/**
+ * A team member's password for signing in at a till, set in the POS settings. The till checks it
+ * itself, offline too, so it gets the hash with its config; core's own password never leaves core.
+ */
+export const posPasswords = table(
+  'pos_passwords',
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text().notNull(),
+    /** `scrypt$<salt>$<key>`, both base64url (modules/pos/passwords.ts). */
+    passwordHash: text().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('sales_pos_passwords_org_user_key').on(t.orgId, t.userId)],
+);
+
 /** A menu section on the till: core products picked by category and id. */
 export const productGroups = table(
   'product_groups',

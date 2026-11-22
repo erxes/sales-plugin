@@ -120,6 +120,13 @@
       "when": 1795161293623,
       "tag": "0016_loyalty_ux",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795324853476,
+      "tag": "0017_pos_passwords",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,177 @@
+import { randomBytes, scryptSync } from 'node:crypto';
+import express from 'express';
+import { z } from 'zod';
+
+// A stand-in for the sales API's `/pos-client/config`, on the port vite.config.ts gives the hub.
+
+export const TOKEN = `pos_${'a'.repeat(43)}`;
+export const PASSWORD = 'Till-pass-1';
+
+const hash = (password: string) => {
+  const salt = randomBytes(16);
+
+  return `scrypt$${salt.toString('base64url')}$${scryptSync(password, salt, 32).toString('base64url')}`;
+};
+
+const when = '2026-11-22T00:00:00.000Z';
+
+const product = (id: string, name: string, price: number) => ({
+  id,
+  kind: 'goods',
+  status: 'active',
+  name,
+  code: null,
+  barcode: null,
+  categoryId: 'cat-1',
+  description: null,
+  unit: 'ш',
+  price,
+  currency: 'MNT',
+  imageIds: [],
+  weightGrams: null,
+  lengthMm: null,
+  widthMm: null,
+  heightMm: null,
+  parentId: null,
+  variantOptions: {},
+  plugins: [],
+  createdAt: when,
+  updatedAt: when,
+  archivedAt: null,
+  customFields: {},
+  tagIds: [],
+});
+
+const pos = (name: string) => ({
+  id: 'pos-1',
+  name,
+  description: null,
+  isOnline: false,
+  orderPassword: null,
+  pdomain: null,
+  adminIds: ['admin-1'],
+  cashierIds: ['cashier-1'],
+  branchId: null,
+  departmentId: null,
+  allowBranchIds: [],
+  productDetails: [],
+  paymentTypes: [],
+  serviceChargePercent: 0,
+  serviceChargeProductId: null,
+  beginNumber: null,
+  maxSkipNumber: null,
+  allowTypes: ['eat', 'take'],
+  categoryProducts: [],
+  initialCategoryIds: [],
+  kioskExcludeCategoryIds: [],
+  kioskExcludeProductIds: [],
+  showRemainder: false,
+  checkRemainder: false,
+  checkExcludeCategoryIds: [],
+  saveRemainder: false,
+  banFractions: false,
+  issueEbarimt: false,
+  acceptCoupons: false,
+  earnCampaignId: null,
+  earnTier: null,
+  waitingScreen: {},
+  kioskMachine: {},
+  kitchenScreen: {},
+  uiOptions: {},
+  deliveryConfig: {},
+  cardsConfig: {},
+  permissionConfig: {},
+  customerCreateConfig: {},
+  lastSyncedAt: when,
+  createdBy: 'admin-1',
+  createdAt: when,
+  updatedAt: when,
+});
+
+const user = (id: string, email: string, isAdmin: boolean) => ({
+  id,
+  email,
+  fullName: email.split('@')[0] ?? null,
+  firstName: null,
+  lastName: null,
+  isAdmin,
+  passwordHash: hash(PASSWORD),
+});
+
+/** A config as the sales API sends it, with the given POS name and till users. */
+export const config = (
+  name = 'Main till',
+  users = [user('cashier-1', 'cashier@shop.test', false)],
+) => ({
+  pos: pos(name),
+  currency: 'MNT',
+  productGroups: [
+    {
+      id: 'group-1',
+      posId: 'pos-1',
+      name: 'Drinks',
+      description: null,
+      categoryIds: ['cat-1'],
+      excludedCategoryIds: [],
+      productIds: [],
+      excludedProductIds: [],
+      order: 0,
+      createdAt: when,
+      updatedAt: when,
+      products: [product('p1', 'Latte', 850_000), product('p2', 'Tea', 400_000)],
+    },
+  ],
+  slots: [],
+  categories: [{ id: 'cat-1', name: 'Drinks', parentId: null, createdAt: when }],
+  users,
+  settingsUrl: 'http://erxes.test/sales/settings/pos/pos-1',
+  extraProducts: [],
+});
+
+/** What `/pos-client/config` answers next; tests change it. */
+export const answer: { status: number; body: unknown } = { status: 200, body: config() };
+
+const Pushed = z.object({
+  orders: z.array(
+    z.looseObject({ id: z.string(), status: z.string(), paidAt: z.string().nullable() }),
+  ),
+});
+
+/** What the hub pushed to `/pos-client/orders` and `/covers`, and orders the fake refuses. */
+export const pushed: {
+  orders: z.infer<typeof Pushed>['orders'];
+  covers: unknown[];
+  refuse: Set<string>;
+} = { orders: [], covers: [], refuse: new Set() };
+
+const app = express().use(express.json());
+
+app.post('/pos-client/orders', (req, res) => {
+  const body = Pushed.parse(req.body);
+
+  pushed.orders.push(...body.orders);
+  res.json({
+    orders: body.orders.map((order) =>
+      pushed.refuse.has(order.id)
+        ? { clientId: order.id, error: 'Refused by the fake' }
+        : { clientId: order.id, id: `sales-${order.id}` },
+    ),
+  });
+});
+
+app.post('/pos-client/covers', (req, res) => {
+  pushed.covers.push(z.unknown().parse(req.body));
+  res.json({ id: 'sales-cover' });
+});
+
+app.get('/pos-client/config', (req, res) => {
+  if (req.headers.authorization !== `Bearer ${TOKEN}`) {
+    res.status(401).json({ message: 'Unknown POS token: set the POS up again in erxes' });
+
+    return;
+  }
+
+  res.status(answer.status).json(answer.body);
+});
+
+export const startSalesApi = () => app.listen(39_417, '127.0.0.1');

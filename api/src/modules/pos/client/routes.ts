@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { posOfToken } from '../tokens.ts';
 import { clientConfig, type PosRef } from './config.ts';
+import type { ClientConfig } from './contract.ts';
 import { PushCover, PushOrders } from './schemas.ts';
 import { saveCover, saveOrders } from './sync.ts';
 
@@ -59,7 +60,9 @@ export const posClientRoutes = () => {
   router.get(
     '/config',
     signedIn(async (_req, res, pos) => {
-      res.json(await clientConfig(pos));
+      const config: z.input<typeof ClientConfig> = await clientConfig(pos);
+
+      res.json(config);
     }),
   );
 

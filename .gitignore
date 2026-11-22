@@ -14,3 +14,9 @@ e2e/test-results/
 
 # Agent worktrees
 .claude/worktrees/
+
+# The POS hub's local database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

@@ -1,0 +1,54 @@
+import { Product, ProductCategory } from '@erxes/core-contract';
+import { z } from 'zod';
+import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
+
+// What `/pos-client` sends and takes, as JSON on the wire: the POS hub (pos/server) imports these
+// to parse every answer, so each shape is written once, here.
+
+const When = z.coerce.date();
+
+/** A core product as JSON: its dates arrive as ISO strings. */
+const WireProduct = Product.extend({
+  createdAt: When,
+  updatedAt: When,
+  archivedAt: When.nullable(),
+});
+
+/** A cashier or admin with a till password; the till checks a sign-in against the hash. */
+export const TillUser = z.object({
+  id: z.string(),
+  email: z.string().nullable(),
+  fullName: z.string().nullable(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  isAdmin: z.boolean(),
+  passwordHash: z.string(),
+});
+
+/** `GET /pos-client/config`: the POS's settings, menu, tables and till users. */
+export const ClientConfig = z.object({
+  pos: Pos.extend({ lastSyncedAt: When.nullable(), createdAt: When, updatedAt: When }),
+  currency: z.string(),
+  productGroups: z.array(
+    PosProductGroup.extend({ createdAt: When, updatedAt: When, products: z.array(WireProduct) }),
+  ),
+  slots: z.array(PosSlot.extend({ createdAt: When })),
+  categories: z.array(ProductCategory.extend({ createdAt: When })),
+  users: z.array(TillUser),
+  settingsUrl: z.url(),
+  extraProducts: z.array(WireProduct),
+});
+
+export type ClientConfig = z.infer<typeof ClientConfig>;
+
+/** `POST /pos-client/orders`: each pushed order's id in sales, or why it was refused. */
+export const PushOrdersAnswer = z.object({
+  orders: z.array(
+    z.object({ clientId: z.string(), id: z.string().optional(), error: z.string().optional() }),
+  ),
+});
+
+/** `POST /pos-client/covers`: the cash-up's id in sales. */
+export const PushCoverAnswer = z.object({ id: z.string() });
+
+export { ClientOrder, PushCover, PushOrders } from './schemas.ts';

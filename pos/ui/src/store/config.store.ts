@@ -1,0 +1,65 @@
+import { atom } from 'jotai';
+import { atomWithQuery } from 'jotai-tanstack-query';
+import { orpc } from '@/lib/orpc';
+import { posIdAtom, sessionTokenAtom } from './session.store';
+
+/** The POSes the hub sells for. */
+const configsQueryAtom = atomWithQuery(() => orpc.configs.list.queryOptions());
+
+/** The hub's POSes, or null while they load or when the hub is out of reach. */
+export const configsAtom = atom((get) => get(configsQueryAtom).data ?? null);
+
+/** Whether the hub answered the POS list: loading, error or ready. */
+export const configsStateAtom = atom((get) => {
+  const query = get(configsQueryAtom);
+
+  return query.isError ? 'error' : query.isPending ? 'loading' : 'ready';
+});
+
+/** The device's POS: the one picked, else the hub's first, as the old client chose. */
+export const currentPosIdAtom = atom((get) => {
+  const picked = get(posIdAtom);
+  const poses = get(configsAtom) ?? [];
+
+  return poses.some((pos) => pos.id === picked) ? picked : (poses[0]?.id ?? null);
+});
+
+const configQueryAtom = atomWithQuery((get) => {
+  const posId = get(currentPosIdAtom);
+
+  return {
+    ...orpc.configs.current.queryOptions({ input: { posId: posId ?? '' } }),
+    enabled: Boolean(posId),
+  };
+});
+
+/** The device's POS config, as the hub last pulled it. */
+export const configAtom = atom((get) => get(configQueryAtom).data ?? null);
+
+/** Whether the POS config or the cashier is still loading, before anything can show. */
+export const configLoadingAtom = atom(
+  (get) =>
+    get(configsQueryAtom).isPending ||
+    (get(configQueryAtom).isLoading && !get(configAtom)) ||
+    get(currentUserQueryAtom).isLoading,
+);
+
+const currentUserQueryAtom = atomWithQuery((get) => ({
+  ...orpc.auth.currentUser.queryOptions(),
+  enabled: Boolean(get(sessionTokenAtom)),
+  retry: false,
+}));
+
+/** The signed-in cashier, when their session is for the device's POS. */
+export const currentUserAtom = atom((get) => {
+  const user = get(currentUserQueryAtom).data;
+  const config = get(configAtom);
+
+  return user && config?.users.some((candidate) => candidate.id === user.id) ? user : null;
+});
+
+export const userLabelAtom = atom((get) => {
+  const user = get(currentUserAtom);
+
+  return user?.fullName || user?.email || '';
+});

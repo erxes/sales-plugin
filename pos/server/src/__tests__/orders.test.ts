@@ -1,0 +1,236 @@
+import { createRouterClient } from '@orpc/server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { db, sqlite } from '#/db/client.ts';
+import { runMigrations } from '#/db/migrate.ts';
+import { poses } from '#/db/schema.ts';
+import { router } from '#/router.ts';
+import { pushOutbox } from '#/sync/push.ts';
+import { answer, config, PASSWORD, pushed, startSalesApi, TOKEN } from './salesApi.ts';
+
+const server = startSalesApi();
+
+const hub = (token?: string) =>
+  createRouterClient(router, { context: { authorization: token ? `Bearer ${token}` : undefined } });
+
+/** The hub set up with a POS whose settings `pos` changes, and a cashier signed in. */
+const till = async (pos: Record<string, unknown> = {}) => {
+  const base = config();
+
+  answer.body = { ...base, pos: { ...base.pos, ...pos } };
+  await hub().configs.fetch({ token: TOKEN });
+
+  const { token } = await hub().auth.login({
+    posId: 'pos-1',
+    email: 'cashier@shop.test',
+    password: PASSWORD,
+  });
+
+  return hub(token);
+};
+
+beforeAll(async () => {
+  await runMigrations();
+});
+
+beforeEach(async () => {
+  answer.status = 200;
+  pushed.orders = [];
+  pushed.covers = [];
+  pushed.refuse.clear();
+  await db.delete(poses);
+});
+
+afterAll(() => {
+  server.close();
+  sqlite.close();
+});
+
+describe('orders', () => {
+  it('numbers the day’s orders and prices them at the POS’s prices', async () => {
+    const api = await till();
+    const first = await api.orders.save({ type: 'eat', items: [{ productId: 'p1', quantity: 2 }] });
+
+    const second = await api.orders.save({
+      type: 'take',
+      items: [{ productId: 'p2', quantity: 1 }],
+    });
+
+    expect(first.number).toMatch(/^\d{8}_0001$/);
+    expect(second.number).toMatch(/^\d{8}_0002$/);
+    expect(first.totalAmount).toBe(1_700_000);
+    expect(first.items).toMatchObject([
+      { name: 'Latte', quantity: 2, unitPrice: 850_000, status: 'new' },
+    ]);
+    // Without a kitchen screen an order is complete at once.
+    expect(first.status).toBe('complete');
+  });
+
+  it('refuses a product the POS doesn’t sell, and fractions it bans', async () => {
+    const api = await till({ banFractions: true });
+
+    await expect(
+      api.orders.save({ items: [{ productId: 'nope', quantity: 1 }] }),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(
+      api.orders.save({ items: [{ productId: 'p1', quantity: 1.5 }] }),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('adds the service charge line', async () => {
+    const base = config();
+
+    answer.body = {
+      ...base,
+      pos: { ...base.pos, serviceChargePercent: 10, serviceChargeProductId: 'svc' },
+      extraProducts: [
+        { ...base.productGroups[0]?.products[1], id: 'svc', name: 'Service', price: 0 },
+      ],
+    };
+    await hub().configs.fetch({ token: TOKEN });
+
+    const { token } = await hub().auth.login({
+      posId: 'pos-1',
+      email: 'cashier@shop.test',
+      password: PASSWORD,
+    });
+
+    const order = await hub(token).orders.save({ items: [{ productId: 'p1', quantity: 1 }] });
+
+    expect(order.totalAmount).toBe(935_000);
+    expect(order.items.at(-1)).toMatchObject({
+      name: 'Service',
+      unitPrice: 85_000,
+      isPackage: true,
+    });
+  });
+
+  it('sends an order to the kitchen and splits more of a started line into a new one', async () => {
+    const api = await till({ kitchenScreen: { isActive: true } });
+    const order = await api.orders.save({ items: [{ productId: 'p1', quantity: 1 }] });
+
+    expect(order.status).toBe('new');
+
+    await api.orders.changeStatus({ id: order.id, status: 'done' });
+
+    const more = await api.orders.save({
+      id: order.id,
+      items: [{ id: order.items[0]?.id, productId: 'p1', quantity: 3 }],
+    });
+
+    expect(more.status).toBe('reDoing');
+    expect(more.items.map(({ quantity, status }) => ({ quantity, status }))).toEqual([
+      { quantity: 1, status: 'done' },
+      { quantity: 2, status: 'new' },
+    ]);
+  });
+});
+
+describe('payments', () => {
+  it('takes payments up to the total, settles, and pushes the paid order once online', async () => {
+    const api = await till();
+    const order = await api.orders.save({ items: [{ productId: 'p1', quantity: 1 }] });
+
+    await api.orders.addPayment({ id: order.id, cashAmount: 500_000 });
+    await expect(
+      api.orders.addPayment({ id: order.id, cashAmount: 500_000 }),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(api.orders.settle({ id: order.id })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+
+    await api.orders.addPayment({ id: order.id, paidAmounts: [{ type: 'card', amount: 350_000 }] });
+
+    const paid = await api.orders.settle({
+      id: order.id,
+      billType: 'company',
+      registerNumber: '1234567',
+    });
+
+    expect(paid.paidAt).toBeInstanceOf(Date);
+    expect(paid.syncState).toBe('pending');
+
+    await pushOutbox();
+
+    expect(pushed.orders).toMatchObject([
+      { id: order.id, cashAmount: 500_000, billTo: { type: 'company', regNo: '1234567' } },
+    ]);
+    expect((await api.orders.detail({ id: order.id })).syncState).toBe('synced');
+    expect(await api.sync.status()).toMatchObject({ pending: 0, synced: 1, refused: [] });
+  });
+
+  it('keeps an order sales refused, with why, and sends it again on demand', async () => {
+    const api = await till();
+    const order = await api.orders.save({ items: [{ productId: 'p2', quantity: 1 }] });
+
+    await api.orders.addPayment({ id: order.id, cashAmount: 400_000 });
+    await api.orders.settle({ id: order.id });
+    pushed.refuse.add(order.id);
+    await pushOutbox();
+
+    expect((await api.sync.status()).refused).toEqual([
+      { id: order.id, number: order.number, error: 'Refused by the fake' },
+    ]);
+
+    pushed.refuse.clear();
+    await api.sync.now();
+
+    expect((await api.orders.detail({ id: order.id })).syncState).toBe('synced');
+  });
+
+  it('returns a paid order only for what was paid', async () => {
+    const api = await till();
+    const order = await api.orders.save({ items: [{ productId: 'p2', quantity: 1 }] });
+
+    await api.orders.addPayment({ id: order.id, cashAmount: 400_000 });
+    await api.orders.settle({ id: order.id });
+
+    await expect(api.orders.return({ id: order.id, cashAmount: 100 })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+
+    const returned = await api.orders.return({ id: order.id, cashAmount: 400_000 });
+
+    expect(returned).toMatchObject({ status: 'return', syncState: 'pending' });
+  });
+
+  it('cancels only an unpaid order', async () => {
+    const api = await till();
+    const order = await api.orders.save({ items: [{ productId: 'p2', quantity: 1 }] });
+
+    await api.orders.cancel({ id: order.id });
+
+    await expect(api.orders.detail({ id: order.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('covers', () => {
+  it('counts the cashier’s takings since the last cash-up, and pushes a confirmed one', async () => {
+    const api = await till();
+    const order = await api.orders.save({ items: [{ productId: 'p2', quantity: 1 }] });
+
+    await api.orders.addPayment({ id: order.id, cashAmount: 400_000 });
+    await api.orders.settle({ id: order.id });
+
+    const { amounts } = await api.covers.amounts({ endAt: new Date() });
+
+    expect(amounts).toEqual([{ paidType: 'cash', amount: 400_000 }]);
+
+    const cover = await api.covers.save({
+      beginAt: new Date(Date.now() - 3_600_000),
+      endAt: new Date(),
+      details: [{ paidType: 'cash', expected: 400_000, counted: 400_000 }],
+    });
+
+    await api.covers.confirm({ id: cover.id });
+    await pushOutbox();
+
+    expect(pushed.covers).toMatchObject([{ id: cover.id, status: 'confirm' }]);
+    await expect(api.covers.remove({ id: cover.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+});

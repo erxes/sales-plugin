@@ -1,0 +1,60 @@
+import { atom } from 'jotai';
+import { atomWithStorage } from 'jotai/utils';
+import type { Order, OrderType } from '@/lib/types';
+import { cartAtom, cartChangedAtom } from './cart.store';
+import { checkoutDialogOpenAtom, currentPaymentTypeAtom, selectedTabAtom } from './ui.store';
+
+/** The order the till has open, if it has been saved. */
+export const activeOrderIdAtom = atomWithStorage<string | null>('activeOrderId', null);
+
+export const orderTypeAtom = atom<OrderType>('eat');
+export const slotCodeAtom = atom<string | null>(null);
+export const descriptionAtom = atom('');
+export const isPreAtom = atom(false);
+export const dueAtAtom = atom<string>('');
+
+/** Clears the till for the next order. */
+export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
+  set(cartAtom, []);
+  set(cartChangedAtom, false);
+  set(activeOrderIdAtom, null);
+  set(orderTypeAtom, firstType ?? 'eat');
+  set(slotCodeAtom, null);
+  set(descriptionAtom, '');
+  set(isPreAtom, false);
+  set(dueAtAtom, '');
+  set(checkoutDialogOpenAtom, false);
+  set(currentPaymentTypeAtom, null);
+  set(selectedTabAtom, 'slots');
+});
+
+/** Opens a saved order in the till: its lines become the cart, keeping the keys of lines it had. */
+export const openOrderAtom = atom(null, (get, set, order: Order) => {
+  const known = new Map(get(cartAtom).flatMap((item) => (item.id ? [[item.id, item.key]] : [])));
+  const lines = order.items.filter((item) => !item.isPackage);
+  const sameOrder = get(activeOrderIdAtom) === order.id || !get(activeOrderIdAtom);
+  // A cart just saved comes back line for line: its lines keep their keys.
+  const drafts = sameOrder && get(cartAtom).length === lines.length ? get(cartAtom) : [];
+
+  set(activeOrderIdAtom, order.id);
+  set(orderTypeAtom, order.type);
+  set(slotCodeAtom, order.slotCode);
+  set(descriptionAtom, order.description ?? '');
+  set(isPreAtom, order.isPre);
+  set(dueAtAtom, order.dueAt ? order.dueAt.toISOString().slice(0, 16) : '');
+  set(cartChangedAtom, false);
+  set(
+    cartAtom,
+    lines.map((item, index) => ({
+      key: known.get(item.id) ?? drafts[index]?.key ?? item.id,
+      id: item.id,
+      productId: item.productId,
+      name: item.name,
+      unitPrice: item.unitPrice,
+      quantity: item.quantity,
+      isTake: item.isTake,
+      description: item.description ?? '',
+      status: item.status,
+    })),
+  );
+});
