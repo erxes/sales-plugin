@@ -18,3 +18,9 @@ export const currentPaymentTypeAtom = atom<string | null>(null);
 
 /** The restaurant layout's tab: tables, or the menu. */
 export const selectedTabAtom = atom<'slots' | 'products'>('slots');
+
+/** The scroll bars' width on this device, in pixels; past 8 they always show, for touch screens. */
+export const scrollWidthAtom = atomWithStorage('scrollWidth', 8);
+
+/** The kitchen ticket printed on ordering holds only the lines not printed before. */
+export const printOnlyNewItemsAtom = atomWithStorage('printOnlyNewItems', false);

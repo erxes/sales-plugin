@@ -152,6 +152,18 @@ describe('kitchen', () => {
 
     expect(ready.status).toBe('done');
   });
+
+  it('leaves an order out of the kitchen as it is when its printed lines are marked', async () => {
+    const api = await till();
+    const order = await api.orders.save({ items: [{ productId: 'p1', quantity: 1 }] });
+
+    const printed = await api.orders.changeItemStatus({
+      id: order.items[0]?.id ?? '',
+      status: 'done',
+    });
+
+    expect(printed).toMatchObject({ status: 'complete', items: [{ status: 'done' }] });
+  });
 });
 
 describe('payments', () => {

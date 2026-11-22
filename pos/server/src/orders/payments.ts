@@ -214,11 +214,16 @@ export const changeStatus = (
     });
   });
 
+/** Orders the kitchen still makes; only these move with their lines. */
+const IN_KITCHEN: OrderDetail['status'][] = ['new', 'doing', 'reDoing', 'pending'];
+
 /**
  * The order's status once its lines changed, as the old kitchen screen moved it: started when a
- * line is done, done when every line is.
+ * line is done, done when every line is. An order out of the kitchen keeps its status.
  */
 const statusOfLines = (order: OrderDetail): OrderDetail['status'] => {
+  if (!IN_KITCHEN.includes(order.status)) return order.status;
+
   const lines = order.items.filter((line) => !line.isPackage);
   const done = lines.filter((line) => line.status === 'done').length;
 

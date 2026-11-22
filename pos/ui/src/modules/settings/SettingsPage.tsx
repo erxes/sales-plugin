@@ -1,157 +1,144 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
-import { SettingsIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { XCircleIcon } from 'lucide-react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Image } from '@/components/ui/image';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { onError, toast } from '@/components/ui/use-toast';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useConfig } from '@/hooks/useConfig';
 import { MODE_LABELS, MODES, type Mode } from '@/lib/constants';
-import { dayInput, formatDate, startOfDay } from '@/lib/dates';
-import { orpc } from '@/lib/orpc';
-import { HeaderLayout } from '@/modules/header/HeaderLayout';
-import { modeAtom } from '@/store/ui.store';
+import { formatDate } from '@/lib/dates';
+import { modeAtom, printOnlyNewItemsAtom, scrollWidthAtom } from '@/store/ui.store';
 import { SettingsButton } from './components/Button';
 import { FetchRemainders } from './FetchRemainders';
+import { DeleteOrders, SyncOrders, SyncState } from './SyncOrders';
 import { SyncConfig } from './SyncConfig';
 
 const isMode = (value: string): value is Mode => MODES.some((mode) => mode === value);
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="space-y-3 rounded-lg border p-4">
-    <h2 className="font-bold">{title}</h2>
-    {children}
-  </section>
-);
-
-/** What the hub still has to send to erxes, and what erxes refused. */
-const SyncOrders = () => {
-  const queryClient = useQueryClient();
-  const { data } = useQuery({ ...orpc.sync.status.queryOptions(), refetchInterval: 10_000 });
-
-  const send = useMutation(
-    orpc.sync.now.mutationOptions({
-      onSuccess: async () => {
-        toast({ description: 'Илгээлээ' });
-        await queryClient.invalidateQueries({ queryKey: orpc.sync.key() });
-      },
-      onError: ({ message }) => onError(message),
-    }),
-  );
+/** Who is signed in, and the POS this hub runs. */
+const Profile = () => {
+  const { config, user } = useConfig();
 
   return (
     <>
-      <div className="flex flex-wrap gap-2 text-sm">
-        <Badge variant="secondary">Илгээх: {data?.pending ?? 0}</Badge>
-        <Badge variant="secondary">Илгээсэн: {data?.synced ?? 0}</Badge>
-        <Badge variant={data?.refused.length ? 'destructive' : 'secondary'}>
-          Татгалзсан: {data?.refused.length ?? 0}
-        </Badge>
-        <Badge variant="secondary">Хаалт: {data?.coversWaiting ?? 0}</Badge>
+      <Image alt="" src="/user.png" height={80} width={80} className="rounded-full" />
+      <div className="mb-1 mt-3 font-bold">{user.fullName}</div>
+      <div className="mb-5">{user.email}</div>
+      <div className="mb-4 w-full rounded-lg bg-neutral-100 py-2 text-center">
+        <p>{config.pos.name}</p>
+        <div className="font-bold">{formatDate(config.pos.lastSyncedAt)}</div>
       </div>
-      {(data?.refused ?? []).map((one) => (
-        <p key={one.id} className="text-sm text-destructive">
-          {one.number}: {one.error}
-        </p>
-      ))}
-      <SettingsButton loading={send.isPending} onClick={() => send.mutate({})}>
-        Захиалга илгээх
-      </SettingsButton>
     </>
   );
 };
 
-/** Deletes orders erxes already has, paid before a day, to keep the hub small. */
-const DeleteOrders = () => {
-  const [before, setBefore] = useState(() => dayInput(new Date(Date.now() - 30 * 86_400_000)));
-
-  const remove = useMutation(
-    orpc.sync.deleteOrders.mutationOptions({
-      onSuccess: ({ deleted }) => toast({ description: `${deleted} захиалга устгалаа` }),
-      onError: ({ message }) => onError(message),
-    }),
-  );
+/** The till's layout on this device. */
+const ChooseTheme = () => {
+  const [mode, setMode] = useAtom(modeAtom);
 
   return (
-    <div className="flex items-end gap-2">
-      <div className="space-y-1">
-        <Label htmlFor="delete-before">Энэ өдрөөс өмнөх</Label>
-        <Input
-          id="delete-before"
-          type="date"
-          value={before}
-          onChange={(event) => setBefore(event.target.value)}
-        />
-      </div>
-      <SettingsButton
-        className="w-auto px-4"
-        loading={remove.isPending}
-        onClick={() => remove.mutate({ before: startOfDay(before) })}
-      >
-        Устгах
-      </SettingsButton>
+    <div className="relative w-full rounded-lg bg-black text-sm">
+      <Select value={mode} onValueChange={(value) => isMode(value) && setMode(value)}>
+        <SelectTrigger className="h-auto border-none p-3 pt-7 text-sm font-extrabold text-white">
+          <SelectValue placeholder="сонгох" />
+        </SelectTrigger>
+        <SelectContent>
+          {MODES.map((one) => (
+            <SelectItem key={one} value={one}>
+              {MODE_LABELS[one]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <small className="absolute left-3 top-2 font-bold leading-4 text-white/80">
+        Theme сонгох
+      </small>
     </div>
   );
 };
 
-/** The device's layout, the POS's sync and the hub's housekeeping. */
+const ScrollerWidth = () => {
+  const [width, setWidth] = useAtom(scrollWidthAtom);
+
+  return (
+    <div className="w-full pb-5">
+      <Label className="block pb-1" htmlFor="scroll-width">
+        Scroll-ийн өргөн
+      </Label>
+      <Input
+        id="scroll-width"
+        value={width}
+        onChange={(event) => setWidth(Number(event.target.value))}
+        type="number"
+        max={48}
+      />
+    </div>
+  );
+};
+
+/** Shown when the POS prints kitchen tickets without a kitchen screen. */
+const PrintItemStatus = () => {
+  const { config } = useConfig();
+  const [onlyNew, setOnlyNew] = useAtom(printOnlyNewItemsAtom);
+  const { isActive, isPrint } = config.pos.kitchenScreen;
+
+  if (isActive || !isPrint) return null;
+
+  return (
+    <Label className="flex w-full items-center gap-2 pb-5" htmlFor="printOnlyNew">
+      <Checkbox
+        id="printOnlyNew"
+        checked={onlyNew}
+        onCheckedChange={(checked) => setOnlyNew(checked === true)}
+      />
+      Зөвхөн шинэ бүтээгдэхүүнийг хэвлэх
+    </Label>
+  );
+};
+
+/** The device's settings, as the old client showed them over the till. */
 export const SettingsPage = () => {
-  const [mode, setMode] = useAtom(modeAtom);
   const { config } = useConfig();
 
   return (
-    <>
-      <HeaderLayout>
-        <span className="inline-flex items-end text-sm font-semibold">
-          <SettingsIcon className="mr-1" />
-          Тохиргоо
-        </span>
-      </HeaderLayout>
-      <div className="flex-auto overflow-y-auto">
-        <div className="mx-auto grid max-w-3xl gap-4 p-4">
-          <Section title="Харагдах байдал">
-            <RadioGroup
-              className="flex gap-6"
-              value={mode}
-              onValueChange={(value) => isMode(value) && setMode(value)}
-            >
-              {MODES.map((one) => (
-                <div className="flex items-center space-x-2" key={one}>
-                  <RadioGroupItem value={one} id={`mode-${one}`} />
-                  <Label htmlFor={`mode-${one}`}>{MODE_LABELS[one]}</Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </Section>
-          <Section title="Тохиргоо татах">
-            <p className="text-sm text-black/60">
-              Сүүлд татсан: {formatDate(config.pos.lastSyncedAt)}
-            </p>
-            <SyncConfig>Sync Config</SyncConfig>
-            <a
-              className="block text-sm text-primary underline"
-              href={config.settingsUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              erxes дээрх тохиргоо руу очих
-            </a>
-          </Section>
-          {config.pos.showRemainder && (
-            <Section title="Үлдэгдэл">
-              <FetchRemainders />
-            </Section>
-          )}
-          <Section title="Захиалга илгээх">
+    <div className="flex h-screen w-screen justify-center bg-black md:items-center">
+      <ScrollArea className="h-screen overflow-hidden bg-white md:h-176 md:max-h-[95vh] md:rounded-lg">
+        <div className="mx-auto flex w-screen max-w-lg flex-col items-center justify-center px-4 py-5 md:px-8">
+          <Profile />
+          <ChooseTheme />
+          <div className="my-5 grid w-full grid-cols-3 gap-x-2 gap-y-3">
+            <SyncConfig>Resync Config</SyncConfig>
             <SyncOrders />
-          </Section>
-          <Section title="Хуучин захиалга устгах">
-            <DeleteOrders />
-          </Section>
+            {config.pos.showRemainder && <FetchRemainders />}
+            <SettingsButton Component="a" href={config.settingsUrl} target="_blank">
+              erxes
+            </SettingsButton>
+          </div>
+          <SyncState />
+          <DeleteOrders />
+          <ScrollerWidth />
+          <PrintItemStatus />
         </div>
-      </div>
-    </>
+      </ScrollArea>
+      <Button
+        Component={Link}
+        to="/"
+        aria-label="Хаах"
+        className="absolute right-5 top-5 h-auto rounded-lg bg-neutral-300 p-1 hover:bg-white/20 hover:text-white md:rounded-full md:bg-transparent"
+        variant="ghost"
+      >
+        <XCircleIcon className="h-6 w-6 text-white" />
+      </Button>
+    </div>
   );
 };
