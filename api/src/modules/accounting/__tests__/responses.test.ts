@@ -1,8 +1,10 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { ACCOUNTING_RESPONDED } from '#/core.ts';
+import { DEAL_PROPERTIES_TYPE } from '#/modules/deals/properties.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
+import { addField } from '#/test/fake-fields.ts';
 
 // Core signs events; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -75,6 +77,30 @@ describe("accounting's answer after it posts a sale", () => {
 
     await expect(client.deals.get({ id: deal.id })).resolves.toMatchObject({
       properties: { note: 'keep me', accounting: 'success' },
+    });
+  });
+
+  it("shows as the value of the deal field accounting's settings picked", async () => {
+    const orgId = 'org-acc4';
+    const client = clientAs(orgId);
+    const { stages } = await pipelineWith(client, ['Won']);
+    // The field a member defined on deals in core; accounting's settings store its id.
+    const field = addField(orgId, DEAL_PROPERTIES_TYPE);
+    const deal = await client.deals.create({ stageId: stages[0]?.id ?? '', name: 'Laptop' });
+
+    expect(
+      (
+        await respond(orgId, {
+          contentType: 'deal',
+          contentId: deal.id,
+          responseFieldId: field.id,
+          message: 'Account 510100 not found',
+        })
+      ).status,
+    ).toBe(204);
+
+    await expect(client.deals.properties({ id: deal.id })).resolves.toEqual({
+      [field.id]: 'Account 510100 not found',
     });
   });
 

@@ -37,7 +37,7 @@ import {
   LOYALTY_ACCOUNT_TYPE,
 } from '@/loyalty/record/accountRecord.ts';
 import { VOUCHER_TYPE, voucherPath } from '@/loyalty/vouchers/record/voucherRecord.ts';
-import { PLUGIN } from './orpc.ts';
+import { client, orpc, PLUGIN } from './orpc.ts';
 
 // The config's words, which core shows in the member's language: the English is the key.
 getI18n().addResourceBundle(
@@ -160,6 +160,13 @@ export const CONFIG: IUIConfig = {
       ],
       contacts: dealContacts,
       activity: DEAL_TIMELINE,
+      // Custom fields: core keeps them (their settings page and the Properties tab), the deal
+      // keeps the values by field id, where accounting and Erkhet write their answers too.
+      properties: {
+        type: `${PLUGIN}.deal`,
+        values: (id) => orpc.deals.properties.queryOptions({ input: { id } }),
+        save: (id, patch) => client.deals.saveProperties({ id, patch }),
+      },
     },
     {
       contentType: POS_ORDER_TYPE,

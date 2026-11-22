@@ -21,6 +21,7 @@ import { linesOf, lockDeal } from './lines.service.ts';
 import { assertPayments, typedPayments } from './payments.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
+import { propertyProcedures } from './properties.ts';
 import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
 import { stageHistoryProcedures } from './stage-history.ts';
 import { timelineProcedures } from './timeline.ts';
@@ -296,6 +297,7 @@ export const dealProcedures = {
   archiveStage,
   remove,
   ...stageHistoryProcedures,
+  ...propertyProcedures,
   ...timelineProcedures,
   ...transferProcedures,
 };
