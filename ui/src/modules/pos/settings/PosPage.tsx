@@ -11,6 +11,7 @@ import type { PosDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { ClientToken } from './ClientToken.tsx';
 import { PosPricing } from './PosPricing.tsx';
+import { TillPasswords } from './TillPasswords.tsx';
 import { PosForm } from './PosForm.tsx';
 
 /** Removing the POS; one that took orders stays. */
@@ -78,6 +79,9 @@ export const PosPage = () => {
           <PosForm pos={pos.data} />
           {me.sees('pricing.view') && <PosPricing pos={pos.data} />}
           {canChange && <ClientToken posId={pos.data.id} />}
+          {canChange && (
+            <TillPasswords userIds={[...new Set([...pos.data.adminIds, ...pos.data.cashierIds])]} />
+          )}
           {canChange && <DeleteSection pos={pos.data} />}
         </>
       )}

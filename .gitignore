@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .runtime/
+.runtime-pos/
 coverage/
 .scratch/
 *.tsbuildinfo
@@ -14,3 +15,9 @@ e2e/test-results/
 
 # Agent worktrees
 .claude/worktrees/
+
+# The POS hub's local database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

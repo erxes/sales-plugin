@@ -2,3 +2,5 @@
 *
 !.runtime
 !ui/dist
+!.runtime-pos
+!pos/ui/dist

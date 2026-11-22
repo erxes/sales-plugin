@@ -71,6 +71,8 @@ without line-by-line review.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `ui-patterns` for any page, list, filter or form in `ui/`,
   `verify` before calling a change done.
+- `pos/` is the POS hub that runs in the shop and syncs over `/pos-client`; it ports the old
+  posclient (`pos/MIGRATION.md`).
 - This repo ports the old erxes `sales` plugin. Work through
   `MIGRATION.md` with the `plugin-migrate` skill.
 - What core promises plugins, and what counts as a breaking change, is core's

@@ -71,6 +71,12 @@ const Overrides = z
 /** The tax office's taxpayer lookup. */
 export const TAXPAYER_URL = 'https://api.ebarimt.mn/api/info/check';
 
+/** A company's registration or tax number, to look it up at the tax office. */
+export const CompanyLookup = z.object({ no: z.string().trim().min(7).max(20) });
+
+/** What the tax office knows of a company: its tax number, and its name if it has one. */
+export const TaxpayerCompany = z.object({ tin: z.string(), name: z.string().nullable() });
+
 export const Settings = z.object({
   ...Overridable,
   posNo: Code.default(''),
