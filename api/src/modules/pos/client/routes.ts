@@ -12,9 +12,10 @@ import {
 import { z } from 'zod';
 import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { posOfToken } from '../tokens.ts';
+import { createBuyer, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
 import type { ClientConfig } from './contract.ts';
-import { PushCover, PushOrders } from './schemas.ts';
+import { PosBuyerCreate, PosBuyerSearch, PushCover, PushOrders } from './schemas.ts';
 import { saveCover, saveOrders } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
@@ -51,6 +52,22 @@ const bodyOf = <T extends z.ZodType>(schema: T, req: Request, res: Response) => 
   return parsed.data;
 };
 
+/** A POST route the till signs: its body parsed with `schema`, answered with `answer`'s JSON. */
+const post = <T extends z.ZodType>(
+  router: express.Router,
+  path: string,
+  schema: T,
+  answer: (pos: PosRef, body: z.infer<T>) => Promise<unknown>,
+) =>
+  router.post(
+    path,
+    signedIn(async (req, res, pos) => {
+      const body = bodyOf(schema, req, res);
+
+      if (body) res.json(await answer(pos, body));
+    }),
+  );
+
 export const posClientRoutes = () => {
   const router = express.Router();
 
@@ -67,74 +84,39 @@ export const posClientRoutes = () => {
   );
 
   /** Orders taken or changed on the till; each answers with its id or why it was refused. */
-  router.post(
-    '/orders',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(PushOrders, req, res);
-
-      if (body) res.json({ orders: await saveOrders(pos, body.orders) });
-    }),
-  );
+  post(router, '/orders', PushOrders, async (pos, body) => ({
+    orders: await saveOrders(pos, body.orders),
+  }));
 
   /** What a loyalty coupon takes off the order, or why it can't be used. */
-  router.post(
-    '/coupons/check',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(PosCouponCheck, req, res);
-
-      if (body) res.json(await checkPosCoupon(pos, body));
-    }),
-  );
+  post(router, '/coupons/check', PosCouponCheck, checkPosCoupon);
 
   /** What pricing plans give the order's lines now, beyond the POS base plans in its prices. */
-  router.post(
-    '/pricing',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(PosCheck, req, res);
-
-      if (body) res.json({ lines: await posCheck(pos.orgId, pos.posId, body) });
-    }),
-  );
+  post(router, '/pricing', PosCheck, async (pos, body) => ({
+    lines: await posCheck(pos.orgId, pos.posId, body),
+  }));
 
   /** The scheduled plans for these products, and when each opens or closes. */
-  router.post(
-    '/pricing/schedule',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(PosScheduleQuery, req, res);
-
-      if (body) res.json({ plans: await posScheduleStatus(pos.orgId, pos.posId, body) });
-    }),
-  );
+  post(router, '/pricing/schedule', PosScheduleQuery, async (pos, body) => ({
+    plans: await posScheduleStatus(pos.orgId, pos.posId, body),
+  }));
 
   /** The buyer's loyalty account: balances, pending points, tiers and what expires soon. */
-  router.post(
-    '/loyalty/owner',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(Owner, req, res);
-
-      if (body) res.json(await posOwnerSummary(pos, body));
-    }),
-  );
+  post(router, '/loyalty/owner', Owner, posOwnerSummary);
 
   /** How much of the order a points payment type may pay. */
-  router.post(
-    '/loyalty/spend-limit',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(PosSpendLimit, req, res);
+  post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
 
-      if (body) res.json(await posSpendLimit(pos, body));
-    }),
-  );
+  /** Core's customers or companies matching the till's search. */
+  post(router, '/buyers/search', PosBuyerSearch, async (pos, body) => ({
+    buyers: await searchBuyers(pos, body),
+  }));
+
+  /** A customer the cashier adds, or the one core has with that phone or email. */
+  post(router, '/buyers', PosBuyerCreate, createBuyer);
 
   /** A cash-up the cashier confirmed. */
-  router.post(
-    '/covers',
-    signedIn(async (req, res, pos) => {
-      const body = bodyOf(PushCover, req, res);
-
-      if (body) res.json(await saveCover(pos, body));
-    }),
-  );
+  post(router, '/covers', PushCover, saveCover);
 
   // Core unreachable or the POS gone: say so; anything else is logged.
   router.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

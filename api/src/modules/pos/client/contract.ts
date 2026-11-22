@@ -51,4 +51,19 @@ export const PushOrdersAnswer = z.object({
 /** `POST /pos-client/covers`: the cash-up's id in sales. */
 export const PushCoverAnswer = z.object({ id: z.string() });
 
-export { ClientOrder, PushCover, PushOrders } from './schemas.ts';
+/** A customer or company as the till lists it. */
+export const PosBuyer = z.object({
+  id: z.string(),
+  kind: z.enum(['customer', 'company']),
+  name: z.string(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  code: z.string().nullable(),
+});
+
+export type PosBuyer = z.infer<typeof PosBuyer>;
+
+/** `POST /pos-client/buyers/search`. */
+export const PosBuyers = z.object({ buyers: z.array(PosBuyer) });
+
+export { ClientOrder, PosBuyerCreate, PosBuyerSearch, PushCover, PushOrders } from './schemas.ts';

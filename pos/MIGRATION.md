@@ -41,8 +41,9 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       plugin (QPay and others). Find what core offers plugins for invoices; a **gap** if none.
 - [ ] Remainders. `refetchRemainder` read stock from Erkhet. `erkhet.remainders` exists in the
       API; expose it on `/pos-client`.
-- [ ] Customers. `poscCustomers`, `poscCustomerDetail`, `poscCustomersAdd`, `poscCustomerForm`
-      searched and made core contacts. Needs `/pos-client/customers` reaching core through the SDK.
+- [x] Customers. `poscCustomers`, `poscCustomerDetail`, `poscCustomersAdd`, `poscCustomerForm`
+      searched and made core contacts. Now `/pos-client/buyers` and `/pos-client/buyers/search`
+      reach core through the SDK; offline, the till sells without a buyer.
 
 ## Package
 

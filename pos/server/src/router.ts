@@ -1,5 +1,6 @@
 import type { InferRouterInputs, InferRouterOutputs, RouterClient } from '@orpc/server';
 import { authProcedures } from '#/auth/auth.ts';
+import { buyerProcedures } from '#/buyers/buyers.ts';
 import { configProcedures } from '#/configs/configs.ts';
 import { coverProcedures } from '#/covers/covers.ts';
 import { orderProcedures } from '#/orders/orders.ts';
@@ -10,6 +11,7 @@ import { syncProcedures } from '#/sync/sync.ts';
 export const router = {
   configs: configProcedures,
   auth: authProcedures,
+  buyers: buyerProcedures,
   orders: orderProcedures,
   covers: coverProcedures,
   report: reportProcedures,

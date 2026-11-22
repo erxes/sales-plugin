@@ -13,6 +13,8 @@ import { nextNumber } from './numbers.ts';
 
 export interface Till {
   posId: string;
+  /** The POS's token for the sales API. */
+  token: string;
   config: ClientConfig;
   userId: string;
 }

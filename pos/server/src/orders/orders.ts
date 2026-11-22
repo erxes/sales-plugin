@@ -21,7 +21,12 @@ import { AddPayment, OrderFilter, OrderId, OrderInput, ReturnInput, Settle } fro
 export const tillProcedure = signedIn.use(({ context, next }) =>
   next({
     context: {
-      till: { posId: context.pos.id, config: context.pos.config, userId: context.user.id },
+      till: {
+        posId: context.pos.id,
+        token: context.pos.token,
+        config: context.pos.config,
+        userId: context.user.id,
+      },
     },
   }),
 );

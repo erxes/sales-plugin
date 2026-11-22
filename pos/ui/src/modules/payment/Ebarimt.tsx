@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,7 +18,7 @@ import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { BillType } from '@/lib/types';
-import { setInitialAtom } from '@/store/order.store';
+import { buyerAtom, setInitialAtom } from '@/store/order.store';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
 
 const isBillType = (value: string): value is NonNullable<BillType> =>
@@ -91,8 +91,17 @@ export const Ebarimt = () => {
   const { config } = useConfig();
   const setInitial = useSetAtom(setInitialAtom);
   const [open, setOpen] = useState(false);
-  const [billType, setBillType] = useState<NonNullable<BillType>>('person');
-  const [registerNumber, setRegisterNumber] = useState('');
+  const buyer = useAtomValue(buyerAtom);
+
+  const companyCode =
+    buyer?.kind === 'company' && /^\d{7,12}$/.test(buyer.code ?? '') ? buyer.code : null;
+  // A company buyer gets a company's receipt, under its registration number.
+
+  const [billType, setBillType] = useState<NonNullable<BillType>>(
+    companyCode ? 'company' : 'person',
+  );
+
+  const [registerNumber, setRegisterNumber] = useState(companyCode ?? '');
   const [printing, setPrinting] = useState<string | null>(null);
   const ready = Boolean(order && order.totalAmount > 0 && unpaid === 0);
 

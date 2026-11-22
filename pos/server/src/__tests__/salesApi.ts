@@ -159,6 +159,23 @@ app.post('/pos-client/orders', (req, res) => {
   });
 });
 
+const BOLD = {
+  id: 'cust-1',
+  kind: 'customer',
+  name: 'Bold',
+  phone: '99112233',
+  email: null,
+  code: null,
+};
+
+app.post('/pos-client/buyers/search', (_req, res) => {
+  res.json({ buyers: [BOLD] });
+});
+
+app.post('/pos-client/buyers', (_req, res) => {
+  res.json(BOLD);
+});
+
 app.post('/pos-client/covers', (req, res) => {
   pushed.covers.push(z.unknown().parse(req.body));
   res.json({ id: 'sales-cover' });

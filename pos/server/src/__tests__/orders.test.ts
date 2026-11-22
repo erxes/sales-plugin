@@ -209,6 +209,38 @@ describe('payments', () => {
   });
 });
 
+describe('buyers', () => {
+  it('finds a buyer through the sales API and keeps it on the order and its push', async () => {
+    const api = await till();
+    const [bold] = await api.buyers.search({ kind: 'customer', search: 'Bold' });
+
+    expect(bold).toMatchObject({ id: 'cust-1', name: 'Bold' });
+
+    const order = await api.orders.save({
+      items: [{ productId: 'p2', quantity: 1 }],
+      buyerType: 'customer',
+      buyerId: bold?.id,
+      buyerName: bold?.name,
+    });
+
+    expect(order).toMatchObject({ buyerType: 'customer', buyerId: 'cust-1', buyerName: 'Bold' });
+
+    await api.orders.addPayment({ id: order.id, cashAmount: 400_000 });
+    await api.orders.settle({ id: order.id });
+    await pushOutbox();
+
+    expect(pushed.orders).toMatchObject([{ buyerType: 'customer', buyerId: 'cust-1' }]);
+  });
+
+  it('asks for a phone or an email before adding a customer', async () => {
+    const api = await till();
+
+    await expect(api.buyers.create({ firstName: 'Tuya' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+});
+
 describe('covers', () => {
   it('counts the cashier’s takings since the last cash-up, and pushes a confirmed one', async () => {
     const api = await till();

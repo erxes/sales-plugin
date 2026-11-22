@@ -104,3 +104,22 @@ export const PushCover = z.object({
   userId: Id.nullish(),
   details: z.array(CoverDetail).max(50).default([]),
 });
+
+const BuyerText = z.string().trim().max(200);
+
+export const PosBuyerSearch = z.object({
+  kind: z.enum(['customer', 'company']),
+  search: BuyerText.min(1),
+});
+
+export const PosBuyerCreate = z
+  .object({
+    firstName: BuyerText.min(1),
+    lastName: BuyerText.optional(),
+    primaryPhone: BuyerText.optional(),
+    primaryEmail: z.email().optional(),
+  })
+  .refine((buyer) => Boolean(buyer.primaryPhone ?? buyer.primaryEmail), {
+    message: 'Give a phone or an email',
+    path: ['primaryPhone'],
+  });

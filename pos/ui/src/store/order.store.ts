@@ -13,6 +13,17 @@ export const descriptionAtom = atom('');
 export const isPreAtom = atom(false);
 export const dueAtAtom = atom<string>('');
 
+/** Who buys: a core customer or company the cashier picked. */
+export interface Buyer {
+  id: string;
+  kind: 'customer' | 'company';
+  name: string;
+  /** A company's code: its registration number, when it is one. */
+  code?: string | null;
+}
+
+export const buyerAtom = atom<Buyer | null>(null);
+
 /** Clears the till for the next order. */
 export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
   set(cartAtom, []);
@@ -23,6 +34,7 @@ export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
   set(descriptionAtom, '');
   set(isPreAtom, false);
   set(dueAtAtom, '');
+  set(buyerAtom, null);
   set(checkoutDialogOpenAtom, false);
   set(currentPaymentTypeAtom, null);
   set(selectedTabAtom, 'slots');
@@ -42,6 +54,12 @@ export const openOrderAtom = atom(null, (get, set, order: Order) => {
   set(descriptionAtom, order.description ?? '');
   set(isPreAtom, order.isPre);
   set(dueAtAtom, order.dueAt ? order.dueAt.toISOString().slice(0, 16) : '');
+  set(
+    buyerAtom,
+    order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
+      ? { id: order.buyerId, kind: order.buyerType, name: order.buyerName ?? '' }
+      : null,
+  );
   set(cartChangedAtom, false);
   set(
     cartAtom,

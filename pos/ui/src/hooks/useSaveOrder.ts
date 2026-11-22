@@ -6,6 +6,7 @@ import type { Order } from '@/lib/types';
 import { cartAtom } from '@/store/cart.store';
 import {
   activeOrderIdAtom,
+  buyerAtom,
   descriptionAtom,
   dueAtAtom,
   isPreAtom,
@@ -26,6 +27,7 @@ export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) =
   const description = useAtomValue(descriptionAtom);
   const isPre = useAtomValue(isPreAtom);
   const dueAt = useAtomValue(dueAtAtom);
+  const buyer = useAtomValue(buyerAtom);
   const openOrder = useSetAtom(openOrderAtom);
 
   const mutation = useMutation(
@@ -49,6 +51,9 @@ export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) =
       isPre,
       dueAt: isPre && dueAt ? new Date(dueAt) : null,
       buttonType,
+      buyerType: buyer?.kind ?? null,
+      buyerId: buyer?.id ?? null,
+      buyerName: buyer?.name ?? null,
       items: cart.map((item) => ({
         id: item.id,
         productId: item.productId,
