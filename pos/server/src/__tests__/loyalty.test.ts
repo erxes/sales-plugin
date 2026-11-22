@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus
 import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
-import { ACCOUNT, answer, COUPON, earnPreviews, startSalesApi } from './salesApi.ts';
+import { answer, startSalesApi } from './salesApi.ts';
+import { ACCOUNT, COUPON, earnPreviews } from './salesApiOffers.ts';
 import { till } from './till.ts';
 
 const server = startSalesApi();

@@ -11,10 +11,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import type { PricedLine } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
 import { ITEM_STATUS_LABELS } from '@/lib/constants';
-import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type CartItem as Item, updateCartAtom } from '@/store/cart.store';
 import { orderTypeAtom } from '@/store/order.store';
+import { LinePrice, LineReason } from './LinePrice';
 
 const countBtnClass = 'h-7 w-7 rounded-full p-0 bg-amber-400 hover:bg-amber-400/90 text-black';
 
@@ -68,49 +68,6 @@ const Count = ({ item }: { item: Item }) => {
   );
 };
 
-/**
- * The line's price after what priced it for the order, a coupon, struck through from its list price
- * with the percent and why; the cashier's own discount shows on the order instead.
- */
-const LinePrice = ({ unitPrice, line }: { unitPrice: number; line: PricedLine | undefined }) => {
-  const { currency } = useConfig();
-  const given = (line?.discounts ?? []).filter((one) => one.kind !== 'direct');
-
-  const percent = Math.min(
-    100,
-    given.reduce((sum, one) => sum + one.percent, 0),
-  );
-
-  if (!percent) return <span className="ml-2 text-xs">{formatMoney(unitPrice, currency)}</span>;
-
-  return (
-    <>
-      <span className="ml-2 text-xs">
-        {formatMoney(Math.round((unitPrice * (100 - percent)) / 100), currency)}
-      </span>
-      <s className="ml-1 text-[10px] text-muted-foreground">{formatMoney(unitPrice, currency)}</s>
-      <span className="ml-1 rounded-sm bg-green-100 px-1 text-[10px] font-semibold text-green-700">
-        −{Number(percent.toFixed(1))}%
-      </span>
-    </>
-  );
-};
-
-/** The titles of what priced the line for the order. */
-const LineReason = ({ line }: { line: PricedLine | undefined }) => {
-  const titles = (line?.discounts ?? []).flatMap((one) =>
-    one.kind !== 'direct' && one.title ? [one.title] : [],
-  );
-
-  if (!titles.length) return null;
-
-  return (
-    <small className="mt-0.5 block truncate text-[10px] leading-3 text-green-700">
-      {titles.join(', ')}
-    </small>
-  );
-};
-
 /** A cart line: take-away, more details, the kitchen status, price and count. */
 export const CartItem = ({
   item,
@@ -158,7 +115,7 @@ export const CartItem = ({
               </Button>
             </CollapsibleTrigger>
           </div>
-          <div className="w-7/12 py-4 pl-3 text-sm">
+          <div className="w-7/12 min-w-0 py-4 pl-3 text-sm">
             <small className="block h-8 overflow-hidden leading-4">{name}</small>
             <div className="mt-1 flex items-center">
               <span className={statusVariants({ status })} title={ITEM_STATUS_LABELS[status]} />

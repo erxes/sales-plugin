@@ -1,3 +1,4 @@
+import type { PosPricing } from '@sales/api/pos-client';
 import { z } from 'zod';
 import {
   BILL_TYPES,
@@ -21,12 +22,19 @@ export const PaidAmount = z.object({
 
 export type PaidAmount = z.infer<typeof PaidAmount>;
 
-/** One part of a line's discount: the cashier's direct discount, or what a coupon gives. */
+/** Why a pricing plan priced a line: the plan, and for a scheduled one its window and moment. */
+export type PricingReason = z.infer<typeof PosPricing>['lines'][number]['reasons'][number];
+
+/**
+ * One part of a line's discount, as a percent of its list amount: what the POS's pricing plans
+ * give, what a coupon gives, or the cashier's direct discount.
+ */
 export interface LineDiscount {
-  kind: 'direct' | 'coupon';
+  kind: 'pricing' | 'coupon' | 'direct';
   percent: number;
-  /** The coupon's campaign. */
+  /** The plans' names, or the coupon's campaign. */
   title: string | null;
+  reasons?: PricingReason[];
 }
 
 export interface ReturnInfo {

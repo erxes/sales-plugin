@@ -41,5 +41,7 @@ export const useCartPrices = () => {
     lineOf: (item: { id?: string; key: string }) => byId.get(item.id ?? item.key),
     couponTitle: (saved ? coupon?.title : preview?.coupon?.title) ?? null,
     couponError: saved ? null : (preview?.couponError ?? null),
+    /** Why the plans couldn't price the cart, which then sells at the config's prices. */
+    pricingError: saved ? null : (preview?.pricingError ?? null),
   };
 };

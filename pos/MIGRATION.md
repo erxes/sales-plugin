@@ -122,7 +122,13 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       hub checks it at `/pos-client/coupons/check` whenever it prices the order, saving or previewing
       it (`orders.preview`), so the cart shows each line's percent and the total before it is saved;
       a paid push redeems it
-- [ ] Pricing (`getPriceInfo`, `poscPricingSchedule`, `poscProductConditions`)
+- [x] Pricing (`getPriceInfo`, `poscPricingSchedule`): the hub asks `/pos-client/pricing` whenever it
+      prices an order and takes what the plans give off each line, with the units they give free;
+      the coupon then counts on what the plans left. Each line keeps the plans' names and windows
+      for the cart to say why it costs less, and a banner says where the cart's scheduled plans
+      stand, pricing the cart again as a window opens or closes. Offline, or when the sales API is
+      slow (5 s), the order sells at the config's prices and the banner says so
+- [ ] Product conditions (`poscProductConditions`, a line's condition code)
 - [x] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyEarnPreview`): the row under the buyer shows
       their points and tier, its dialog each wallet's balance, pending points, what expires soon and
       what the sale earns (`/pos-client/loyalty/owner`, `/pos-client/loyalty/earn-preview`), online

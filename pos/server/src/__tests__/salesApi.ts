@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
+import { offerRoutes } from './salesApiOffers.ts';
 
 // A stand-in for the sales API's `/pos-client/config`, on the port vite.config.ts gives the hub.
 
@@ -186,87 +187,6 @@ app.post('/pos-client/companies/find', (req, res) => {
   else res.status(400).json({ message: `No company with registration number ${no}` });
 });
 
-/** The one coupon the stand-in sales API knows: 10% off lattes. */
-export const COUPON = { code: 'SAVE10', title: 'Ten off', productId: 'p1', percent: 10 };
-
-const CouponCheck = z.object({
-  code: z.string(),
-  orderId: z.string().nullish(),
-  lines: z.array(z.object({ productId: z.string(), quantity: z.number(), unitPrice: z.number() })),
-});
-
-/** What the hub asked `/pos-client/coupons/check`, in order. */
-export const couponChecks: z.infer<typeof CouponCheck>[] = [];
-
-app.post('/pos-client/coupons/check', (req, res) => {
-  const body = CouponCheck.parse(req.body);
-
-  couponChecks.push(body);
-
-  if (body.code !== COUPON.code) {
-    res.status(400).json({ message: `No coupon ${body.code}` });
-
-    return;
-  }
-
-  res.json({
-    code: COUPON.code,
-    title: COUPON.title,
-    kind: 'percent',
-    value: COUPON.percent,
-    discounts: body.lines.some((line) => line.productId === COUPON.productId)
-      ? [{ productId: COUPON.productId, discountPercent: COUPON.percent }]
-      : [],
-  });
-});
-
-/** Bold's account: points in one wallet, a tier, some pending and some expiring soon. */
-export const ACCOUNT = {
-  status: 'active',
-  balances: [
-    {
-      walletId: 'wallet-1',
-      walletName: 'Points',
-      balance: 120,
-      pending: 8,
-      tierName: 'Gold',
-      archived: false,
-      expiringSoon: 20,
-      expiringAt: '2026-12-01T00:00:00.000Z',
-    },
-  ],
-};
-
-app.post('/pos-client/loyalty/owner', (req, res) => {
-  const { ownerId } = z.object({ ownerId: z.string() }).parse(req.body);
-
-  res.json({ account: ownerId === BOLD.id ? ACCOUNT : null });
-});
-
-const EarnPreview = z.object({
-  ownerId: z.string(),
-  lines: z.array(z.object({ productId: z.string(), discount: z.number() })),
-  totalAmount: z.number(),
-});
-
-/** What the hub asked `/pos-client/loyalty/earn-preview`, in order. */
-export const earnPreviews: z.infer<typeof EarnPreview>[] = [];
-
-app.post('/pos-client/loyalty/earn-preview', (req, res) => {
-  const body = EarnPreview.parse(req.body);
-
-  earnPreviews.push(body);
-  res.json({
-    earn: {
-      campaignTitle: 'Earn 1%',
-      walletName: 'Points',
-      points: Math.floor(body.totalAmount / 10_000),
-      skips: [],
-      error: null,
-    },
-  });
-});
-
 /** Erkhet's stock, by product id, that `/pos-client/remainders` answers; tests change it. */
 export const stock = new Map<string, number>();
 
@@ -298,5 +218,7 @@ app.get('/pos-client/config', (req, res) => {
 
   res.status(answer.status).json(answer.body);
 });
+
+offerRoutes(app, BOLD.id);
 
 export const startSalesApi = () => app.listen(39_417, '127.0.0.1');

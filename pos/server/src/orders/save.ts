@@ -8,8 +8,9 @@ import { checkStock, stockOf } from '#/remainders/remainders.ts';
 import { type CheckedCoupon, checkCoupon, couponDiscount } from './coupon.ts';
 import { directDiscountPercent } from './discount.ts';
 import { announce } from './events.ts';
-import { type Line, pricedLines } from './lines.ts';
-import { orderDetail } from './queries.ts';
+import { type Discounts, type Line, pricedLines } from './lines.ts';
+import { checkPricing, orderStart } from './pricing.ts';
+import { orderDetail, type OrderDetail } from './queries.ts';
 import type { OrderInput } from './shapes.ts';
 import { statusAfter } from './status.ts';
 import { nextNumber } from './numbers.ts';
@@ -56,19 +57,42 @@ const fieldsOf = (input: OrderInput, userId: string) => ({
   couponCode: input.couponCode ?? null,
 });
 
-/** The cart's lines, priced: the coupon's percents, and the cashier's direct discount checked. */
-const priced = (till: Till, input: OrderInput, coupon: CheckedCoupon) =>
+/** What the sales API said prices the cart: its plans per cart item, and its coupon. */
+interface Online {
+  pricingOf: NonNullable<Discounts['pricingOf']>;
+  coupon: CheckedCoupon;
+}
+
+/** The cart's lines, priced: the plans and the coupon as asked, the cashier's discount checked. */
+const priced = (till: Till, input: OrderInput, online: Online) =>
   pricedLines(till.config, input, {
-    coupon: couponDiscount(coupon),
+    pricingOf: online.pricingOf,
+    coupon: couponDiscount(online.coupon),
     directOf: (soldTotal) => directDiscountPercent(till.config, till.userId, input, soldTotal),
   });
 
 /**
- * The cart priced as saving it would, written nowhere. A coupon the sales API refuses, or can't
- * be asked about offline, leaves the price without it and says why.
+ * Asks the sales API what prices the cart, before any transaction: the plans, which sell at the
+ * config's prices when it can't be asked, then the coupon on what they left, which refuses.
+ */
+const askOnline = async (till: Till, input: OrderInput, orderId?: string): Promise<Online> => {
+  const { pricingOf } = await checkPricing(till, input, await orderStart(till.posId, orderId));
+
+  return { pricingOf, coupon: await checkCoupon(till, input, orderId, pricingOf) };
+};
+
+/**
+ * The cart priced as saving it would, written nowhere. Plans or a coupon the sales API can't be
+ * asked about, or refuses, leave the price without them and say why.
  */
 export const previewOrder = async (till: Till, input: OrderInput) => {
-  const checked = await checkCoupon(till, input, input.id).then(
+  const { pricingOf, pricingError } = await checkPricing(
+    till,
+    input,
+    await orderStart(till.posId, input.id),
+  );
+
+  const checked = await checkCoupon(till, input, input.id, pricingOf).then(
     (coupon) => ({ coupon, couponError: null }),
     (error: unknown) => {
       if (error instanceof ORPCError) return { coupon: null, couponError: error.message };
@@ -77,7 +101,11 @@ export const previewOrder = async (till: Till, input: OrderInput) => {
     },
   );
 
-  return { ...priced(till, input, checked.coupon), ...checked };
+  return {
+    ...priced(till, input, { pricingOf, coupon: checked.coupon }),
+    ...checked,
+    pricingError,
+  };
 };
 
 const checkInput = (input: OrderInput) => {
@@ -94,7 +122,7 @@ export const addOrder = async (till: Till, input: OrderInput) => {
 
   if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
-  const { lines, total } = priced(till, input, await checkCoupon(till, input));
+  const { lines, total } = priced(till, input, await askOnline(till, input));
   const now = new Date();
   const id = randomUUID();
 
@@ -127,44 +155,61 @@ export const addOrder = async (till: Till, input: OrderInput) => {
   return saved;
 };
 
+/**
+ * The cart's items against the order's lines, each with the cart item it came from: a line it had
+ * keeps its kitchen status, and more of a line the kitchen started is a second line, so it cooks
+ * only the rest.
+ */
+const splitItems = (before: OrderDetail, items: OrderInput['items']) => {
+  const kept = new Map(before.items.map((line) => [line.id, line]));
+
+  return items.flatMap((item, source) => {
+    const old = item.id ? kept.get(item.id) : undefined;
+
+    if (!old) return [{ item: { ...item, id: undefined, status: 'new' as const }, source }];
+
+    if (old.status !== 'new' && item.quantity > old.quantity) {
+      return [
+        { item: { ...item, quantity: old.quantity, status: old.status }, source },
+        {
+          item: {
+            ...item,
+            id: undefined,
+            quantity: item.quantity - old.quantity,
+            status: 'new' as const,
+          },
+          source,
+        },
+      ];
+    }
+
+    return [{ item: { ...item, status: old.status }, source }];
+  });
+};
+
 /** The order again from the till's cart; a line it had keeps its kitchen status. */
 export const editOrder = async (till: Till, id: string, input: OrderInput) => {
   checkInput(input);
 
   if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
-  // Online, so before the transaction: a line split below keeps its product's percent.
-  const coupon = await checkCoupon(till, input, id);
+  // Online, so before the transaction; a line split below keeps what its cart item was given.
+  const online = await askOnline(till, input, id);
 
   const saved = await db.transaction(async (tx) => {
     const before = await orderDetail(tx, till.posId, id);
 
     if (before.paidAt) throw new ORPCError('CONFLICT', { message: 'Төлөгдсөн захиалгыг засахгүй' });
 
-    const kept = new Map(before.items.map((item) => [item.id, item]));
+    const split = splitItems(before, input.items);
+    const items = split.map(({ item }) => item);
 
-    const items = input.items.flatMap((item) => {
-      const old = item.id ? kept.get(item.id) : undefined;
+    const { lines, total } = priced(
+      till,
+      { ...input, items },
+      { ...online, pricingOf: (index) => online.pricingOf(split[index]?.source ?? -1) },
+    );
 
-      if (!old) return [{ ...item, id: undefined, status: 'new' as const }];
-
-      // More of a line the kitchen started is a second line, so it cooks only the rest.
-      if (old.status !== 'new' && item.quantity > old.quantity) {
-        return [
-          { ...item, quantity: old.quantity, status: old.status },
-          {
-            ...item,
-            id: undefined,
-            quantity: item.quantity - old.quantity,
-            status: 'new' as const,
-          },
-        ];
-      }
-
-      return [{ ...item, status: old.status }];
-    });
-
-    const { lines, total } = priced(till, { ...input, items }, coupon);
     const now = new Date();
 
     await tx

@@ -8,24 +8,41 @@ import type { OrderInput } from './shapes.ts';
 // Coupons are the sales API's: the hub asks it what a code gives each time it prices an order with
 // one, so a coupon needs the internet. A paid order redeems it when pushed.
 
+/** How long checking a coupon waits on the sales API. */
+const COUPON_WAIT_MS = 5_000;
+
 /**
- * What the order's coupon gives now, for its sold lines at the POS's prices; none without a code.
- * `orderId` is the order the hub already has, so a coupon it redeemed passes again.
+ * What the order's coupon gives now, for its sold lines at what the pricing plans left of them;
+ * none without a code. `orderId` is the order the hub already has, so a coupon it redeemed passes
+ * again.
  */
-export const checkCoupon = async (till: Till, input: OrderInput, orderId?: string) => {
+export const checkCoupon = async (
+  till: Till,
+  input: OrderInput,
+  orderId: string | undefined,
+  pricingOf: Discounts['pricingOf'],
+) => {
   if (!input.couponCode) return null;
 
-  const sold = pricedLines(till.config, input).lines.filter((line) => !line.isPackage);
+  const sold = pricedLines(till.config, input, { pricingOf }).lines.filter(
+    (line) => !line.isPackage,
+  );
 
   const body: z.input<typeof PosCouponCheck> = {
     code: input.couponCode,
     buyerType: input.buyerId ? (input.buyerType ?? 'customer') : null,
     buyerId: input.buyerId ?? null,
     orderId: orderId ?? null,
-    lines: sold.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitPrice })),
+    lines: sold.map(({ productId, quantity, unitPrice, discountPercent }) => ({
+      productId,
+      quantity,
+      unitPrice: Math.round((unitPrice * (100 - discountPercent)) / 100),
+    })),
   };
 
-  return callSales(till.token, '/coupons/check', PosCouponChecked, body);
+  return callSales(till.token, '/coupons/check', PosCouponChecked, body, {
+    timeoutMs: COUPON_WAIT_MS,
+  });
 };
 
 export type CheckedCoupon = Awaited<ReturnType<typeof checkCoupon>>;

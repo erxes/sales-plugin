@@ -13,7 +13,8 @@ import {
 } from '#/modules/loyalty/scores/posClient.ts';
 import { PosEarnPreview } from '#/modules/loyalty/scores/schemas.ts';
 import { z } from 'zod';
-import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
+import { posCheck, posScheduleStatus } from '#/modules/pricing/pos.ts';
+import { PosCheck, PosScheduleQuery } from '#/modules/pricing/posSchemas.ts';
 import { posOfToken } from '../tokens.ts';
 import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';

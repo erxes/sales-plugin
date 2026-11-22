@@ -12,12 +12,17 @@ const refusalCode = (status: number) => {
   return status < 500 ? 'BAD_REQUEST' : 'BAD_GATEWAY';
 };
 
-/** Calls the sales API's `/pos-client` signed with the POS token, and parses its answer. */
+/**
+ * Calls the sales API's `/pos-client` signed with the POS token, and parses its answer. A call the
+ * till waits on while selling gives up after `timeoutMs`, so an order is never held up for long
+ * when the internet is down.
+ */
 export const callSales = async <T extends z.ZodType>(
   token: string,
   path: string,
   schema: T,
   body?: unknown,
+  { timeoutMs = 30_000 }: { timeoutMs?: number } = {},
 ): Promise<z.infer<T>> => {
   const url = `${config.salesUrl}/pos-client${path}`;
 
@@ -28,7 +33,7 @@ export const callSales = async <T extends z.ZodType>(
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeoutMs),
   }).catch((error: unknown) => {
     throw new ORPCError('SERVICE_UNAVAILABLE', {
       message: `Could not reach ${url}: check the internet`,

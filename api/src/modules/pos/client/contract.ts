@@ -108,6 +108,13 @@ export { PosEarnPreview, PosEarnPreviewAnswer } from '#/modules/loyalty/scores/s
 export { Owner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
 
 export {
+  PosCheck,
+  PosPricing,
+  PosSchedule,
+  PosScheduleQuery,
+} from '#/modules/pricing/posSchemas.ts';
+
+export {
   ClientOrder,
   PosBuyerCreate,
   PosBuyerSearch,
