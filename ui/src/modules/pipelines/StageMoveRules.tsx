@@ -58,7 +58,7 @@ export const StageSummary = ({ index }: { index: number }) => {
   const chips = [
     rules.seenBy > 0 && (
       <Badge key="seen" variant="secondary">
-        <IconEye className="size-3.5" />
+        <IconEye />
         {t('stage-seen-by', 'Seen by {{count}} departments', {
           count: rules.seenBy,
           defaultValue_one: 'Seen by {{count}} department',
@@ -67,7 +67,7 @@ export const StageSummary = ({ index }: { index: number }) => {
     ),
     rules.movedInBy > 0 && (
       <Badge key="in" variant="secondary">
-        <IconLogin2 className="size-3.5" />
+        <IconLogin2 />
         {t('stage-moved-in-by', '{{count}} members move deals here', {
           count: rules.movedInBy,
           defaultValue_one: '{{count}} member moves deals here',
@@ -76,7 +76,7 @@ export const StageSummary = ({ index }: { index: number }) => {
     ),
     rules.exitRule !== ANYONE && (
       <Badge key="out" variant="secondary">
-        <IconLock className="size-3.5" />
+        <IconLock />
         {rules.exitRule === 'nobody'
           ? t('stage-moved-on-by-managers', 'Only pipeline managers move deals on')
           : t('stage-moved-on-by', '{{count}} members move deals on', {
@@ -95,7 +95,7 @@ export const StageSummary = ({ index }: { index: number }) => {
       {reopenable && (
         <>
           <Badge variant="warning">
-            <IconLockOpen className="size-3.5" />
+            <IconLockOpen />
             {rules.closed === 'won'
               ? t('won-reopenable', 'Anyone can reopen its won deals')
               : t('lost-reopenable', 'Anyone can reopen its lost deals')}
