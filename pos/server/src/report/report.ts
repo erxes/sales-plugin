@@ -8,13 +8,34 @@ import { DATE_TYPES, reportOrders } from './orders.ts';
 
 type Found = Awaited<ReturnType<typeof reportOrders>>;
 
-interface Sold {
-  name: string;
-  code: string | null;
-  unitPrice: number;
-  count: number;
-  totalAmount: number;
-}
+const Sold = z.object({
+  name: z.string(),
+  code: z.string().nullable(),
+  unitPrice: z.number(),
+  count: z.number(),
+  totalAmount: z.number(),
+});
+
+type Sold = z.infer<typeof Sold>;
+
+/** One cashier's part of the report. */
+const CashierPart = z.object({
+  userId: z.string(),
+  amounts: z.object({
+    cashAmount: z.number(),
+    mobileAmount: z.number(),
+    totalAmount: z.number(),
+    count: z.int().min(0),
+    byType: z.array(z.object({ type: z.string(), amount: z.number() })),
+  }),
+  categories: z.array(
+    z.object({
+      categoryId: z.string(),
+      name: z.string(),
+      products: z.array(Sold.extend({ productId: z.string() })),
+    }),
+  ),
+});
 
 const add = (totals: Map<string, number>, key: string, amount: number) => {
   if (amount) totals.set(key, (totals.get(key) ?? 0) + amount);
@@ -81,6 +102,7 @@ const daily = tillProcedure
       userIds: z.array(z.string()).max(100).default([]),
     }),
   )
+  .output(z.array(CashierPart))
   .handler(async ({ context: { till }, input }) => {
     if (!mayReport(till.config, till.userId))
       throw new ORPCError('FORBIDDEN', { message: 'Тайлан харах эрхгүй байна' });

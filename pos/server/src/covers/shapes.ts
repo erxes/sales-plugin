@@ -1,4 +1,6 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { covers } from '#/db/schema.ts';
 import { Amount } from '#/orders/shapes.ts';
 
 /** What a cashier counted of one payment type: the cash notes, or the terminal's total. */
@@ -30,4 +32,14 @@ export const CoverInput = z.object({
   endAt: z.coerce.date(),
   description: z.string().trim().max(2000).nullish(),
   details: z.array(CoverDetail).max(50).default([]),
+});
+
+/** A cash-up as the hub keeps it. */
+export const CoverRow = createSelectSchema(covers, { details: z.array(CoverDetail) });
+
+/** What the cashier's paid orders took by payment type, for a new cash-up to count against. */
+export const CoverAmounts = z.object({
+  beginAt: z.date(),
+  endAt: z.date(),
+  amounts: z.array(z.object({ paidType: z.string(), amount: z.number() })),
 });

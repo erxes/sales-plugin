@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/server';
+import { TillUser } from '@sales/api/pos-client';
 import { z } from 'zod';
 import { storedPos } from '#/configs/stored.ts';
 import { base } from '#/orpc.ts';
@@ -10,6 +11,7 @@ const login = base
   .input(
     z.object({ posId: z.string().min(1), email: z.email(), password: z.string().min(1).max(200) }),
   )
+  .output(z.object({ token: z.string() }))
   .handler(async ({ input }) => {
     const pos = await storedPos(input.posId);
     const email = input.email.toLowerCase();
@@ -23,14 +25,16 @@ const login = base
   });
 
 /** The signed-in cashier. */
-const currentUser = signedIn.handler(({ context: { user } }) => {
-  const { passwordHash: _hash, ...shown } = user;
+const currentUser = signedIn
+  .output(TillUser.omit({ passwordHash: true }))
+  .handler(({ context: { user } }) => {
+    const { passwordHash: _hash, ...shown } = user;
 
-  return shown;
-});
+    return shown;
+  });
 
 /** Signs the device's cashier out. */
-const logout = base.handler(async ({ context }) => {
+const logout = base.output(z.object({ ok: z.boolean() })).handler(async ({ context }) => {
   const token = bearer(context.authorization);
 
   if (token) await closeSession(token);

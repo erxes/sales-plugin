@@ -21,6 +21,8 @@ import {
   OrderFilter,
   OrderId,
   OrderInput,
+  OrderRow,
+  OrderWithItems,
   ReturnInput,
   Settle,
 } from './shapes.ts';
@@ -42,22 +44,26 @@ export const tillProcedure = signedIn.use(({ context, next }) =>
 /** Saves the till's cart: a new order, or the same one again. */
 const save = tillProcedure
   .input(OrderInput)
+  .output(OrderWithItems)
   .handler(({ context: { till }, input }) =>
     input.id ? editOrder(till, input.id, input) : addOrder(till, input),
   );
 
 const detail = tillProcedure
   .input(OrderId)
+  .output(OrderWithItems)
   .handler(({ context: { till }, input }) => orderDetail(db, till.posId, input.id));
 
 /** A page of orders, for history. */
 const list = tillProcedure
   .input(OrderFilter)
+  .output(z.object({ orders: z.array(OrderRow), total: z.int().min(0) }))
   .handler(({ context: { till }, input }) => listOrders(till.posId, input));
 
 /** A page of orders with their lines, for the kitchen screen, with how many match. */
 const withItems = tillProcedure
   .input(OrderFilter)
+  .output(z.object({ orders: z.array(OrderWithItems), total: z.int().min(0) }))
   .handler(({ context: { till }, input }) => ordersWithItems(till.posId, input));
 
 /** Changes to the POS's orders as they happen, for every device to refetch what it shows. */
@@ -90,26 +96,34 @@ export const orderProcedures = {
   watch,
   addPayment: tillProcedure
     .input(AddPayment)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => addPayment(till, input)),
   clearPayments: tillProcedure
     .input(OrderId)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => clearPayments(till, input.id)),
   settle: tillProcedure
     .input(Settle)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => settle(till, input)),
   finish: tillProcedure
     .input(OrderId)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => finish(till, input.id)),
   cancel: tillProcedure
     .input(CancelInput)
+    .output(OrderId)
     .handler(({ context: { till }, input }) => cancel(till, input)),
   return: tillProcedure
     .input(ReturnInput)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => returnOrder(till, input)),
   changeStatus: tillProcedure
     .input(Status)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => changeStatus(till, input.id, input.status)),
   changeItemStatus: tillProcedure
     .input(ItemStatus)
+    .output(OrderWithItems)
     .handler(({ context: { till }, input }) => changeItemStatus(till, input.id, input.status)),
 };

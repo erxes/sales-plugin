@@ -1,3 +1,4 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
   BILL_TYPES,
@@ -5,9 +6,12 @@ import {
   ITEM_STATUSES,
   ORDER_STATUSES,
   ORDER_TYPES,
+  orderItems,
+  orders,
 } from '#/db/schema.ts';
 
-// What the till sends about orders. Amounts are whole minor units of the POS's currency.
+// What the till sends about orders, and the orders the hub answers with. Amounts are whole minor
+// units of the POS's currency.
 
 export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 const Text = z.string().trim().max(2000);
@@ -21,13 +25,28 @@ export const PaidAmount = z.object({
 
 export type PaidAmount = z.infer<typeof PaidAmount>;
 
-export interface ReturnInfo {
-  cashAmount: number;
-  paidAmounts: PaidAmount[];
-  returnedAt: string;
-  returnedBy: string;
-  description?: string;
-}
+/** What went back to the buyer of a returned sale. */
+const ReturnInfo = z.object({
+  cashAmount: Amount,
+  paidAmounts: z.array(PaidAmount),
+  returnedAt: z.string(),
+  returnedBy: z.string(),
+  description: z.string().optional(),
+});
+
+export type ReturnInfo = z.infer<typeof ReturnInfo>;
+
+/** An order as the hub keeps it. */
+export const OrderRow = createSelectSchema(orders, {
+  paidAmounts: z.array(PaidAmount),
+  deliveryInfo: z.record(z.string(), z.unknown()).nullable(),
+  returnInfo: ReturnInfo.nullable(),
+});
+
+/** An order with its lines, in the till's order. */
+export const OrderWithItems = OrderRow.extend({
+  items: z.array(createSelectSchema(orderItems)),
+});
 
 export const ItemInput = z.object({
   /** A line already on the order keeps its id; a new one has the till's draft id or none. */
