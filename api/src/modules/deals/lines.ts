@@ -15,10 +15,17 @@ import { dealFor } from './deals.service.ts';
 import { followLines } from './follow-lines.ts';
 import { LineProducts, LineProductsQuery, lineProducts } from './line-products.ts';
 import { linesOf, lockDeal, refreshTotals } from './lines.service.ts';
-import { prepareLines } from './prepare.ts';
+import { type LinePlace, prepareLines } from './prepare.ts';
 import { DealLine, LineInput } from './schemas.ts';
 
 const columns = columnsOf(dealLines);
+
+/** Where the deal's lines sell: its pipeline, branch and department. */
+const placeOf = (
+  deal: { branchIds: string[]; departmentIds: string[] },
+  pipeline: LinePlace['pipeline'],
+): LinePlace => ({ pipeline, branchId: deal.branchIds[0], departmentId: deal.departmentIds[0] });
+
 const one = found('line');
 const manage = permission('deal.manage');
 const view = permission('deal.view');
@@ -62,7 +69,12 @@ const add = callsCore(manage)
       dealFor(tx, member, input.dealId),
     );
 
-    const prepared = await prepareLines(member, pipeline, input.lines, deal.currency);
+    const prepared = await prepareLines(
+      member,
+      placeOf(deal, pipeline),
+      input.lines,
+      deal.currency,
+    );
 
     await inOrg(async (tx, afterCommit) => {
       await lockDeal(tx, deal.id);
@@ -121,7 +133,13 @@ const update = callsCore(manage)
       dealFor(tx, member, saved.dealId),
     );
 
-    const [prepared] = await prepareLines(member, pipeline, [input.line], deal.currency, saved);
+    const [prepared] = await prepareLines(
+      member,
+      placeOf(deal, pipeline),
+      [input.line],
+      deal.currency,
+      saved,
+    );
 
     await inOrg(async (tx) => {
       // The deal before its lines, as a move takes them: two changes never wait on each other.
@@ -197,9 +215,9 @@ const products = readsCore(view)
   .input(LineProductsQuery)
   .output(LineProducts)
   .handler(async ({ input: { dealId, ...query }, context: { member } }) => {
-    const { pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
+    const { deal, pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, dealId));
 
-    return lineProducts(member.orgId, pipeline, query);
+    return lineProducts(member.orgId, placeOf(deal, pipeline), query);
   });
 
 export const lineProcedures = { add, update, remove, reorder, products };

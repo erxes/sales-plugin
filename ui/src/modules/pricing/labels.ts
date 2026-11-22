@@ -3,17 +3,22 @@ import { useTranslation } from 'react-i18next';
 // The words for a pricing plan's choices; the values are the API's (`api/src/db/schema/pricing.ts`).
 
 export const PLAN_STATUSES = ['active', 'draft', 'archived', 'completed'] as const;
-export const PLAN_TYPES = ['default', 'fixed', 'subtraction', 'percentage', 'bonus'] as const;
-export const RULE_DISCOUNT_TYPES = ['default', 'subtraction', 'percentage', 'bonus'] as const;
-export const PRICE_ADJUST_TYPES = ['none', 'round', 'floor', 'ceil', 'endsWith9'] as const;
+
+/** The plan's own discount, most used first. */
+export const PLAN_TYPES = ['percentage', 'subtraction', 'fixed', 'bonus', 'default'] as const;
+export const RULE_DISCOUNT_TYPES = ['default', 'percentage', 'subtraction', 'bonus'] as const;
+export const PRICE_ADJUST_TYPES = ['round', 'floor', 'ceil', 'endsWith9'] as const;
 export const PRIORITIES = ['none', 'public', 'posBase', 'pipelineBase'] as const;
-export const APPLY_TYPES = ['product', 'category', 'bundle', 'segment', 'tag'] as const;
+export const APPLY_TYPES = ['product', 'category', 'tag', 'segment', 'bundle'] as const;
 export const RULE_TYPES = ['minimum', 'exact', 'every'] as const;
 export const EXPIRY_TYPES = ['hour', 'day', 'week', 'month', 'year'] as const;
 export const SCHEDULE_MOMENTS = ['checkout', 'orderCreated', 'either'] as const;
 export const WINDOW_TYPES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
 
-export const usePricingLabels = () => {
+/** Rounding to 10 to the power of each: one whole unit up to a million. */
+export const ADJUST_FACTORS = [0, 1, 2, 3, 4, 5, 6] as const;
+
+const useChoiceLabels = () => {
   const { t } = useTranslation('sales');
 
   return {
@@ -44,10 +49,10 @@ export const usePricingLabels = () => {
       endsWith9: t('adjust-ends-with-9', 'Ends with 9'),
     },
     priority: {
-      none: t('priority-none', 'None'),
+      none: t('priority-checkout', 'At checkout'),
       public: t('priority-public', 'Public price'),
-      posBase: t('priority-pos-base', 'POS base price'),
-      pipelineBase: t('priority-pipeline-base', 'Pipeline base price'),
+      posBase: t('priority-pos-menu', 'POS menu price'),
+      pipelineBase: t('priority-deal-base', 'Deal base price'),
     },
     applyType: {
       product: t('apply-product', 'Products'),
@@ -56,6 +61,45 @@ export const usePricingLabels = () => {
       segment: t('apply-segment', 'Product views'),
       tag: t('apply-tag', 'Tags'),
     },
+  };
+};
+
+const useHints = () => {
+  const { t } = useTranslation('sales');
+
+  return {
+    typeHint: {
+      percentage: t('plan-type-percentage-hint', 'A percent off each unit.'),
+      subtraction: t('plan-type-subtraction-hint', 'An amount off each unit.'),
+      fixed: t('plan-type-fixed-hint', 'Each product sells at a price set for it.'),
+      bonus: t('plan-type-bonus-hint', 'A product given free with each line.'),
+      default: t('plan-type-default-hint', 'Nothing of its own: its conditions give.'),
+    },
+    priorityHint: {
+      none: t(
+        'priority-checkout-hint',
+        "Comes off a deal's or POS order's lines as they are priced.",
+      ),
+      public: t(
+        'priority-public-hint',
+        'Comes off at checkout too, and is the price products show.',
+      ),
+      posBase: t(
+        'priority-pos-menu-hint',
+        'Changes the menu prices of the POS it reaches, at their next sync, for everyone.',
+      ),
+      pipelineBase: t(
+        'priority-deal-base-hint',
+        'The price a product takes when it is added to a deal where the plan holds, for everyone.',
+      ),
+    },
+  };
+};
+
+const useRuleLabels = () => {
+  const { t } = useTranslation('sales');
+
+  return {
     threshold: {
       minimum: t('rule-minimum', 'At least'),
       exact: t('rule-exact', 'Exactly'),
@@ -81,3 +125,5 @@ export const usePricingLabels = () => {
     },
   };
 };
+
+export const usePricingLabels = () => ({ ...useChoiceLabels(), ...useHints(), ...useRuleLabels() });

@@ -1,9 +1,12 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { boards, pipelines, stages } from '#/db/schema/pipelines.ts';
+import { pos } from '#/db/schema/pos.ts';
 import { assertTeams } from '#/modules/teams/teams.service.ts';
-import { AUDIENCE_FIELDS, type PlanInput } from './schemas.ts';
+import { holdsAt } from './check.ts';
+import { AUDIENCE_FIELDS, type PlanInput, type ReachInput } from './schemas.ts';
 
 const refused = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
@@ -43,21 +46,54 @@ const assertDealScope = async (tx: Tx, plan: PlanInput) => {
   }
 };
 
+/** The audience lists, each empty: a base price holds for anyone. */
+const anyone = Object.fromEntries(AUDIENCE_FIELDS.map((field) => [field, [] as string[]]));
+
 /**
- * The plan's row as it saves: a base plan prices for anyone, since its prices are set before
- * anyone buys, so it keeps no buyers or brokers.
+ * The plan as it saves. Base prices are set before anyone buys, so they keep no buyers or
+ * brokers; a POS base price holds at a POS, which has no board, pipeline or stage, and a
+ * pipeline base price takes no stage, since a line takes its price wherever it is added.
  */
-export const planValues = async (tx: Tx, plan: PlanInput) => {
-  await assertTeams(tx, 'branch', plan.branchIds);
-  await assertTeams(tx, 'department', plan.departmentIds);
-  await assertDealScope(tx, plan);
-
-  if (plan.priority === 'posBase' || plan.priority === 'pipelineBase') {
-    return {
-      ...plan,
-      ...Object.fromEntries(AUDIENCE_FIELDS.map((field) => [field, [] as string[]])),
-    };
+const planRowOf = (plan: PlanInput): PlanInput => {
+  switch (plan.priority) {
+    case 'posBase':
+      return { ...plan, ...anyone, boardId: null, pipelineId: null, stageId: null };
+    case 'pipelineBase':
+      return { ...plan, ...anyone, stageId: null };
+    default:
+      return plan;
   }
+};
 
-  return plan;
+/** The plan's row as it saves, once its teams and deal scope are checked. */
+export const planValues = async (tx: Tx, plan: PlanInput) => {
+  const row = planRowOf(plan);
+
+  await assertTeams(tx, 'branch', row.branchIds);
+  await assertTeams(tx, 'department', row.departmentIds);
+  await assertDealScope(tx, row);
+
+  return row;
+};
+
+/** The POS a plan being edited prices at: none for a pipeline base price, which prices deals. */
+export const reachOf = async (tx: Tx, plan: z.infer<typeof ReachInput>) => {
+  if (plan.priority === 'pipelineBase') return [];
+
+  return tx
+    .select({ id: pos.id, name: pos.name })
+    .from(pos)
+    .where(
+      holdsAt(
+        {
+          boardId: plan.boardId,
+          pipelineId: plan.pipelineId,
+          stageId: plan.stageId,
+          branchIds: sql`${sql.param(plan.branchIds)}::text[]`,
+          departmentIds: sql`${sql.param(plan.departmentIds)}::text[]`,
+        },
+        { branchId: pos.branchId, departmentId: pos.departmentId },
+      ),
+    )
+    .orderBy(pos.name);
 };

@@ -1,6 +1,14 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { amountStep, Form, fromAmountInput, Input, Select, toAmountInput } from 'erxes-ui';
+import {
+  amountStep,
+  ChoiceboxGroup,
+  Form,
+  fromAmountInput,
+  Input,
+  Select,
+  toAmountInput,
+} from 'erxes-ui';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { MultiPicker } from '~/components/Picker.tsx';
 import { SettingField } from '~/components/SettingsFields.tsx';
@@ -52,6 +60,39 @@ export const ChoiceSetting = <T extends FieldValues, V extends string>({
       </Select>
     )}
   </SettingField>
+);
+
+/**
+ * One of a few values as tiles, each with a line on what it does; `locked` greys out the ones
+ * that can't be picked now.
+ */
+export const ChoiceTiles = <V extends string>({
+  value,
+  onChange,
+  values,
+  labels,
+  hints,
+  locked,
+}: {
+  value: V;
+  onChange: (value: V) => void;
+  values: readonly V[];
+  labels: { [K in V]: string };
+  hints: { [K in V]: string };
+  locked?: (value: V) => boolean;
+}) => (
+  <ChoiceboxGroup
+    value={value}
+    onValueChange={(next) => isOneOf(values, next) && onChange(next)}
+    className="grid grid-cols-1 sm:grid-cols-2"
+  >
+    {values.map((each) => (
+      <ChoiceboxGroup.Item key={each} value={each} disabled={locked?.(each)}>
+        {labels[each]}
+        <span className="block text-xs font-normal text-muted-foreground">{hints[each]}</span>
+      </ChoiceboxGroup.Item>
+    ))}
+  </ChoiceboxGroup>
 );
 
 /** An amount typed in whole units of the organisation's currency and kept in the smallest unit. */

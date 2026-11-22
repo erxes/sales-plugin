@@ -1,6 +1,7 @@
 import type { PricingPlan, PricingPlanInput } from '~/lib/types.ts';
+import type { AudienceField } from './audience.ts';
 
-// The plan form: every field of a plan, a missing priority as `none` so a select can hold it.
+// The plan form: every field of a plan, a missing priority as `none` so a choice can hold it.
 
 type Kept = Omit<
   PricingPlan,
@@ -24,29 +25,30 @@ export const blankDiscount: RuleDiscount = {
 
 /** Who buys and who brokers, each empty for anyone. */
 const noAudience = {
-  customerIds: [] as string[],
-  customerTagIds: [] as string[],
-  customerExcludeTagIds: [] as string[],
-  customerSegmentIds: [] as string[],
-  companyIds: [] as string[],
-  companyTagIds: [] as string[],
-  companyExcludeTagIds: [] as string[],
-  companySegmentIds: [] as string[],
-  userIds: [] as string[],
-  brokerCustomerIds: [] as string[],
-  brokerCustomerTagIds: [] as string[],
-  brokerCustomerExcludeTagIds: [] as string[],
-  brokerCustomerSegmentIds: [] as string[],
-  brokerCompanyIds: [] as string[],
-  brokerCompanyTagIds: [] as string[],
-  brokerCompanyExcludeTagIds: [] as string[],
-  brokerCompanySegmentIds: [] as string[],
-  brokerUserIds: [] as string[],
-};
+  customerIds: [],
+  customerTagIds: [],
+  customerExcludeTagIds: [],
+  customerSegmentIds: [],
+  companyIds: [],
+  companyTagIds: [],
+  companyExcludeTagIds: [],
+  companySegmentIds: [],
+  userIds: [],
+  brokerCustomerIds: [],
+  brokerCustomerTagIds: [],
+  brokerCustomerExcludeTagIds: [],
+  brokerCustomerSegmentIds: [],
+  brokerCompanyIds: [],
+  brokerCompanyTagIds: [],
+  brokerCompanyExcludeTagIds: [],
+  brokerCompanySegmentIds: [],
+  brokerUserIds: [],
+} satisfies Record<AudienceField, string[]>;
 
-export type AudienceField = keyof typeof noAudience;
+/** Where a new plan starts out: a POS's branch and department when it is added from there. */
+export type PlanStart = { branchIds?: string[]; departmentIds?: string[] };
 
-const blank = (): PlanDraft => ({
+const blank = (start: PlanStart): PlanDraft => ({
   name: '',
   status: 'active',
   type: 'percentage',
@@ -67,8 +69,8 @@ const blank = (): PlanDraft => ({
   ...noAudience,
   startDate: null,
   endDate: null,
-  departmentIds: [],
-  branchIds: [],
+  departmentIds: start.departmentIds ?? [],
+  branchIds: start.branchIds ?? [],
   boardId: null,
   pipelineId: null,
   stageId: null,
@@ -82,8 +84,8 @@ const blank = (): PlanDraft => ({
 });
 
 /** A saved plan as the form edits it; its id and dates ride along and the API drops them. */
-export const planDraftOf = (plan?: PricingPlan): PlanDraft =>
-  plan ? { ...plan, priority: plan.priority ?? 'none' } : blank();
+export const planDraftOf = (plan?: PricingPlan, start: PlanStart = {}): PlanDraft =>
+  plan ? { ...plan, priority: plan.priority ?? 'none' } : blank(start);
 
 export const planInputOf = ({ priority, ...draft }: PlanDraft): PricingPlanInput => ({
   ...draft,
