@@ -3,8 +3,8 @@ import { useAtomValue } from 'jotai';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { nextBoundary } from '@/lib/pricingReason';
 import { orpc } from '@/lib/orpc';
-import { cartAtom } from '@/store/cart.store';
-import { activeOrderIdAtom, buyerAtom } from '@/store/order.store';
+import { activeOrderIdAtom, cartAtom } from '@/store/cart.store';
+import { buyerAtom } from '@/store/order.store';
 
 const POLL_MS = 60_000;
 const TICK_MS = 30_000;

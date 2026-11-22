@@ -5,6 +5,7 @@ import { CoverDetailPage } from '@/modules/cover/CoverDetailPage';
 import { CoverPage } from '@/modules/cover/CoverPage';
 import { ExtendedPage } from '@/modules/extended/ExtendedPage';
 import { HistoryPage } from '@/modules/history/HistoryPage';
+import { OrderLogsPage } from '@/modules/logs/OrderLogsPage';
 import { ProgressPage } from '@/modules/progress/ProgressPage';
 import { ReceiptPage } from '@/modules/receipt/Receipt';
 import { ReportPage } from '@/modules/report/ReportPage';
@@ -40,6 +41,7 @@ export const AppRoutes = () => (
       <Route path="progress" element={<ProgressPage />} />
       <Route path="waiting" element={<WaitingPage />} />
       <Route path="extended" element={<ExtendedPage />} />
+      <Route path="order-logs" element={<OrderLogsPage />} />
       <Route path="cover" element={<CoverPage />} />
       <Route path="cover/detail" element={<CoverDetailPage />} />
       <Route path="report" element={<ReportPage />} />

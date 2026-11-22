@@ -100,8 +100,11 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)
 - [x] `/report`: daily report (`dailyReport`) by cashier, date type and time range, printed as the
       old receipt
-- [ ] `/order-logs`: order change logs and cart audit (`posclientOrderChangeLogs`,
-      `posclientOrderAuditLogs`, `posclientCartAuditRecord`)
+- [x] `/order-logs`: change logs (`posclientOrderChangeLogs`, `posclientOrderAuditLogs`,
+      `posclientCartAuditRecord`), as the old admin page: the hub logs an order made, changed,
+      cancelled or returned and a cash-up deleted, with the fields and lines before and after; the
+      till keeps each line a cashier takes off or lessens until the hub has it. Admins see them by
+      order number, source, user and day, and under an order's detail in history
 - [x] `/settings`: as the old card over the till: who is signed in, the layout, resync config and
       orders, fetch remainders, the outbox and deleting sent orders, the scroll bars' width, and
       printing only new lines on the kitchen ticket that ordering prints without a kitchen screen

@@ -4,6 +4,7 @@ import type { ClientConfig } from '@sales/api/pos-client';
 import { eq } from 'drizzle-orm';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
+import { logOrder } from '#/logs/write.ts';
 import { checkStock, stockOf } from '#/remainders/remainders.ts';
 import { type CheckedCoupon, checkCoupon, couponDiscount } from './coupon.ts';
 import { directDiscountPercent } from './discount.ts';
@@ -147,7 +148,17 @@ export const addOrder = async (till: Till, input: OrderInput) => {
 
     await writeLines(tx, id, lines, now);
 
-    return orderDetail(tx, till.posId, id);
+    const after = await orderDetail(tx, till.posId, id);
+
+    await logOrder(tx, {
+      posId: till.posId,
+      userId: till.userId,
+      action: 'create',
+      before: null,
+      after,
+    });
+
+    return after;
   });
 
   announce({ posId: till.posId, orderId: id, kind: 'order' });
@@ -237,7 +248,11 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
 
     await writeLines(tx, id, lines, now);
 
-    return orderDetail(tx, till.posId, id);
+    const after = await orderDetail(tx, till.posId, id);
+
+    await logOrder(tx, { posId: till.posId, userId: till.userId, action: 'update', before, after });
+
+    return after;
   });
 
   announce({ posId: till.posId, orderId: id, kind: 'order' });

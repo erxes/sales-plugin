@@ -1,9 +1,8 @@
 import { useAtomValue } from 'jotai';
 import type { Inputs } from '@sales/pos-server';
 import { useDebounce } from 'use-debounce';
-import { cartAtom } from '@/store/cart.store';
+import { activeOrderIdAtom, cartAtom } from '@/store/cart.store';
 import {
-  activeOrderIdAtom,
   buyerAtom,
   couponCodeAtom,
   descriptionAtom,

@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { takeSold } from '#/remainders/remainders.ts';
 import { db } from '#/db/client.ts';
+import { logOrder } from '#/logs/write.ts';
 import { orderItems, orders } from '#/db/schema.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
@@ -148,8 +149,19 @@ export const cancel = async (till: Till, { id, password }: z.infer<typeof Cancel
   if (orderPassword && password !== orderPassword)
     throw new ORPCError('FORBIDDEN', { message: 'Баталгаажуулах нууц үг буруу байна' });
 
-  unpaid(await orderDetail(db, till.posId, id));
-  await db.delete(orders).where(and(eq(orders.posId, till.posId), eq(orders.id, id)));
+  const before = unpaid(await orderDetail(db, till.posId, id));
+
+  await db.transaction(async (tx) => {
+    await tx.delete(orders).where(and(eq(orders.posId, till.posId), eq(orders.id, id)));
+    await logOrder(tx, {
+      posId: till.posId,
+      userId: till.userId,
+      action: 'cancel',
+      before,
+      after: null,
+    });
+  });
+
   announce({ posId: till.posId, orderId: id, kind: 'order' });
 
   return { id };
@@ -170,22 +182,32 @@ export const returnOrder = (till: Till, input: z.infer<typeof ReturnInput>) =>
       throw new ORPCError('BAD_REQUEST', { message: 'Буцаах дүн төлсөн дүнтэй тэнцэх ёстой' });
     }
 
-    await db
-      .update(orders)
-      .set({
-        status: 'return',
-        returnInfo: {
-          cashAmount: input.cashAmount,
-          paidAmounts: input.paidAmounts,
-          returnedAt: new Date().toISOString(),
-          returnedBy: till.userId,
-          description: input.description,
-        },
-        updatedAt: new Date(),
-        syncState: 'pending',
-        syncError: null,
-      })
-      .where(eq(orders.id, order.id));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(orders)
+        .set({
+          status: 'return',
+          returnInfo: {
+            cashAmount: input.cashAmount,
+            paidAmounts: input.paidAmounts,
+            returnedAt: new Date().toISOString(),
+            returnedBy: till.userId,
+            description: input.description,
+          },
+          updatedAt: new Date(),
+          syncState: 'pending',
+          syncError: null,
+        })
+        .where(eq(orders.id, order.id));
+
+      await logOrder(tx, {
+        posId: till.posId,
+        userId: till.userId,
+        action: 'return',
+        before: order,
+        after: await orderDetail(tx, till.posId, order.id),
+      });
+    });
   });
 
 /** Moves an order along in the kitchen; done or redone moves all its lines with it. */

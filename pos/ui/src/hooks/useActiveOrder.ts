@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 import { orpc } from '@/lib/orpc';
-import { activeOrderIdAtom } from '@/store/order.store';
+import { activeOrderIdAtom } from '@/store/cart.store';
 
 /** The order the till has open, with what is paid and what is left. */
 export const useActiveOrder = () => {

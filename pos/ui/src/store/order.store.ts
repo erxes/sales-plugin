@@ -1,11 +1,9 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 import type { Order, OrderType } from '@/lib/types';
-import { cartAtom, cartChangedAtom } from './cart.store';
+import { activeOrderIdAtom, cartAtom, cartChangedAtom } from './cart.store';
+import { draftCartIdAtom } from './cartAudit.store';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom, selectedTabAtom } from './ui.store';
-
-/** The order the till has open, if it has been saved. */
-export const activeOrderIdAtom = atomWithStorage<string | null>('activeOrderId', null);
 
 // The order being made outlives a reload like its cart, so saving after one keeps them.
 export const orderTypeAtom = atomWithStorage<OrderType>('orderType', 'eat');
@@ -37,6 +35,7 @@ export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
   set(cartAtom, []);
   set(cartChangedAtom, false);
   set(activeOrderIdAtom, null);
+  set(draftCartIdAtom, null);
   set(orderTypeAtom, firstType ?? 'eat');
   set(slotCodeAtom, null);
   set(descriptionAtom, '');

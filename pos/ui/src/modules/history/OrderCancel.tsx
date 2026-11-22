@@ -18,7 +18,8 @@ import { onError } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { OrderRow } from '@/lib/types';
-import { activeOrderIdAtom, setInitialAtom } from '@/store/order.store';
+import { activeOrderIdAtom } from '@/store/cart.store';
+import { setInitialAtom } from '@/store/order.store';
 
 /** Deletes an unpaid order after asking, with the POS's order password when it has one. */
 export const OrderCancel = ({
