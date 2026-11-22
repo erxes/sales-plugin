@@ -1,8 +1,8 @@
 import { ORPCError } from '@orpc/server';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
-import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
+import { pos, posOrders, posSlots, productGroups } from '#/db/schema/pos.ts';
 import { columnsOf, found } from '#/modules/shared.ts';
 import type { GroupInput, SlotInput } from './schemas.ts';
 
@@ -10,6 +10,18 @@ const columns = columnsOf(pos);
 
 export const posFor = async (tx: Tx, id: string) =>
   found('POS')(await tx.select(columns).from(pos).where(eq(pos.id, id)));
+
+/** The id sales keeps for the order the POS's till pushed as `clientId`; none before its push. */
+export const pushedOrderId = async (tx: Tx, posId: string, clientId: string | null | undefined) => {
+  if (!clientId) return undefined;
+
+  const [order] = await tx
+    .select({ id: posOrders.id })
+    .from(posOrders)
+    .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)));
+
+  return order?.id;
+};
 
 /**
  * The id a saved row keeps: its own when it is one of the POS's rows, else a

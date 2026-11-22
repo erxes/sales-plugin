@@ -1,5 +1,6 @@
 import { useAtomValue } from 'jotai';
 import type { Inputs } from '@sales/pos-server';
+import { useDebounce } from 'use-debounce';
 import { cartAtom } from '@/store/cart.store';
 import {
   activeOrderIdAtom,
@@ -53,4 +54,14 @@ export const useOrderInput = () => {
       status: item.status,
     })),
   } satisfies Inputs['orders']['save'];
+};
+
+const sameJson = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
+/** The order input once the cashier stops changing it, for what the hub works out from it. */
+export const useSettledOrderInput = () => {
+  const typed = useOrderInput();
+  const [settled] = useDebounce(typed, 200, { equalityFn: sameJson });
+
+  return settled;
 };

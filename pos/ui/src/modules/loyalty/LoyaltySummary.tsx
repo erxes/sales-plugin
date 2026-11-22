@@ -1,28 +1,44 @@
 import { useAtomValue } from 'jotai';
-import { ChevronRightIcon, TicketIcon } from 'lucide-react';
+import { ChevronRightIcon, StarIcon, TicketIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useCartPrices } from '@/hooks/useCartPrices';
-import { useConfig } from '@/hooks/useConfig';
+import { formatNum } from '@/lib/money';
 import { buyerAtom } from '@/store/order.store';
 import { Chip } from './Chip';
 import { LoyaltyDialog } from './LoyaltyDialog';
-import { useCoupon } from './useCoupon';
+import { useLoyaltySummary } from './useLoyaltySummary';
 
-/** One row under the buyer however much the order's loyalty holds; the rest is a dialog. */
+/** One row under the buyer however much they hold; the rest is a dialog. */
 export const LoyaltySummary = () => {
-  const { config } = useConfig();
   const buyer = useAtomValue(buyerAtom);
-  const { couponCode, checking, clearCoupon } = useCoupon();
+  const summary = useLoyaltySummary();
   const { couponError } = useCartPrices();
   const [open, setOpen] = useState(false);
+  const { loading, visible, frozen, wallet, couponCode, checking, clearCoupon } = summary;
 
-  // A coupon needs no customer, so the row stays for it alone.
-  if (!config.pos.acceptCoupons && !couponCode) return null;
+  if (loading) {
+    return (
+      <div className="px-4 pb-3">
+        <Skeleton className="h-8 w-full" />
+      </div>
+    );
+  }
+
+  if (!visible) return null;
 
   return (
     <div className="px-4 pb-3">
       <div className="flex flex-wrap items-center gap-1.5 rounded-md border p-1.5 text-xs">
+        {frozen && <Chip tone="danger">Данс хаагдсан</Chip>}
+        {wallet && (
+          <Chip>
+            <StarIcon className="h-3 w-3 shrink-0" />
+            {formatNum(wallet.balance)}
+            {wallet.tierName && ` · ${wallet.tierName}`}
+          </Chip>
+        )}
         {couponCode && (
           <Chip tone="accent" disabled={checking} onRemove={clearCoupon}>
             <TicketIcon className="h-3 w-3 shrink-0" />
@@ -44,6 +60,7 @@ export const LoyaltySummary = () => {
         open={open}
         onOpenChange={setOpen}
         title={buyer ? `${buyer.name} — loyalty` : 'Coupon'}
+        summary={summary}
       />
     </div>
   );

@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { type BUYER_TYPES, pos, posOrders } from '#/db/schema/pos.ts';
+import { type BUYER_TYPES, pos } from '#/db/schema/pos.ts';
+import { pushedOrderId } from '#/modules/pos/pos.service.ts';
 import {
   checkCoupon,
   checkedOf,
@@ -48,16 +49,9 @@ export const checkPosCoupon = async (
   const { restrictions, orderId } = await withOrg(ref.orgId, async (tx) => {
     await assertAccepts(tx, ref.posId);
 
-    const [order] = input.orderId
-      ? await tx
-          .select({ id: posOrders.id })
-          .from(posOrders)
-          .where(and(eq(posOrders.posId, ref.posId), eq(posOrders.clientId, input.orderId)))
-      : [];
-
     return {
       restrictions: (await couponOf(tx, input.code)).campaign.restrictions,
-      orderId: order?.id,
+      orderId: await pushedOrderId(tx, ref.posId, input.orderId),
     };
   });
 

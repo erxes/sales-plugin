@@ -1,19 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
-import { useDebounce } from 'use-debounce';
 import { orpc } from '@/lib/orpc';
 import type { OrderItem } from '@/lib/types';
 import { cartAtom, cartChangedAtom, cartTotalAtom } from '@/store/cart.store';
 import { useActiveOrder } from './useActiveOrder';
-import { useOrderInput } from './useOrderInput';
+import { useSettledOrderInput } from './useOrderInput';
 
 /** A line as the hub priced it. */
 export type PricedLine = Pick<
   OrderItem,
   'productId' | 'unitPrice' | 'quantity' | 'discountPercent' | 'discount' | 'discounts'
 > & { id?: string };
-
-const sameJson = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
 /**
  * The cart as the hub prices it: the open order while the cart is as saved, else a preview of
@@ -25,8 +22,7 @@ export const useCartPrices = () => {
   const changed = useAtomValue(cartChangedAtom);
   const listTotal = useAtomValue(cartTotalAtom);
   const { order } = useActiveOrder();
-  const typed = useOrderInput();
-  const [input] = useDebounce(typed, 200, { equalityFn: sameJson });
+  const input = useSettledOrderInput();
   const saved = order && !changed ? order : null;
 
   const { data: preview } = useQuery({

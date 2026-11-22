@@ -220,6 +220,53 @@ app.post('/pos-client/coupons/check', (req, res) => {
   });
 });
 
+/** Bold's account: points in one wallet, a tier, some pending and some expiring soon. */
+export const ACCOUNT = {
+  status: 'active',
+  balances: [
+    {
+      walletId: 'wallet-1',
+      walletName: 'Points',
+      balance: 120,
+      pending: 8,
+      tierName: 'Gold',
+      archived: false,
+      expiringSoon: 20,
+      expiringAt: '2026-12-01T00:00:00.000Z',
+    },
+  ],
+};
+
+app.post('/pos-client/loyalty/owner', (req, res) => {
+  const { ownerId } = z.object({ ownerId: z.string() }).parse(req.body);
+
+  res.json({ account: ownerId === BOLD.id ? ACCOUNT : null });
+});
+
+const EarnPreview = z.object({
+  ownerId: z.string(),
+  lines: z.array(z.object({ productId: z.string(), discount: z.number() })),
+  totalAmount: z.number(),
+});
+
+/** What the hub asked `/pos-client/loyalty/earn-preview`, in order. */
+export const earnPreviews: z.infer<typeof EarnPreview>[] = [];
+
+app.post('/pos-client/loyalty/earn-preview', (req, res) => {
+  const body = EarnPreview.parse(req.body);
+
+  earnPreviews.push(body);
+  res.json({
+    earn: {
+      campaignTitle: 'Earn 1%',
+      walletName: 'Points',
+      points: Math.floor(body.totalAmount / 10_000),
+      skips: [],
+      error: null,
+    },
+  });
+});
+
 /** Erkhet's stock, by product id, that `/pos-client/remainders` answers; tests change it. */
 export const stock = new Map<string, number>();
 

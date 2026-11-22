@@ -123,7 +123,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       it (`orders.preview`), so the cart shows each line's percent and the total before it is saved;
       a paid push redeems it
 - [ ] Pricing (`getPriceInfo`, `poscPricingSchedule`, `poscProductConditions`)
-- [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)
+- [x] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyEarnPreview`): the row under the buyer shows
+      their points and tier, its dialog each wallet's balance, pending points, what expires soon and
+      what the sale earns (`/pos-client/loyalty/owner`, `/pos-client/loyalty/earn-preview`), online
+      only. `poscLoyaltyPreview` is `orders.preview`. Vouchers are out of scope, as in sales
 - [x] Product search and categories (`poscProducts`, `poscProductCategories`)
 - [ ] Product images (core's file ids need a URL the hub can serve) and similar products
       (`poscProductSimilarities`, `poscProductBulkSimilarity`)
