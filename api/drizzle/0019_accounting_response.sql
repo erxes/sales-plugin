@@ -1,0 +1,1 @@
+ALTER TABLE "sales_pos_orders" ADD COLUMN "accounting_response" text;

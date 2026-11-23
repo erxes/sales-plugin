@@ -1,6 +1,19 @@
 import { escapeLike } from '@erxes/plugin-sdk/filter';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
@@ -42,13 +55,34 @@ const ofContacts = ({ customerIds, companyIds }: DealFilters) =>
       )
     : undefined;
 
+/** Archived or not, as asked; both with `withArchived`. */
+const archivedState = ({ archived, withArchived }: DealFilters) => {
+  if (withArchived) return undefined;
+
+  return archived ? isNotNull(deals.archivedAt) : isNull(deals.archivedAt);
+};
+
+/** The ranges on the deal's dates, each end alone or both. */
+const dateRanges = (filters: DealFilters) =>
+  and(
+    filters.closeFrom ? gte(deals.closeDate, filters.closeFrom) : undefined,
+    filters.closeTo ? lte(deals.closeDate, filters.closeTo) : undefined,
+    filters.createdFrom ? gte(deals.createdAt, filters.createdFrom) : undefined,
+    filters.createdTo ? lte(deals.createdAt, filters.createdTo) : undefined,
+    filters.stageChangedFrom ? gte(deals.stageChangedAt, filters.stageChangedFrom) : undefined,
+    filters.stageChangedTo ? lte(deals.stageChangedAt, filters.stageChangedTo) : undefined,
+  );
+
 /** The filters as one condition; join `stages` and `pipelines` to use it. */
 export const dealConditions = (member: PluginMember, filters: DealFilters) => {
   const search = filters.search ? `%${escapeLike(filters.search)}%` : undefined;
 
   return and(
     visibleDeals(member),
-    filters.archived ? isNotNull(deals.archivedAt) : isNull(deals.archivedAt),
+    archivedState(filters),
+    filters.createdBy?.length ? inArray(deals.createdBy, filters.createdBy) : undefined,
+    filters.number ? ilike(deals.number, `%${escapeLike(filters.number)}%`) : undefined,
+    dateRanges(filters),
     filters.pipelineId ? eq(stages.pipelineId, filters.pipelineId) : undefined,
     filters.stageId ? eq(deals.stageId, filters.stageId) : undefined,
     search ? or(ilike(deals.name, search), ilike(deals.number, search)) : undefined,

@@ -6,6 +6,7 @@ import { productCategories } from './fake-categories.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, products } from './fake-products.ts';
+import { fakeFields } from './fake-fields.ts';
 import { fakeUnits } from './fake-units.ts';
 import {
   assertListLimit,
@@ -177,6 +178,7 @@ export const fakeCore = {
       views: fakeViews(orgId),
       payments: fakePayments(orgId),
       exchangeRates: fakeExchangeRates(orgId),
+      fields: fakeFields(orgId),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
           assertListLimit(limit);

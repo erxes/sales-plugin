@@ -1700,5 +1700,8 @@
   "rate-of": "1 {{currency}} = {{rate}} {{base}}, {{date}}-с",
   "total-in": "Нийт {{currency}}-р",
   "use-todays-rate": "Өнөөдрийн ханшийг хэрэглэх",
-  "payment-rates": "Бусад валютаар төлсөн"
+  "payment-rates": "Бусад валютаар төлсөн",
+  "accounting-response": "Нягтлангийн хариу",
+  "payment-config": "Төлбөрийн тохиргоо",
+  "payment-config-example": "Тохиргоо, ж: {\"preTax\": true}"
 }

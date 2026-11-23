@@ -77,6 +77,8 @@ export const PaymentType = z.object({
   requireCode: z.boolean().optional(),
   /** Its share of the sale gets no eBarimt receipt. */
   skipEbarimt: z.boolean().optional(),
+  /** Settings other plugins read, as 3.x kept them: `{ "preTax": true }` for a prepayment. */
+  config: z.string().trim().max(1000).optional(),
 });
 
 export type PaymentType = z.infer<typeof PaymentType>;

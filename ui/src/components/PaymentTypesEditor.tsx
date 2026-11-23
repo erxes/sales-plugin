@@ -41,6 +41,15 @@ const MoneyRow = ({
         placeholder={t('payment-title-example', 'Title, e.g. Golomt card')}
         className="min-w-32 flex-1"
       />
+      <TextSetting
+        control={control}
+        name={`paymentTypes.${index}.config`}
+        blank="undefined"
+        hideLabel
+        label={t('payment-config', 'Payment settings')}
+        placeholder={t('payment-config-example', 'Settings, e.g. {"preTax": true}')}
+        className="w-56"
+      />
       <PaymentRulesPicker index={index} row={row} offered={moneyRules(online)} />
       <Button
         type="button"

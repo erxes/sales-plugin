@@ -138,8 +138,15 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1795427513104,
-      "tag": "0019_deal_rates",
+      "when": 1795376149827,
+      "tag": "0019_accounting_response",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795431307242,
+      "tag": "0020_deal_rates",
       "breakpoints": true
     }
   ]
