@@ -1,34 +1,24 @@
 import { ORPCError } from '@orpc/server';
 import type { ClientConfig } from '@sales/api/pos-client';
+import type { z } from 'zod';
 import { addOnOf, productsById } from './catalog.ts';
-import type { ItemInput, OrderInput } from './shapes.ts';
+import type { ItemInput, LineDiscount, OrderInput, PricedLine } from './shapes.ts';
 
 type ItemStatus = NonNullable<ItemInput['status']>;
 
 /** A line as the hub keeps it, before it has an order. */
-export interface Line {
-  id?: string | undefined;
-  productId: string;
-  name: string;
-  quantity: number;
-  unitPrice: number;
-  isPackage: boolean;
-  isTake: boolean;
-  isBonus: boolean;
-  description: string | null;
-  status: ItemStatus;
-  /** The whole discount in minor units, pricing plans' then the cashier's, and its percent. */
-  discountPercent: number;
-  discount: number;
-  /** What pricing plans took off, a part of `discount`, and which plans. */
-  planDiscount: number;
-  planNames: string[];
-}
+export type Line = z.infer<typeof PricedLine>;
 
-/** What pricing plans give a line: `value` off each unit (below zero, the price rises), and which plans. */
+type PricingReason = NonNullable<LineDiscount['reasons']>[number];
+
+/**
+ * What pricing plans give a line: `value` off each unit (below zero, the price rises), the plans'
+ * names, and why each priced it.
+ */
 export interface LinePlan {
   value: number;
-  names: string[];
+  title: string | null;
+  reasons: PricingReason[];
 }
 
 /** A cashier's line: `source` is its place in the cart they saved, which pricing answers by. */
@@ -48,6 +38,18 @@ export interface Sale {
   type: OrderInput['type'];
   items: SaleItem[];
   bonuses: Bonus[];
+}
+
+/**
+ * What comes off the sold lines, in this order: pricing plans by each line's key, a coupon's
+ * percent per product on what the plans left, then the cashier's direct discount on what is left.
+ */
+export interface Discounts {
+  plans?: Map<string, LinePlan>;
+  /** The coupon's campaign and the percent it takes off each product it covers. */
+  coupon?: { title: string; percents: Map<string, number> } | null;
+  /** The percent the cashier's direct discount takes off each sold line, from what is left of them. */
+  directOf?: (left: number) => number;
 }
 
 /** A line with the key its pricing answers to. */
@@ -70,7 +72,15 @@ const lineAmount = (line: Line) => grossOf(line) - line.discount;
 const takesAway = (type: Sale['type']) => type === 'take' || type === 'delivery';
 
 /** A line's discount fields before any discount. */
-const undiscounted = () => ({ discountPercent: 0, discount: 0, planDiscount: 0, planNames: [] });
+const undiscounted = () => ({ discountPercent: 0, discount: 0, discounts: [] });
+
+/** Takes `amount` off the line as one part of its discount, kept with its percent of the line. */
+const takeOff = (line: Line, part: Omit<LineDiscount, 'percent'>, amount: number) => {
+  const gross = grossOf(line);
+
+  line.discount += amount;
+  line.discounts.push({ ...part, percent: gross > 0 ? (amount * 100) / gross : 0 });
+};
 
 /**
  * The sale's lines at the POS's prices, before any discount: the cashier's, and the lines the hub
@@ -165,70 +175,88 @@ export const linesToPrice = (config: ClientConfig, sale: Pick<Sale, 'type' | 'it
   }));
 };
 
-/** The line with its plan: the value off each unit, never below zero, or a higher unit price. */
+/**
+ * The line with its plan: the value off each unit, never below zero, or a higher unit price. A
+ * plan that changes the price stays on the line, for the till to say why.
+ */
 const withPlan = (line: Line, plan: LinePlan | undefined): Line => {
   if (!plan) return line;
 
+  const part = { kind: 'pricing' as const, title: plan.title, reasons: plan.reasons };
   const rise = Math.round(-plan.value);
 
-  if (rise > 0) return { ...line, unitPrice: line.unitPrice + rise, planNames: plan.names };
+  if (rise > 0) {
+    const risen = { ...line, unitPrice: line.unitPrice + rise };
 
-  const planDiscount = Math.round(Math.min(plan.value, line.unitPrice) * line.quantity);
+    takeOff(risen, part, 0);
 
-  return planDiscount > 0
-    ? { ...line, planDiscount, discount: planDiscount, planNames: plan.names }
-    : line;
+    return risen;
+  }
+
+  const off = Math.round(Math.min(plan.value, line.unitPrice) * line.quantity);
+
+  if (off > 0) takeOff(line, part, off);
+
+  return line;
+};
+
+/** The free units plans give, as lines the cashier can't edit; a product the POS lacks adds none. */
+const bonusLines = (config: ClientConfig, sale: Sale): Line[] => {
+  const products = productsById(config);
+
+  return sale.bonuses.flatMap((bonus) => {
+    const product = products.get(bonus.productId);
+
+    if (!product) return [];
+
+    const line: Line = {
+      id: bonus.id,
+      productId: product.id,
+      name: nameOf(product),
+      quantity: bonus.quantity,
+      unitPrice: product.price,
+      isPackage: false,
+      isTake: takesAway(sale.type),
+      isBonus: true,
+      description: null,
+      status: bonus.status ?? 'new',
+      ...undiscounted(),
+    };
+
+    takeOff(line, { kind: 'pricing', title: bonus.planNames.join(' + ') || null }, grossOf(line));
+
+    return [line];
+  });
 };
 
 /**
- * The order's lines: the cashier's at the POS's prices less what pricing plans take off each unit,
- * the free units plans give, then the hub's add-ons, delivery and service charge. `discountOf`
- * gives the percent the cashier's direct discount takes off what plans left of each sold line,
- * from what they left in total.
+ * The order's lines: the cashier's at the POS's prices less `discounts`, the free units plans
+ * give, then the hub's add-ons and delivery, which plans price too, and the service charge.
  */
-export const pricedLines = (
-  config: ClientConfig,
-  sale: Sale,
-  plans: Map<string, LinePlan>,
-  discountOf: (left: number) => number,
-) => {
+export const pricedLines = (config: ClientConfig, sale: Sale, discounts: Discounts = {}) => {
   const products = productsById(config);
   const { sold, added } = listLines(config, sale);
-  const lines = sold.map(({ key, line }) => withPlan(line, plans.get(key)));
-  const percent = discountOf(lines.reduce((sum, line) => sum + lineAmount(line), 0));
+  const lines = sold.map(({ key, line }) => withPlan(line, discounts.plans?.get(key)));
 
   for (const line of lines) {
-    const left = lineAmount(line);
+    const percent = discounts.coupon?.percents.get(line.productId) ?? 0;
+    const off = Math.round((lineAmount(line) * percent) / 100);
 
-    line.discount += Math.round((left * percent) / 100);
+    if (off > 0) takeOff(line, { kind: 'coupon', title: discounts.coupon?.title ?? null }, off);
   }
 
-  for (const bonus of sale.bonuses) {
-    const product = products.get(bonus.productId);
+  const direct = discounts.directOf?.(lines.reduce((sum, line) => sum + lineAmount(line), 0)) ?? 0;
 
-    if (product) {
-      const gross = grossOf({ quantity: bonus.quantity, unitPrice: product.price });
+  for (const line of lines) {
+    const off = Math.round((lineAmount(line) * direct) / 100);
 
-      lines.push({
-        id: bonus.id,
-        productId: product.id,
-        name: nameOf(product),
-        quantity: bonus.quantity,
-        unitPrice: product.price,
-        isPackage: false,
-        isTake: takesAway(sale.type),
-        isBonus: true,
-        description: null,
-        status: bonus.status ?? 'new',
-        discountPercent: 0,
-        discount: gross,
-        planDiscount: gross,
-        planNames: bonus.planNames,
-      });
-    }
+    if (off > 0) takeOff(line, { kind: 'direct', title: null }, off);
   }
 
-  lines.push(...added.map(({ key, line }) => withPlan(line, plans.get(key))));
+  lines.push(
+    ...bonusLines(config, sale),
+    ...added.map(({ key, line }) => withPlan(line, discounts.plans?.get(key))),
+  );
 
   const { serviceChargePercent, serviceChargeProductId } = config.pos;
   const service = serviceChargeProductId ? products.get(serviceChargeProductId) : undefined;

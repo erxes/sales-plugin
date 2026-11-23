@@ -2,12 +2,13 @@ import { ORPCError } from '@orpc/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { BUYER_TYPES, pos, posOrders } from '#/db/schema/pos.ts';
+import { BUYER_TYPES, pos } from '#/db/schema/pos.ts';
 import { voucherCampaigns, vouchers } from '#/db/schema/vouchers.ts';
 import type { PosRef } from '#/modules/pos/client/config.ts';
+import { pushedOrderId } from '#/modules/pos/pos.service.ts';
 import { Id, mapInSequence } from '#/modules/shared.ts';
 import { assertHolder, categoryPathsOf, coverageOf, coveredProducts } from '../coupons/check.ts';
-import { PosCouponCheck } from '../coupons/pos.ts';
+import { PosCouponCheck } from '../coupons/schemas.ts';
 import { refuse, voucherOf } from './lifecycle.ts';
 import {
   allocated,
@@ -101,14 +102,9 @@ const assertTakesVouchers = async (tx: Tx, posId: string) => {
 
 /** The POS's pushed order with this client id, as the sale its vouchers are on; null before. */
 const orderTarget = async (tx: Tx, posId: string, clientId: string | null | undefined) => {
-  if (!clientId) return null;
+  const id = await pushedOrderId(tx, posId, clientId);
 
-  const [order] = await tx
-    .select({ id: posOrders.id })
-    .from(posOrders)
-    .where(and(eq(posOrders.posId, posId), eq(posOrders.clientId, clientId)));
-
-  return order ? ({ targetType: 'pos_order', targetId: order.id } satisfies VoucherTarget) : null;
+  return id ? ({ targetType: 'pos_order', targetId: id } satisfies VoucherTarget) : null;
 };
 
 /**

@@ -2,13 +2,16 @@ import { bearerOf } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { logger } from '#/logger.ts';
-import { checkPosCoupon, PosCouponCheck } from '#/modules/loyalty/coupons/pos.ts';
+import { checkPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
+import { PosCouponCheck } from '#/modules/loyalty/coupons/schemas.ts';
 import { Owner } from '#/modules/loyalty/schemas.ts';
 import {
+  posEarnPreview,
   posOwnerSummary,
   posSpendLimit,
   PosSpendLimit,
 } from '#/modules/loyalty/scores/posClient.ts';
+import { PosEarnPreview } from '#/modules/loyalty/scores/schemas.ts';
 import {
   buyerVouchers,
   checkPosVouchers,
@@ -16,7 +19,8 @@ import {
   PosVoucherQuery,
 } from '#/modules/loyalty/vouchers/pos.ts';
 import { z } from 'zod';
-import { PosCheck, posCheck, PosScheduleQuery, posScheduleStatus } from '#/modules/pricing/pos.ts';
+import { posCheck, posScheduleStatus } from '#/modules/pricing/pos.ts';
+import { PosCheck, PosScheduleQuery } from '#/modules/pricing/posSchemas.ts';
 import { posOfToken } from '../tokens.ts';
 import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
@@ -130,6 +134,9 @@ export const posClientRoutes = () => {
 
   /** How much of the order a points payment type may pay. */
   post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
+
+  /** What the sale earns its buyer under the POS's earning campaign, before it is pushed. */
+  post(router, '/loyalty/earn-preview', PosEarnPreview, posEarnPreview);
 
   /** Core's customers or companies matching the till's search. */
   post(router, '/buyers/search', PosBuyerSearch, async (pos, body) => ({

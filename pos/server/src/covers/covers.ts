@@ -4,6 +4,7 @@ import { and, desc, eq, gt, gte, isNotNull, lte, ne, type SQL } from 'drizzle-or
 import { z } from 'zod';
 import { db } from '#/db/client.ts';
 import { covers, orders } from '#/db/schema.ts';
+import { writeLog } from '#/logs/write.ts';
 import { tillProcedure } from '#/orders/orders.ts';
 import type { Till } from '#/orders/save.ts';
 import { CoverAmounts, CoverInput, CoverRow } from './shapes.ts';
@@ -194,12 +195,26 @@ const confirm = tillProcedure
     return coverOf(till, input.id);
   });
 
+/** Deletes a cash-up not yet confirmed, logging what it held. */
 const remove = tillProcedure
   .input(CoverId)
   .output(CoverId)
   .handler(async ({ context: { till }, input }) => {
-    await editable(till, input.id);
-    await db.delete(covers).where(eq(covers.id, input.id));
+    const cover = await editable(till, input.id);
+
+    await db.transaction(async (tx) => {
+      await tx.delete(covers).where(eq(covers.id, input.id));
+      await writeLog(tx, {
+        posId: till.posId,
+        source: 'cover',
+        action: 'delete',
+        userId: till.userId,
+        coverId: input.id,
+        changes: (['beginAt', 'endAt', 'status', 'description', 'details'] as const).map(
+          (field) => ({ field, oldValue: cover[field], newValue: null }),
+        ),
+      });
+    });
 
     return { id: input.id };
   });

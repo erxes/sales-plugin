@@ -1,3 +1,4 @@
+import { PosCouponChecked, PosPricing } from '@sales/api/pos-client';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
@@ -25,6 +26,23 @@ export const PaidAmount = z.object({
 
 export type PaidAmount = z.infer<typeof PaidAmount>;
 
+/** Why a pricing plan priced a line: the plan, and for a scheduled one its window and moment. */
+const PricingReason = PosPricing.shape.lines.element.shape.reasons.element;
+
+/**
+ * One part of a line's discount, as a percent of its list amount: what the POS's pricing plans
+ * give, what a coupon gives, or the cashier's direct discount.
+ */
+export const LineDiscount = z.object({
+  kind: z.enum(['pricing', 'coupon', 'direct']),
+  percent: z.number(),
+  /** The plans' names, or the coupon's campaign. */
+  title: z.string().nullable(),
+  reasons: z.array(PricingReason).optional(),
+});
+
+export type LineDiscount = z.infer<typeof LineDiscount>;
+
 /** What went back to the buyer of a returned sale. */
 const ReturnInfo = z.object({
   cashAmount: Amount,
@@ -43,9 +61,28 @@ export const OrderRow = createSelectSchema(orders, {
   returnInfo: ReturnInfo.nullable(),
 });
 
+/** A line as the hub keeps it. */
+const OrderItemRow = createSelectSchema(orderItems, { discounts: z.array(LineDiscount) });
+
 /** An order with its lines, in the till's order. */
-export const OrderWithItems = OrderRow.extend({
-  items: z.array(createSelectSchema(orderItems)),
+export const OrderWithItems = OrderRow.extend({ items: z.array(OrderItemRow) });
+
+/** A line as the hub prices it, before it has an order: a new one has no id yet. */
+export const PricedLine = OrderItemRow.omit({
+  id: true,
+  orderId: true,
+  position: true,
+  createdAt: true,
+}).extend({ id: Id.optional() });
+
+/** The cart priced as saving it would, and why a coupon or the pricing plans did not price it. */
+export const OrderPreview = z.object({
+  lines: z.array(PricedLine),
+  total: z.int(),
+  coupon: PosCouponChecked.nullable(),
+  couponError: z.string().nullable(),
+  /** The sales API could not be asked: the cart is at the config's prices. */
+  pricingSkipped: z.boolean(),
 });
 
 export const ItemInput = z.object({
@@ -76,6 +113,8 @@ export const OrderInput = z.object({
   /** The cashier's discount on the order, within their limit in the POS's permission settings. */
   directDiscount: z.number().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   directIsAmount: z.boolean().default(false),
+  /** A loyalty coupon's code: checked online whenever the order is priced. */
+  couponCode: z.string().trim().min(1).max(100).nullish(),
   /** Which button saved it: `order` sends it to the kitchen, `pay` only keeps it for payment. */
   buttonType: z.enum(['order', 'pay', 'customer', 'kitchen', 'finish']).default('order'),
 });

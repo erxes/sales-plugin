@@ -2,15 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
 import type { ClientConfig } from '@sales/api/pos-client';
 import { eq } from 'drizzle-orm';
+import type { z } from 'zod';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
+import { logOrder } from '#/logs/write.ts';
 import { checkStock, stockOf } from '#/remainders/remainders.ts';
+import { type CheckedCoupon, checkCoupon, couponDiscount } from './coupon.ts';
 import { directDiscountPercent } from './discount.ts';
 import { announce } from './events.ts';
 import { type Bonus, type Line, pricedLines, type Sale } from './lines.ts';
-import { type Pricing, priceSale } from './pricing.ts';
+import { orderStart, type Pricing, priceSale } from './pricing.ts';
 import { orderDetail, type OrderDetail } from './queries.ts';
-import type { OrderInput } from './shapes.ts';
+import type { OrderInput, OrderPreview } from './shapes.ts';
 import { statusAfter } from './status.ts';
 import { nextNumber } from './numbers.ts';
 
@@ -53,21 +56,80 @@ const fieldsOf = (input: OrderInput, userId: string) => ({
   deliveryInfo: input.deliveryInfo ?? null,
   directDiscount: input.directDiscount,
   directIsAmount: input.directIsAmount,
+  couponCode: input.couponCode ?? null,
 });
 
+/** What the sales API said prices the sale: its pricing plans and their free units, and its coupon. */
+interface Online {
+  pricing: Pricing;
+  coupon: CheckedCoupon;
+}
+
 /**
- * The cart's lines priced: pricing plans first, then the cashier's direct discount, checked and
- * spread on what the plans left.
+ * The cart's lines priced: pricing plans first, then the coupon on what they left, then the
+ * cashier's direct discount, checked and spread on what is left.
  */
 const priced = (
   till: Till,
   input: OrderInput,
   sale: Pick<Sale, 'items' | 'bonuses'>,
-  pricing: Pricing,
+  online: Online,
 ) =>
-  pricedLines(till.config, { type: input.type, ...sale }, pricing.plans, (left) =>
-    directDiscountPercent(till.config, till.userId, input, left),
+  pricedLines(
+    till.config,
+    { type: input.type, ...sale },
+    {
+      plans: online.pricing.plans,
+      coupon: couponDiscount(online.coupon),
+      directOf: (left) => directDiscountPercent(till.config, till.userId, input, left),
+    },
   );
+
+/**
+ * Asks the sales API what prices the cart, before the save's transaction, which holds the database
+ * while it runs: the plans, which sell at the config's prices when it can't be asked, then the
+ * coupon on what they left, which refuses. `order` is the one saved before, when it began.
+ */
+const askOnline = async (
+  till: Till,
+  input: OrderInput,
+  order?: { id: string; createdAt: Date },
+): Promise<Online> => {
+  const pricing = await priceSale(till, input, order?.createdAt);
+
+  return { pricing, coupon: await checkCoupon(till, input, order?.id, pricing.plans) };
+};
+
+/**
+ * The cart priced as saving it would, written nowhere. Plans or a coupon the sales API can't be
+ * asked about, or refuses, leave the price without them and say so.
+ */
+export const previewOrder = async (
+  till: Till,
+  input: OrderInput,
+): Promise<z.input<typeof OrderPreview>> => {
+  const pricing = await priceSale(till, input, await orderStart(till.posId, input.id));
+
+  const checked = await checkCoupon(till, input, input.id, pricing.plans).then(
+    (coupon) => ({ coupon, couponError: null }),
+    (error: unknown) => {
+      if (error instanceof ORPCError) return { coupon: null, couponError: error.message };
+
+      throw error;
+    },
+  );
+
+  return {
+    ...priced(
+      till,
+      input,
+      { items: input.items, bonuses: pricing.bonuses },
+      { pricing, coupon: checked.coupon },
+    ),
+    ...checked,
+    pricingSkipped: pricing.skipped,
+  };
+};
 
 type ItemStatus = Line['status'];
 
@@ -135,13 +197,13 @@ export const addOrder = async (till: Till, input: OrderInput) => {
 
   if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
-  const pricing = await priceSale(till, input);
+  const online = await askOnline(till, input);
 
   const { lines, total } = priced(
     till,
     input,
-    { items: input.items, bonuses: pricing.bonuses },
-    pricing,
+    { items: input.items, bonuses: online.pricing.bonuses },
+    online,
   );
 
   const now = new Date();
@@ -162,14 +224,24 @@ export const addOrder = async (till: Till, input: OrderInput) => {
       number: await nextNumber(tx, till.posId, till.config.pos, now),
       status,
       totalAmount: total,
-      pricingSkipped: pricing.skipped,
+      pricingSkipped: online.pricing.skipped,
       createdAt: now,
       updatedAt: now,
     });
 
     await writeLines(tx, id, lines, now);
 
-    return orderDetail(tx, till.posId, id);
+    const after = await orderDetail(tx, till.posId, id);
+
+    await logOrder(tx, {
+      posId: till.posId,
+      userId: till.userId,
+      action: 'create',
+      before: null,
+      after,
+    });
+
+    return after;
   });
 
   announce({ posId: till.posId, orderId: id, kind: 'order' });
@@ -186,9 +258,8 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
 
   if (!input.isPre) checkStock(till.config, await stockOf(till.posId), input.items);
 
-  // Priced before the transaction, which holds the database while it runs.
   const { createdAt } = editable(await orderDetail(db, till.posId, id));
-  const pricing = await priceSale(till, input, createdAt);
+  const online = await askOnline(till, input, { id, createdAt });
 
   const saved = await db.transaction(async (tx) => {
     const before = editable(await orderDetail(tx, till.posId, id));
@@ -201,14 +272,14 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
       kitchenParts({ ...item, source }, item.id ? kept.get(item.id) : undefined),
     );
 
-    const bonuses = pricing.bonuses.flatMap((bonus) =>
+    const bonuses = online.pricing.bonuses.flatMap((bonus) =>
       bonusParts(
         bonus,
         before.items.filter((item) => item.isBonus && item.productId === bonus.productId),
       ),
     );
 
-    const { lines, total } = priced(till, input, { items, bonuses }, pricing);
+    const { lines, total } = priced(till, input, { items, bonuses }, online);
     const now = new Date();
 
     await tx
@@ -216,7 +287,7 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
       .set({
         ...fieldsOf(input, till.userId),
         totalAmount: total,
-        pricingSkipped: pricing.skipped,
+        pricingSkipped: online.pricing.skipped,
         updatedAt: now,
         status: statusAfter(
           till.config,
@@ -237,7 +308,11 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
 
     await writeLines(tx, id, lines, now);
 
-    return orderDetail(tx, till.posId, id);
+    const after = await orderDetail(tx, till.posId, id);
+
+    await logOrder(tx, { posId: till.posId, userId: till.userId, action: 'update', before, after });
+
+    return after;
   });
 
   announce({ posId: till.posId, orderId: id, kind: 'order' });

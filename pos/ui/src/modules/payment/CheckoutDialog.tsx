@@ -27,7 +27,7 @@ const PaidType = ({ type, amount }: { type: string; amount: number }) => {
   );
 };
 
-/** The order before discounts, and what pricing plans and the cashier took off, when anything. */
+/** The order before discounts, and what pricing plans, a coupon and the cashier took off, when anything. */
 const OrderDiscount = ({
   items,
 }: {

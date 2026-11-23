@@ -50,7 +50,14 @@ export const ScrollArea = ({
       type={type ?? (width > 8 ? 'always' : undefined)}
       {...props}
     >
-      <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+      {/* Radix lays the content out as a table, which widens it to its longest line; a list that
+          scrolls only down keeps to the viewport's width, so a long line truncates instead. */}
+      <ScrollAreaPrimitive.Viewport
+        className={cn(
+          'h-full w-full rounded-[inherit]',
+          orientation !== 'horizontal' && '[&>div]:block!',
+        )}
+      >
         {children}
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar orientation={orientation} />

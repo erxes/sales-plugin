@@ -14,13 +14,14 @@ import {
   settle,
 } from './payments.ts';
 import { listOrders, orderDetail, ordersWithItems } from './queries.ts';
-import { addOrder, editOrder } from './save.ts';
+import { addOrder, editOrder, previewOrder } from './save.ts';
 import {
   AddPayment,
   CancelInput,
   OrderFilter,
   OrderId,
   OrderInput,
+  OrderPreview,
   OrderRow,
   OrderWithItems,
   ReturnInput,
@@ -48,6 +49,12 @@ const save = tillProcedure
   .handler(({ context: { till }, input }) =>
     input.id ? editOrder(till, input.id, input) : addOrder(till, input),
   );
+
+/** The cart priced as saving it would: its lines, total and coupon, before it is saved. */
+const preview = tillProcedure
+  .input(OrderInput)
+  .output(OrderPreview)
+  .handler(({ context: { till }, input }) => previewOrder(till, input));
 
 const detail = tillProcedure
   .input(OrderId)
@@ -90,6 +97,7 @@ const ItemStatus = z.object({ id: z.string().min(1), status: z.enum(['new', 'con
 
 export const orderProcedures = {
   save,
+  preview,
   detail,
   list,
   withItems,

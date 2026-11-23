@@ -151,4 +151,37 @@ describe('POS order points', () => {
       }),
     ).toMatchObject({ status: 400 });
   });
+
+  it('tells the till what a sale earns before it is pushed, writing nothing', async () => {
+    const { client, campaign, customer, wallet, token } = await setUp('org-sp4');
+    const tea = await addProduct('org-sp4', { name: 'Green tea', price: 5_000 });
+
+    const sale = {
+      ownerType: 'customer',
+      ownerId: customer.id,
+      lines: [{ productId: tea.id, quantity: 2, unitPrice: 5_000, discount: 0 }],
+      totalAmount: 10_000,
+    };
+
+    expect(await app.callPos(token, '/loyalty/earn-preview', sale)).toEqual({
+      status: 200,
+      json: {
+        earn: {
+          campaignTitle: campaign.title,
+          walletName: wallet.name,
+          points: 10,
+          skips: [],
+          error: null,
+        },
+      },
+    });
+    expect(await pointsOf(client, customer.id, wallet.id)).toBe(50);
+
+    const { token: plain } = await client.pos.create({ name: 'No points' });
+
+    expect(await app.callPos(plain, '/loyalty/earn-preview', sale)).toEqual({
+      status: 200,
+      json: { earn: null },
+    });
+  });
 });

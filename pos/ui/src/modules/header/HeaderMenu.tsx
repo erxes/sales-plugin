@@ -74,7 +74,10 @@ const Logout = () => {
   );
 };
 
-/** The till's menu: history, cash-up, settings, and the kitchen, waiting and report pages it has. */
+/**
+ * The till's menu: history, cash-up, settings, the change logs for admins, and the kitchen, waiting
+ * and report pages it has.
+ */
 export const HeaderMenu = () => {
   const mode = useAtomValue(modeAtom);
   const { config, isAdmin } = useConfig();
@@ -86,6 +89,7 @@ export const HeaderMenu = () => {
     { href: 'history', Icon: HistoryIcon, text: 'Захиалгын түүх' },
     { href: 'cover', Icon: TimerResetIcon, text: 'Хаалт' },
     { href: 'settings', Icon: SettingsIcon, text: 'Тохиргоо' },
+    ...(isAdmin ? [{ href: 'order-logs', Icon: HistoryIcon, text: 'Өөрчлөлтийн лог' }] : []),
     ...(kitchen ? [{ href: 'progress', Icon: PackagePlus, text: 'Бэлтгэл' }] : []),
     ...(waiting ? [{ href: 'waiting', Icon: HourglassIcon, text: 'Хүлээлгэ' }] : []),
     ...(isAdmin || seeReport ? [{ href: 'report', Icon: FileBarChart2Icon, text: 'Тайлан' }] : []),

@@ -59,6 +59,12 @@ const Header = ({ order }: { order: Order }) => {
   );
 };
 
+/** The pricing plans that priced a line or gave it free, as the receipt names them. */
+const planNamesOf = (item: Order['items'][number]) =>
+  item.discounts
+    .flatMap((part) => (part.kind === 'pricing' && part.title ? [part.title] : []))
+    .join(' + ');
+
 const Lines = ({ order }: { order: Order }) => {
   const { currency } = useConfig();
 
@@ -75,7 +81,7 @@ const Lines = ({ order }: { order: Order }) => {
               {formatMoney(Math.round(item.quantity * item.unitPrice) - item.discount, currency)}
             </span>
           </div>
-          {item.planNames.length > 0 && <p className="text-[10px]">{item.planNames.join(' + ')}</p>}
+          {planNamesOf(item) && <p className="text-[10px]">{planNamesOf(item)}</p>}
         </div>
       ))}
     </div>
