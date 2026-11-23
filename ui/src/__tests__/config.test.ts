@@ -1,3 +1,4 @@
+import { PluginRecordType } from '@erxes/core-contract';
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { describe, expect, it } from 'vite-plus/test';
@@ -26,5 +27,14 @@ describe('./config', () => {
     );
 
     expect(missing).toEqual([]);
+  });
+
+  it("gives deals custom fields under core's `sales.deal`, read from the deal", () => {
+    const deal = CONFIG.recordTypes?.find((type) => type.contentType === 'sales:deal');
+
+    expect(PluginRecordType.parse(deal?.properties?.type)).toBe('sales.deal');
+    expect(deal?.properties?.values('d1').queryKey).toEqual(
+      expect.arrayContaining([['sales', 'deals', 'properties']]),
+    );
   });
 });

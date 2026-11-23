@@ -163,6 +163,12 @@ export const EBARIMT_JOB = 'ebarimt.send';
 /** Core's invoice events: what an online invoice paid goes on its deal (`modules/deals/invoices.ts`). */
 export const PAYMENT_EVENTS = 'core.payment.';
 
+/**
+ * Accounting's answer after it posts a deal or POS order to its ledger, which sales keeps on the
+ * record (`modules/accounting/responses.ts`).
+ */
+export const ACCOUNTING_RESPONDED = 'accounting.sale_sync.responded';
+
 /** Core's catalog and contact events Erkhet gets a copy of (`modules/erkhet/catalog.ts`). */
 export const CATALOG_EVENTS = ['core.product.', 'core.customer.', 'core.company.'] as const;
 
@@ -211,6 +217,7 @@ export const manifest = {
   // views:read, customers:read: a loyalty assignment rewards a segment's members (`modules/loyalty/assignments`).
   // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
   // payments: online invoices pay a deal's online payment types (`modules/deals/invoices.ts`).
+  // events:read: accounting's answers after it posts deals and POS orders (`modules/accounting`).
   scopes: [
     'customers:read',
     'customers:write',
@@ -222,11 +229,13 @@ export const manifest = {
     'units:write',
     'users:read',
     'views:read',
+    'events:read',
   ],
   subscriptions: [
     `${UNIT_EVENTS}*`,
     `${PAYMENT_EVENTS}*`,
     ...CATALOG_EVENTS.map((prefix) => `${prefix}*`),
+    ACCOUNTING_RESPONDED,
   ],
   jobs: [
     { name: LEAD_JOB },

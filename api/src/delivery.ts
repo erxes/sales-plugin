@@ -13,6 +13,7 @@ import {
 } from '#/core.ts';
 import { logger } from '#/logger.ts';
 import { LOYALTY_ASSIGN_JOB, LOYALTY_PERIOD_JOB } from '#/loyalty-manifest.ts';
+import { keepAccountingResponse } from '#/modules/accounting/responses.ts';
 import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
 import { applyInvoiceEvent } from '#/modules/deals/invoices.ts';
 import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
@@ -98,6 +99,9 @@ export const deliveryRouter = (): Router => {
 
       // An online invoice paid, refunded or ended: its deal's payment follows.
       if (event.type.startsWith(PAYMENT_EVENTS)) await applyInvoiceEvent(event);
+
+      // Accounting posted a deal or POS order: its answer stays on the record.
+      await keepAccountingResponse(event);
 
       // A product, customer or company changed: Erkhet gets the change when it is on.
       if (CATALOG_EVENTS.some((prefix) => event.type.startsWith(prefix))) {
