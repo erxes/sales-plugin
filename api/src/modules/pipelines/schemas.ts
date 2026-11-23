@@ -2,6 +2,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
   labels,
+  PaymentType,
   pipelines,
   PROBABILITIES,
   STAGE_EXIT_RULES,
@@ -62,28 +63,14 @@ export const StageChanges = z
 
 export type StageInput = z.infer<typeof StageInput>;
 
-/**
- * A way to pay. A wallet's row pays with its points: the save gives it the wallet's key and,
- * untitled, the wallet's name (`walletPaymentRows`), so it needs neither.
- */
-export const PaymentType = z
-  .object({
-    type: z.string().trim().max(50).default(''),
-    title: z.string().trim().max(100).default(''),
-    icon: z.string().trim().max(60).optional(),
-    walletId: Id.nullish(),
-    online: z.boolean().optional(),
-    mustCustomer: z.boolean().optional(),
-    notSplit: z.boolean().optional(),
-    requireCode: z.boolean().optional(),
-    skipEbarimt: z.boolean().optional(),
-    /** Settings other plugins read, as 3.x kept them: `{ "preTax": true }` for a prepayment. */
-    config: z.string().trim().max(1000).optional(),
-  })
-  .refine((payment) => Boolean(payment.walletId || payment.type), {
+/** A way to pay as a member saves it: a code and a title unless it pays with a wallet's points. */
+export const PaymentTypeInput = PaymentType.refine(
+  (payment) => Boolean(payment.walletId || payment.type),
+  {
     message: 'Give the payment type a code',
     path: ['type'],
-  })
+  },
+)
   .refine((payment) => Boolean(payment.walletId || payment.title), {
     message: 'Give the payment type a title',
     path: ['title'],
@@ -123,7 +110,7 @@ export const PipelineFields = z.object({
   excludeCategoryIds: Ids.default([]),
   productIds: Ids.default([]),
   excludeProductIds: Ids.default([]),
-  paymentTypes: z.array(PaymentType).max(30).default([]),
+  paymentTypes: z.array(PaymentTypeInput).max(30).default([]),
 });
 
 export const PipelineInput = PipelineFields.extend({

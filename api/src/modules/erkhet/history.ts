@@ -13,7 +13,7 @@ import { columnsOf, CountedCursorPage, found, Id } from '#/modules/shared.ts';
 import { ACTIONS } from './documents.ts';
 import { type QueuedLog, queueAll, runSync } from './sync.ts';
 import { checkSynced, remainders } from './stock.ts';
-import { SyncLogFilters, SyncLogRow } from './schemas.ts';
+import { RemaindersInput, SyncLogFilters, SyncLogRow } from './schemas.ts';
 
 const view = permission('erkhet.view');
 const manage = permission('erkhet.manage');
@@ -241,14 +241,7 @@ export const erkhetSyncProcedures = {
     )
     .handler(({ input, context: { member } }) => checkSynced(member.orgId, input.ids)),
   remainders: readsCore(view, permission('deal.view'), permission('pos.view'))
-    .input(
-      z.object({
-        productIds: z.array(Id).min(1).max(100),
-        posId: Id.optional(),
-        accounts: z.string().trim().max(500).optional(),
-        locations: z.string().trim().max(500).optional(),
-      }),
-    )
+    .input(RemaindersInput)
     .output(
       z.array(
         z.object({

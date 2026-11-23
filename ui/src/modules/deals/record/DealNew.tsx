@@ -16,6 +16,7 @@ import { MembersPicker } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
+import type { Deal } from '~/lib/types.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -29,15 +30,11 @@ const Defaults = z
   })
   .partial();
 
-type Draft = {
-  name: string;
-  stageId: string | null;
-  customerId: string | null;
-  companyId: string | null;
-  assignedUserIds: string[];
-  closeDate: Date | null;
-  description: string;
-};
+/** The deal's first fields; no stage until the member or the opener picks one. */
+type Draft = Pick<
+  Deal,
+  'name' | 'customerId' | 'companyId' | 'assignedUserIds' | 'closeDate' | 'description'
+> & { stageId: string | null };
 
 /** A pipeline, then one of its open stages: the first ones until the member picks. */
 const usePlacement = (defaults: z.infer<typeof Defaults>) => {

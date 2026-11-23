@@ -10,17 +10,17 @@ import type { LineInput } from './schemas.ts';
 type Pipeline = typeof pipelines.$inferSelect;
 
 /** A line's price and its discounts, as `sales_deal_lines` keeps them. */
-export interface LineMoney {
-  quantity: number;
-  unitPrice: number;
-  /** The member's own percent; when 0, `manualDiscount` is the amount they took off. */
-  discountPercent: number;
-  manualDiscount: number;
-  pricingDiscount: number;
-  couponDiscount: number;
-  voucherDiscount: number;
-  taxPercent: number;
-}
+type LineMoney = Pick<
+  typeof dealLines.$inferSelect,
+  | 'quantity'
+  | 'unitPrice'
+  | 'discountPercent'
+  | 'manualDiscount'
+  | 'pricingDiscount'
+  | 'couponDiscount'
+  | 'voucherDiscount'
+  | 'taxPercent'
+>;
 
 /**
  * The money on a line, in the smallest unit: gross − discount + tax. The member's own discount,

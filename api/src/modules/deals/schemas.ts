@@ -90,6 +90,9 @@ export const CreateDeal = z.object({
   customerCode: CustomerCode.optional(),
 });
 
+/** To `stageId`, just before `beforeId` or last without it. */
+export const MoveDeal = z.object({ id: Id, stageId: Id, beforeId: Id.optional() });
+
 /** Only the fields sent change. */
 export const UpdateDeal = z
   .object(dealFields)

@@ -1,3 +1,4 @@
+import type { Client } from '@sales/api';
 import { IconBuildingWarehouse, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -23,7 +24,7 @@ import { orpc } from '~/orpc.ts';
 
 type Remainder = Counted & { id: string };
 
-type Lookup = { productIds: string[]; posId?: string; accounts?: string; locations?: string };
+type Lookup = Parameters<Client['erkhet']['remainders']>[0];
 
 const useColumns = (productIds: string[]): RecordTableColumnDef<Remainder>[] => {
   const { t } = useTranslation('sales');

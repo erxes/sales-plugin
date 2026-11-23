@@ -7,6 +7,8 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { Id } from '#/modules/shared.ts';
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { stages } from './pipelines.ts';
@@ -56,15 +58,18 @@ export const ERKHET_SYNC_STATUSES = ['pending', 'success', 'failed'] as const;
 
 type PayField = (typeof ERKHET_PAY_FIELDS)[number];
 
+/** One of Erkhet's codes: an account, location or category. */
+export const Code = z.string().trim().max(100);
+
 /** Erkhet's account and location for the lines placed in a branch and department. */
-export interface MoveRule {
-  branchId: string | null;
-  departmentId: string | null;
-  account: string;
-  location: string;
-  moveAccount: string;
-  moveLocation: string;
-}
+export const MoveRule = z.object({
+  branchId: Id.nullable(),
+  departmentId: Id.nullable(),
+  account: Code,
+  location: Code,
+  moveAccount: Code,
+  moveLocation: Code,
+});
 
 /** The organisation's Erkhet connection; none: Erkhet is off. */
 export const erkhetSettings = table('erkhet_settings', {
@@ -117,7 +122,7 @@ export const erkhetStageConfigs = table(
     hasCityTax: boolean(),
     /** eBarimt rules whose tax type and code go with the lines they cover. */
     ruleIds: text().array().notNull().default(emptyTextArray),
-    moveRules: jsonb().$type<MoveRule[]>().notNull().default([]),
+    moveRules: jsonb().$type<z.infer<typeof MoveRule>[]>().notNull().default([]),
     /** A deal property that gets Erkhet's answer when it refuses. */
     responseField: text(),
     createdBy: text().notNull(),

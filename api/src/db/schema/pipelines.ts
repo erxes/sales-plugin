@@ -9,6 +9,8 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { Id } from '#/modules/shared.ts';
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 
@@ -52,29 +54,34 @@ export const stageColor = (probability: (typeof PROBABILITIES)[number], order: n
       ? '#94a3b8'
       : (STAGE_COLORS[order % STAGE_COLORS.length] ?? '#64748b');
 
-/** A way a pipeline's deals or a POS's orders are paid (card, transfer, points, QPay). */
-export interface PaymentType {
-  type: string;
-  title: string;
-  icon?: string;
+/**
+ * A way a pipeline's deals or a POS's orders are paid (card, transfer, points, QPay). A wallet's
+ * row may come in untitled and without a code; the save fills both (`walletPaymentRows`).
+ */
+export const PaymentType = z.object({
+  type: z.string().trim().max(50).default(''),
+  title: z.string().trim().max(100).default(''),
+  icon: z.string().trim().max(60).optional(),
   /**
    * Pays with this loyalty wallet's points, under its spending rules. Its `type` is
    * `loyalty_<walletId>`, so a payment names its wallet whatever the rows say later.
    */
-  walletId?: string | null;
+  walletId: Id.nullish(),
   /** Paid by an online invoice from core's payment gateways, never typed in. */
-  online?: boolean;
+  online: z.boolean().optional(),
   /** Only for a sale with a customer. */
-  mustCustomer?: boolean;
+  mustCustomer: z.boolean().optional(),
   /** Never beside another payment on the same sale. */
-  notSplit?: boolean;
+  notSplit: z.boolean().optional(),
   /** Takes the customer's code (their QR) before it pays. */
-  requireCode?: boolean;
+  requireCode: z.boolean().optional(),
   /** Its share of the sale gets no eBarimt receipt. */
-  skipEbarimt?: boolean;
+  skipEbarimt: z.boolean().optional(),
   /** Settings other plugins read, as 3.x kept them: `{ "preTax": true }` for a prepayment. */
-  config?: string;
-}
+  config: z.string().trim().max(1000).optional(),
+});
+
+export type PaymentType = z.infer<typeof PaymentType>;
 
 /** A group of pipelines, such as one per sales team. */
 export const boards = table(
