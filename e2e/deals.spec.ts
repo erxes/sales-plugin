@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, expectAccessible, openPanelTab, test, unique } from './fixtures.ts';
+import { answerTo, expect, expectAccessible, openPanelTab, test, unique } from './fixtures.ts';
 
 const boxOf = async (locator: Locator) => {
   const box = await locator.boundingBox();
@@ -102,12 +102,10 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   const offer = await boxOf(page.getByRole('region', { name: 'Offer' }));
 
   // The card lands at once; the API has the deal there once the move answers.
-  const moved = page.waitForResponse(
-    (response) => response.url().endsWith('/deals/move') && response.request().method() === 'POST',
-  );
+  const moved = answerTo(page, 'deals/move');
 
   await drag(page, card, offer.x + offer.width / 2, offer.y + 60);
-  expect((await moved).ok()).toBe(true);
+  await moved;
   await expect(
     page.getByRole('region', { name: 'Offer' }).getByRole('button', { name }),
   ).toBeVisible();

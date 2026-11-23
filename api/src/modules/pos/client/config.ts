@@ -1,17 +1,22 @@
 import type { Product } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
 import { asc, eq } from 'drizzle-orm';
 import { config } from '#/config.ts';
 import { withOrg } from '#/db/client.ts';
 import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
+import { logger } from '#/logger.ts';
 import {
+  activeRate,
   lookupProducts,
   orgCurrency,
+  orgDay,
   productCategories,
   productsInCategory,
   withSubcategories,
 } from '#/modules/deals/catalog.ts';
 import { withPosBase } from '#/modules/pricing/pos.ts';
 import { columnsOf } from '#/modules/shared.ts';
+import { convertAmount } from '#/money.ts';
 import { passwordHashes } from '../passwords.ts';
 import { posFor } from '../pos.service.ts';
 import { tillUsers } from './users.ts';
@@ -71,6 +76,57 @@ const menuCategories = async (orgId: string, products: Product[]) => {
 };
 
 /**
+ * The till sells in the organisation's `currency`: a product priced in another takes the sync
+ * day's rate, asked of core once per currency, and one whose currency has none is left out, as
+ * when core refuses to say (the owner hasn't let sales read rates yet). Core out of reach fails
+ * the sync, so the hub keeps the menu it has.
+ */
+const inOrgCurrency = async ({ orgId, posId }: PosRef, currency: string) => {
+  const day = await orgDay(orgId);
+  const asked = new Map<string, ReturnType<typeof activeRate>>();
+
+  const rateOf = (other: string) => {
+    const found =
+      asked.get(other) ??
+      activeRate(orgId, day, other, currency).catch((error: unknown) => {
+        if (!(error instanceof ORPCError) || error.status >= 500) throw error;
+
+        logger.warn({ err: error, orgId, posId, currency: other }, 'POS menu: rate refused');
+
+        return null;
+      });
+
+    asked.set(other, found);
+
+    return found;
+  };
+
+  return async (products: Product[]) =>
+    (
+      await Promise.all(
+        products.map(async (product) => {
+          if (product.currency === currency) return [product];
+
+          const rate = await rateOf(product.currency);
+
+          if (!rate || rate.mainCurrency !== currency) {
+            logger.warn(
+              { orgId, posId, productId: product.id, currency: product.currency, day },
+              'POS menu: no exchange rate for the product, left out',
+            );
+
+            return [];
+          }
+
+          const price = convertAmount(product.price, rate.rate, product.currency, currency);
+
+          return [{ ...product, price, currency }];
+        }),
+      )
+    ).flat();
+};
+
+/**
  * Everything a POS client needs to sell: its settings, its menu with core's
  * products, its tables, and the products its settings name (service charge,
  * category add-ons).
@@ -98,8 +154,11 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
   });
 
   const currency = await orgCurrency(orgId);
+  const converted = await inOrgCurrency({ orgId, posId }, currency);
+
   // Its POS base pricing plans are in the prices it sells at.
-  const priced = (products: Product[]) => withPosBase(orgId, settings, currency, products);
+  const priced = async (products: Product[]) =>
+    withPosBase(orgId, settings, currency, await converted(products));
 
   const menu = await Promise.all(
     groups.map(async ({ orgId: _orgId, ...fields }) => ({

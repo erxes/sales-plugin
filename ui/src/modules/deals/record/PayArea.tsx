@@ -6,7 +6,7 @@ import { CurrencySelect } from '~/components/CurrencySelect.tsx';
 import type { DealDetail, PaymentType } from '~/lib/types.ts';
 import { DealInvoices, OnlineRow } from './DealInvoices.tsx';
 import { PayCards } from './PayCards.tsx';
-import { type PayRow, payTypesOf } from './payDraft.ts';
+import { type DealMoney, type PayRow, payTypesOf } from './payDraft.ts';
 import { type PayDraft, usePayDraft } from './usePayDraft.ts';
 
 /** One payment being typed: its type, the customer's code when the type takes it, its currency and amount. */
@@ -70,32 +70,49 @@ const PayRowLine = ({
   );
 };
 
-/** What the draft leaves: the balance in each currency, or the change to give back. */
-const Balance = ({ balance }: { balance: Map<string, number> }) => {
+/**
+ * What the draft leaves in the deal's currency: the balance, or the change to give back. A payment
+ * in a currency the deal holds no rate for counts once saved, at today's rate.
+ */
+const Balance = ({
+  currency,
+  total,
+  paid,
+}: {
+  currency: string;
+  total: DealMoney;
+  paid: DealMoney;
+}) => {
   const { t } = useTranslation('sales');
   const money = useMoney();
-  const owed = [...balance].filter(([, amount]) => amount > 0);
-  const change = [...balance].filter(([, amount]) => amount < 0);
+  const balance = total.base - paid.base;
 
   return (
     <div className="flex flex-col gap-0.5 text-sm">
-      {owed.map(([currency, amount]) => (
-        <span key={currency}>
+      {balance > 0 && (
+        <span>
           {t('balance', 'Balance')}{' '}
           <span className="font-semibold tabular-nums text-warning-text">
-            {money(amount, currency)}
+            {money(balance, currency)}
           </span>
         </span>
-      ))}
-      {change.map(([currency, amount]) => (
-        <span key={currency}>
+      )}
+      {balance < 0 && (
+        <span>
           {t('change-due', 'Change')}{' '}
-          <span className="font-semibold tabular-nums">{money(-amount, currency)}</span>
+          <span className="font-semibold tabular-nums">{money(-balance, currency)}</span>
         </span>
-      ))}
-      {owed.length === 0 && change.length === 0 && (
+      )}
+      {balance === 0 && (
         <span className="font-medium text-success">{t('paid-in-full', 'Paid in full')}</span>
       )}
+      {[...paid.uncounted].map(([other, amount]) => (
+        <span key={other} className="text-xs text-muted-foreground">
+          {t('counts-when-saved', '{{amount}} counts at today’s rate once saved', {
+            amount: money(amount, other),
+          })}
+        </span>
+      ))}
     </div>
   );
 };
@@ -179,7 +196,11 @@ export const PayArea = ({
   const [shown, setShown] = useState<string | null>(null);
   const offered = payTypesOf(types, t('cash', 'Cash'));
   const byType = new Map(offered.map((payment) => [payment.type, payment]));
-  const multi = pay.totals.size > 1 || pay.rows.some((row) => row.currency !== deal.currency);
+
+  const multi =
+    deal.lines.some((line) => line.currency !== deal.currency) ||
+    pay.rows.some((row) => row.currency !== deal.currency);
+
   const blocked = Object.values(pay.problems).some((titles) => titles.length > 0);
 
   const onEscape = (event: KeyboardEvent) => {
@@ -239,7 +260,7 @@ export const PayArea = ({
       <DealInvoices deal={deal} types={offered} shown={shown} onShow={setShown} />
       <Problems problems={pay.problems} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Balance balance={pay.balance} />
+        <Balance currency={deal.currency} total={pay.total} paid={pay.paid} />
         <PayActions pay={pay} blocked={blocked} onClose={onClose} />
       </div>
     </form>

@@ -217,10 +217,13 @@ export const manifest = {
   // views:read, customers:read: a loyalty assignment rewards a segment's members (`modules/loyalty/assignments`).
   // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
   // payments: online invoices pay a deal's online payment types (`modules/deals/invoices.ts`).
+  // exchange_rates:read: a deal's lines and payments in other currencies, and a POS's products
+  // priced in them, count at the day's rate (`modules/deals/rates.ts`, `modules/pos/client/config.ts`).
   // events:read: accounting's answers after it posts deals and POS orders (`modules/accounting`).
   scopes: [
     'customers:read',
     'customers:write',
+    'exchange_rates:read',
     'payments:read',
     'payments:write',
     'products:read',

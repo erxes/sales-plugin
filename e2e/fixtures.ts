@@ -114,6 +114,21 @@ export const openRow = (within: Page | Locator, name: string | RegExp) =>
   within.getByRole('cell', { name }).getByText(name).click();
 
 /**
+ * The plugin's answer to the page's call of `procedure` (`posOrders/list`), which must succeed.
+ * Start it before the step that makes the call, a click or a `goto`. `goto` returns at the load
+ * event, but a plugin page calls for its data only once core's shell and the plugin's remote have
+ * booted, which takes seconds on a busy stack. What the page then shows has the usual time to appear.
+ */
+export const answerTo = async (page: Page, procedure: string) => {
+  const response = await page.waitForResponse(
+    (answer) =>
+      answer.url().endsWith(`/api/rpc/${procedure}`) && answer.request().method() === 'POST',
+  );
+
+  expect(response.ok(), `${procedure} answered ${String(response.status())}`).toBe(true);
+};
+
+/**
  * Axe violations in elements core or erxes-ui draws, which the plugin can't fix. Each is a core
  * gap in the PR's report; remove a line when core fixes it.
  */

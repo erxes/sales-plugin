@@ -1,5 +1,13 @@
 import type { APIRequestContext } from '@playwright/test';
-import { expect, expectAccessible, openRow, pageAction, test, unique } from './fixtures.ts';
+import {
+  answerTo,
+  expect,
+  expectAccessible,
+  openRow,
+  pageAction,
+  test,
+  unique,
+} from './fixtures.ts';
 
 /** Sends what the POS app sends, signed with its POS's token. */
 const pushFromTill = async (
@@ -90,7 +98,11 @@ test('an order the till pushed shows in the orders table and its sheet', async (
   });
 
   expect(await pushed.json()).toMatchObject({ orders: [{ id: expect.any(String) }] });
+
+  const listed = answerTo(page, 'posOrders/list');
+
   await page.goto(`/sales/pos/${pos.id}/orders`);
+  await listed;
   await expect(page.getByRole('cell', { name: number })).toBeVisible();
   await expect(page.getByLabel('Orders summary').getByRole('definition').first()).toHaveText(
     'MNT 5,000.00',
@@ -126,7 +138,10 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
     ],
   });
 
+  const listed = answerTo(page, 'posCovers/list');
+
   await page.goto(`/sales/pos/${pos.id}/covers`);
+  await listed;
   await expect(
     page.getByRole('navigation', { name: 'breadcrumb' }).getByText(pos.name),
   ).toBeVisible();

@@ -5,6 +5,7 @@ import { dealProcedures } from '#/modules/deals/deals.ts';
 import { invoiceProcedures } from '#/modules/deals/invoices.ts';
 import { lineFigureProcedures } from '#/modules/deals/line-figures.ts';
 import { lineProcedures } from '#/modules/deals/lines.ts';
+import { rateProcedures } from '#/modules/deals/rates.ts';
 import { receiptProcedures } from '#/modules/ebarimt/receipts.ts';
 import { groupProcedures, ruleProcedures } from '#/modules/ebarimt/rules.ts';
 import { settingsProcedures } from '#/modules/ebarimt/settings.ts';
@@ -45,6 +46,7 @@ export const router = {
   labels: labelProcedures,
   deals: dealProcedures,
   dealLines: { ...lineProcedures, ...lineFigureProcedures },
+  dealRates: rateProcedures,
   dealInvoices: invoiceProcedures,
   checklists: checklistProcedures,
   places: placeProcedures,

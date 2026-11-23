@@ -26,6 +26,8 @@ const SlipLine = z.object({
   quantity: z.number(),
   unitPrice: z.number(),
   amount: z.number(),
+  /** The line's currency, which `unitPrice` and `amount` are in. */
+  currency: z.string(),
 });
 
 /** What a branch and department prepare or hand over for a deal. */
@@ -39,7 +41,9 @@ export const Slip = z.object({
   customerName: z.string().nullable(),
   headerText: z.string(),
   footerText: z.string(),
+  /** The deal's currency, which `amount` is in. */
   currency: z.string(),
+  /** The lines' `baseAmount` added up. */
   amount: z.number(),
   lines: z.array(SlipLine),
 });

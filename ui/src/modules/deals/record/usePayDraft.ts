@@ -5,7 +5,6 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { DealDetail, PaymentType } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import {
-  balanceOf,
   onlineOf,
   paidOf,
   payloadOf,
@@ -15,7 +14,7 @@ import {
   raisedOf,
   rowsOf,
   toggleRow,
-  totalsOf,
+  totalOf,
 } from './payDraft.ts';
 
 /** An online invoice being asked for: its type and the amount as typed. */
@@ -67,17 +66,10 @@ export const usePayDraft = (deal: DealDetail, types: PaymentType[], onSaved: () 
   const [code, setCode] = useState('');
   const waiting = useWaiting(deal.id);
   const update = useSavePayments(onSaved);
-  const totals = totalsOf(deal);
+  const total = totalOf(deal);
 
-  // What is left in a currency once `next` is paid; invoices still waiting count in the deal's.
-  const leftBy = (next: PayRow[]) => {
-    const paid = paidOf(deal, online, next);
-
-    return (currency: string) =>
-      (totals.get(currency) ?? 0) -
-      (paid.get(currency) ?? 0) -
-      (currency === deal.currency ? waiting : 0);
-  };
+  // What is left in the deal's currency once `next` is paid, less the invoices still waiting.
+  const leftBy = (next: PayRow[]) => total.base - paidOf(deal, online, next).base - waiting;
 
   // The types paid more that take the customer's code, by title.
   const needingCode = (next: PayRow[]) => [
@@ -108,7 +100,7 @@ export const usePayDraft = (deal: DealDetail, types: PaymentType[], onSaved: () 
       return;
     }
 
-    const left = leftBy(rows)(deal.currency);
+    const left = leftBy(rows);
 
     setInvoices(
       toggleInvoice(invoices, payment.type, left > 0 ? toAmountInput(left, deal.currency) : ''),
@@ -127,8 +119,8 @@ export const usePayDraft = (deal: DealDetail, types: PaymentType[], onSaved: () 
     invoices,
     code,
     setCode,
-    totals,
-    balance: balanceOf(totals, paidOf(deal, online, rows)),
+    total,
+    paid: paidOf(deal, online, rows),
     problems: {
       ...problemsOf(types, rows, invoiced),
       code: code.trim() ? [] : needingCode(rows),
@@ -146,7 +138,7 @@ export const usePayDraft = (deal: DealDetail, types: PaymentType[], onSaved: () 
     dropInvoice: (type: string) => setInvoices(invoices.filter((draft) => draft.type !== type)),
     confirm: () => save(rows),
     payRest: () =>
-      save(payRest(rows, totals, leftBy, (type) => Boolean(byType.get(type)?.walletId))),
+      save(payRest(rows, deal.currency, leftBy, (type) => Boolean(byType.get(type)?.walletId))),
   };
 };
 

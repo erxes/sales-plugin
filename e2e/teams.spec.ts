@@ -1,4 +1,4 @@
-import { expect, expectAccessible, test, unique, unitIn } from './fixtures.ts';
+import { answerTo, expect, expectAccessible, test, unique, unitIn } from './fixtures.ts';
 
 test('departments come from core, and one moves up when its parent goes there', async ({
   page,
@@ -60,7 +60,10 @@ test('a pipeline is kept to a department, and its deals filtered by one', async 
     .poll(async () => (await sales.pipelines.get({ id: pipeline.id })).departmentIds)
     .toEqual([team.id]);
 
+  const listed = answerTo(page, 'deals/list');
+
   await page.goto(`/sales/deals/${pipeline.id}?view=list`);
+  await listed;
   await expect(page.getByRole('cell', { name: theirs })).toBeVisible();
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('option', { name: 'Departments' }).click();

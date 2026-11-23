@@ -39,7 +39,7 @@ const SlipView = ({ slip }: { slip: Slip }) => {
               <td className="text-right tabular-nums">
                 {line.quantity} {line.unit ?? ''}
               </td>
-              <td className="text-right tabular-nums">{money(line.amount, slip.currency)}</td>
+              <td className="text-right tabular-nums">{money(line.amount, line.currency)}</td>
             </tr>
           ))}
         </tbody>

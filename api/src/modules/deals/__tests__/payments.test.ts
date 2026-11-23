@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addCustomer, addProduct } from '#/test/fake-core.ts';
+import { addRate } from '#/test/fake-rates.ts';
 import { campaignIn, dealIn } from '#/modules/loyalty/scores/__tests__/helpers.ts';
 
 /** A pipeline whose payment types each set a rule, and a deal of one phone (100_000) in it. */
@@ -77,6 +78,8 @@ describe('deal payments', () => {
   it('keeps payments in other currencies apart, one per type and currency', async () => {
     const { client, deal } = await setUp('org-pay2');
 
+    addRate('org-pay2', 'USD', 3450);
+
     const payForeign = (foreignPayments: { type: string; currency: string; amount: number }[]) =>
       client.deals.update({ id: deal.id, foreignPayments });
 
@@ -112,6 +115,7 @@ describe('deal payments', () => {
     const { campaign } = await campaignIn(client);
     const { deal, points } = await dealIn(client, orgId, campaign);
 
+    addRate(orgId, 'USD', 3450);
     await expect(
       client.deals.update({
         id: deal.id,

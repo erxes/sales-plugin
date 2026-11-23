@@ -42,7 +42,10 @@ export interface DealRelation {
   end?: string;
 }
 
-/** A payment in a currency other than the deal's; eBarimt, Erkhet and points never count it. */
+/**
+ * A payment in a currency other than the deal's, which counts at the deal's rate for it
+ * (`sales_deal_rates`); eBarimt and Erkhet never count it, and points never pay in it.
+ */
 export interface ForeignPayment {
   type: string;
   /** ISO 4217, never the deal's own currency. */
@@ -94,9 +97,9 @@ export const deals = table(
     payments: jsonb().$type<Record<string, number>>().notNull().default({}),
     /** What was paid in other currencies, one row per payment type and currency. */
     foreignPayments: jsonb().$type<ForeignPayment[]>().notNull().default([]),
-    /** Sum of the used lines' amounts in the deal's currency, kept with the lines. */
+    /** Sum of the used lines' `baseAmount`, in the deal's currency, kept with the lines. */
     totalAmount: money().notNull().default(0),
-    /** Sum of the lines in the deal's currency not used yet. */
+    /** Sum of the `baseAmount` of the lines not used yet. */
     unusedAmount: money().notNull().default(0),
     /** ISO 4217; the organisation's currency. */
     currency: text().notNull(),
@@ -127,8 +130,8 @@ export const deals = table(
 );
 
 /**
- * A product or service on a deal. Amounts are in the line's currency's smallest unit; the deal's
- * totals count only the lines in the deal's currency.
+ * A product or service on a deal. Amounts are in the line's currency's smallest unit, but
+ * `baseAmount`, which the deal's totals add, is in the deal's.
  */
 export const dealLines = table(
   'deal_lines',
@@ -162,6 +165,11 @@ export const dealLines = table(
     vatApplied: boolean().notNull().default(false),
     /** quantity × unitPrice − discount + tax. */
     amount: money().notNull(),
+    /**
+     * `amount` in the deal's currency: itself in it, else at the deal's rate for the line's
+     * currency (`sales_deal_rates`); null while the deal holds none. Restated with the totals.
+     */
+    baseAmount: money(),
     /** Used lines count in the deal's total; the rest in its unused amount. */
     used: boolean().notNull().default(true),
     /** A free product a pricing plan gave; replaced whenever the lines change. */

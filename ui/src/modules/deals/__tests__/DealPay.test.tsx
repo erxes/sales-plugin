@@ -52,6 +52,7 @@ const lineOf = (id: string, amount: number): DealLine => ({
   tax: 0,
   vatApplied: false,
   amount,
+  baseAmount: amount,
   used: true,
   bonus: false,
   assignedUserId: null,

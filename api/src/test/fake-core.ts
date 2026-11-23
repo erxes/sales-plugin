@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
 import { fakePayments } from './fake-payments.ts';
+import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, products } from './fake-products.ts';
 import { fakeFields } from './fake-fields.ts';
 import { fakeUnits } from './fake-units.ts';
@@ -176,6 +177,7 @@ export const fakeCore = {
       units: fakeUnits(orgId),
       views: fakeViews(orgId),
       payments: fakePayments(orgId),
+      exchangeRates: fakeExchangeRates(orgId),
       fields: fakeFields(orgId),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
@@ -196,7 +198,13 @@ export const fakeCore = {
         },
       },
       organizations: {
-        current: async () => ({ id: orgId, name: orgId, country: 'MN', currency: 'MNT' }),
+        current: async () => ({
+          id: orgId,
+          name: orgId,
+          country: 'MN',
+          currency: 'MNT',
+          timezone: 'UTC',
+        }),
       },
     };
   },

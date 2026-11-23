@@ -1,9 +1,10 @@
 import { and, count, eq, isNull, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { deals } from '#/db/schema/deals.ts';
-import { pipelines, stages } from '#/db/schema/pipelines.ts';
+import { PROBABILITIES, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
@@ -17,8 +18,10 @@ import { createDeal } from './create.ts';
 import { publishArchived, publishChanges } from './activity.ts';
 import { assertLineAssignees, dealColumns, dealFor } from './deals.service.ts';
 import { followLines } from './follow-lines.ts';
-import { linesOf, lockDeal } from './lines.service.ts';
+import { linesOf, lockDeal, refreshTotals } from './lines.service.ts';
 import { assertPayments, typedPayments } from './payments.ts';
+import { ratesToTake } from './rates.ts';
+import { DealRate, keepRates, ratesOf } from './rates.service.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
 import { propertyProcedures } from './properties.ts';
@@ -76,7 +79,7 @@ const totals = reads(view)
       .groupBy(deals.currency),
   );
 
-/** A deal with its lines and where it sits. */
+/** A deal with its lines, the rates it holds for their other currencies, and where it sits. */
 const get = reads(view)
   .input(z.object({ id: Id }))
   .output(
@@ -84,7 +87,9 @@ const get = reads(view)
       pipelineId: z.string(),
       boardId: z.string(),
       stageName: z.string(),
+      probability: z.enum(PROBABILITIES),
       lines: z.array(DealLine),
+      rates: z.array(DealRate),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -95,6 +100,7 @@ const get = reads(view)
           pipelineId: pipelines.id,
           boardId: pipelines.boardId,
           stageName: stages.name,
+          probability: stages.probability,
         })
         .from(deals)
         .innerJoin(stages, eq(stages.id, deals.stageId))
@@ -105,6 +111,7 @@ const get = reads(view)
     return {
       ...deal,
       lines: await linesOf(tx, deal.id),
+      rates: await ratesOf(tx, deal.id),
     };
   });
 
@@ -118,6 +125,15 @@ const update = callsCore(manage)
   .output(Deal)
   .handler(async ({ input: { id, customerCode, ...fields }, context: { member, inOrg } }) => {
     await assertContacts(member.orgId, fields);
+
+    // A payment in a currency the deal holds no rate for takes today's.
+    const rates = fields.foreignPayments
+      ? await ratesToTake(
+          member.orgId,
+          (await withOrg(member.orgId, (tx) => dealFor(tx, member, id))).deal,
+          fields.foreignPayments.map((payment) => payment.currency),
+        )
+      : [];
 
     return inOrg(async (tx, afterCommit) => {
       // An invoice paid meanwhile waits: the payments below start from what it wrote.
@@ -137,6 +153,10 @@ const update = callsCore(manage)
       );
 
       assertPayments(pipeline.paymentTypes, deal, { ...deal, ...fields, payments }, customerCode);
+      await keepRates(tx, member, id, rates);
+
+      // Lines already in those currencies count from now on.
+      if (rates.length) await refreshTotals(tx, id);
 
       const updated = one(
         await tx

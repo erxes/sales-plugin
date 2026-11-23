@@ -69,6 +69,8 @@ export const dealOf = (fields: Partial<DealDetail> = {}): DealDetail => ({
   pipelineId: 'pipe-1',
   boardId: 'board-1',
   stageName: 'Open',
+  probability: '10',
   lines: [],
+  rates: [],
   ...fields,
 });

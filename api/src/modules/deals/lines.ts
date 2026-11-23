@@ -16,6 +16,8 @@ import { followLines } from './follow-lines.ts';
 import { LineProducts, LineProductsQuery, lineProducts } from './line-products.ts';
 import { linesOf, lockDeal, refreshTotals } from './lines.service.ts';
 import { type LinePlace, prepareLines } from './prepare.ts';
+import { ratesToTake } from './rates.ts';
+import { keepRates } from './rates.service.ts';
 import { DealLine, LineInput } from './schemas.ts';
 
 const columns = columnsOf(dealLines);
@@ -76,6 +78,12 @@ const add = callsCore(manage)
       deal.currency,
     );
 
+    const rates = await ratesToTake(
+      member.orgId,
+      deal,
+      prepared.map((line) => line.currency),
+    );
+
     await inOrg(async (tx, afterCommit) => {
       await lockDeal(tx, deal.id);
 
@@ -83,6 +91,7 @@ const add = callsCore(manage)
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, ...prepared);
+      await keepRates(tx, member, deal.id, rates);
 
       const [last] = await tx
         .select({ order: sql<number>`coalesce(max(${dealLines.order}), -1)` })
@@ -141,6 +150,8 @@ const update = callsCore(manage)
       saved,
     );
 
+    const rates = await ratesToTake(member.orgId, deal, prepared ? [prepared.currency] : []);
+
     await inOrg(async (tx) => {
       // The deal before its lines, as a move takes them: two changes never wait on each other.
       await lockDeal(tx, saved.dealId);
@@ -149,6 +160,7 @@ const update = callsCore(manage)
 
       assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
       await assertTeamRefs(tx, input.line);
+      await keepRates(tx, member, deal.id, rates);
 
       const line = one(
         await tx

@@ -124,7 +124,7 @@ export const config = (
     },
   ],
   slots: [],
-  categories: [{ id: 'cat-1', name: 'Drinks', parentId: null, createdAt: when }],
+  categories: [{ id: 'cat-1', name: 'Drinks', code: null, parentId: null, createdAt: when }],
   users,
   settingsUrl: 'http://erxes.test/sales/settings/pos/pos-1',
   extraProducts: [],

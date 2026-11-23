@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { ALL_PERMISSIONS, permission } from '#/core.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { addRate } from '#/test/fake-rates.ts';
 
 const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
@@ -77,10 +78,12 @@ describe('deal lines', () => {
     expect(saved).toMatchObject({ totalAmount: 522_000, unusedAmount: 0 });
   });
 
-  it('keeps a line in another currency out of the deal’s totals until it is in the deal’s', async () => {
+  it('counts a line in another currency at the deal’s rate, and in the deal’s at its own price', async () => {
     const orgId = 'org-ln2';
     const { client, deal } = await setUp(orgId);
     const lens = await addProduct(orgId, { name: 'Lens', price: 50_000, currency: 'USD' });
+
+    addRate(orgId, 'USD', 3450);
 
     const lines = await client.dealLines.add({
       dealId: deal.id,
@@ -90,11 +93,18 @@ describe('deal lines', () => {
       ],
     });
 
+    // $1,000.00 at ₮3,450 is ₮3,450,000.00.
     expect(lines).toMatchObject([
-      { name: 'Lens', currency: 'USD', unitPrice: 50_000, amount: 100_000 },
-      { name: 'Cleaning', currency: 'MNT', amount: 10_000 },
+      {
+        name: 'Lens',
+        currency: 'USD',
+        unitPrice: 50_000,
+        amount: 100_000,
+        baseAmount: 345_000_000,
+      },
+      { name: 'Cleaning', currency: 'MNT', amount: 10_000, baseAmount: 10_000 },
     ]);
-    expect((await client.deals.get({ id: deal.id })).totalAmount).toBe(10_000);
+    expect((await client.deals.get({ id: deal.id })).totalAmount).toBe(345_010_000);
 
     // In the deal's currency the lens needs a price in it.
     await expect(

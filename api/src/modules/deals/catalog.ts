@@ -5,28 +5,57 @@ import { core } from '#/core.ts';
 import { logger } from '#/logger.ts';
 import { goneFromCore } from '#/modules/shared.ts';
 
-// What deals read from core: the organisation's currency, products, customers
-// and companies. Call these before the transaction opens (`callsCore`).
+// What deals read from core: the organisation's currency and time zone, exchange rates,
+// products, customers and companies. Call these before the transaction opens (`callsCore`).
 
-const currencies = new Map<string, { currency: string; until: number }>();
+const organizations = new Map<string, { currency: string; timeZone: string; until: number }>();
 
-/** The organisation's currency (ISO 4217), cached for five minutes. */
-export const orgCurrency = async (orgId: string) => {
-  const cached = currencies.get(orgId);
+/** The organisation's currency (ISO 4217) and time zone, cached for five minutes. */
+const organizationOf = async (orgId: string) => {
+  const cached = organizations.get(orgId);
 
-  if (cached && cached.until > Date.now()) return cached.currency;
+  if (cached && cached.until > Date.now()) return cached;
 
   const organization = await core
     .forOrg(orgId)
     .organizations.current()
     .catch(passCoreError('settings'));
 
-  const currency = organization.currency ?? 'MNT';
+  const found = {
+    currency: organization.currency ?? 'MNT',
+    timeZone: organization.timezone,
+    until: Date.now() + 5 * 60_000,
+  };
 
-  currencies.set(orgId, { currency, until: Date.now() + 5 * 60_000 });
+  organizations.set(orgId, found);
 
-  return currency;
+  return found;
 };
+
+/** The organisation's currency (ISO 4217). */
+export const orgCurrency = async (orgId: string) => (await organizationOf(orgId)).currency;
+
+/** The day `at` falls on in the organisation's time zone, `YYYY-MM-DD`. */
+export const orgDay = async (orgId: string, at = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: (await organizationOf(orgId)).timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(at);
+
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((piece) => piece.type === type)?.value ?? '';
+
+  return `${part('year')}-${part('month')}-${part('day')}`;
+};
+
+/** Core's rate of `currency` against `base` in force on `day`; null when the organisation has none. */
+export const activeRate = (orgId: string, day: string, currency: string, base: string) =>
+  core
+    .forOrg(orgId)
+    .exchangeRates.getActiveRate({ date: day, rateCurrency: currency, mainCurrency: base })
+    .catch(passCoreError('exchange rates'));
 
 /** The ids without repeats, in pages of 100: core takes at most that many per call. */
 const pagesOf = (ids: string[]) => {

@@ -61,6 +61,7 @@ const lineOf = (fields: Partial<DealLine>): DealLine => ({
   tax: 0,
   vatApplied: false,
   amount: 100_000,
+  baseAmount: fields.amount ?? 100_000,
   used: true,
   bonus: false,
   assignedUserId: null,

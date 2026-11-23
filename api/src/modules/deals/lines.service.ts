@@ -5,6 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import type { pipelines } from '#/db/schema/pipelines.ts';
 import { columnsOf } from '#/modules/shared.ts';
+import { restateBaseAmounts } from './rates.service.ts';
 import type { LineInput } from './schemas.ts';
 
 type Pipeline = typeof pipelines.$inferSelect;
@@ -148,19 +149,21 @@ export const linesOf = (tx: Tx, dealId: string) =>
     .where(eq(dealLines.dealId, dealId))
     .orderBy(asc(dealLines.order), asc(dealLines.createdAt));
 
-/** The deal's lines in its own currency: what its totals, receipts and plans count. */
+/** The deal's lines in its own currency: what its receipts and plans count. */
 export const inDealCurrency = (dealId: string, currency: string) =>
   and(eq(dealLines.dealId, dealId), eq(dealLines.currency, currency));
 
+// A line the deal holds no rate for has no `baseAmount`, so it adds nothing yet.
 const sumOf = (used: boolean) =>
-  sql<number>`coalesce((select sum(${dealLines.amount}) from ${dealLines} where ${dealLines.dealId} = ${deals.id} and ${dealLines.used} = ${used} and ${dealLines.currency} = ${deals.currency}), 0)`;
+  sql<number>`coalesce((select sum(${dealLines.baseAmount}) from ${dealLines} where ${dealLines.dealId} = ${deals.id} and ${dealLines.used} = ${used}), 0)`;
 
 /**
- * Recomputes the deal's totals from its lines in the deal's currency, in the same transaction;
- * lines in other currencies have their own totals on the deal's tab.
+ * Restates each line's amount in the deal's currency, then the deal's totals from them, in the
+ * same transaction: lines in other currencies count at the deal's rates for them.
  */
 export const refreshTotals = async (tx: Tx, dealId: string) => {
   await lockDeal(tx, dealId);
+  await restateBaseAmounts(tx, dealId);
   await tx
     .update(deals)
     .set({ totalAmount: sumOf(true), unusedAmount: sumOf(false) })

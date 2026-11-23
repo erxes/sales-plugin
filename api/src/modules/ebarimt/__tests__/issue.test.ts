@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { addCompany, addProduct } from '#/test/fake-core.ts';
+import { addRate } from '#/test/fake-rates.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 
@@ -307,6 +308,7 @@ describe('ebarimt receipts', () => {
     const { client, pipeline, stages, open, paid, phone } = await setUp(orgId);
     const lens = await addProduct(orgId, { name: 'Lens', price: 5_000, currency: 'USD' });
 
+    addRate(orgId, 'USD', 3450);
     await client.pipelines.update({
       id: pipeline.id,
       name: pipeline.name,
