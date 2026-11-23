@@ -6,7 +6,7 @@ import { DealCoupon } from '@/loyalty/coupons/DealCoupon.tsx';
 import { DealPointsHint } from '@/loyalty/scores/DealPointsHint.tsx';
 import { DealVoucher } from '@/loyalty/vouchers/DealVoucher.tsx';
 import { Breakdown } from './Breakdown.tsx';
-import { balanceOf, savedPaidOf, totalsOf } from './payDraft.ts';
+import { amountsOf, currenciesOf, savedPaidOf, totalOf } from './payDraft.ts';
 
 /** One figure of the totals: its label small above, an amount per currency under it. */
 const Figure = ({
@@ -77,8 +77,9 @@ const PayToggle = ({
 
 /**
  * Under the lines, one row: the breakdown, coupon and vouchers on the left; total, paid and
- * balance in each currency on the right, then Pay, which opens the pay area below and then reads
- * Close.
+ * balance in the deal's currency on the right, lines and payments in others at its rates, then
+ * Pay, which opens the pay area below and then reads Close. What the deal holds no rate for shows
+ * apart in its own currency.
  */
 export const LinesFooter = ({
   deal,
@@ -92,21 +93,16 @@ export const LinesFooter = ({
   onPaying: (paying: boolean) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const totals = totalsOf(deal);
+  const total = totalOf(deal);
   const paid = savedPaidOf(deal);
-  const currencies = [...new Set([...totals.keys(), ...paid.keys()])];
-
-  const amountsOf = (sums: Map<string, number>) =>
-    currencies.map((currency): [string, number] => [currency, sums.get(currency) ?? 0]);
+  const balance = total.base - paid.base;
 
   usePageHotkey('$', () => onPaying(!paying), { useKey: true, when: () => !disabled });
-
-  const balance = amountsOf(balanceOf(totals, paid));
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 border-t px-3 py-3">
       <div className="flex flex-wrap items-center gap-1">
-        <Breakdown deal={deal} currencies={[...totals.keys()]} disabled={disabled} />
+        <Breakdown deal={deal} currencies={currenciesOf(deal)} disabled={disabled} />
         <DealCoupon deal={deal} disabled={disabled} />
         <DealVoucher deal={deal} disabled={disabled} />
         <DealPointsHint deal={deal} />
@@ -115,16 +111,12 @@ export const LinesFooter = ({
           Pay wraps under the figures instead of running past the edge. */}
       <div className="ml-auto flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
         <dl className="flex items-end gap-x-5">
-          <Figure label={t('total', 'Total')} amounts={amountsOf(totals)} />
-          <Figure label={t('paid', 'Paid')} amounts={amountsOf(paid)} />
-          <Figure label={t('balance', 'Balance')} amounts={balance} due />
+          <Figure label={t('total', 'Total')} amounts={amountsOf(deal, total)} />
+          <Figure label={t('paid', 'Paid')} amounts={amountsOf(deal, paid)} />
+          <Figure label={t('balance', 'Balance')} amounts={[[deal.currency, balance]]} due />
         </dl>
         {(paying || !disabled) && (
-          <PayToggle
-            owed={balance.some(([, amount]) => amount > 0)}
-            paying={paying}
-            onPaying={onPaying}
-          />
+          <PayToggle owed={balance > 0} paying={paying} onPaying={onPaying} />
         )}
       </div>
     </div>

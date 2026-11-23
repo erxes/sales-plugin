@@ -20,6 +20,7 @@ export const productCategories = (data: Catalog) => ({
     const category: ProductCategory = {
       id: randomUUID(),
       name: input.name,
+      code: null,
       parentId: input.parentId ?? null,
       createdAt: new Date().toISOString(),
     };

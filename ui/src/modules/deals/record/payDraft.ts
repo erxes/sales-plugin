@@ -1,3 +1,4 @@
+import { inBase } from '@sales/api/money';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import type { DealDetail, PaymentType } from '~/lib/types.ts';
 
@@ -57,82 +58,89 @@ export const rowsOf = (deal: DealDetail, online: Set<string>): PayRow[] => [
   })),
 ];
 
-const add = (sums: Map<string, number>, currency: string, amount: number) =>
-  sums.set(currency, (sums.get(currency) ?? 0) + amount);
+/** Money in the deal's currency, and apart, by currency, what it holds no rate for yet. */
+export interface DealMoney {
+  base: number;
+  uncounted: Map<string, number>;
+}
 
-/** What the used lines come to, by currency; the deal's own currency first. */
-export const totalsOf = (deal: DealDetail) => {
-  const sums = new Map<string, number>([[deal.currency, 0]]);
+/** Amounts, each with its currency, added up in the deal's currency at the deal's rates. */
+const inDealMoney = (deal: DealDetail, entries: [number, string][]): DealMoney => {
+  const uncounted = new Map<string, number>();
+  let base = 0;
 
-  for (const line of deal.lines) if (line.used) add(sums, line.currency, line.amount);
+  for (const [amount, currency] of entries) {
+    const converted = amount === 0 ? 0 : inBase(amount, currency, deal.currency, deal.rates);
 
-  return sums;
-};
-
-/** What is paid by currency: the rows, and what the deal's invoices paid. */
-export const paidOf = (deal: DealDetail, online: Set<string>, rows: PayRow[]) => {
-  const sums = new Map<string, number>([[deal.currency, 0]]);
-
-  for (const [type, amount] of Object.entries(deal.payments)) {
-    if (online.has(type)) add(sums, deal.currency, amount);
+    if (converted === null) uncounted.set(currency, (uncounted.get(currency) ?? 0) + amount);
+    else base += converted;
   }
 
-  for (const row of rows) add(sums, row.currency, amountOf(row));
-
-  return sums;
+  return { base, uncounted };
 };
 
-/** What the deal has saved as paid, by currency. */
-export const savedPaidOf = (deal: DealDetail) => {
-  const sums = new Map<string, number>([[deal.currency, 0]]);
+/** What the used lines come to in the deal's currency: their `baseAmount`, as the deal's total. */
+export const totalOf = (deal: DealDetail) =>
+  inDealMoney(
+    deal,
+    deal.lines
+      .filter((line) => line.used)
+      .map((line): [number, string] =>
+        line.baseAmount === null ? [line.amount, line.currency] : [line.baseAmount, deal.currency],
+      ),
+  );
 
-  for (const amount of Object.values(deal.payments)) add(sums, deal.currency, amount);
+/** What is paid: the rows, and what the deal's invoices paid. */
+export const paidOf = (deal: DealDetail, online: Set<string>, rows: PayRow[]) =>
+  inDealMoney(deal, [
+    ...Object.entries(deal.payments)
+      .filter(([type]) => online.has(type))
+      .map(([, amount]): [number, string] => [amount, deal.currency]),
+    ...rows.map((row): [number, string] => [amountOf(row), row.currency]),
+  ]);
 
-  for (const payment of deal.foreignPayments) add(sums, payment.currency, payment.amount);
+/** What the deal has saved as paid. */
+export const savedPaidOf = (deal: DealDetail) =>
+  inDealMoney(deal, [
+    ...Object.values(deal.payments).map((amount): [number, string] => [amount, deal.currency]),
+    ...deal.foreignPayments.map((payment): [number, string] => [payment.amount, payment.currency]),
+  ]);
 
-  return sums;
-};
+/** The figures of `money`: the deal's currency first, then each it holds no rate for. */
+export const amountsOf = (deal: DealDetail, money: DealMoney): [string, number][] => [
+  [deal.currency, money.base],
+  ...money.uncounted,
+];
 
-/** Total less paid, by currency, for every currency either has; above 0 is still owed. */
-export const balanceOf = (totals: Map<string, number>, paid: Map<string, number>) => {
-  const balance = new Map<string, number>();
-
-  for (const [currency, amount] of totals) add(balance, currency, amount);
-
-  for (const [currency, amount] of paid) add(balance, currency, -amount);
-
-  return balance;
-};
+/** The currencies the deal's lines are in, its own first. */
+export const currenciesOf = (deal: DealDetail) => [
+  ...new Set([deal.currency, ...deal.lines.map((line) => line.currency)]),
+];
 
 /**
- * The row paying what is left in its currency (at most `max`, a points limit), with the other
- * rows' amounts as they are.
+ * The row paying what is left (at most `max`, a points limit), with the other rows' amounts as
+ * they are; `left` is in the deal's currency, which the row is in.
  */
-const fillRest = (
-  rows: PayRow[],
-  index: number,
-  left: (currency: string) => number,
-  max?: number,
-) => {
+const fillRest = (rows: PayRow[], index: number, left: number, max?: number) => {
   const row = rows[index];
 
   if (!row) return rows;
 
-  const rest = left(row.currency) + amountOf(row);
+  const rest = left + amountOf(row);
   const amount = Math.max(0, Math.min(rest, max ?? rest));
 
   return rows.with(index, { ...row, text: amount ? toAmountInput(amount, row.currency) : '' });
 };
 
 /**
- * A card pressed: its type's row paying what is left in `currency` (at most `max`), or, when the
- * type has a row, the rows without it.
+ * A card pressed: its type's row in the deal's `currency`, paying what is left (at most `max`),
+ * or, when the type has a row, the rows without it.
  */
 export const toggleRow = (
   rows: PayRow[],
   type: string,
   currency: string,
-  leftBy: (rows: PayRow[]) => (currency: string) => number,
+  leftBy: (rows: PayRow[]) => number,
   max?: number,
 ) => {
   if (rows.some((row) => row.type === type)) return rows.filter((row) => row.type !== type);
@@ -143,27 +151,21 @@ export const toggleRow = (
 };
 
 /**
- * Pays what is left in each currency: on the last row in that currency whose type `skip` doesn't
+ * Pays what is left in the deal's `currency`: on its last row in it whose type `skip` doesn't
  * name (points stay within their limit), else on a new cash row.
  */
 export const payRest = (
   rows: PayRow[],
-  totals: Map<string, number>,
-  leftBy: (rows: PayRow[]) => (currency: string) => number,
+  currency: string,
+  leftBy: (rows: PayRow[]) => number,
   skip: (type: string) => boolean,
 ) => {
-  let next = rows;
+  if (leftBy(rows) <= 0) return rows;
 
-  for (const currency of totals.keys()) {
-    if (leftBy(next)(currency) <= 0) continue;
+  const last = rows.findLastIndex((row) => row.currency === currency && !skip(row.type));
+  const withRow = last === -1 ? rows.concat(newRow(CASH, currency)) : rows;
 
-    const last = next.findLastIndex((row) => row.currency === currency && !skip(row.type));
-    const withRow = last === -1 ? next.concat(newRow(CASH, currency)) : next;
-
-    next = fillRest(withRow, last === -1 ? withRow.length - 1 : last, leftBy(withRow));
-  }
-
-  return next;
+  return fillRest(withRow, last === -1 ? withRow.length - 1 : last, leftBy(withRow));
 };
 
 /** The rows as `deals.update` takes them: the deal's currency by type, others as a list. */

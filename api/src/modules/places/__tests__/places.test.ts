@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { clientAs, pipelineWith, unitIn } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { addRate } from '#/test/fake-rates.ts';
 
 describe('product places', () => {
   it('splits whole packages from loose units and places lines when a deal enters the stage', async () => {
@@ -115,6 +116,47 @@ describe('product places', () => {
     expect(await owner.places.slips({ dealId: deal.id })).toMatchObject([
       { branchName: 'Kitchen', headerText: 'Order slip', amount: 5_000, lines: [{ name: 'Cake' }] },
       { branchName: 'Bar', amount: 2_000, lines: [{ name: 'Tea', quantity: 2 }] },
+    ]);
+  });
+
+  it('prints a line in another currency in its own, and the slip’s total in the deal’s', async () => {
+    const org = 'org-pl4';
+    const owner = clientAs(org);
+    const wine = await addProduct(org, { name: 'Wine', price: 2_000, currency: 'USD' });
+    const bread = await addProduct(org, { name: 'Bread', price: 3_000 });
+    const bar = await unitIn(org, { kind: 'branch', name: 'Bar' });
+    const { stages } = await pipelineWith(owner, ['New', 'Served']);
+    const [fresh, served] = stages;
+
+    addRate(org, 'USD', 3000);
+    await owner.places.save({
+      stageId: served?.id ?? '',
+      places: [{ branchId: bar.id }],
+      print: { groups: [{ branchId: bar.id, departmentId: null }] },
+    });
+
+    const deal = await owner.deals.create({
+      stageId: fresh?.id ?? '',
+      name: 'Table 5',
+      lines: [
+        { productId: wine.id, quantity: 1 },
+        { productId: bread.id, quantity: 1 },
+      ],
+    });
+
+    await owner.deals.move({ id: deal.id, stageId: served?.id ?? '' });
+
+    // $20.00 at ₮3,000 is ₮60,000.00, beside ₮30.00 of bread.
+    expect(await owner.places.slips({ dealId: deal.id })).toMatchObject([
+      {
+        branchName: 'Bar',
+        currency: 'MNT',
+        amount: 6_003_000,
+        lines: [
+          { name: 'Wine', amount: 2_000, currency: 'USD' },
+          { name: 'Bread', amount: 3_000, currency: 'MNT' },
+        ],
+      },
     ]);
   });
 

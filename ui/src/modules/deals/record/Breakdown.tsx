@@ -15,6 +15,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { DealDetail, DealLine } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
+import { PaymentRates, RateRows, UseTodaysRate } from './DealRates.tsx';
 import { grossOf } from './lineDraft.ts';
 
 const sum = (rows: DealLine[], pick: (line: DealLine) => number) =>
@@ -235,6 +236,7 @@ const CurrencyFigures = ({
         {sums.unused > 0 && (
           <Row label={t('unused', 'Unused')} value={money(sums.unused, currency)} />
         )}
+        {currency !== deal.currency && <RateRows deal={deal} currency={currency} />}
       </dl>
     </div>
   );
@@ -286,7 +288,10 @@ const ApplyVat = ({ deal }: { deal: DealDetail }) => {
   );
 };
 
-/** How each currency's total is made, with the figures that change every line at once. */
+/**
+ * How each currency's total is made, and another currency's rate, with the figures that change
+ * every line at once; an open deal takes today's rates on a member's word.
+ */
 export const Breakdown = ({
   deal,
   currencies,
@@ -310,7 +315,12 @@ export const Breakdown = ({
           {currencies.map((currency) => (
             <CurrencyFigures key={currency} deal={deal} currency={currency} editable={!disabled} />
           ))}
+          <PaymentRates deal={deal} />
           {!disabled && me.can('deal.change_prices') && <ApplyVat deal={deal} />}
+          {!disabled &&
+            me.can('deal.change_prices') &&
+            deal.probability !== 'won' &&
+            deal.probability !== 'lost' && <UseTodaysRate deal={deal} />}
         </div>
       </Popover.Content>
     </Popover>

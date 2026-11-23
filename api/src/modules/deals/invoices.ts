@@ -11,6 +11,7 @@ import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { columnsOf, found, goneFromCore, Id } from '#/modules/shared.ts';
 import { dealFor } from './deals.service.ts';
 import { lockDeal } from './lines.service.ts';
+import { foreignPaid, ratesOf } from './rates.service.ts';
 import { DealInvoice, Money } from './schemas.ts';
 
 // A deal's online payment types are paid by invoices core's payment gateways make (QPay, …).
@@ -174,13 +175,17 @@ const create = callsCore(permission('deal.manage'))
   .input(z.object({ dealId: Id, paymentType: z.string().max(50), amount: Money.min(1) }))
   .output(WithPayment)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const { deal, stage, pipeline, waiting } = await withOrg(member.orgId, async (tx) => {
+    const { deal, stage, pipeline, waiting, rates } = await withOrg(member.orgId, async (tx) => {
       const [pending] = await tx
         .select({ amount: sum(dealInvoices.amount).mapWith(Number) })
         .from(dealInvoices)
         .where(and(eq(dealInvoices.dealId, input.dealId), eq(dealInvoices.status, 'pending')));
 
-      return { ...(await dealFor(tx, member, input.dealId)), waiting: pending?.amount ?? 0 };
+      return {
+        ...(await dealFor(tx, member, input.dealId)),
+        waiting: pending?.amount ?? 0,
+        rates: await ratesOf(tx, input.dealId),
+      };
     });
 
     assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
@@ -201,7 +206,10 @@ const create = callsCore(permission('deal.manage'))
       });
     }
 
-    const paid = Object.values(deal.payments).reduce((total, amount) => total + amount, 0);
+    // Payments in other currencies count at the deal's rates.
+    const paid =
+      Object.values(deal.payments).reduce((total, amount) => total + amount, 0) +
+      foreignPaid(deal, rates);
 
     if (input.amount > deal.totalAmount - paid - waiting) {
       throw new ORPCError('BAD_REQUEST', {

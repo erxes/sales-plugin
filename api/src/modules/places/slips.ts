@@ -92,9 +92,10 @@ export const slipsFor = async (
         customerName: customer,
         headerText: print.headerText,
         footerText: print.footerText,
+        // The total in the deal's currency, its lines in their own.
         currency: deal.currency,
-        amount: own.reduce((sum, line) => sum + line.amount, 0),
-        lines: own.map(({ id, productId, name, unit, quantity, unitPrice, amount }) => ({
+        amount: own.reduce((sum, line) => sum + (line.baseAmount ?? 0), 0),
+        lines: own.map(({ id, productId, name, unit, quantity, unitPrice, amount, currency }) => ({
           id,
           productId,
           name,
@@ -102,6 +103,7 @@ export const slipsFor = async (
           quantity,
           unitPrice,
           amount,
+          currency,
         })),
       },
     ];

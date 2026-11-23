@@ -30,7 +30,10 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   (`publishEvent`, `publishEvents`, `audit`) inside the transaction. An event
   about a deal, POS order or cash-up names it as `entityType` (`TIMELINES` in
   `src/core.ts`) and `entityId`: that record's Activity tab in core.
-- Money is an integer in the currency's smallest unit (`money()`), like core.
+- Money is an integer in the currency's smallest unit (`money()`), like core. A deal's lines and
+  payments in other currencies count at the one rate it holds for each (`sales_deal_rates`, taken
+  from core in `src/modules/deals/rates.ts`); `src/money.ts` converts, for the UI too
+  (`@sales/api/money`).
 - Tests: `vite-plus/test` with `clientAs(orgId, permissions?, userId?)` from
   `src/test/client.ts`. Core is faked in memory (`src/test/fake-core.ts`:
   `addProduct`, `addCustomer`, `addCompany`); `eventsOf(orgId)` reads what was published.

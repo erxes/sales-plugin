@@ -134,6 +134,13 @@
       "when": 1795368474011,
       "tag": "0018_loyalty_vouchers",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795427513104,
+      "tag": "0019_deal_rates",
+      "breakpoints": true
     }
   ]
 }

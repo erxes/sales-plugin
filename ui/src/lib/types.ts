@@ -23,6 +23,9 @@ export type DealDetail = Output<Client['deals']['get']>;
 
 export type DealLine = DealDetail['lines'][number];
 
+/** An exchange rate a deal holds for one of its other currencies. */
+export type DealRate = DealDetail['rates'][number];
+
 /** A product of core's a deal's lines can take, as its pickers list it. */
 export type LineProduct = Output<Client['dealLines']['products']>['items'][number];
 

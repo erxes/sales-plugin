@@ -17,7 +17,7 @@ import { NOTHING, type Reached, type Span, type TierWindow, widest } from './win
 //   its stage);
 // - a POS order is its buyer's; it counts from when it was paid, unless it was returned;
 // - what a purchase spent is its total in its own currency, less what points paid, never
-//   below zero; lines and payments in other currencies count as earning counts them: not at all;
+//   below zero; a deal's lines in other currencies count at its rates, as earning counts them;
 // - earned points are the wallet's standing `add` entries, dated by their first earning.
 
 /** A wallet whose tiers follow a measure: whose purchases it counts, and how. */

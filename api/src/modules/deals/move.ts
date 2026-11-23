@@ -17,6 +17,7 @@ import { assertStageAllows, assertStageExit, stageFor } from '#/modules/pipeline
 import { publishCopied, publishStageEntry } from './activity.ts';
 import { applyDefaultTick, dealColumns, dealFor } from './deals.service.ts';
 import { refreshTotals, withoutOffers } from './lines.service.ts';
+import { keepRates, ratesOf } from './rates.service.ts';
 import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
 import { onlineTypes } from './payments.ts';
@@ -134,6 +135,9 @@ export const copyDeal = async (
   if (!copy) throw new ORPCError('INTERNAL_SERVER_ERROR');
 
   await recordStageEntry(tx, member, copy, null, stage);
+
+  // Its lines and payments in other currencies keep the original's rates.
+  await keepRates(tx, member, copy.id, await ratesOf(tx, deal.id));
 
   // A copy is a new sale: it starts with no coupon or vouchers, so none of their discounts.
   const lines = withoutOffers(

@@ -22,18 +22,24 @@ import { assertPayments, typedPayments } from './payments.ts';
 import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
+import { todaysRates } from './rates.ts';
+import { keepRates, type TakenRate } from './rates.service.ts';
 import type { CreateDeal } from './schemas.ts';
 import { recordStageEntry } from './stage-history.ts';
 
 type CreateInput = z.infer<typeof CreateDeal>;
 
-/** Writes the deal and its lines; the caller has checked contacts and products with core. */
+/**
+ * Writes the deal, the rates it takes for its other currencies and its lines; the caller has
+ * checked contacts and products and taken the rates with core.
+ */
 export const insertDeal = async (
   tx: Tx,
   member: PluginMember,
   { customerCode, ...input }: Omit<CreateInput, 'lines'>,
   lines: PreparedLine[],
   currency: string,
+  rates: TakenRate[] = [],
 ) => {
   const { stage, pipeline } = await stageFor(tx, member, input.stageId);
 
@@ -83,6 +89,7 @@ export const insertDeal = async (
   if (!deal) throw new ORPCError('INTERNAL_SERVER_ERROR');
 
   await recordStageEntry(tx, member, deal, null, stage);
+  await keepRates(tx, member, deal.id, rates);
 
   if (lines.length) {
     await tx
@@ -128,8 +135,13 @@ export const createDeal = async (
     currency,
   );
 
+  const rates = await todaysRates(member.orgId, currency, [
+    ...prepared.map((line) => line.currency),
+    ...input.foreignPayments.map((payment) => payment.currency),
+  ]);
+
   return inOrg(async (tx, afterCommit) => {
-    const deal = await insertDeal(tx, member, input, prepared, currency);
+    const deal = await insertDeal(tx, member, input, prepared, currency, rates);
     const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));

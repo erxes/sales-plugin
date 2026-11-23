@@ -4,6 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { type EventInput, publishEvent, publishEvents, subjectOf } from '#/db/core-functions.ts';
 import type { deals } from '#/db/schema/deals.ts';
 import type { stages } from '#/db/schema/pipelines.ts';
+import type { TakenRate } from './rates.service.ts';
 
 // What happens to a deal, published in the transaction that changes it. Each event names the
 // deal as its entity (`sales.deal`), so it belongs on the deal's timeline; created, moved, won,
@@ -274,4 +275,29 @@ export const publishCopied = (tx: Tx, member: PluginMember, source: DealRef, cop
     type: EVENTS.dealCopied,
     payload: { sourceId: source.id, sourceName: source.name },
     summary: `Copied from ${source.name}`,
+  });
+
+/** A rate as the timeline keeps it. */
+const told = ({ currency, rate, rateDate, baseCurrency }: TakenRate) => ({
+  currency,
+  rate,
+  rateDate,
+  baseCurrency,
+});
+
+const rateText = (rate: TakenRate) =>
+  `1 ${rate.currency} = ${rate.rate} ${rate.baseCurrency} (${rate.rateDate})`;
+
+/** "Use today's rate": the deal's rates before and after. */
+export const publishRates = (
+  tx: Tx,
+  member: PluginMember,
+  deal: DealRef,
+  before: TakenRate[],
+  after: TakenRate[],
+) =>
+  publishDeal(tx, member, deal, {
+    type: EVENTS.dealChanged,
+    payload: { field: 'rates', before: before.map(told), after: after.map(told) },
+    summary: `Took today's exchange rates on ${deal.name}: ${after.map(rateText).join(', ')}`,
   });

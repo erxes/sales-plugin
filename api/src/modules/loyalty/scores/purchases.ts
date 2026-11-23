@@ -1,7 +1,6 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
-import { inDealCurrency } from '#/modules/deals/lines.service.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { notFound } from '#/modules/shared.ts';
@@ -53,16 +52,21 @@ export const dealForPoints = async (tx: Tx, dealId: string) => {
 
 export type DealForPoints = Awaited<ReturnType<typeof dealForPoints>>;
 
-/** The deal's used lines are what it sold; points paid for part of it. */
+/**
+ * The deal's used lines are what it sold, each at its amount in the deal's currency, as its total
+ * counts it; points paid for part of it. A line the deal holds no rate for counts nothing yet.
+ */
 export const dealPurchase = async (tx: Tx, deal: DealForPoints): Promise<Purchase> => {
   const lines = await tx
     .select({
       productId: dealLines.productId,
-      amount: dealLines.amount,
+      amount: dealLines.baseAmount,
       discount: dealLines.discount,
     })
     .from(dealLines)
-    .where(and(inDealCurrency(deal.id, deal.currency), eq(dealLines.used, true)));
+    .where(
+      and(eq(dealLines.dealId, deal.id), eq(dealLines.used, true), isNotNull(dealLines.baseAmount)),
+    );
 
   const points = pointsPaid(Object.entries(deal.payments));
 
@@ -70,7 +74,7 @@ export const dealPurchase = async (tx: Tx, deal: DealForPoints): Promise<Purchas
     totalAmount: deal.totalAmount,
     paidAmount: Math.max(0, deal.totalAmount - points),
     items: lines.flatMap(({ productId, amount, discount }) =>
-      productId ? [{ productId, amount, discounted: discount > 0 }] : [],
+      productId && amount !== null ? [{ productId, amount, discounted: discount > 0 }] : [],
     ),
   };
 };
