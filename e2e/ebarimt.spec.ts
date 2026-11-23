@@ -1,4 +1,4 @@
-import { expect, expectAccessible, pageAction, test, unique } from './fixtures.ts';
+import { answerTo, expect, expectAccessible, pageAction, test, unique } from './fixtures.ts';
 
 // Both colour schemes share one organisation, so the settings test saves the same values in each.
 const SETTINGS = {
@@ -20,10 +20,10 @@ test('general settings are saved and kept', async ({ page, sales, errors }) => {
   await page.getByLabel('Taxpayer lookup address').fill(`http://127.0.0.1:7081/${unique()}`);
   await expectAccessible(page);
 
-  const saved = page.waitForResponse((response) => /ebarimt\/saveSettings/.test(response.url()));
+  const saved = answerTo(page, 'ebarimt/saveSettings');
 
   await page.getByRole('button', { name: 'Save' }).click();
-  expect((await saved).ok()).toBe(true);
+  await saved;
 
   await page.reload();
   await expect(page.getByLabel('Company name')).toHaveValue(SETTINGS.companyName);
