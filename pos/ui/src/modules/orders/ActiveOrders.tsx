@@ -20,8 +20,8 @@ import { onError } from '@/components/ui/use-toast';
 import { ORDER_STATUS_LABELS } from '@/lib/constants';
 import { orpc } from '@/lib/orpc';
 import type { OrderRow } from '@/lib/types';
-import { cartChangedAtom } from '@/store/cart.store';
-import { activeOrderIdAtom, openOrderAtom } from '@/store/order.store';
+import { cartChangedAtom, activeOrderIdAtom } from '@/store/cart.store';
+import { openOrderAtom } from '@/store/order.store';
 
 const statusVariants = cva(
   'font-extrabold relative overflow-visible my-2 mx-1 py-2 h-auto text-sm whitespace-nowrap',

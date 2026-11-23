@@ -3,7 +3,8 @@ import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
 import { pushOutbox } from '#/sync/push.ts';
-import { answer, pricing, pushed, startSalesApi } from './salesApi.ts';
+import { answer, pushed, startSalesApi } from './salesApi.ts';
+import { COUPON, couponChecks, HAPPY_HOUR, pricing } from './salesApiOffers.ts';
 import { till } from './till.ts';
 
 const server = startSalesApi();
@@ -31,6 +32,7 @@ beforeEach(async () => {
   pricing.plans.clear();
   pricing.asked = [];
   pricing.failure = null;
+  couponChecks.length = 0;
   await db.delete(poses);
 });
 
@@ -56,10 +58,9 @@ describe('pricing plans', () => {
     expect(order.items).toMatchObject([
       {
         unitPrice: 850_000,
-        planDiscount: 170_000,
         discount: 170_000,
         discountPercent: 10,
-        planNames: ['Happy hour'],
+        discounts: [{ kind: 'pricing', percent: 10, title: 'Happy hour' }],
       },
     ]);
     expect(pricing.asked).toMatchObject([
@@ -92,10 +93,11 @@ describe('pricing plans', () => {
     const more = await api.orders.save(again(order, 3));
 
     expect(more.totalAmount).toBe(2_295_000);
-    expect(pricing.asked.at(-1)).toMatchObject({
-      orderCreatedAt: order.createdAt.toISOString(),
-      totalAmount: 2_550_000,
-    });
+    expect(pricing.asked.map((asked) => asked['orderCreatedAt'] ?? null)).toEqual([
+      null,
+      order.createdAt.toISOString(),
+    ]);
+    expect(pricing.asked.at(-1)).toMatchObject({ totalAmount: 2_550_000 });
   });
 
   it('give free units as their own line, which a save of the cart doesn’t double', async () => {
@@ -106,7 +108,7 @@ describe('pricing plans', () => {
 
     expect(order.totalAmount).toBe(1_700_000);
     expect(order.items).toMatchObject([
-      { productId: 'p1', quantity: 2, discount: 0, isBonus: false },
+      { productId: 'p1', quantity: 2, discount: 0, isBonus: false, discounts: [] },
       {
         productId: 'p2',
         name: 'Tea',
@@ -114,7 +116,7 @@ describe('pricing plans', () => {
         unitPrice: 400_000,
         discount: 400_000,
         isBonus: true,
-        planNames: ['Tea on us'],
+        discounts: [{ kind: 'pricing', percent: 100, title: 'Tea on us' }],
       },
     ]);
 
@@ -146,6 +148,26 @@ describe('pricing plans', () => {
     ]);
   });
 
+  it('come before a coupon, which is checked on what they left', async () => {
+    pricing.plans.set('p1', happyHour);
+
+    const api = await till({ acceptCoupons: true });
+    const order = await api.orders.save({ ...lattes, couponCode: COUPON.code });
+
+    // 10% by the plan, then the coupon's 10% of the 90% left.
+    expect(order.items).toMatchObject([
+      {
+        discountPercent: 19,
+        discount: 323_000,
+        discounts: [
+          { kind: 'pricing', percent: 10, title: 'Happy hour' },
+          { kind: 'coupon', percent: 9, title: COUPON.title },
+        ],
+      },
+    ]);
+    expect(couponChecks[0]?.lines).toEqual([{ productId: 'p1', quantity: 2, unitPrice: 765_000 }]);
+  });
+
   it('come before the cashier’s direct discount, which is checked on what they left', async () => {
     pricing.plans.set('p1', happyHour);
 
@@ -158,7 +180,14 @@ describe('pricing plans', () => {
     // The plan leaves 1,530,000 of 1,700,000, and 10% of that is 153,000.
     expect(order.totalAmount).toBe(1_377_000);
     expect(order.items).toMatchObject([
-      { planDiscount: 170_000, discount: 323_000, discountPercent: 19 },
+      {
+        discount: 323_000,
+        discountPercent: 19,
+        discounts: [
+          { kind: 'pricing', percent: 10 },
+          { kind: 'direct', percent: 9 },
+        ],
+      },
     ]);
 
     // 160,000 is within 10% of 1,700,000 but not of 1,530,000.
@@ -175,7 +204,11 @@ describe('pricing plans', () => {
     const order = await api.orders.save(lattes);
 
     expect(order).toMatchObject({ totalAmount: 1_700_000, pricingSkipped: true });
-    expect(order.items).toMatchObject([{ discount: 0, planDiscount: 0, planNames: [] }]);
+    expect(order.items).toMatchObject([{ discount: 0, discounts: [] }]);
+    expect(await api.orders.preview(lattes)).toMatchObject({
+      total: 1_700_000,
+      pricingSkipped: true,
+    });
 
     pricing.failure = 'error';
 
@@ -200,5 +233,14 @@ describe('pricing plans', () => {
 
     expect(order).toMatchObject({ totalAmount: 1_700_000, pricingSkipped: false });
     expect(pricing.asked).toEqual([]);
+  });
+
+  it('tell the till where the scheduled plans for its products stand', async () => {
+    const api = await till();
+
+    expect(await api.pricing.schedule({ productIds: ['p1', 'p2'] })).toEqual([
+      { ...HAPPY_HOUR, endsAt: new Date(HAPPY_HOUR.endsAt) },
+    ]);
+    expect(await api.pricing.schedule({ productIds: ['p2'] })).toEqual([]);
   });
 });

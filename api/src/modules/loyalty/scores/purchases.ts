@@ -102,6 +102,29 @@ export const orderForPoints = async (tx: Tx, orderId: string) => {
 
 export type OrderForPoints = Awaited<ReturnType<typeof orderForPoints>>;
 
+/**
+ * A POS sale as loyalty counts it: each line at its list amount, marked when discounted, and what
+ * of the total was paid with money. Earning a pushed order and previewing a till's cart both
+ * count through here.
+ */
+export const posPurchase = (
+  lines: { productId: string; quantity: number; unitPrice: number; discount: number }[],
+  totalAmount: number,
+  paidAmounts: { type: string; amount: number }[],
+): Purchase => {
+  const points = pointsPaid(paidAmounts.map(({ type, amount }) => [type, amount] as const));
+
+  return {
+    totalAmount,
+    paidAmount: Math.max(0, totalAmount - points),
+    items: lines.map((line) => ({
+      productId: line.productId,
+      amount: Math.round(line.quantity * line.unitPrice),
+      discounted: line.discount > 0,
+    })),
+  };
+};
+
 export const orderPurchase = async (tx: Tx, order: OrderForPoints): Promise<Purchase> => {
   const lines = await tx
     .select({
@@ -113,17 +136,7 @@ export const orderPurchase = async (tx: Tx, order: OrderForPoints): Promise<Purc
     .from(posOrderLines)
     .where(eq(posOrderLines.orderId, order.id));
 
-  const points = pointsPaid(order.paidAmounts.map(({ type, amount }) => [type, amount] as const));
-
-  return {
-    totalAmount: order.totalAmount,
-    paidAmount: Math.max(0, order.totalAmount - points),
-    items: lines.map((line) => ({
-      productId: line.productId,
-      amount: Math.round(line.quantity * line.unitPrice),
-      discounted: line.discount > 0,
-    })),
-  };
+  return posPurchase(lines, order.totalAmount, order.paidAmounts);
 };
 
 const NO_PURCHASE: Purchase = { totalAmount: 0, paidAmount: 0, items: [] };

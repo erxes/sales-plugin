@@ -8,12 +8,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import type { PricedLine } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
 import { ITEM_STATUS_LABELS } from '@/lib/constants';
-import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type CartItem as Item, updateCartAtom } from '@/store/cart.store';
 import { orderTypeAtom } from '@/store/order.store';
+import { LinePrice, LineReason } from './LinePrice';
 
 const countBtnClass = 'h-7 w-7 rounded-full p-0 bg-amber-400 hover:bg-amber-400/90 text-black';
 
@@ -26,41 +27,6 @@ const itemVariants = {
   animate: { opacity: 1, height: 'auto', transition: { opacity: { delay: 0.15, duration: 0.15 } } },
   initial: { opacity: 0, height: 0 },
   exit: { opacity: 0, height: 0, transition: { opacity: { delay: 0, duration: 0.1 } } },
-};
-
-/** What pricing plans took off each unit at the last save, as a percent: `−10%`. */
-const PlanBadge = ({ item }: { item: Item }) => {
-  if (item.planUnitDiscount <= 0 || item.unitPrice <= 0) return null;
-
-  const percent = Math.round((item.planUnitDiscount * 1000) / item.unitPrice) / 10;
-
-  return (
-    <span className="ml-1 rounded bg-green-100 px-1 text-[10px] font-semibold text-green-700">
-      −{percent}%
-    </span>
-  );
-};
-
-/** The plans that priced the line, each in full on hover. */
-const PlanReason = ({ names }: { names: string[] }) => {
-  if (!names.length) return null;
-
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <small className="mt-0.5 block truncate text-[10px] leading-3 text-green-700">
-            {names.join(' + ')}
-          </small>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-xs">
-          {names.map((name) => (
-            <p key={name}>{name}</p>
-          ))}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
 };
 
 /** The line's count: minus, the number, plus. */
@@ -103,10 +69,17 @@ const Count = ({ item }: { item: Item }) => {
 };
 
 /** A cart line: take-away, more details, the kitchen status, price and count. */
-export const CartItem = ({ item, first }: { item: Item; first: boolean }) => {
+export const CartItem = ({
+  item,
+  line,
+  first,
+}: {
+  item: Item;
+  line: PricedLine | undefined;
+  first: boolean;
+}) => {
   const change = useSetAtom(updateCartAtom);
   const type = useAtomValue(orderTypeAtom);
-  const { currency } = useConfig();
   const { key, name, unitPrice, status, isTake, description } = item;
 
   return (
@@ -142,14 +115,13 @@ export const CartItem = ({ item, first }: { item: Item; first: boolean }) => {
               </Button>
             </CollapsibleTrigger>
           </div>
-          <div className="w-7/12 py-4 pl-3 text-sm">
+          <div className="w-7/12 min-w-0 py-4 pl-3 text-sm">
             <small className="block h-8 overflow-hidden leading-4">{name}</small>
             <div className="mt-1 flex items-center">
               <span className={statusVariants({ status })} title={ITEM_STATUS_LABELS[status]} />
-              <span className="ml-2 text-xs">{formatMoney(unitPrice, currency)}</span>
-              <PlanBadge item={item} />
+              <LinePrice unitPrice={line?.unitPrice ?? unitPrice} line={line} />
             </div>
-            <PlanReason names={item.planNames} />
+            <LineReason line={line} />
           </div>
           <Count item={item} />
         </div>

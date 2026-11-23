@@ -1,11 +1,9 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 import type { Order, OrderType } from '@/lib/types';
-import { cartAtom, cartChangedAtom, cartTotalAtom } from './cart.store';
+import { activeOrderIdAtom, cartAtom, cartChangedAtom } from './cart.store';
+import { draftCartIdAtom } from './cartAudit.store';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom, selectedTabAtom } from './ui.store';
-
-/** The order the till has open, if it has been saved. */
-export const activeOrderIdAtom = atomWithStorage<string | null>('activeOrderId', null);
 
 // The order being made outlives a reload like its cart, so saving after one keeps them.
 export const orderTypeAtom = atomWithStorage<OrderType>('orderType', 'eat');
@@ -18,13 +16,8 @@ export const dueAtAtom = atomWithStorage('dueAt', '');
 export const directDiscountAtom = atomWithStorage('directDiscount', 0);
 export const directIsAmountAtom = atomWithStorage('directIsAmount', false);
 
-/** The cart's total less the cashier's discount, as the hub will price it. */
-export const cartDueAtom = atom((get) => {
-  const total = get(cartTotalAtom);
-  const discount = get(directDiscountAtom);
-
-  return total - (get(directIsAmountAtom) ? discount : Math.round((total * discount) / 100));
-});
+/** The loyalty coupon's code on the order; the hub checks it online whenever it prices the cart. */
+export const couponCodeAtom = atomWithStorage<string | null>('couponCode', null);
 
 /** Who buys: a core customer or company the cashier picked. */
 export interface Buyer {
@@ -42,12 +35,14 @@ export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
   set(cartAtom, []);
   set(cartChangedAtom, false);
   set(activeOrderIdAtom, null);
+  set(draftCartIdAtom, null);
   set(orderTypeAtom, firstType ?? 'eat');
   set(slotCodeAtom, null);
   set(descriptionAtom, '');
   set(isPreAtom, false);
   set(dueAtAtom, '');
   set(directDiscountAtom, 0);
+  set(couponCodeAtom, null);
   set(buyerAtom, null);
   set(checkoutDialogOpenAtom, false);
   set(currentPaymentTypeAtom, null);
@@ -73,6 +68,8 @@ export const openOrderAtom = atom(null, (get, set, order: Order) => {
 
   if (order.directDiscount) set(directIsAmountAtom, order.directIsAmount);
 
+  set(couponCodeAtom, order.couponCode);
+
   set(
     buyerAtom,
     order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
@@ -92,8 +89,6 @@ export const openOrderAtom = atom(null, (get, set, order: Order) => {
       isTake: item.isTake,
       description: item.description ?? '',
       status: item.status,
-      planUnitDiscount: item.quantity ? item.planDiscount / item.quantity : 0,
-      planNames: item.planNames,
     })),
   );
 });

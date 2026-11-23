@@ -1,17 +1,14 @@
-import { useAtomValue } from 'jotai';
 import { Hash } from 'lucide-react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
+import { useCartPrices } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
-import { cartChangedAtom } from '@/store/cart.store';
-import { cartDueAtom } from '@/store/order.store';
 
-/** The order's number and total: the saved total, or the cart's while it has changes. */
+/** The order's number and total, as the hub prices the cart. */
 export const TotalAmount = () => {
   const { order } = useActiveOrder();
   const { currency } = useConfig();
-  const cartTotal = useAtomValue(cartDueAtom);
-  const changed = useAtomValue(cartChangedAtom);
+  const { total } = useCartPrices();
   const [day, count] = order?.number.split('_') ?? [];
 
   return (
@@ -21,7 +18,7 @@ export const TotalAmount = () => {
         <div className="font-black leading-none">{count}</div>
         <small className="font-normal text-xs leading-none">{day}</small>
       </div>
-      <div>{formatMoney(order && !changed ? order.totalAmount : cartTotal, currency)}</div>
+      <div>{formatMoney(total, currency)}</div>
     </div>
   );
 };

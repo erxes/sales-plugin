@@ -4,8 +4,8 @@ import { withOrg } from '#/db/client.ts';
 import { posFor } from '#/modules/pos/pos.service.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { checkPricing } from './check.ts';
+import type { PosCheck, PosScheduleQuery } from './posSchemas.ts';
 import { scheduleStatus } from './scheduleStatus.ts';
-import { CheckInput, ScheduleStatusInput } from './schemas.ts';
 
 // What a POS client asks of pricing, for its own POS's branch and department.
 
@@ -44,18 +44,6 @@ export const withPosBase = async (
     price: Math.max(0, product.price - (discounts.get(product.id) ?? 0)),
   }));
 };
-
-/** A purchase on the till, priced as checkout does: what the POS base plans left. */
-export const PosCheck = CheckInput.omit({
-  prioritizeRule: true,
-  branchId: true,
-  departmentId: true,
-  boardId: true,
-  pipelineId: true,
-  stageId: true,
-});
-
-export const PosScheduleQuery = ScheduleStatusInput.omit({ branchId: true, departmentId: true });
 
 const placeOf = (orgId: string, posId: string) => withOrg(orgId, (tx) => posFor(tx, posId));
 

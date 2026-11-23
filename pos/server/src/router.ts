@@ -3,7 +3,10 @@ import { authProcedures } from '#/auth/auth.ts';
 import { buyerProcedures } from '#/buyers/buyers.ts';
 import { configProcedures } from '#/configs/configs.ts';
 import { coverProcedures } from '#/covers/covers.ts';
+import { logProcedures } from '#/logs/logs.ts';
+import { loyaltyProcedures } from '#/loyalty/loyalty.ts';
 import { orderProcedures } from '#/orders/orders.ts';
+import { pricingProcedures } from '#/pricing/pricing.ts';
 import { remainderProcedures } from '#/remainders/procedures.ts';
 import { reportProcedures } from '#/report/report.ts';
 import { syncProcedures } from '#/sync/sync.ts';
@@ -13,7 +16,10 @@ export const router = {
   configs: configProcedures,
   auth: authProcedures,
   buyers: buyerProcedures,
+  loyalty: loyaltyProcedures,
+  logs: logProcedures,
   orders: orderProcedures,
+  pricing: pricingProcedures,
   covers: coverProcedures,
   remainders: remainderProcedures,
   report: reportProcedures,

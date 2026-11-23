@@ -13,6 +13,7 @@ import {
   SCORE_CAMPAIGN_STATUSES,
 } from '#/db/schema/scores.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
+import { Owner } from '../schemas.ts';
 import type { EarnRowInput } from './earnTable.ts';
 
 const Amount = z.number().min(0).max(1e12);
@@ -192,3 +193,36 @@ export const Skip = z.discriminatedUnion('reason', [
   z.object({ reason: z.literal('held-past-reset'), availableAt: z.string(), resetsAt: z.string() }),
   z.object({ reason: z.literal('not-eligible') }),
 ]);
+
+/**
+ * A POS till's sale before it is pushed: its buyer, lines at their list prices with their
+ * discounts, and its total. `orderClientId`: the order's id on the till, once pushed.
+ */
+export const PosEarnPreview = Owner.extend({
+  lines: z
+    .array(
+      z.object({
+        productId: Id,
+        quantity: z.number().positive().max(1_000_000),
+        unitPrice: z.number().min(0).max(1e13),
+        discount: z.number().min(0).max(1e13),
+      }),
+    )
+    .max(500),
+  totalAmount: z.number().min(0).max(1e13),
+  orderClientId: z.string().trim().min(1).max(100).optional(),
+});
+
+/** What the sale earns under the POS's earning campaign; null when the POS earns nothing. */
+export const PosEarnPreviewAnswer = z.object({
+  earn: z
+    .object({
+      campaignTitle: z.string(),
+      walletName: z.string(),
+      /** Null when the campaign can't earn for the buyer: `error` says why. */
+      points: z.number().nullable(),
+      skips: z.array(Skip),
+      error: z.string().nullable(),
+    })
+    .nullable(),
+});

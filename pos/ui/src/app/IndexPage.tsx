@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai';
 import { useLiveOrders } from '@/hooks/useLiveOrders';
 import { CheckoutMain } from '@/modules/checkout/CheckoutMain';
 import { Header } from '@/modules/header/Header';
+import { CartAuditSync } from '@/modules/logs/CartAuditSync';
 import { CheckoutDialog } from '@/modules/payment/CheckoutDialog';
 import { BarcodeListener } from '@/modules/products/BarcodeListener';
 import { ProductsContainer } from '@/modules/products/ProductsContainer';
@@ -35,6 +36,7 @@ export const IndexPage = () => {
         </div>
       </section>
       <CheckoutDialog />
+      <CartAuditSync />
     </BarcodeListener>
   );
 };

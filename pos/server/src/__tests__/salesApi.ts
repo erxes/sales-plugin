@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
+import { offerRoutes } from './salesApiOffers.ts';
 
 // A stand-in for the sales API's `/pos-client/config`, on the port vite.config.ts gives the hub.
 
@@ -204,75 +205,6 @@ app.post('/pos-client/remainders', (req, res) => {
   });
 });
 
-/** A pricing plan on a product: `value` off each unit, and a free unit of each bonus id. */
-interface Plan {
-  name: string;
-  value?: number;
-  bonusProductIds?: string[];
-}
-
-const PricingQuery = z.looseObject({
-  items: z.array(z.looseObject({ itemId: z.string(), productId: z.string() })),
-});
-
-/**
- * The plans `/pos-client/pricing` applies, by product, and what it was asked; `failure` makes it
- * drop the connection, as with no internet, or fail. Tests change them.
- */
-export const pricing: {
-  plans: Map<string, Plan>;
-  asked: z.infer<typeof PricingQuery>[];
-  failure: 'down' | 'error' | null;
-} = { plans: new Map(), asked: [], failure: null };
-
-const reasonOf = (plan: Plan, kind: 'discount' | 'bonus', value: number) => ({
-  planId: `plan-${plan.name}`,
-  planName: plan.name,
-  kind,
-  value,
-  posBase: false,
-  window: null,
-  matchedMoment: null,
-});
-
-app.post('/pos-client/pricing', (req, res) => {
-  if (pricing.failure === 'down') {
-    req.socket.destroy();
-
-    return;
-  }
-
-  if (pricing.failure === 'error') {
-    res.status(500).json({ message: 'Something went wrong' });
-
-    return;
-  }
-
-  const query = PricingQuery.parse(req.body);
-
-  pricing.asked.push(query);
-  res.json({
-    lines: query.items.map(({ itemId, productId }) => {
-      const plan = pricing.plans.get(productId);
-      const value = plan?.value ?? 0;
-      const bonusProductIds = plan?.bonusProductIds ?? [];
-
-      return {
-        itemId,
-        type: value ? 'subtraction' : '',
-        value,
-        bonusProductIds,
-        reasons: plan
-          ? [
-              ...(value ? [reasonOf(plan, 'discount', value)] : []),
-              ...(bonusProductIds.length ? [reasonOf(plan, 'bonus', 0)] : []),
-            ]
-          : [],
-      };
-    }),
-  });
-});
-
 app.post('/pos-client/covers', (req, res) => {
   pushed.covers.push(z.unknown().parse(req.body));
   res.json({ id: 'sales-cover' });
@@ -287,5 +219,7 @@ app.get('/pos-client/config', (req, res) => {
 
   res.status(answer.status).json(answer.body);
 });
+
+offerRoutes(app, BOLD.id);
 
 export const startSalesApi = () => app.listen(39_417, '127.0.0.1');

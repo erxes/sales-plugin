@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 import type { ItemStatus, Product } from '@/lib/types';
+import { recordCartAuditAtom } from './cartAudit.store';
 
 /** A line of the cart: what the till will save, with the id of the order line it came from. */
 export interface CartItem {
@@ -15,25 +16,19 @@ export interface CartItem {
   isTake: boolean;
   description: string;
   status: ItemStatus;
-  /** What pricing plans took off each unit at the last save, and which plans. */
-  planUnitDiscount: number;
-  planNames: string[];
 }
 
 export const cartAtom = atomWithStorage<CartItem[]>('cart', []);
 
+/** The order the till has open, if it has been saved. */
+export const activeOrderIdAtom = atomWithStorage<string | null>('activeOrderId', null);
+
 /** Whether the cart has changes the hub doesn't have yet. */
 export const cartChangedAtom = atomWithStorage('cartChanged', false);
 
-/** The cart's total less what pricing plans took off at the last save, as the hub prices it. */
+/** The cart's total at its lines' prices, before what the hub takes off them. */
 export const cartTotalAtom = atom((get) =>
-  get(cartAtom).reduce(
-    (sum, item) =>
-      sum +
-      Math.round(item.quantity * item.unitPrice) -
-      Math.round(item.quantity * item.planUnitDiscount),
-    0,
-  ),
+  get(cartAtom).reduce((sum, item) => sum + Math.round(item.quantity * item.unitPrice), 0),
 );
 
 const nameOf = (product: Product) =>
@@ -69,8 +64,6 @@ export const addToCartAtom = atom(null, (get, set, product: Product) => {
       isTake: false,
       description: '',
       status: 'new',
-      planUnitDiscount: 0,
-      planNames: [],
     },
     ...cart,
   ]);
@@ -85,21 +78,15 @@ export const updateCartAtom = atom(
     change: Pick<CartItem, 'key'> & Partial<Pick<CartItem, 'quantity' | 'isTake' | 'description'>>,
   ) => {
     const { key, ...fields } = change;
+    const before = get(cartAtom);
 
+    const after =
+      fields.quantity !== undefined && fields.quantity <= 0
+        ? before.filter((item) => item.key !== key)
+        : before.map((item) => (item.key === key ? { ...item, ...fields } : item));
+
+    set(recordCartAuditAtom, { orderId: get(activeOrderIdAtom), before, after });
     set(cartChangedAtom, true);
-
-    if (fields.quantity !== undefined && fields.quantity <= 0) {
-      set(
-        cartAtom,
-        get(cartAtom).filter((item) => item.key !== key),
-      );
-
-      return;
-    }
-
-    set(
-      cartAtom,
-      get(cartAtom).map((item) => (item.key === key ? { ...item, ...fields } : item)),
-    );
+    set(cartAtom, after);
   },
 );

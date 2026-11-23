@@ -7,8 +7,9 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
+import type { LineDiscount, PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
 import type { CoverDetail } from '#/covers/shapes.ts';
+import type { LogChange } from '#/logs/shapes.ts';
 
 /** A POS this hub sells for: the token erxes showed once, and the config it last pulled. */
 export const poses = sqliteTable('poses', {
@@ -149,13 +150,14 @@ export const orderItems = sqliteTable(
     name: text().notNull(),
     quantity: real().notNull(),
     unitPrice: integer().notNull(),
-    /** The whole discount: pricing plans' and then the cashier's, and its percent of the line. */
+    /** The whole discount, and its percent of the line: what `discounts` add up to. */
     discountPercent: real().notNull().default(0),
     discount: integer().notNull().default(0),
-    /** What pricing plans took off, a part of `discount`. */
-    planDiscount: integer().notNull().default(0),
-    /** The plans that priced the line or gave it free, for the cart and the receipt. */
-    planNames: text({ mode: 'json' }).$type<string[]>().notNull().default([]),
+    /**
+     * What makes up the discount, in the order it comes off: pricing plans, a coupon, the cashier.
+     * The till says from it why a line costs less, and the receipt names the plans.
+     */
+    discounts: text({ mode: 'json' }).$type<LineDiscount[]>().notNull().default([]),
     /** A line the hub adds: service charge or a category's add-on. */
     isPackage: integer({ mode: 'boolean' }).notNull().default(false),
     /** Free units a pricing plan gives: the hub adds them on each save; the cashier can't edit them. */
@@ -193,4 +195,34 @@ export const covers = sqliteTable(
     syncError: text(),
   },
   (t) => [index('covers_pos_end_idx').on(t.posId, t.endAt)],
+);
+
+/** Where a logged change was made: an order saved, the till's cart before saving, a cash-up. */
+export const LOG_SOURCES = ['order', 'cart', 'cover'] as const;
+
+export const LOG_ACTIONS = ['create', 'update', 'cancel', 'return', 'delete'] as const;
+
+/** A change to an order, a cart or a cash-up, for admins to see who changed what and when. */
+export const orderLogs = sqliteTable(
+  'order_logs',
+  {
+    id: text().primaryKey(),
+    posId: text()
+      .notNull()
+      .references(() => poses.id, { onDelete: 'cascade' }),
+    source: text({ enum: LOG_SOURCES }).notNull(),
+    action: text({ enum: LOG_ACTIONS }).notNull(),
+    orderId: text(),
+    orderNumber: text(),
+    coverId: text(),
+    /** The till's cart a cart change was made in: `order:<id>` once saved. */
+    cartId: text(),
+    userId: text().notNull(),
+    changes: text({ mode: 'json' }).$type<LogChange[]>().notNull().default([]),
+    occurredAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [
+    index('order_logs_pos_time_idx').on(t.posId, t.occurredAt),
+    index('order_logs_order_idx').on(t.orderId),
+  ],
 );

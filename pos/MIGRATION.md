@@ -100,14 +100,19 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)
 - [x] `/report`: daily report (`dailyReport`) by cashier, date type and time range, printed as the
       old receipt
-- [ ] `/order-logs`: order change logs and cart audit (`posclientOrderChangeLogs`,
-      `posclientOrderAuditLogs`, `posclientCartAuditRecord`)
+- [x] `/order-logs`: change logs (`posclientOrderChangeLogs`, `posclientOrderAuditLogs`,
+      `posclientCartAuditRecord`), as the old admin page: the hub logs an order made, changed,
+      cancelled or returned and a cash-up deleted, with the fields and lines before and after; the
+      till keeps each line a cashier takes off or lessens until the hub has it. Admins see them by
+      order number, source, user and day, and under an order's detail in history
 - [x] `/settings`: as the old card over the till: who is signed in, the layout, resync config and
       orders, fetch remainders, the outbox and deleting sent orders, the scroll bars' width, and
       printing only new lines on the kitchen ticket that ordering prints without a kitchen screen
 - [x] Remainders on the products, the in-stock filter and Fetch remainders
 - [ ] Printers (QZ Tray), paper width
-- [ ] `/extended`: the customer-facing screen showing the active order and its payment
+- [x] `/extended`: the customer-facing screen beside the till, as the old one: the cart, the buyer,
+      the payments so far, what is left, and a thank-you once paid; it reads the till's cart and open
+      order from the device's storage and payments live from the hub
 - [x] Printouts: the sale's receipt, the kitchen ticket and the customer's bill (`/reciept/ebarimt`,
       `/reciept/progress`), printed in place
 - [x] The cash-up's receipt (`/reciept/cover`): in a side sheet from the list, printed in place
@@ -118,13 +123,26 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] Order totals, numbering and package lines: add-ons, delivery, service charge (`utils/orderUtils.ts`)
 - [x] Direct discounts (`utils/discountInfos.ts`, `directDiscount`): admins' and cashiers' limits in
       the POS settings' Screens section; the hub checks them and spreads the discount on the lines
-- [x] Pricing plans on a sale (`checkPricing`, `utils/pricing.ts`): each save asks
-      `/pos-client/pricing`, takes each line's plan discount before the direct discount, adds the
-      free units as lines the cashier can't edit, and names the plans on the cart and the receipt.
-      Offline, the till sells at the config's prices and says the plans were not applied
-- [ ] Coupons (`poscCouponCheck`), pricing (`getPriceInfo`, `poscPricingSchedule`,
-      `poscProductConditions`)
-- [ ] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyPreview`, `poscLoyaltyEarnPreview`)
+- [x] Coupons (`poscCouponCheck`): the loyalty row under the buyer and its dialog take a code; the
+      hub checks it at `/pos-client/coupons/check` whenever it prices the order, saving or previewing
+      it (`orders.preview`), so the cart shows each line's percent and the total before it is saved;
+      a paid push redeems it
+- [x] Pricing plans (`checkPricing`, `utils/pricing.ts`, `getPriceInfo`, `poscPricingSchedule`): the
+      hub asks `/pos-client/pricing` whenever it prices an order, saving or previewing it, for its
+      lines and add-ons, and takes each line's plan discount off every unit (or raises its price).
+      The coupon then counts on what the plans left, and the cashier's direct discount on what both
+      left, its limit checked on that. The units plans give free are lines the cashier can't edit,
+      on which the kitchen keeps its progress. Each line keeps the plans' names and windows, so the
+      cart says why it costs less and the receipt names them, and a banner says where the cart's
+      scheduled plans stand, pricing the cart again as a window opens or closes. Offline, or when
+      the sales API is slow (5 s), the order sells at the config's prices and the banner says so
+- [ ] Product conditions (`poscProductConditions`, a line's condition code)
+- [x] Loyalty (`poscCustomerLoyalty`, `poscLoyaltyEarnPreview`): the row under the buyer shows
+      their points and tier, its dialog each wallet's balance, pending points, what expires soon and
+      what the sale earns (`/pos-client/loyalty/owner`, `/pos-client/loyalty/earn-preview`), online
+      only. `poscLoyaltyPreview` is `orders.preview`
+- [ ] Vouchers (`/pos-client/vouchers/buyer`, `/pos-client/vouchers/check`): sales has them; the
+      till doesn't pick one yet
 - [x] Product search and categories (`poscProducts`, `poscProductCategories`)
 - [ ] Product images (core's file ids need a URL the hub can serve) and similar products
       (`poscProductSimilarities`, `poscProductBulkSimilarity`)

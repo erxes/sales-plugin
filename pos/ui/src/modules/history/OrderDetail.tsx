@@ -28,6 +28,7 @@ import { useConfig } from '@/hooks/useConfig';
 import { orpc } from '@/lib/orpc';
 import type { Order, OrderStatus } from '@/lib/types';
 import { OrderItems, OrderPayment } from './OrderTables';
+import { OrderChangeLogs } from './OrderChangeLogs';
 
 const STATUS_ICONS: Record<OrderStatus, LucideIcon> = {
   new: CircleIcon,
@@ -139,6 +140,7 @@ export const OrderDetail = ({ id, onClose }: { id: string | null; onClose: () =>
           <Descriptions order={order} />
           <OrderPayment order={order} />
           <OrderItems items={order.items} />
+          <OrderChangeLogs orderId={order.id} />
         </div>
       </SheetContent>
     </Sheet>

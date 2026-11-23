@@ -1,7 +1,6 @@
 import { Product, ProductCategory } from '@erxes/core-contract';
 import { z } from 'zod';
-import type { PosCheck } from '#/modules/pricing/pos.ts';
-import { LinePricingRow } from '#/modules/pricing/schemas.ts';
+import { AccountDetail } from '#/modules/loyalty/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
 // What `/pos-client` sends and takes, as JSON on the wire: the POS hub (pos/server) imports these
@@ -53,6 +52,25 @@ export const PushOrdersAnswer = z.object({
 /** `POST /pos-client/covers`: the cash-up's id in sales. */
 export const PushCoverAnswer = z.object({ id: z.string() });
 
+const WireBalance = AccountDetail.shape.balances.element
+  .pick({
+    walletId: true,
+    walletName: true,
+    balance: true,
+    pending: true,
+    tierName: true,
+    archived: true,
+    expiringSoon: true,
+  })
+  .extend({ expiringAt: When.nullable() });
+
+/** `POST /pos-client/loyalty/owner`: the buyer's account and each wallet's balance; null: none. */
+export const PosLoyaltyAccount = z.object({
+  account: AccountDetail.pick({ status: true })
+    .extend({ balances: z.array(WireBalance) })
+    .nullable(),
+});
+
 /** A customer or company as the till lists it. */
 export const PosBuyer = z.object({
   id: z.string(),
@@ -68,15 +86,6 @@ export type PosBuyer = z.infer<typeof PosBuyer>;
 /** `POST /pos-client/buyers/search`. */
 export const PosBuyers = z.object({ buyers: z.array(PosBuyer) });
 
-/** `POST /pos-client/pricing`'s body: the sale's lines at the POS's prices, its total and its buyer. */
-export type PosPricingQuery = z.input<typeof PosCheck>;
-
-/**
- * `POST /pos-client/pricing`: what pricing plans give each line beyond the POS base plans in its
- * prices. `value` comes off each unit; each bonus id is one free unit of that product.
- */
-export const PosPricing = z.object({ lines: z.array(LinePricingRow) });
-
 /** `POST /pos-client/remainders`: each product's stock in Erkhet, in total and by account and location. */
 export const PosRemainders = z.object({
   remainders: z.array(
@@ -91,6 +100,19 @@ export const PosRemainders = z.object({
 });
 
 export { CompanyLookup, TaxpayerCompany } from '#/modules/ebarimt/schemas.ts';
+
+export { PosCouponCheck, PosCouponChecked } from '#/modules/loyalty/coupons/schemas.ts';
+
+export { PosEarnPreview, PosEarnPreviewAnswer } from '#/modules/loyalty/scores/schemas.ts';
+
+export { Owner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
+
+export {
+  PosCheck,
+  PosPricing,
+  PosSchedule,
+  PosScheduleQuery,
+} from '#/modules/pricing/posSchemas.ts';
 
 export {
   ClientOrder,
