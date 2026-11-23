@@ -8,10 +8,10 @@ import {
   STAGE_DATA,
 } from '#/automation-actions.ts';
 import { config, PLUGIN } from '#/config.ts';
+import { LOYALTY_AUTOMATION_ACTIONS } from '#/loyalty-actions.ts';
 import {
   LOYALTY_ACTIVITY_TYPES,
   LOYALTY_ASSIGN_JOB,
-  LOYALTY_AUTOMATION_ACTIONS,
   LOYALTY_EVENT_TYPES,
   LOYALTY_PERIOD_JOB,
   LOYALTY_TIMELINE,
@@ -96,6 +96,10 @@ const CATALOG = [
     GROUPS.loyalty,
   ],
   ['coupon.export', 'Export coupons to a spreadsheet', GROUPS.loyalty],
+  ['voucher.view', 'See voucher campaigns and the vouchers they gave', GROUPS.loyalty],
+  ['voucher.manage', 'Create, change and remove voucher campaigns', GROUPS.loyalty],
+  ['voucher.issue', 'Give vouchers, and cancel, extend or mark them used', GROUPS.loyalty],
+  ['voucher.export', 'Export vouchers to a spreadsheet', GROUPS.loyalty],
   ['pricing.view', 'See pricing plans and check what they give', GROUPS.pricing],
   [
     'pricing.manage',

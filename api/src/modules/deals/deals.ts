@@ -8,17 +8,20 @@ import { callsCore, reads, writes } from '#/orpc.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
-import { CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { CursorPage, found, Id, inSequence, Removed } from '#/modules/shared.ts';
 import { refundRemovedDeal, syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
+import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
+import { archiveDealVouchers, removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
 import { assertContacts } from './catalog.ts';
 import { createDeal } from './create.ts';
 import { publishArchived, publishChanges } from './activity.ts';
 import { assertLineAssignees, dealColumns, dealFor } from './deals.service.ts';
+import { followLines } from './follow-lines.ts';
 import { linesOf, lockDeal } from './lines.service.ts';
 import { assertPayments, typedPayments } from './payments.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
-import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
+import { CreateDeal, Deal, DealFilters, DealLine, MoveDeal, UpdateDeal } from './schemas.ts';
 import { stageHistoryProcedures } from './stage-history.ts';
 import { timelineProcedures } from './timeline.ts';
 import { transferProcedures } from './transfer.ts';
@@ -152,12 +155,17 @@ const update = callsCore(manage)
       await publishChanges(tx, member, deal, updated);
       await syncDealPoints(tx, member.orgId, { createdBy: member.userId }, id, deal, afterCommit);
 
+      // Pricing, the coupon and the vouchers follow who the deal is for, as they follow its lines.
+      if (updated.customerId !== deal.customerId || updated.companyId !== deal.companyId) {
+        afterCommit(() => followLines(member.orgId, id, member.userId));
+      }
+
       return updated;
     });
   });
 
 const move = writes(manage)
-  .input(z.object({ id: Id, stageId: Id, beforeId: Id.optional() }))
+  .input(MoveDeal)
   .output(Deal)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
     const { deal: before } = await dealFor(tx, member, input.id);
@@ -178,7 +186,9 @@ const move = writes(manage)
 const copy = writes(manage)
   .input(z.object({ id: Id }))
   .output(Deal)
-  .handler(({ input, context: { tx, member } }) => copyDeal(tx, member, input.id));
+  .handler(({ input, context: { tx, member, afterCommit } }) =>
+    copyDeal(tx, member, input.id, afterCommit),
+  );
 
 const watch = writes(view)
   .input(z.object({ id: Id, watching: z.boolean() }))
@@ -199,12 +209,16 @@ const watch = writes(view)
     );
   });
 
+/**
+ * Archives or restores the deal. Archived while open, it lets go of its vouchers; restored, its
+ * holders' free units come back once it commits.
+ */
 const setArchived = (archived: boolean) =>
   writes(permission('deal.archive'))
     .input(z.object({ id: Id }))
     .output(Deal)
-    .handler(async ({ input, context: { tx, member } }) => {
-      const { deal } = await dealFor(tx, member, input.id);
+    .handler(async ({ input, context: { tx, member, afterCommit } }) => {
+      const { deal, stage } = await dealFor(tx, member, input.id);
 
       const updated = one(
         await tx
@@ -216,17 +230,20 @@ const setArchived = (archived: boolean) =>
 
       if (Boolean(deal.archivedAt) !== archived) {
         await publishArchived(tx, member, [updated], archived);
+
+        if (archived) await archiveDealVouchers(tx, deal.id, stage, member.userId);
+        else afterCommit(() => restateDealVouchersQuietly(member.orgId, deal.id, member.userId));
       }
 
       return updated;
     });
 
-/** Archives every open deal in the stage. */
+/** Archives every deal in the stage not archived yet; open ones let go of their vouchers. */
 const archiveStage = writes(permission('deal.archive'))
   .input(z.object({ stageId: Id }))
   .output(z.object({ archived: z.number() }))
   .handler(async ({ input, context: { tx, member } }) => {
-    await stageFor(tx, member, input.stageId);
+    const { stage } = await stageFor(tx, member, input.stageId);
 
     const archived = await tx
       .update(deals)
@@ -235,6 +252,7 @@ const archiveStage = writes(permission('deal.archive'))
       .returning({ id: deals.id, name: deals.name });
 
     await publishArchived(tx, member, archived, true);
+    await inSequence(archived, (deal) => archiveDealVouchers(tx, deal.id, stage, member.userId));
 
     return { archived: archived.length };
   });
@@ -251,6 +269,7 @@ const remove = writes(permission('deal.remove'))
       { dealId: deal.id, via: { createdBy: member.userId } },
       afterCommit,
     );
+    await removeDealVouchers(tx, deal.id, member.userId);
     await tx.update(deals).set({ parentId: null }).where(eq(deals.parentId, deal.id));
     await tx.delete(deals).where(eq(deals.id, deal.id));
     await audit(tx, member.userId, {

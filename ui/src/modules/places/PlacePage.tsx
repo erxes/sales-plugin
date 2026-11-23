@@ -93,7 +93,7 @@ const PrintSection = () => {
   );
 };
 
-const Editor = ({ config, canChange }: { config?: StagePlaces; canChange: boolean }) => {
+const PlaceForm = ({ config, canChange }: { config?: StagePlaces; canChange: boolean }) => {
   const { t } = useTranslation('sales');
   const navigate = useNavigate();
 
@@ -163,7 +163,11 @@ export const PlacePage = () => {
       query={configs}
     >
       {id === 'new' || config ? (
-        <Editor key={config?.updatedAt.toString() ?? 'new'} config={config} canChange={canChange} />
+        <PlaceForm
+          key={config?.updatedAt.toString() ?? 'new'}
+          config={config}
+          canChange={canChange}
+        />
       ) : (
         <EmptyState icon={<IconPackages />} title={t('not-found', 'Not found')} />
       )}

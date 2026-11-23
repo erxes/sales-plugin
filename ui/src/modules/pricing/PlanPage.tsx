@@ -71,7 +71,7 @@ const DeleteSection = ({ plan }: { plan: PricingPlan }) => {
  * The plan's cards in one form, saved by its bar, then what acts at once: fixed prices, trying a
  * sale and deleting. A new fixed plan stays open after Save, for its prices.
  */
-const Editor = ({
+const PlanForm = ({
   plan,
   start,
   posId,
@@ -158,7 +158,7 @@ export const PlanPage = () => {
 
     return (
       <SettingsPage parent={parent} title={t('new-plan', 'New plan')}>
-        <Editor start={start} posId={params.get('posId')} canChange={canChange} />
+        <PlanForm start={start} posId={params.get('posId')} canChange={canChange} />
       </SettingsPage>
     );
   }
@@ -170,7 +170,7 @@ export const PlanPage = () => {
       query={plan}
     >
       {plan.data && (
-        <Editor key={plan.data.updatedAt.toString()} plan={plan.data} canChange={canChange} />
+        <PlanForm key={plan.data.updatedAt.toString()} plan={plan.data} canChange={canChange} />
       )}
     </SettingsPage>
   );

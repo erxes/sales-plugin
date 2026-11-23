@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Button, useFormat } from 'erxes-ui';
+import { Badge, Button, useFormat, useOpenRecord } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Picker } from '~/components/Picker.tsx';
@@ -12,6 +12,8 @@ import { isOneOf } from '@/ebarimt/labels.ts';
 import { tierNameOf } from '@/loyalty/labels.ts';
 import { Owner } from '@/loyalty/Owner.tsx';
 import { useWallets } from '@/loyalty/record/accountRecord.ts';
+import { useVoucherLabels } from '@/loyalty/vouchers/labels.ts';
+import { VOUCHER_TYPE } from '@/loyalty/vouchers/record/voucherRecord.ts';
 import {
   type Assignment,
   type AssignmentAward,
@@ -28,7 +30,7 @@ const VARIANTS = {
   failed: 'destructive',
 } as const satisfies Record<AssignmentAward['status'], string>;
 
-/** What the owner got, or why not. */
+/** What the owner got, or why not; a voucher award shows its voucher (`GivenVoucher`). */
 const useOutcome = (assignment: Assignment) => {
   const { t } = useTranslation('sales');
   const wallet = (useWallets().data ?? []).find((each) => each.id === assignment.walletId);
@@ -42,6 +44,25 @@ const useOutcome = (assignment: Assignment) => {
   };
 };
 
+/** The voucher an award gave, as it is now, opening in core's panel; one removed since says so. */
+const GivenVoucher = ({ id, state }: { id: string; state: AssignmentAward['voucherState'] }) => {
+  const { t } = useTranslation('sales');
+  const labels = useVoucherLabels();
+  const { open } = useOpenRecord();
+
+  if (!state) return t('voucher-award-removed', 'Voucher removed');
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => open({ contentType: VOUCHER_TYPE, contentId: id })}
+    >
+      {t('voucher-award', 'Voucher: {{state}}', { state: labels.state[state] })}
+    </Button>
+  );
+};
+
 const Award = ({ award, outcome }: { award: AssignmentAward; outcome: string }) => {
   const labels = useAssignmentLabels();
   const dates = useDates();
@@ -52,7 +73,13 @@ const Award = ({ award, outcome }: { award: AssignmentAward; outcome: string }) 
         <Owner type={award.ownerType} id={award.ownerId} />
       </span>
       <Badge variant={VARIANTS[award.status]}>{labels.award[award.status]}</Badge>
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">{outcome}</span>
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+        {award.voucherId ? (
+          <GivenVoucher id={award.voucherId} state={award.voucherState} />
+        ) : (
+          outcome
+        )}
+      </span>
       <span className="tabular-nums text-muted-foreground">{dates.dateTime(award.updatedAt)}</span>
     </li>
   );

@@ -10,24 +10,28 @@ const TONE_CLASS: Record<ScheduleTone, string> = {
   idle: 'bg-neutral-100 text-neutral-600',
 };
 
+/** What the till says when the hub couldn't ask the sales API about pricing plans. */
+const PRICING_SKIPPED =
+  'Үнийн хямдрал тооцогдсонгүй: борлуулалтын системд холбогдож чадсангүй, үндсэн үнээр тооцлоо';
+
 /**
  * Why the cart's lines are or are not discounted by a scheduled plan right now, and that the plans
- * couldn't price it when the sales API can't be asked.
+ * didn't price it when the sales API couldn't be asked.
  */
 export const PricingScheduleBanner = () => {
   const { statuses, now, hasOrder } = usePricingSchedule();
-  const { pricingError } = useCartPrices();
+  const { pricingSkipped } = useCartPrices();
 
-  if (!statuses.length && !pricingError) return null;
+  if (!statuses.length && !pricingSkipped) return null;
 
   return (
     <div className="space-y-1 px-4 pb-3">
-      {pricingError && (
+      {pricingSkipped && (
         <div
           className={cn('flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs', TONE_CLASS.idle)}
         >
           <ClockIcon className="h-3 w-3 shrink-0" />
-          <span className="truncate">Үнийн хөнгөлөлт шалгах боломжгүй: {pricingError}</span>
+          <span className="truncate">{PRICING_SKIPPED}</span>
         </div>
       )}
       {statuses.map((status) => {

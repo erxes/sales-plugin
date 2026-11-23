@@ -49,7 +49,13 @@ const Layout = ({ title, children }: { title: string; children: ReactNode }) => 
  * The form. A new assignment saves as a draft and opens its page; once it has reached owners,
  * its owner type and reward stay.
  */
-const Editor = ({ assignment, canChange }: { assignment?: Assignment; canChange: boolean }) => {
+const AssignmentForm = ({
+  assignment,
+  canChange,
+}: {
+  assignment?: Assignment;
+  canChange: boolean;
+}) => {
   const navigate = useNavigate();
   const locked = Boolean(assignment && assignment.awarded + assignment.skipped + assignment.failed);
 
@@ -109,7 +115,7 @@ const Saved = ({ id }: { id: string }) => {
       {assignment.data && (
         <>
           <StatusSection assignment={assignment.data} running={running} />
-          <Editor
+          <AssignmentForm
             key={assignment.data.updatedAt.toString()}
             assignment={assignment.data}
             canChange={canManage && assignment.data.status !== 'archived'}
@@ -132,7 +138,7 @@ export const AssignmentPage = () => {
 
   return (
     <Layout title={t('new-assignment', 'New assignment')}>
-      <Editor canChange={canManage} />
+      <AssignmentForm canChange={canManage} />
     </Layout>
   );
 };

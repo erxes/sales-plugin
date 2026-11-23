@@ -51,7 +51,7 @@ describe('coupons', () => {
     ]);
   });
 
-  it('adds the cashier’s direct discount to it', async () => {
+  it('comes before the cashier’s direct discount, which takes its percent of what is left', async () => {
     const api = await till({
       acceptCoupons: true,
       permissionConfig: { cashiers: { directDiscount: true, directDiscountLimit: 20 } },
@@ -59,10 +59,15 @@ describe('coupons', () => {
 
     const order = await api.orders.save({ ...cart, couponCode: COUPON.code, directDiscount: 5 });
 
-    expect(order.totalAmount).toBe(1_825_000);
+    // Lattes: the coupon's 170,000, then 5% of the 1,530,000 left; tea: 5% of 400,000.
+    expect(order.totalAmount).toBe(1_833_500);
     expect(order.items).toMatchObject([
-      { discountPercent: 15, discount: 255_000 },
-      { discountPercent: 5, discount: 20_000 },
+      {
+        discountPercent: 14.5,
+        discount: 246_500,
+        discounts: [coupon, { kind: 'direct', percent: 4.5, title: null }],
+      },
+      { discountPercent: 5, discount: 20_000, discounts: [{ kind: 'direct', percent: 5 }] },
     ]);
   });
 

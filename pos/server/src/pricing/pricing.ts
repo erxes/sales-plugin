@@ -21,6 +21,7 @@ const ScheduleInput = z.object({
  */
 const schedule = tillProcedure
   .input(ScheduleInput)
+  .output(PosSchedule.shape.plans)
   .handler(async ({ context: { till }, input }) => {
     const body: z.input<typeof PosScheduleQuery> = {
       productIds: input.productIds,

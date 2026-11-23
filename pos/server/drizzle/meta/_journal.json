@@ -40,15 +40,29 @@
     {
       "idx": 5,
       "version": "6",
-      "when": 1795357624560,
-      "tag": "0005_line_discounts",
+      "when": 1795349006244,
+      "tag": "0005_pricing_plans",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "6",
-      "when": 1795359979225,
+      "when": 1795419716923,
       "tag": "0006_order_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795419726942,
+      "tag": "0007_line_discounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795419727388,
+      "tag": "0008_drop_plan_columns",
       "breakpoints": true
     }
   ]

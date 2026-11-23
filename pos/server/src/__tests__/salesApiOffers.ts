@@ -41,28 +41,56 @@ const EarnPreview = z.object({
 /** What the hub asked `/pos-client/loyalty/earn-preview`, in order. */
 export const earnPreviews: z.infer<typeof EarnPreview>[] = [];
 
-const PricingCheck = z.object({
-  orderCreatedAt: z.string().optional(),
-  totalAmount: z.number(),
-  items: z.array(
-    z.object({
-      itemId: z.string(),
-      productId: z.string(),
-      quantity: z.number(),
-      price: z.number(),
-    }),
-  ),
+/** A pricing plan on a product: `value` off each unit, and a free unit of each bonus id. */
+interface Plan {
+  name: string;
+  value?: number;
+  bonusProductIds?: string[];
+}
+
+const PricingQuery = z.looseObject({
+  items: z.array(z.looseObject({ itemId: z.string(), productId: z.string() })),
 });
 
 /**
- * The plans `/pos-client/pricing` applies, by product: what each takes off a unit, and the
- * products it gives one of per line; tests set them. `down` answers 503, as when offline.
+ * The plans `/pos-client/pricing` applies, by product, and what it was asked; `failure` makes it
+ * drop the connection, as with no internet, or fail. Tests change them.
  */
 export const pricing: {
-  plans: Map<string, { name: string; value: number; bonusProductIds?: string[] }>;
-  down: boolean;
-  checks: z.infer<typeof PricingCheck>[];
-} = { plans: new Map(), down: false, checks: [] };
+  plans: Map<string, Plan>;
+  asked: z.infer<typeof PricingQuery>[];
+  failure: 'down' | 'error' | null;
+} = { plans: new Map(), asked: [], failure: null };
+
+const reasonOf = (plan: Plan, kind: 'discount' | 'bonus', value: number) => ({
+  planId: `plan-${plan.name}`,
+  planName: plan.name,
+  kind,
+  value,
+  posBase: false,
+  window: null,
+  matchedMoment: null,
+});
+
+/** What the set plan gives an item, as `/pos-client/pricing` answers a line. */
+const planLine = ({ itemId, productId }: z.infer<typeof PricingQuery>['items'][number]) => {
+  const plan = pricing.plans.get(productId);
+  const value = plan?.value ?? 0;
+  const bonusProductIds = plan?.bonusProductIds ?? [];
+
+  return {
+    itemId,
+    type: value ? 'subtraction' : '',
+    value,
+    bonusProductIds,
+    reasons: plan
+      ? [
+          ...(value ? [reasonOf(plan, 'discount', value)] : []),
+          ...(bonusProductIds.length ? [reasonOf(plan, 'bonus', 0)] : []),
+        ]
+      : [],
+  };
+};
 
 /** What `/pos-client/pricing/schedule` answers: Happy hour on lattes, open until 17:00. */
 export const HAPPY_HOUR = {
@@ -75,33 +103,6 @@ export const HAPPY_HOUR = {
   endsAt: '2026-11-22T09:00:00.000Z',
   startsAt: null,
   endedAt: null,
-};
-
-/** What the set plan gives an item, as `/pos-client/pricing` answers a line. */
-const planLine = (item: z.infer<typeof PricingCheck>['items'][number]) => {
-  const plan = pricing.plans.get(item.productId);
-
-  return plan
-    ? [
-        {
-          itemId: item.itemId,
-          type: 'subtraction',
-          value: plan.value,
-          bonusProductIds: plan.bonusProductIds ?? [],
-          reasons: [
-            {
-              planId: `plan-${item.productId}`,
-              planName: plan.name,
-              kind: 'discount',
-              value: plan.value,
-              posBase: false,
-              window: null,
-              matchedMoment: null,
-            },
-          ],
-        },
-      ]
-    : [];
 };
 
 /** Registers the routes on the stand-in sales API; `buyerId` is the customer with an account. */
@@ -150,17 +151,22 @@ export const offerRoutes = (app: Express, buyerId: string) => {
   });
 
   app.post('/pos-client/pricing', (req, res) => {
-    const body = PricingCheck.parse(req.body);
-
-    pricing.checks.push(body);
-
-    if (pricing.down) {
-      res.status(503).json({ message: 'Pricing is down' });
+    if (pricing.failure === 'down') {
+      req.socket.destroy();
 
       return;
     }
 
-    res.json({ lines: body.items.flatMap(planLine) });
+    if (pricing.failure === 'error') {
+      res.status(500).json({ message: 'Something went wrong' });
+
+      return;
+    }
+
+    const query = PricingQuery.parse(req.body);
+
+    pricing.asked.push(query);
+    res.json({ lines: query.items.map(planLine) });
   });
 
   app.post('/pos-client/pricing/schedule', (req, res) => {

@@ -262,3 +262,7 @@ export const unitOf = (currency: string) => {
 
   return 10 ** digits;
 };
+
+/** An amount in the currency's smallest unit as a member reads it: 10000000 in MNT is MNT 100,000.00. */
+export const moneyText = (amount: number, currency: string) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount / unitOf(currency));

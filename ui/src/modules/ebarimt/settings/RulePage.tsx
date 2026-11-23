@@ -62,7 +62,7 @@ const Fields = () => {
   );
 };
 
-const Editor = ({ rule, canChange }: { rule?: ProductRule; canChange: boolean }) => {
+const RuleForm = ({ rule, canChange }: { rule?: ProductRule; canChange: boolean }) => {
   const navigate = useNavigate();
 
   const form = useForm<RuleDraft>({
@@ -109,7 +109,7 @@ export const RulePage = () => {
       query={rules}
     >
       {id === 'new' || rule ? (
-        <Editor key={rule?.updatedAt.toString() ?? 'new'} rule={rule} canChange={canChange} />
+        <RuleForm key={rule?.updatedAt.toString() ?? 'new'} rule={rule} canChange={canChange} />
       ) : (
         <EmptyState icon={<FIELD_ICONS.tax />} title={t('not-found', 'Not found')} />
       )}

@@ -152,7 +152,9 @@ export const dealLines = table(
     pricingDiscount: money().notNull().default(0),
     /** What the deal's coupon took off; restated with the coupon. */
     couponDiscount: money().notNull().default(0),
-    /** Manual, pricing and coupon discounts together, at most quantity × unitPrice. */
+    /** What the deal's vouchers took off: its picked one and its customer's bonus ones. */
+    voucherDiscount: money().notNull().default(0),
+    /** Manual, pricing, coupon and voucher discounts together, at most quantity × unitPrice. */
     discount: money().notNull().default(0),
     taxPercent: doublePrecision().notNull().default(0),
     tax: money().notNull().default(0),

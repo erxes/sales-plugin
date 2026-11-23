@@ -2,7 +2,7 @@ import { STANDARD_RPC_JSON_SERIALIZER_BUILT_IN_TYPES } from '@orpc/client/standa
 import { setPluginRuntime, toIsoDay } from 'erxes-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { calendarDay, click, render, typeInto } from '~/test/render.ts';
+import { calendarDay, click, dateField, render, typeInto } from '~/test/render.ts';
 import { DealNew } from '@/deals/record/DealNew.tsx';
 
 /** `deals.create`'s body in oRPC's RPC format: the input, and `meta` naming what is a Date. */
@@ -69,15 +69,11 @@ describe('DealNew', () => {
 
     await typeInto(document.querySelector('#deal-name'), 'Two phones');
 
-    const closeDate = [...document.querySelectorAll('button')].find((button) =>
-      button.textContent?.startsWith('Close date:'),
-    );
-
-    await click(closeDate);
+    await click(dateField('Close date'));
     await click(calendarDay(14));
 
     expect(document.querySelector('[role="grid"]')).toBeNull();
-    expect(closeDate?.textContent).toContain('14');
+    expect(dateField('Close date')?.textContent).toContain('14');
 
     await click(document.querySelector('button[type="submit"]'));
     await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('deal-1'));

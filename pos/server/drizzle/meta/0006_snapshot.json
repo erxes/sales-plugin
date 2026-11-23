@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ac4b6001-0bb6-4c5a-8967-4471ba08858a",
-  "prevId": "f827e20f-5b2b-4116-be17-531c348cdee9",
+  "id": "25ecdc90-5953-4b89-952a-3ff1cbdd640c",
+  "prevId": "71a245fe-5555-4f2c-bcc2-64dbe566d13e",
   "tables": {
     "covers": {
       "name": "covers",
@@ -192,8 +192,16 @@
           "autoincrement": false,
           "default": 0
         },
-        "discounts": {
-          "name": "discounts",
+        "plan_discount": {
+          "name": "plan_discount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "plan_names": {
+          "name": "plan_names",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -202,6 +210,14 @@
         },
         "is_package": {
           "name": "is_package",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_bonus": {
+          "name": "is_bonus",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -529,6 +545,14 @@
         },
         "direct_is_amount": {
           "name": "direct_is_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "pricing_skipped": {
+          "name": "pricing_skipped",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { checkWith } from '~/lib/formCheck.ts';
 import { click, render, typeInto } from '~/test/render.ts';
-import { TextSetting } from '../SettingsFields.tsx';
-import { SettingsForm } from '../SettingsPage.tsx';
+import { TextSetting } from '~/components/SettingsFields.tsx';
+import { SettingsForm } from '~/components/SettingsPage.tsx';
 
 type Values = { name: string; code: string };
 

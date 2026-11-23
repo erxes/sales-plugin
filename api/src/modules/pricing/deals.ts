@@ -11,8 +11,9 @@ import { checkPricing } from './check.ts';
 
 type Line = typeof dealLines.$inferSelect;
 
-/** The line's money with only the member's own discount, before plans and the coupon. */
-const ownAmounts = (line: Line) => lineAmounts({ ...line, pricingDiscount: 0, couponDiscount: 0 });
+/** The line's money with only the member's own discount, before plans, the coupon and vouchers. */
+const ownAmounts = (line: Line) =>
+  lineAmounts({ ...line, pricingDiscount: 0, couponDiscount: 0, voucherDiscount: 0 });
 
 const dealOf = (orgId: string, dealId: string) =>
   withOrg(orgId, async (tx) => {

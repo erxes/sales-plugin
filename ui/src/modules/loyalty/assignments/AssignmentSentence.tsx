@@ -55,10 +55,25 @@ const useRewardWords = (assignment: Assignment) => {
     enabled: assignment.reward === 'coupon',
   });
 
+  const voucherCampaigns = useQuery({
+    ...orpc.voucherCampaigns.list.queryOptions({ input: { limit: 100 } }),
+    enabled: assignment.reward === 'voucher',
+  });
+
   if (assignment.reward === 'coupon') {
     const campaign = campaigns.data?.items.find((each) => each.id === assignment.couponCampaignId);
 
     return t('assignment-gives-coupon', 'a {{campaign}} coupon code of their own', {
+      campaign: campaign?.title ?? '…',
+    });
+  }
+
+  if (assignment.reward === 'voucher') {
+    const campaign = voucherCampaigns.data?.items.find(
+      (each) => each.id === assignment.voucherCampaignId,
+    );
+
+    return t('voucher-assignment-gives', 'one voucher of {{campaign}}', {
       campaign: campaign?.title ?? '…',
     });
   }

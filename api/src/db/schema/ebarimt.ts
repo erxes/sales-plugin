@@ -9,6 +9,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import { createdAt, emptyTextArray, id, money, orgId, sortOrder, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { stages } from './pipelines.ts';
@@ -27,36 +28,58 @@ export const RECEIPT_KINDS = ['put', 'return'] as const;
 /** `unsent`: built but kept off PosAPI (skip mode, or lines taxed NOT_SEND). */
 export const RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unsent'] as const;
 
+export const Code = z.string().trim().max(50);
+export const Percent = z.number().min(0).max(100);
+const PropertyKey = z.string().trim().min(1).max(100);
+
 /** Who the receipt is for, read from the deal. */
-export interface BuyerRules {
+export const BuyerRules = z.object({
   /** A deal property saying person or company (`B2B`, `Company`, `Байгууллага`, `3`, …). */
-  billTypeField?: string;
+  billTypeField: PropertyKey.optional(),
   /** A deal property with the company's registration or tax number. */
-  regNoField?: string;
+  regNoField: PropertyKey.optional(),
   /** Use the deal's company's code as its registration number. */
-  useDealCompany?: boolean;
-}
+  useDealCompany: z.boolean().optional(),
+});
+
+/** The settings a stage may override. */
+export const Overridable = {
+  companyName: z.string().trim().min(1).max(200),
+  merchantTin: z
+    .string()
+    .trim()
+    .regex(/^\d{11,14}$/, 'A tax number has 11 to 14 digits'),
+  districtCode: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, 'A district code has 4 digits'),
+  posNo: Code,
+  branchNo: Code,
+  hasVat: z.boolean(),
+  vatPercent: Percent,
+  hasCityTax: z.boolean(),
+  cityTaxPercent: Percent,
+  classificationCode: z
+    .string()
+    .trim()
+    .regex(/^\d{7}$/, 'A classification code has 7 digits'),
+  skip: z.boolean(),
+  sendEmail: z.boolean(),
+  buyer: BuyerRules,
+};
 
 /** What a stage may change in the organisation's settings. */
-export interface ReceiptOverrides {
-  companyName?: string;
-  merchantTin?: string;
-  districtCode?: string;
-  posNo?: string;
-  branchNo?: string;
-  hasVat?: boolean;
-  vatPercent?: number;
-  hasCityTax?: boolean;
-  cityTaxPercent?: number;
-  classificationCode?: string;
-  skip?: boolean;
-  sendEmail?: boolean;
-  buyer?: BuyerRules;
-  /** PosAPI payment code by the pipeline's payment type; unlisted: card types pay by card. */
-  paymentCodes?: Record<string, (typeof PAYMENT_CODES)[number]>;
-  /** Payment types an earlier receipt already covered (a prepayment): their share is left off. */
-  preTaxPaymentTypes?: string[];
-}
+export const ReceiptOverrides = z
+  .object(Overridable)
+  .partial()
+  .extend({
+    /** PosAPI payment code by the pipeline's payment type; unlisted: card types pay by card. */
+    paymentCodes: z.record(z.string().max(50), z.enum(PAYMENT_CODES)).optional(),
+    /** Payment types an earlier receipt already covered (a prepayment): their share is left off. */
+    preTaxPaymentTypes: z.array(z.string().max(50)).max(50).optional(),
+  });
+
+export type ReceiptOverrides = z.infer<typeof ReceiptOverrides>;
 
 /** The organisation's eBarimt connection; none: eBarimt is off. */
 export const ebarimtSettings = table('ebarimt_settings', {
@@ -83,7 +106,7 @@ export const ebarimtSettings = table('ebarimt_settings', {
   skip: boolean().notNull().default(false),
   /** Issued receipts' events ask automations to email the buyer. */
   sendEmail: boolean().notNull().default(false),
-  buyer: jsonb().$type<BuyerRules>().notNull().default({}),
+  buyer: jsonb().$type<z.infer<typeof BuyerRules>>().notNull().default({}),
   updatedBy: text().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

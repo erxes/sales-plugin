@@ -14,8 +14,9 @@ type Config = typeof stagePlaces.$inferSelect;
 type PathOf = Awaited<ReturnType<typeof categoryTree>>;
 
 /**
- * A line's money split between `whole` and `rest` of its quantity: the member's, the plans' and
- * the coupon's discounts shrink with it, and the two parts add up to what the line had.
+ * A line's money split between `whole` and `rest` of its quantity: the member's, the plans', the
+ * coupon's and the vouchers' discounts shrink with it, and the two parts add up to what the line
+ * had.
  */
 const splitMoney = (line: Line, whole: number, rest: number) => {
   const share = (value: number) => Math.round((value * whole) / line.quantity);
@@ -24,12 +25,14 @@ const splitMoney = (line: Line, whole: number, rest: number) => {
     manualDiscount: share(line.manualDiscount),
     pricingDiscount: share(line.pricingDiscount),
     couponDiscount: share(line.couponDiscount),
+    voucherDiscount: share(line.voucherDiscount),
   };
 
   const second = {
     manualDiscount: line.manualDiscount - first.manualDiscount,
     pricingDiscount: line.pricingDiscount - first.pricingDiscount,
     couponDiscount: line.couponDiscount - first.couponDiscount,
+    voucherDiscount: line.voucherDiscount - first.voucherDiscount,
   };
 
   const part = (quantity: number, discounts: typeof first) => ({

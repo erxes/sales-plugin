@@ -26,10 +26,10 @@ const ORDER_FIELDS = [
 
 const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
-/** The order's sold lines as a log keeps them. */
+/** The order's sold lines as a log keeps them: the cashier's, not the ones the hub adds. */
 const itemsOf = (order: OrderDetail | null): LogItem[] =>
   (order?.items ?? [])
-    .filter((item) => !item.isPackage)
+    .filter((item) => !item.isPackage && !item.isBonus)
     .map(({ id, productId, name, quantity, unitPrice, discount, description, status }) => ({
       id,
       productId,

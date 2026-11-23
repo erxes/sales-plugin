@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import type { TierBand } from '#/db/schema/scores.ts';
 import { logger } from '#/logger.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
+import { inSequence } from '#/modules/shared.ts';
 import type { Via } from '../events.ts';
 import { requalifyOwners } from '../qualify/run.ts';
 import type { Owner } from '../schemas.ts';
@@ -59,10 +60,6 @@ export const applyPurchaseTier = async (
     via,
   });
 };
-
-/** Runs `work` for each item, one after another: each locks and moves the balance the next reads. */
-const inSequence = <T>(items: T[], work: (item: T) => Promise<unknown>) =>
-  items.reduce<Promise<unknown>>((done, item) => done.then(() => work(item)), Promise.resolve());
 
 interface EarnWork {
   owner: Owner;

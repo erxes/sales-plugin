@@ -2,15 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { Product, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
-/** One organisation's products and categories in `fakeCore`. */
-interface Catalog {
+/** One organisation's products and categories in `fakeCore`, and how often the plugin read them. */
+export interface Catalog {
   products: Map<string, Product>;
   categories: Map<string, ProductCategory>;
+  catalogReads: { lookups: number; categoryLists: number };
 }
 
 /** Core's product categories: removing one leaves its products uncategorised. */
 export const productCategories = (data: Catalog) => ({
-  list: async () => ({ data: [...data.categories.values()] }),
+  list: async () => {
+    data.catalogReads.categoryLists += 1;
+
+    return { data: [...data.categories.values()] };
+  },
   create: async (input: { name: string; parentId?: string }) => {
     const category: ProductCategory = {
       id: randomUUID(),

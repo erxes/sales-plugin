@@ -12,10 +12,13 @@ import {
 import { pipelines } from '#/db/schema/pipelines.ts';
 import { pos } from '#/db/schema/pos.ts';
 import { loyaltyDealRules, loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
+import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { reads } from '#/orpc.ts';
 
 // Each live wallet's program at a glance: who holds its points, which campaigns earn into it
-// and whether they earn anywhere, what takes it as a payment, and what sets its tiers.
+// and whether they earn anywhere, what takes it as a payment, and what sets its tiers. Below
+// them, how many coupon and voucher campaigns run. One query at a time: the request's
+// transaction holds one connection.
 
 const WalletOverview = z.object({
   id: z.string(),
@@ -44,16 +47,12 @@ const walletOf = (types: typeof pipelines.paymentTypes | typeof pos.paymentTypes
   sql<string | null>`jsonb_array_elements(${types}) ->> 'walletId'`;
 
 /** Pipelines and POS whose payment types name a wallet. */
-const paymentNames = async (tx: Tx) => {
-  const rows = await Promise.all([
-    tx
-      .selectDistinct({ walletId: walletOf(pipelines.paymentTypes), name: pipelines.name })
-      .from(pipelines),
-    tx.selectDistinct({ walletId: walletOf(pos.paymentTypes), name: pos.name }).from(pos),
-  ]);
-
-  return rows.flat();
-};
+const paymentNames = async (tx: Tx) => [
+  ...(await tx
+    .selectDistinct({ walletId: walletOf(pipelines.paymentTypes), name: pipelines.name })
+    .from(pipelines)),
+  ...(await tx.selectDistinct({ walletId: walletOf(pos.paymentTypes), name: pos.name }).from(pos)),
+];
 
 /** Per wallet: its members and the points they hold. */
 const holdings = (tx: Tx) =>
@@ -68,65 +67,71 @@ const holdings = (tx: Tx) =>
 
 /** Active score campaigns, and whether a deal rule or a POS earns each. */
 const activeCampaigns = async (tx: Tx) => {
-  const [campaigns, rules, tills] = await Promise.all([
-    tx
-      .select({
-        id: loyaltyScoreCampaigns.id,
-        title: loyaltyScoreCampaigns.title,
-        walletId: loyaltyScoreCampaigns.walletId,
-      })
-      .from(loyaltyScoreCampaigns)
-      .where(eq(loyaltyScoreCampaigns.status, 'active'))
-      .orderBy(asc(loyaltyScoreCampaigns.order), asc(loyaltyScoreCampaigns.title)),
-    tx.selectDistinct({ id: loyaltyDealRules.campaignId }).from(loyaltyDealRules),
-    tx.selectDistinct({ id: pos.earnCampaignId }).from(pos),
-  ]);
+  const campaigns = await tx
+    .select({
+      id: loyaltyScoreCampaigns.id,
+      title: loyaltyScoreCampaigns.title,
+      walletId: loyaltyScoreCampaigns.walletId,
+    })
+    .from(loyaltyScoreCampaigns)
+    .where(eq(loyaltyScoreCampaigns.status, 'active'))
+    .orderBy(asc(loyaltyScoreCampaigns.order), asc(loyaltyScoreCampaigns.title));
+
+  const rules = await tx.selectDistinct({ id: loyaltyDealRules.campaignId }).from(loyaltyDealRules);
+  const tills = await tx.selectDistinct({ id: pos.earnCampaignId }).from(pos);
 
   const earning = new Set([...rules, ...tills].map((row) => row.id));
 
   return campaigns.map((campaign) => ({ ...campaign, earnsNowhere: !earning.has(campaign.id) }));
 };
 
-const tierSetters = async (tx: Tx) => {
-  const [rules, tills] = await Promise.all([
-    tx
-      .select({ walletId: loyaltyDealRules.walletId, rules: count() })
-      .from(loyaltyDealRules)
-      .groupBy(loyaltyDealRules.walletId),
-    tx
-      .select({ walletId: sql<string>`${pos.earnTier} ->> 'walletId'`, name: pos.name })
-      .from(pos)
-      .where(sql`${pos.earnTier} is not null`),
-  ]);
+const tierSetters = async (tx: Tx) => ({
+  rules: await tx
+    .select({ walletId: loyaltyDealRules.walletId, rules: count() })
+    .from(loyaltyDealRules)
+    .groupBy(loyaltyDealRules.walletId),
+  tills: await tx
+    .select({ walletId: sql<string>`${pos.earnTier} ->> 'walletId'`, name: pos.name })
+    .from(pos)
+    .where(sql`${pos.earnTier} is not null`),
+});
 
-  return { rules, tills };
-};
-
-/** Every live wallet's program, oldest first, and how many coupon campaigns run. */
+/** Every live wallet's program, oldest first, and how many coupon and voucher campaigns run. */
 const get = reads(permission('loyalty.view'))
-  .output(z.object({ wallets: z.array(WalletOverview), activeCouponCampaigns: z.number() }))
+  .output(
+    z.object({
+      wallets: z.array(WalletOverview),
+      activeCouponCampaigns: z.number(),
+      activeVoucherCampaigns: z.number(),
+    }),
+  )
   .handler(async ({ context: { tx } }) => {
-    const [wallets, held, campaigns, payments, tiers, [coupons]] = await Promise.all([
-      tx
-        .select({
-          id: loyaltyWallets.id,
-          name: loyaltyWallets.name,
-          ownerType: loyaltyWallets.ownerType,
-          tiers: loyaltyWallets.tiers,
-          tierMeasure: loyaltyWallets.tierMeasure,
-        })
-        .from(loyaltyWallets)
-        .where(isNull(loyaltyWallets.archivedAt))
-        .orderBy(asc(loyaltyWallets.createdAt)),
-      holdings(tx),
-      activeCampaigns(tx),
-      paymentNames(tx),
-      tierSetters(tx),
-      tx
-        .select({ total: count() })
-        .from(couponCampaigns)
-        .where(eq(couponCampaigns.status, 'active')),
-    ]);
+    const wallets = await tx
+      .select({
+        id: loyaltyWallets.id,
+        name: loyaltyWallets.name,
+        ownerType: loyaltyWallets.ownerType,
+        tiers: loyaltyWallets.tiers,
+        tierMeasure: loyaltyWallets.tierMeasure,
+      })
+      .from(loyaltyWallets)
+      .where(isNull(loyaltyWallets.archivedAt))
+      .orderBy(asc(loyaltyWallets.createdAt));
+
+    const held = await holdings(tx);
+    const campaigns = await activeCampaigns(tx);
+    const payments = await paymentNames(tx);
+    const tiers = await tierSetters(tx);
+
+    const [coupons] = await tx
+      .select({ total: count() })
+      .from(couponCampaigns)
+      .where(eq(couponCampaigns.status, 'active'));
+
+    const [vouchers] = await tx
+      .select({ total: count() })
+      .from(voucherCampaigns)
+      .where(eq(voucherCampaigns.status, 'active'));
 
     return {
       wallets: wallets.map(({ tiers: walletTiers, ...wallet }) => {
@@ -146,6 +151,7 @@ const get = reads(permission('loyalty.view'))
         };
       }),
       activeCouponCampaigns: coupons?.total ?? 0,
+      activeVoucherCampaigns: vouchers?.total ?? 0,
     };
   });
 

@@ -12,7 +12,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
-import type { DealRule } from '../labels.ts';
+import type { DealRule } from '@/loyalty/scores/labels.ts';
 import { DealRuleEditor } from './DealRuleEditor.tsx';
 import {
   blankRule,
@@ -22,7 +22,7 @@ import {
   useRuleSchema,
 } from './dealRuleDraft.ts';
 
-const Editor = ({
+const TierRulesForm = ({
   rules,
   currency,
   canChange,
@@ -114,7 +114,7 @@ export const TierRulesPage = () => {
       query={rules}
     >
       {tierRules && currency && (
-        <Editor
+        <TierRulesForm
           key={rules.dataUpdatedAt}
           rules={tierRules}
           currency={currency}

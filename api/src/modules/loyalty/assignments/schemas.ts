@@ -13,6 +13,7 @@ import {
 } from '#/db/schema/assignments.ts';
 import { OWNER_TYPES } from '#/db/schema/loyalty.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
+import { VoucherState } from '../vouchers/schemas.ts';
 
 /** Who an assignment reaches: the members of a segment (core's shared view), or picked owners. */
 export const Audience = z.object({
@@ -37,6 +38,8 @@ export const AssignmentFields = Audience.extend({
   points: z.number().positive('Points must be more than zero').max(1e9).nullable().default(null),
   /** The campaign whose new code each owner gets. */
   couponCampaignId: Id.nullable().default(null),
+  /** The campaign whose new voucher each owner gets. */
+  voucherCampaignId: Id.nullable().default(null),
   /** The tier's key in the wallet. */
   tier: z.string().trim().min(1).max(64).nullable().default(null),
   schedule: z.enum(ASSIGNMENT_SCHEDULES).default('once'),
@@ -71,10 +74,13 @@ export type AssignmentFilters = z.infer<typeof AssignmentFilters>;
 
 export const AssignmentRun = createSelectSchema(loyaltyAssignmentRuns).omit({ orgId: true });
 
-/** What one owner got, with the code a coupon reward gave. */
+/**
+ * What one owner got, with the code a coupon reward gave and the state of the voucher a voucher
+ * reward gave (null once the voucher is removed).
+ */
 export const AssignmentAward = createSelectSchema(loyaltyAssignmentAwards)
   .omit({ orgId: true })
-  .extend({ couponCode: z.string().nullable() });
+  .extend({ couponCode: z.string().nullable(), voucherState: VoucherState.nullable() });
 
 /** What one owner got from each assignment, with the assignment's title and reward. */
 export const OwnerAward = AssignmentAward.extend({

@@ -1,10 +1,10 @@
 import { IconPlus, IconTrash } from '@tabler/icons-react';
-import { Badge, Button, toIsoDay } from 'erxes-ui';
+import { Badge, Button, DateField } from 'erxes-ui';
 import { useFieldArray, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { DateField } from '~/components/pickers.tsx';
 import { FieldGrid, PlainField, SettingField } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
+import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { PlanDraft } from './draft.ts';
 import { ChoiceSetting } from './fields.tsx';
 import { SCHEDULE_MOMENTS, usePricingLabels } from './labels.ts';
@@ -27,14 +27,12 @@ const Dates = () => {
         >
           {(field) => (
             <DateField
-              variant="outline"
-              className="w-full"
-              label={name}
+              aria-label={name}
               placeholder={
                 name === 'startDate' ? t('no-start', 'From any day') : t('no-end', 'For good')
               }
-              value={field.value}
-              onChange={field.onChange}
+              value={isoDayOf(field.value)}
+              onSave={(day) => field.onChange(fromIsoDay(day))}
             />
           )}
         </SettingField>
@@ -63,12 +61,11 @@ const ClosedDates = () => {
               </Badge>
             ))}
             <DateField
-              variant="outline"
-              label={t('add-closed-date', 'Add closed date')}
+              aria-label={t('add-closed-date', 'Add closed date')}
               placeholder={t('add-closed-date', 'Add closed date')}
               value={null}
-              onChange={(date) =>
-                date && field.onChange([...new Set([...field.value, toIsoDay(date)])].toSorted())
+              onSave={(day) =>
+                day && field.onChange([...new Set([...field.value, day])].toSorted())
               }
             />
           </div>

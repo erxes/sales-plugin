@@ -1,13 +1,22 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Editor, Input, PanelFormLayout, PanelFormRow, type TRecordDraftProps } from 'erxes-ui';
+import {
+  DateField,
+  Editor,
+  Input,
+  PanelFormLayout,
+  PanelFormRow,
+  type TRecordDraftProps,
+} from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Picker } from '~/components/Picker.tsx';
 import { ContactField } from '~/components/Contact.tsx';
-import { DateField, MembersPicker } from '~/components/pickers.tsx';
+import { MembersPicker } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
+import type { Deal } from '~/lib/types.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -21,15 +30,11 @@ const Defaults = z
   })
   .partial();
 
-type Draft = {
-  name: string;
-  stageId: string | null;
-  customerId: string | null;
-  companyId: string | null;
-  assignedUserIds: string[];
-  closeDate: Date | null;
-  description: string;
-};
+/** The deal's first fields; no stage until the member or the opener picks one. */
+type Draft = Pick<
+  Deal,
+  'name' | 'customerId' | 'companyId' | 'assignedUserIds' | 'closeDate' | 'description'
+> & { stageId: string | null };
 
 /** A pipeline, then one of its open stages: the first ones until the member picks. */
 const usePlacement = (defaults: z.infer<typeof Defaults>) => {
@@ -118,11 +123,10 @@ const PeopleRows = ({ draft, set }: { draft: Draft; set: (change: Partial<Draft>
       </PanelFormRow>
       <PanelFormRow label={t('close-date', 'Close date')} icon={FIELD_ICONS.closeDate}>
         <DateField
-          {...picker}
-          label={t('close-date', 'Close date')}
+          aria-label={t('close-date', 'Close date')}
           placeholder={t('none', 'None')}
-          value={draft.closeDate}
-          onChange={(closeDate) => set({ closeDate })}
+          value={isoDayOf(draft.closeDate)}
+          onSave={(day) => set({ closeDate: fromIsoDay(day) })}
         />
       </PanelFormRow>
     </>

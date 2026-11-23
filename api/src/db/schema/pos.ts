@@ -9,11 +9,13 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { Id } from '#/modules/shared.ts';
 import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
-import type { TierBand } from './scores.ts';
 import type { KitchenScreen, PermissionConfig, UiOptions, WaitingScreen } from './posSettings.ts';
 import type { PaymentType } from './pipelines.ts';
+import type { CoverDetail, PaidAmount, ReturnInfo } from './posPayments.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
 // POS client app; it pulls its settings and catalog and pushes its orders and
@@ -36,44 +38,30 @@ export const ORDER_TYPES = ['take', 'eat', 'save', 'delivery', 'spend', 'loss', 
 export const BUYER_TYPES = ['customer', 'company', 'user'] as const;
 
 /** A product the POS adds for a category, such as a packaging fee. */
-export interface CategoryProduct {
-  categoryId: string;
-  productId: string;
-  code?: string;
-  name?: string;
-}
-
-/** A payment the POS took besides cash and the card terminal. */
-export interface PaidAmount {
-  type: string;
-  amount: number;
-  info?: Record<string, unknown>;
-}
-
-export interface ReturnInfo {
-  cashAmount: number;
-  paidAmounts: PaidAmount[];
-  returnedAt: string;
-  returnedBy?: string;
-  description?: string;
-}
-
-/** One payment kind's part of a cash-up. */
-export interface CoverDetail {
-  paidType: string;
-  paidSummary: { kind: string; kindOfVal: number; value: number; amount: number }[];
-  paidDetail?: Record<string, unknown>;
-  terminalResults?: { id: string; bank: string; response?: string; createdAt: string }[];
-}
+export const CategoryProduct = z.object({
+  categoryId: Id,
+  productId: Id,
+  code: z.string().max(100).optional(),
+  name: z.string().max(200).optional(),
+});
 
 type Settings = Record<string, unknown>;
 
 /** The tier whose band holds a paid order's total, set in the wallet; `onlyUpgrade` never lowers it. */
-export interface PosEarnTier {
-  walletId: string;
-  bands: TierBand[];
-  onlyUpgrade: boolean;
-}
+export const PosEarnTier = z.object({
+  walletId: Id,
+  bands: z
+    .array(
+      z.object({
+        tier: z.string().min(1).max(64),
+        min: z.number().min(0).nullish(),
+        max: z.number().min(0).nullish(),
+      }),
+    )
+    .min(1)
+    .max(50),
+  onlyUpgrade: z.boolean().default(false),
+});
 
 /** A receipt for a person, or for a company by its registration number. */
 export type BillTo = { type: 'person' } | { type: 'company'; regNo: string };
@@ -109,7 +97,7 @@ export const pos = table(
     beginNumber: text(),
     maxSkipNumber: integer(),
     allowTypes: text({ enum: ORDER_TYPES }).array().notNull().default(emptyTextArray),
-    categoryProducts: jsonb().$type<CategoryProduct[]>().notNull().default([]),
+    categoryProducts: jsonb().$type<z.infer<typeof CategoryProduct>[]>().notNull().default([]),
     initialCategoryIds: text().array().notNull().default(emptyTextArray),
     kioskExcludeCategoryIds: text().array().notNull().default(emptyTextArray),
     kioskExcludeProductIds: text().array().notNull().default(emptyTextArray),
@@ -124,10 +112,12 @@ export const pos = table(
     issueEbarimt: boolean().notNull().default(false),
     /** The till takes loyalty coupons; off by default, so a POS without them never asks for one. */
     acceptCoupons: boolean().notNull().default(false),
+    /** The till takes the buyer's loyalty vouchers; off by default, like coupons. */
+    acceptVouchers: boolean().notNull().default(false),
     /** The score campaign a paid order earns from; none: orders earn nothing here. */
     earnCampaignId: text(),
     /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */
-    earnTier: jsonb().$type<PosEarnTier>(),
+    earnTier: jsonb().$type<z.infer<typeof PosEarnTier>>(),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<WaitingScreen>().notNull().default({}),
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),
@@ -276,7 +266,7 @@ export const posOrders = table(
     currency: text().notNull(),
     paidAt: timestamp({ withTimezone: true }),
     dueAt: timestamp({ withTimezone: true }),
-    returnInfo: jsonb().$type<ReturnInfo>(),
+    returnInfo: jsonb().$type<z.infer<typeof ReturnInfo>>(),
     deliveryInfo: jsonb().$type<Settings>(),
     /** Who the buyer asked the eBarimt receipt for; none: decided from the buyer. */
     billTo: jsonb().$type<BillTo>(),
@@ -352,7 +342,7 @@ export const posCovers = table(
     description: text(),
     /** The cashier: a core team member. */
     userId: text(),
-    details: jsonb().$type<CoverDetail[]>().notNull().default([]),
+    details: jsonb().$type<z.infer<typeof CoverDetail>[]>().notNull().default([]),
     /** A note from the office, which the POS client never changes. */
     note: text(),
     updatedBy: text(),

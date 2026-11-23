@@ -1,3 +1,4 @@
+import type { Client } from '@sales/api';
 import type { DealDetail } from '~/lib/types.ts';
 import type { DealLoyalty } from '@/loyalty/scores/dealLoyalty.ts';
 
@@ -12,6 +13,14 @@ export const noLoyalty: DealLoyalty = {
   earns: [],
   refundStageIds: [],
   tiers: [],
+};
+
+/** `vouchers.ofDeal` for an open deal whose customer has no vouchers: none picked, none to pick. */
+export const noVouchers: Awaited<ReturnType<Client['vouchers']['ofDeal']>> = {
+  open: true,
+  picked: null,
+  bonus: [],
+  choices: [],
 };
 
 /**

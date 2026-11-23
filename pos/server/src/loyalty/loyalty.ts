@@ -16,6 +16,7 @@ import { OrderInput } from '#/orders/shapes.ts';
 /** The buyer's loyalty account: each wallet's balance, tier, pending points and what expires soon. */
 const account = tillProcedure
   .input(LoyaltyOwner)
+  .output(PosLoyaltyAccount.shape.account)
   .handler(
     async ({ context: { till }, input }) =>
       (await callSales(till.token, '/loyalty/owner', PosLoyaltyAccount, input)).account,
@@ -27,6 +28,7 @@ const account = tillProcedure
  */
 const earnPreview = tillProcedure
   .input(OrderInput)
+  .output(PosEarnPreviewAnswer.shape.earn)
   .handler(async ({ context: { till }, input }) => {
     if (!input.buyerId) return null;
 

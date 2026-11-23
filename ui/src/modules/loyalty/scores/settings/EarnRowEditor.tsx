@@ -11,7 +11,7 @@ import {
   SwitchSetting,
   TextSetting,
 } from '~/components/SettingsFields.tsx';
-import { SOURCES, useScoreLabels, VALUE_TYPES } from '../labels.ts';
+import { SOURCES, useScoreLabels, VALUE_TYPES } from '@/loyalty/scores/labels.ts';
 import { type CampaignDraft, NO_TIER } from './campaignDraft.ts';
 
 /** What a row's value counts in. */

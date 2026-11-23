@@ -146,7 +146,7 @@ export const SyncLogSheet = ({ id, onClose }: { id: string; onClose: () => void 
           {log.data && <Actions log={log.data} />}
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content className="min-h-0 overflow-y-auto">
+        <Sheet.Content>
           <div className="flex flex-col gap-2">
             {log.error && <ErrorState error={log.error} retry={() => void log.refetch()} />}
             {log.isPending && <Loading />}

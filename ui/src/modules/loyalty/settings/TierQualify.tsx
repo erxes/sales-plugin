@@ -1,10 +1,9 @@
 import { IconRefresh } from '@tabler/icons-react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Button, cn, Form, Select, Spinner, toast, useFormat } from 'erxes-ui';
+import { Button, cn, DateField, Form, Select, Spinner, toast, useFormat } from 'erxes-ui';
 import { useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useDebounce } from 'use-debounce';
-import { DateField } from '~/components/pickers.tsx';
 import {
   ChoiceSetting,
   NumberSetting,
@@ -12,7 +11,7 @@ import {
   SettingRows,
   SwitchSetting,
 } from '~/components/SettingsFields.tsx';
-import { useDates } from '~/lib/format.ts';
+import { fromIsoDay, isoDayOf, useDates } from '~/lib/format.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { LoyaltyWallet, TierPreview } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
@@ -83,12 +82,10 @@ const CountsFrom = () => {
     >
       {(field) => (
         <DateField
-          variant="outline"
-          className="w-full"
-          label={label}
+          aria-label={label}
           placeholder={t('no-date', 'Any time')}
-          value={field.value}
-          onChange={field.onChange}
+          value={isoDayOf(field.value)}
+          onSave={(day) => field.onChange(fromIsoDay(day))}
         />
       )}
     </SettingField>

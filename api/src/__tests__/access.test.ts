@@ -29,6 +29,8 @@ const memberWithout: PluginMember = {
   tier: 'pro',
   access: 'full',
   canChange: () => true,
+  saas: false,
+  bundles: [],
 };
 
 describe('every procedure', () => {

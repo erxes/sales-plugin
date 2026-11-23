@@ -4,15 +4,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatMoney, toMajor, toMinor } from '@/lib/money';
-import { cartChangedAtom, cartTotalAtom } from '@/store/cart.store';
+import { useCartPrices } from '@/hooks/useCartPrices';
+import { cartChangedAtom } from '@/store/cart.store';
 import { configAtom, directDiscountLimitAtom } from '@/store/config.store';
 import { directDiscountAtom, directIsAmountAtom } from '@/store/order.store';
 
-/** A percent or an amount off the whole order, up to the cashier's limit. */
+/** A percent or an amount off what plans and a coupon left of the order, up to the cashier's limit. */
 export const DirectDiscount = () => {
   const directDiscountLimit = useAtomValue(directDiscountLimitAtom);
   const currency = useAtomValue(configAtom)?.currency ?? 'MNT';
-  const total = useAtomValue(cartTotalAtom);
+  const { directBase: total } = useCartPrices();
   const [discount, setDiscount] = useAtom(directDiscountAtom);
   const [isAmount, setIsAmount] = useAtom(directIsAmountAtom);
   const setChanged = useSetAtom(cartChangedAtom);

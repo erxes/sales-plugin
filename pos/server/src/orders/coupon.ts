@@ -20,13 +20,12 @@ export const checkCoupon = async (
   till: Till,
   input: OrderInput,
   orderId: string | undefined,
-  pricingOf: Discounts['pricingOf'],
+  plans: Discounts['plans'],
 ) => {
   if (!input.couponCode) return null;
 
-  const sold = pricedLines(till.config, input, { pricingOf }).lines.filter(
-    (line) => !line.isPackage,
-  );
+  const sale = { type: input.type, items: input.items, bonuses: [] };
+  const sold = pricedLines(till.config, sale, { plans }).lines.filter((line) => !line.isPackage);
 
   const body: z.input<typeof PosCouponCheck> = {
     code: input.couponCode,

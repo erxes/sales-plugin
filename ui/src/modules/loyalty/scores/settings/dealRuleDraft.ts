@@ -2,7 +2,7 @@ import type { Client } from '@sales/api';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import type { Probability } from '~/lib/types.ts';
-import type { DealRule } from '../labels.ts';
+import type { DealRule } from '@/loyalty/scores/labels.ts';
 
 type PointsRuleInput = NonNullable<
   Parameters<Client['scoreCampaigns']['create']>[0]['dealRules']

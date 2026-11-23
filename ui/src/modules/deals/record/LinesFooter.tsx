@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { DealDetail } from '~/lib/types.ts';
 import { DealCoupon } from '@/loyalty/coupons/DealCoupon.tsx';
 import { DealPointsHint } from '@/loyalty/scores/DealPointsHint.tsx';
+import { DealVoucher } from '@/loyalty/vouchers/DealVoucher.tsx';
 import { Breakdown } from './Breakdown.tsx';
 import { balanceOf, savedPaidOf, totalsOf } from './payDraft.ts';
 
@@ -75,8 +76,9 @@ const PayToggle = ({
 };
 
 /**
- * Under the lines, one row: the breakdown and coupon on the left; total, paid and balance in each
- * currency on the right, then Pay, which opens the pay area below and then reads Close.
+ * Under the lines, one row: the breakdown, coupon and vouchers on the left; total, paid and
+ * balance in each currency on the right, then Pay, which opens the pay area below and then reads
+ * Close.
  */
 export const LinesFooter = ({
   deal,
@@ -103,9 +105,10 @@ export const LinesFooter = ({
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 border-t px-3 py-3">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Breakdown deal={deal} currencies={[...totals.keys()]} disabled={disabled} />
         <DealCoupon deal={deal} disabled={disabled} />
+        <DealVoucher deal={deal} disabled={disabled} />
         <DealPointsHint deal={deal} />
       </div>
       {/* Kept at the right when the row wraps, beside the balance it pays; in a narrow panel

@@ -1,4 +1,5 @@
-import type { PosPricing } from '@sales/api/pos-client';
+import { PosCouponChecked, PosPricing } from '@sales/api/pos-client';
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
   BILL_TYPES,
@@ -6,9 +7,12 @@ import {
   ITEM_STATUSES,
   ORDER_STATUSES,
   ORDER_TYPES,
+  orderItems,
+  orders,
 } from '#/db/schema.ts';
 
-// What the till sends about orders. Amounts are whole minor units of the POS's currency.
+// What the till sends about orders, and the orders the hub answers with. Amounts are whole minor
+// units of the POS's currency.
 
 export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 const Text = z.string().trim().max(2000);
@@ -23,27 +27,63 @@ export const PaidAmount = z.object({
 export type PaidAmount = z.infer<typeof PaidAmount>;
 
 /** Why a pricing plan priced a line: the plan, and for a scheduled one its window and moment. */
-export type PricingReason = z.infer<typeof PosPricing>['lines'][number]['reasons'][number];
+const PricingReason = PosPricing.shape.lines.element.shape.reasons.element;
 
 /**
  * One part of a line's discount, as a percent of its list amount: what the POS's pricing plans
  * give, what a coupon gives, or the cashier's direct discount.
  */
-export interface LineDiscount {
-  kind: 'pricing' | 'coupon' | 'direct';
-  percent: number;
+export const LineDiscount = z.object({
+  kind: z.enum(['pricing', 'coupon', 'direct']),
+  percent: z.number(),
   /** The plans' names, or the coupon's campaign. */
-  title: string | null;
-  reasons?: PricingReason[];
-}
+  title: z.string().nullable(),
+  reasons: z.array(PricingReason).optional(),
+});
 
-export interface ReturnInfo {
-  cashAmount: number;
-  paidAmounts: PaidAmount[];
-  returnedAt: string;
-  returnedBy: string;
-  description?: string;
-}
+export type LineDiscount = z.infer<typeof LineDiscount>;
+
+/** What went back to the buyer of a returned sale. */
+const ReturnInfo = z.object({
+  cashAmount: Amount,
+  paidAmounts: z.array(PaidAmount),
+  returnedAt: z.string(),
+  returnedBy: z.string(),
+  description: z.string().optional(),
+});
+
+export type ReturnInfo = z.infer<typeof ReturnInfo>;
+
+/** An order as the hub keeps it. */
+export const OrderRow = createSelectSchema(orders, {
+  paidAmounts: z.array(PaidAmount),
+  deliveryInfo: z.record(z.string(), z.unknown()).nullable(),
+  returnInfo: ReturnInfo.nullable(),
+});
+
+/** A line as the hub keeps it. */
+const OrderItemRow = createSelectSchema(orderItems, { discounts: z.array(LineDiscount) });
+
+/** An order with its lines, in the till's order. */
+export const OrderWithItems = OrderRow.extend({ items: z.array(OrderItemRow) });
+
+/** A line as the hub prices it, before it has an order: a new one has no id yet. */
+export const PricedLine = OrderItemRow.omit({
+  id: true,
+  orderId: true,
+  position: true,
+  createdAt: true,
+}).extend({ id: Id.optional() });
+
+/** The cart priced as saving it would, and why a coupon or the pricing plans did not price it. */
+export const OrderPreview = z.object({
+  lines: z.array(PricedLine),
+  total: z.int(),
+  coupon: PosCouponChecked.nullable(),
+  couponError: z.string().nullable(),
+  /** The sales API could not be asked: the cart is at the config's prices. */
+  pricingSkipped: z.boolean(),
+});
 
 export const ItemInput = z.object({
   /** A line already on the order keeps its id; a new one has the till's draft id or none. */

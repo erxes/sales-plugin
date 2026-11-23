@@ -119,7 +119,7 @@ export const CartItem = ({
             <small className="block h-8 overflow-hidden leading-4">{name}</small>
             <div className="mt-1 flex items-center">
               <span className={statusVariants({ status })} title={ITEM_STATUS_LABELS[status]} />
-              <LinePrice unitPrice={unitPrice} line={line} />
+              <LinePrice unitPrice={line?.unitPrice ?? unitPrice} line={line} />
             </div>
             <LineReason line={line} />
           </div>

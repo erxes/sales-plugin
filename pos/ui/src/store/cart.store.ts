@@ -26,6 +26,7 @@ export const activeOrderIdAtom = atomWithStorage<string | null>('activeOrderId',
 /** Whether the cart has changes the hub doesn't have yet. */
 export const cartChangedAtom = atomWithStorage('cartChanged', false);
 
+/** The cart's total at its lines' prices, before what the hub takes off them. */
 export const cartTotalAtom = atom((get) =>
   get(cartAtom).reduce((sum, item) => sum + Math.round(item.quantity * item.unitPrice), 0),
 );

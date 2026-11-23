@@ -1,12 +1,14 @@
-import { Form, Input, InputGroup, Label, Select, Switch, Textarea } from 'erxes-ui';
+import { DateField, Form, Input, InputGroup, Label, Select, Switch, Textarea } from 'erxes-ui';
 import type { ReactElement, ReactNode } from 'react';
 import type {
   Control,
   ControllerRenderProps,
   FieldPath,
+  FieldPathByValue,
   FieldValues,
   PathValue,
 } from 'react-hook-form';
+import { endOfIsoDay, fromIsoDay, isoDayOf } from '~/lib/format.ts';
 
 type Bound<T extends FieldValues, N extends FieldPath<T>> = {
   control: Control<T>;
@@ -189,6 +191,31 @@ export const NumberSetting = <T extends FieldValues, N extends FieldPath<T>>({
         <Input {...props} />
       );
     }}
+  </SettingField>
+);
+
+/** The day a date field holds, as `DateField` shows it. */
+const dayOf = (value: unknown) => isoDayOf(value instanceof Date ? value : null);
+
+/**
+ * A day picked from a calendar, saved as that day's local midnight, or with `last` as the end of
+ * that day, for a last day that works all of it; cleared, it saves null.
+ */
+export const DaySetting = <T extends FieldValues, N extends FieldPathByValue<T, Date | null>>({
+  label,
+  placeholder = label,
+  last = false,
+  ...bound
+}: Omit<Bound<T, N>, 'label'> & { label: string; placeholder?: string; last?: boolean }) => (
+  <SettingField {...bound} label={label}>
+    {(field) => (
+      <DateField
+        aria-label={label}
+        placeholder={placeholder}
+        value={dayOf(field.value)}
+        onSave={(day) => field.onChange(last ? endOfIsoDay(day) : fromIsoDay(day))}
+      />
+    )}
   </SettingField>
 );
 

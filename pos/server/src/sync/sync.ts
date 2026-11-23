@@ -5,13 +5,23 @@ import { db } from '#/db/client.ts';
 import { covers, orders, poses } from '#/db/schema.ts';
 import { logger } from '#/logger.ts';
 import { tillProcedure } from '#/orders/orders.ts';
+import { OrderRow } from '#/orders/shapes.ts';
 import { pushOutbox } from './push.ts';
 
 const PUSH_EVERY = 30_000;
 const PULL_EVERY = 60 * 60_000;
 
+const SyncStatus = z.object({
+  pending: z.int().min(0),
+  synced: z.int().min(0),
+  refused: z.array(
+    OrderRow.pick({ id: true, number: true }).extend({ error: OrderRow.shape.syncError }),
+  ),
+  coversWaiting: z.int().min(0),
+});
+
 /** What the hub still has to send, and what sales refused. */
-const status = tillProcedure.handler(async ({ context: { till } }) => {
+const status = tillProcedure.output(SyncStatus).handler(async ({ context: { till } }) => {
   const states = await db
     .select({ state: orders.syncState, value: count() })
     .from(orders)
@@ -38,23 +48,26 @@ const status = tillProcedure.handler(async ({ context: { till } }) => {
 });
 
 /** Sends what is waiting now, and refused orders again. */
-const now = tillProcedure.handler(async ({ context: { till } }) => {
-  await db
-    .update(orders)
-    .set({ syncState: 'pending' })
-    .where(and(eq(orders.posId, till.posId), eq(orders.syncState, 'refused')));
-  await db
-    .update(covers)
-    .set({ syncState: 'pending' })
-    .where(and(eq(covers.posId, till.posId), eq(covers.syncState, 'refused')));
-  await pushOutbox(till.posId);
+const now = tillProcedure
+  .output(z.object({ ok: z.boolean() }))
+  .handler(async ({ context: { till } }) => {
+    await db
+      .update(orders)
+      .set({ syncState: 'pending' })
+      .where(and(eq(orders.posId, till.posId), eq(orders.syncState, 'refused')));
+    await db
+      .update(covers)
+      .set({ syncState: 'pending' })
+      .where(and(eq(covers.posId, till.posId), eq(covers.syncState, 'refused')));
+    await pushOutbox(till.posId);
 
-  return { ok: true };
-});
+    return { ok: true };
+  });
 
 /** Deletes orders sales has, paid before the day given, to keep the hub small. */
 const deleteOrders = tillProcedure
   .input(z.object({ before: z.coerce.date() }))
+  .output(z.object({ deleted: z.int().min(0) }))
   .handler(async ({ context: { till }, input }) => {
     const deleted = await db
       .delete(orders)

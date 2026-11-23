@@ -1,6 +1,11 @@
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import type { ProductScope } from '~/components/ScopeFields.tsx';
-import type { EarnRow, PointSource, ScoreCampaign, ScoreCampaignInput } from '../labels.ts';
+import type {
+  EarnRow,
+  PointSource,
+  ScoreCampaign,
+  ScoreCampaignInput,
+} from '@/loyalty/scores/labels.ts';
 import { pointsRulesOf, type RuleDraft, ruleDraftOf } from './dealRuleDraft.ts';
 
 /** The column of owners without a tier, and the one that holds for every tier. */

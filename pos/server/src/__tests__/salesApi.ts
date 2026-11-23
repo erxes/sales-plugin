@@ -73,6 +73,7 @@ const pos = (name: string) => ({
   banFractions: false,
   issueEbarimt: false,
   acceptCoupons: false,
+  acceptVouchers: false,
   earnCampaignId: null,
   earnTier: null,
   waitingScreen: {},

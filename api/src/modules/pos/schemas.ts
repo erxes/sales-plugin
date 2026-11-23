@@ -1,16 +1,19 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
+  CategoryProduct,
   ORDER_STATUSES,
   ORDER_TYPES,
   pos,
+  PosEarnTier,
   posCovers,
   posOrderLines,
   posOrders,
   posSlots,
   productGroups,
 } from '#/db/schema/pos.ts';
-import { PaymentType } from '#/modules/pipelines/schemas.ts';
+import { Amount, PaidAmount } from '#/db/schema/posPayments.ts';
+import { PaymentTypeInput } from '#/modules/pipelines/schemas.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
@@ -75,23 +78,13 @@ export const PosFields = z.object({
   departmentId: Id.nullish(),
   allowBranchIds: Ids.default([]),
   productDetails: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
-  paymentTypes: z.array(PaymentType).max(30).default([]),
+  paymentTypes: z.array(PaymentTypeInput).max(30).default([]),
   serviceChargePercent: z.number().min(0).max(100).default(0),
   serviceChargeProductId: Id.nullish(),
   beginNumber: z.string().trim().max(30).nullish(),
   maxSkipNumber: z.int().min(0).max(100_000).nullish(),
   allowTypes: z.array(z.enum(ORDER_TYPES)).max(ORDER_TYPES.length).default([]),
-  categoryProducts: z
-    .array(
-      z.object({
-        categoryId: Id,
-        productId: Id,
-        code: z.string().max(100).optional(),
-        name: z.string().max(200).optional(),
-      }),
-    )
-    .max(200)
-    .default([]),
+  categoryProducts: z.array(CategoryProduct).max(200).default([]),
   initialCategoryIds: Ids.default([]),
   kioskExcludeCategoryIds: Ids.default([]),
   kioskExcludeProductIds: Ids.default([]),
@@ -102,25 +95,12 @@ export const PosFields = z.object({
   banFractions: z.boolean().default(false),
   issueEbarimt: z.boolean().default(false),
   acceptCoupons: z.boolean().default(false),
+  /** The cashier picks the buyer's vouchers, and their bonus vouchers give free units by themselves. */
+  acceptVouchers: z.boolean().default(false),
   /** Paid orders earn this score campaign's points for their buyer. */
   earnCampaignId: Id.nullish(),
   /** Paid orders set the buyer's tier in this wallet by the order's amount. */
-  earnTier: z
-    .object({
-      walletId: Id,
-      bands: z
-        .array(
-          z.object({
-            tier: z.string().min(1).max(64),
-            min: z.number().min(0).nullish(),
-            max: z.number().min(0).nullish(),
-          }),
-        )
-        .min(1)
-        .max(50),
-      onlyUpgrade: z.boolean().default(false),
-    })
-    .nullish(),
+  earnTier: PosEarnTier.nullish(),
   waitingScreen: WaitingScreen.default({}),
   kioskMachine: Settings.default({}),
   kitchenScreen: KitchenScreen.default({}),
@@ -179,15 +159,6 @@ export const OrderFilters = z.object({
 });
 
 export type OrderFilters = z.infer<typeof OrderFilters>;
-
-/** Money in the smallest unit. */
-export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
-
-export const PaidAmount = z.object({
-  type: z.string().trim().min(1).max(50),
-  amount: Amount,
-  info: Settings.optional(),
-});
 
 export const Payments = z.object({
   cashAmount: Amount.default(0),

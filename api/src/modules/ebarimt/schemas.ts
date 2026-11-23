@@ -7,13 +7,15 @@ import {
   ebarimtReceipts,
   ebarimtSettings,
   ebarimtStageConfigs,
-  PAYMENT_CODES,
   RECEIPT_KINDS,
   RECEIPT_STATUSES,
   STAGE_CONFIG_KINDS,
   TAX_TYPES,
-  type BuyerRules,
-  type ReceiptOverrides,
+  BuyerRules,
+  Code,
+  Overridable,
+  Percent,
+  ReceiptOverrides,
 } from '#/db/schema/ebarimt.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
@@ -23,50 +25,6 @@ export const StageConfigRow = createSelectSchema(ebarimtStageConfigs).omit({ org
 export const RuleRow = createSelectSchema(ebarimtProductRules).omit({ orgId: true });
 export const GroupRow = createSelectSchema(ebarimtProductGroups).omit({ orgId: true });
 export const ReceiptRow = createSelectSchema(ebarimtReceipts).omit({ orgId: true });
-
-const Code = z.string().trim().max(50);
-const Percent = z.number().min(0).max(100);
-const PropertyKey = z.string().trim().min(1).max(100);
-
-const Buyer = z.object({
-  billTypeField: PropertyKey.optional(),
-  regNoField: PropertyKey.optional(),
-  useDealCompany: z.boolean().optional(),
-}) satisfies z.ZodType<BuyerRules>;
-
-const Overridable = {
-  companyName: z.string().trim().min(1).max(200),
-  merchantTin: z
-    .string()
-    .trim()
-    .regex(/^\d{11,14}$/, 'A tax number has 11 to 14 digits'),
-  districtCode: z
-    .string()
-    .trim()
-    .regex(/^\d{4}$/, 'A district code has 4 digits'),
-  posNo: Code,
-  branchNo: Code,
-  hasVat: z.boolean(),
-  vatPercent: Percent,
-  hasCityTax: z.boolean(),
-  cityTaxPercent: Percent,
-  classificationCode: z
-    .string()
-    .trim()
-    .regex(/^\d{7}$/, 'A classification code has 7 digits'),
-  skip: z.boolean(),
-  sendEmail: z.boolean(),
-  buyer: Buyer,
-};
-
-/** What a stage may change in the organisation's settings. */
-const Overrides = z
-  .object(Overridable)
-  .partial()
-  .extend({
-    paymentCodes: z.record(z.string().max(50), z.enum(PAYMENT_CODES)).optional(),
-    preTaxPaymentTypes: z.array(z.string().max(50)).max(50).optional(),
-  }) satisfies z.ZodType<ReceiptOverrides>;
 
 /** The tax office's taxpayer lookup. */
 export const TAXPAYER_URL = 'https://api.ebarimt.mn/api/info/check';
@@ -87,7 +45,7 @@ export const Settings = z.object({
   cityTaxPercent: Percent.default(0),
   skip: z.boolean().default(false),
   sendEmail: z.boolean().default(false),
-  buyer: Buyer.default({}),
+  buyer: BuyerRules.default({}),
   enabled: z.boolean().default(true),
   posApiUrl: z.url().max(500),
   checkTaxpayerUrl: z.url().max(500).default(TAXPAYER_URL),
@@ -98,7 +56,7 @@ export const StageConfig = z.object({
   stageId: Id,
   kind: z.enum(STAGE_CONFIG_KINDS),
   title: Name,
-  overrides: Overrides.default({}),
+  overrides: ReceiptOverrides.default({}),
 });
 
 const RuleFields = {

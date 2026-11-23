@@ -1,14 +1,20 @@
+import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { ITEM_STATUSES, LOG_SOURCES } from '#/db/schema.ts';
+import { ITEM_STATUSES, LOG_SOURCES, orderLogs } from '#/db/schema.ts';
 
-// What the till sends and asks about change logs.
+// What the till sends and asks about change logs, and the logs the hub answers with.
 
 /** A field of an order or cash-up before and after a change; none: it had no value. */
-export interface LogChange {
-  field: string;
-  oldValue?: unknown;
-  newValue?: unknown;
-}
+const LogChange = z.object({
+  field: z.string(),
+  oldValue: z.unknown().optional(),
+  newValue: z.unknown().optional(),
+});
+
+export type LogChange = z.infer<typeof LogChange>;
+
+/** A change log as the hub keeps it. */
+export const LogRow = createSelectSchema(orderLogs, { changes: z.array(LogChange) });
 
 const Id = z.string().trim().min(1).max(100);
 

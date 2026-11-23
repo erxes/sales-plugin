@@ -11,7 +11,7 @@ import {
   coupons,
 } from '#/db/schema/coupons.ts';
 import { BUYER_TYPES } from '#/db/schema/pos.ts';
-import { Amount } from '#/modules/pos/schemas.ts';
+import { Amount } from '#/db/schema/posPayments.ts';
 import { Id, Ids, Name, Quantity } from '#/modules/shared.ts';
 
 const Money = z.int().min(0).max(1_000_000_000_000);
@@ -35,7 +35,8 @@ const CodeRuleInput = z.object({
   redemptionLimitPerUser: Count.nullable().default(1),
 }) satisfies z.ZodType<CodeRule>;
 
-const RestrictionsInput = z.object({
+/** The sales a coupon or voucher applies to, as a campaign form sends them. */
+export const RestrictionsInput = z.object({
   minimumSpend: Money.nullable().default(null),
   maximumSpend: Money.nullable().default(null),
   categoryIds: Ids.default([]),

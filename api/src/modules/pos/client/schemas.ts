@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BUYER_TYPES, COVER_STATUSES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
-import { Amount, PaidAmount, Payments } from '#/modules/pos/schemas.ts';
+import { Amount, CoverDetail, ReturnInfo } from '#/db/schema/posPayments.ts';
+import { Payments } from '#/modules/pos/schemas.ts';
 import { Id, Name, Quantity } from '#/modules/shared.ts';
 
 // What a POS client sends. Every body is parsed here before anything is written.
@@ -36,15 +37,7 @@ export const ClientOrder = Payments.extend({
   createdAt: When,
   paidAt: When.nullish(),
   dueAt: When.nullish(),
-  returnInfo: z
-    .object({
-      cashAmount: Amount.default(0),
-      paidAmounts: z.array(PaidAmount).max(30).default([]),
-      returnedAt: z.iso.datetime(),
-      returnedBy: Id.optional(),
-      description: Text.optional(),
-    })
-    .nullish(),
+  returnInfo: ReturnInfo.nullish(),
   deliveryInfo: z.record(z.string(), z.unknown()).nullish(),
   /** The eBarimt receipt the buyer asked for; none: decided from the buyer. */
   billTo: z
@@ -62,38 +55,19 @@ export const ClientOrder = Payments.extend({
   lines: z.array(ClientLine).max(500),
   /** The loyalty coupon on the order, checked at `/coupons/check`; redeemed once the order is paid. */
   couponCode: z.string().trim().min(1).max(100).nullish(),
+  /**
+   * The buyer's discount voucher picked on the order, checked at `/vouchers/check`: held for it
+   * while open, used once it is paid. None lets go of the one it held.
+   */
+  voucherId: Id.nullish(),
 });
 
 export type ClientOrder = z.infer<typeof ClientOrder>;
 
 export const PushOrders = z.object({ orders: z.array(ClientOrder).min(1).max(100) });
 
-const CoverDetail = z.object({
-  paidType: z.string().trim().min(1).max(50),
-  paidSummary: z
-    .array(
-      z.object({
-        kind: z.string().max(50),
-        kindOfVal: z.number(),
-        value: z.number(),
-        amount: z.number(),
-      }),
-    )
-    .max(100)
-    .default([]),
-  paidDetail: z.record(z.string(), z.unknown()).optional(),
-  terminalResults: z
-    .array(
-      z.object({
-        id: z.string().max(100),
-        bank: z.string().max(100),
-        response: z.string().max(10_000).optional(),
-        createdAt: z.iso.datetime(),
-      }),
-    )
-    .max(500)
-    .optional(),
-});
+/** An order the till cancelled before it was paid: the client's id, and the cashier. */
+export const CancelOrder = z.object({ id: Id, userId: Id.nullish() });
 
 export const PushCover = z.object({
   id: Id,

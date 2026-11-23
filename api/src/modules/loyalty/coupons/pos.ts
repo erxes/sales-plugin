@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { type BUYER_TYPES, pos } from '#/db/schema/pos.ts';
+import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { pushedOrderId } from '#/modules/pos/pos.service.ts';
 import {
   checkCoupon,
@@ -64,11 +65,13 @@ export const checkPosCoupon = async (
   const gross = (lines: typeof input.lines) =>
     lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitPrice), 0);
 
+  const currency = await orgCurrency(ref.orgId);
+
   const { coupon, campaign } = await withOrg(ref.orgId, (tx) =>
     checkCoupon(tx, {
       code: input.code,
       owner: ownerOf(input),
-      totalAmount: gross(input.lines),
+      spend: { totalAmount: gross(input.lines), currency },
       target: orderId ? { targetType: 'pos_order', targetId: orderId } : undefined,
     }),
   );

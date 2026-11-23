@@ -16,7 +16,7 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { orpc } from '~/orpc.ts';
-import { SCORE_STATUSES, useScoreLabels, useWalletOptions } from '../labels.ts';
+import { SCORE_STATUSES, useScoreLabels, useWalletOptions } from '@/loyalty/scores/labels.ts';
 import { blankRow, type CampaignDraft, earnTableOf } from './campaignDraft.ts';
 import { EarnRowEditor } from './EarnRowEditor.tsx';
 

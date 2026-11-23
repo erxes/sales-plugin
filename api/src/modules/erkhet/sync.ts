@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { ERKHET_JOB } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
-import { type ERKHET_CONTENT_TYPES, erkhetSyncLogs } from '#/db/schema/erkhet.ts';
+import { erkhetSyncLogs } from '#/db/schema/erkhet.ts';
 import { logger } from '#/logger.ts';
 import { credentialsOf, enabledSettings } from './config.ts';
 import {
@@ -26,16 +26,11 @@ import { authOf, messageBody, sendMessage } from './erkhet-api.ts';
 
 export type SyncLog = typeof erkhetSyncLogs.$inferSelect;
 
-export interface SyncEntry {
-  key: string;
-  contentType: (typeof ERKHET_CONTENT_TYPES)[number];
-  contentId: string;
-  action: string;
-  stageId?: string | null;
-  createdBy?: string | null;
-  /** Catalog changes carry their document; deals and POS orders build theirs when sent. */
-  request?: Request;
-}
+/** Catalog changes carry their `request`; deals and POS orders build theirs when sent. */
+export type SyncEntry = Pick<
+  typeof erkhetSyncLogs.$inferInsert,
+  'key' | 'contentType' | 'contentId' | 'action' | 'stageId' | 'createdBy'
+> & { request?: Request };
 
 const RETRY_AFTER_MS = 60_000;
 

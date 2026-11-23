@@ -66,11 +66,19 @@ export const repeatedOf = (lines: DealLine[]) => {
 
 /**
  * What the tab does to the deal's lines: add products, change a line in place, change its
- * currency, and the row menu's actions. Each refetches the deal, its board and its coupon.
+ * currency, and the row menu's actions. Each refetches the deal, its board, its coupon and its
+ * vouchers, which follow the lines.
  */
 export const useLineActions = (deal: DealDetail, products: Map<string, Product>) => {
   const me = useMe();
-  const handlers = useMutationHandlers([orpc.deals.key(), orpc.stages.key(), orpc.coupons.key()]);
+
+  const handlers = useMutationHandlers([
+    orpc.deals.key(),
+    orpc.stages.key(),
+    orpc.coupons.key(),
+    orpc.vouchers.key(),
+  ]);
+
   const add = useMutation(orpc.dealLines.add.mutationOptions(handlers));
 
   // One change at a time, in the order typed: each replaces the whole line.

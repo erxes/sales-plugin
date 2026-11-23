@@ -65,7 +65,7 @@ const ArchiveSection = ({ wallet }: { wallet: LoyaltyWallet }) => {
   );
 };
 
-const Editor = ({
+const WalletForm = ({
   wallet,
   canChange,
   currency,
@@ -134,7 +134,7 @@ export const WalletPage = () => {
     >
       {!currency ? null : id === 'new' || wallet ? (
         <>
-          <Editor
+          <WalletForm
             key={wallet?.updatedAt.toString() ?? 'new'}
             wallet={wallet}
             canChange={canChange}

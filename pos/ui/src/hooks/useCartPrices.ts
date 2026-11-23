@@ -9,8 +9,16 @@ import { useSettledOrderInput } from './useOrderInput';
 /** A line as the hub priced it. */
 export type PricedLine = Pick<
   OrderItem,
-  'productId' | 'unitPrice' | 'quantity' | 'discountPercent' | 'discount' | 'discounts'
-> & { id?: string };
+  | 'productId'
+  | 'name'
+  | 'unitPrice'
+  | 'quantity'
+  | 'isPackage'
+  | 'isBonus'
+  | 'discountPercent'
+  | 'discount'
+  | 'discounts'
+> & { id?: string | undefined };
 
 /**
  * The cart as the hub prices it: the open order while the cart is as saved, else a preview of
@@ -36,12 +44,26 @@ export const useCartPrices = () => {
   const byId = new Map(lines.map((line) => [line.id, line]));
   const coupon = lines.flatMap((line) => line.discounts).find((one) => one.kind === 'coupon');
 
+  // The cashier's direct discount comes off what plans and a coupon left of the sold lines.
+  const directBase = lines
+    .filter((line) => !line.isPackage && !line.isBonus)
+    .reduce((sum, line) => {
+      const gross = Math.round(line.quantity * line.unitPrice);
+      const direct = line.discounts.find((one) => one.kind === 'direct')?.percent ?? 0;
+
+      return sum + gross - line.discount + Math.round((gross * direct) / 100);
+    }, 0);
+
   return {
     total: cart.length ? (saved?.totalAmount ?? preview?.total ?? listTotal) : 0,
     lineOf: (item: { id?: string; key: string }) => byId.get(item.id ?? item.key),
+    /** What the cashier's direct discount is a percent of: the list total until the hub prices it. */
+    directBase: lines.length ? directBase : listTotal,
+    /** The free units pricing plans give, which the hub adds on each save. */
+    bonuses: cart.length ? lines.filter((line) => line.isBonus) : [],
     couponTitle: (saved ? coupon?.title : preview?.coupon?.title) ?? null,
     couponError: saved ? null : (preview?.couponError ?? null),
-    /** Why the plans couldn't price the cart, which then sells at the config's prices. */
-    pricingError: saved ? null : (preview?.pricingError ?? null),
+    /** The sales API couldn't be asked about pricing plans: the cart is at the config's prices. */
+    pricingSkipped: saved ? saved.pricingSkipped : (preview?.pricingSkipped ?? false),
   };
 };

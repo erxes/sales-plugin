@@ -7,23 +7,31 @@ import type { Via } from '../events.ts';
 import { applyScoreChange } from '../ledger.ts';
 import type { Owner, Wallet } from '../schemas.ts';
 import { applyOwnerTier } from '../tiers.ts';
+import { issueVouchers } from '../vouchers/lifecycle.ts';
+import type { Campaign } from '../vouchers/terms.ts';
 import { tierName } from '../wallets.service.ts';
 import {
   assertTierReward,
   type LoyaltyAssignment,
   liveTier,
   rewardCampaign,
+  rewardVoucherCampaign,
   rewardWallet,
 } from './assignments.service.ts';
 
 // What an assignment gives one owner, inside the run's transaction: points into a wallet, a code
-// of a coupon campaign that only their sales use, or a wallet's tier, keeping a higher one.
+// of a coupon campaign that only their sales use, a voucher of a campaign within its owner limit,
+// or a wallet's tier, keeping a higher one.
 
 /** What each owner gets, checked once a batch: a wallet or campaign that can't give fails it whole. */
 export type Reward =
   | { kind: 'points'; wallet: Wallet; points: number; description: string | null }
   | { kind: 'tier'; wallet: Wallet; tier: string }
-  | { kind: 'coupon'; campaign: typeof couponCampaigns.$inferSelect };
+  | { kind: 'coupon'; campaign: typeof couponCampaigns.$inferSelect }
+  | { kind: 'voucher'; campaign: Campaign };
+
+/** How an assignment's run names what it gives: by the member who started it, else its maker. */
+export type AssignmentVia = Via & { createdBy: string; viaId: string };
 
 /** An assignment's column its reward can't do without; the row's checks keep it set. */
 const column = <T>(value: T | null, what: string): T => {
@@ -34,11 +42,22 @@ const column = <T>(value: T | null, what: string): T => {
   return value;
 };
 
-export const prepareReward = async (tx: Tx, assignment: LoyaltyAssignment): Promise<Reward> => {
+/** The reward a run gives; its voucher campaign must give vouchers `at` the run: now, or later. */
+export const prepareReward = async (
+  tx: Tx,
+  assignment: LoyaltyAssignment,
+  at = new Date(),
+): Promise<Reward> => {
   if (assignment.reward === 'coupon') {
     const campaignId = column(assignment.couponCampaignId, 'coupon campaign');
 
     return { kind: 'coupon', campaign: await rewardCampaign(tx, campaignId, true) };
+  }
+
+  if (assignment.reward === 'voucher') {
+    const campaignId = column(assignment.voucherCampaignId, 'voucher campaign');
+
+    return { kind: 'voucher', campaign: await rewardVoucherCampaign(tx, campaignId, at) };
   }
 
   const walletId = column(assignment.walletId, 'wallet');
@@ -70,23 +89,26 @@ export type Outcome = {
   reason: string | null;
   entryId: string | null;
   couponId: string | null;
+  voucherId: string | null;
   tier: string | null;
 };
 
-const awarded = (given: Partial<Pick<Outcome, 'entryId' | 'couponId' | 'tier'>>): Outcome => ({
+/** What an award gave: none of it when it gave nothing. */
+export const nothingGiven = { entryId: null, couponId: null, voucherId: null, tier: null };
+
+type Given = Pick<Outcome, 'entryId' | 'couponId' | 'voucherId' | 'tier'>;
+
+const awarded = (given: Partial<Given>): Outcome => ({
   status: 'awarded',
   reason: null,
-  entryId: given.entryId ?? null,
-  couponId: given.couponId ?? null,
-  tier: given.tier ?? null,
+  ...nothingGiven,
+  ...given,
 });
 
 export const skipped = (reason: string): Outcome => ({
   status: 'skipped',
   reason,
-  entryId: null,
-  couponId: null,
-  tier: null,
+  ...nothingGiven,
 });
 
 /** The tier, unless the owner holds it or a higher one already. */
@@ -111,6 +133,34 @@ const giveTier = async (
 };
 
 /**
+ * One voucher of the campaign, in the assignment's name. An owner at the campaign's limit gets
+ * none and is skipped with why, as a frozen account is.
+ */
+const giveVoucher = async (
+  tx: Tx,
+  orgId: string,
+  reward: Extract<Reward, { kind: 'voucher' }>,
+  owner: Owner,
+  via: AssignmentVia,
+) => {
+  const { issued, refused } = await issueVouchers(tx, orgId, reward.campaign, [owner], {
+    by: via.createdBy,
+    source: 'assignment',
+    sourceId: via.viaId,
+  });
+
+  const [voucher] = issued;
+
+  if (voucher) return awarded({ voucherId: voucher.id });
+
+  const [refusal] = refused;
+
+  if (!refusal) throw new Error('No voucher was given');
+
+  return skipped(refusal.reason);
+};
+
+/**
  * Gives the owner the reward. A frozen or closed account takes nothing: it is skipped with why,
  * and a later run tries again.
  */
@@ -119,7 +169,7 @@ export const giveReward = async (
   orgId: string,
   reward: Reward,
   owner: Owner,
-  via: Via,
+  via: AssignmentVia,
 ): Promise<Outcome> => {
   const account = await ownerAccount(tx, owner);
 
@@ -136,6 +186,8 @@ export const giveReward = async (
 
     return awarded({ couponId: coupon.id });
   }
+
+  if (reward.kind === 'voucher') return giveVoucher(tx, orgId, reward, owner, via);
 
   const { entry } = await applyScoreChange(tx, orgId, {
     walletId: reward.wallet.id,

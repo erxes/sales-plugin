@@ -8,6 +8,8 @@ import { OverviewPage } from '@/loyalty/overview/OverviewPage.tsx';
 import { LOYALTY_ACCOUNT_TYPE } from '@/loyalty/record/accountRecord.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { CouponsPage } from '@/loyalty/coupons/CouponsPage.tsx';
+import { VOUCHER_TYPE } from '@/loyalty/vouchers/record/voucherRecord.ts';
+import { VouchersPage } from '@/loyalty/vouchers/VouchersPage.tsx';
 import { AssignmentPage } from '@/loyalty/assignments/AssignmentPage.tsx';
 import { AssignmentsPage } from '@/loyalty/assignments/AssignmentsPage.tsx';
 import { InsightsPage } from '@/loyalty/points/InsightsPage.tsx';
@@ -32,9 +34,12 @@ addSalesStyles();
 
 registerTranslations();
 
-/** A record on its own page, where its panel's expand button leads: core draws it full size. */
-const RecordRoute = ({ contentType }: { contentType: string }) => (
-  <RecordPage contentType={contentType} contentId={useParams().id ?? ''} />
+/**
+ * A record on its own page, where its panel's expand button leads: core draws it full size.
+ * Closing it goes back to `listPath`, else to the plugin's first page.
+ */
+const RecordRoute = ({ contentType, listPath }: { contentType: string; listPath?: string }) => (
+  <RecordPage contentType={contentType} contentId={useParams().id ?? ''} listPath={listPath} />
 );
 
 /** An old erxes address of a record (`/sales/orders/:id`): its page now. */
@@ -81,6 +86,11 @@ const MainRoutes = () => {
           element={<RecordRoute contentType={LOYALTY_ACCOUNT_TYPE} />}
         />
         <Route path="loyalty/coupons" element={<CouponsPage />} />
+        <Route path="loyalty/vouchers" element={<VouchersPage />} />
+        <Route
+          path="loyalty/voucher/:id"
+          element={<RecordRoute contentType={VOUCHER_TYPE} listPath={paths.vouchers} />}
+        />
         <Route path="loyalty/assignments" element={<AssignmentsPage />} />
         <Route path="loyalty/assignments/:id" element={<AssignmentPage />} />
         <Route path="loyalty/points/deals" element={<PointsPage source="deal" />} />

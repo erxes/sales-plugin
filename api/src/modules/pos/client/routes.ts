@@ -12,6 +12,12 @@ import {
   PosSpendLimit,
 } from '#/modules/loyalty/scores/posClient.ts';
 import { PosEarnPreview } from '#/modules/loyalty/scores/schemas.ts';
+import {
+  buyerVouchers,
+  checkPosVouchers,
+  PosVoucherCheck,
+  PosVoucherQuery,
+} from '#/modules/loyalty/vouchers/pos.ts';
 import { z } from 'zod';
 import { posCheck, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { PosCheck, PosScheduleQuery } from '#/modules/pricing/posSchemas.ts';
@@ -20,6 +26,7 @@ import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
 import type { ClientConfig, PosRemainders } from './contract.ts';
 import {
+  CancelOrder,
   PosBuyerCreate,
   PosBuyerSearch,
   PosRemainderQuery,
@@ -28,7 +35,7 @@ import {
 } from './schemas.ts';
 import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
 import { remainders } from '#/modules/erkhet/stock.ts';
-import { saveCover, saveOrders } from './sync.ts';
+import { cancelOrder, saveCover, saveOrders } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
 // with its POS's token (`Authorization: Bearer pos_…`, from pos.create or
@@ -99,6 +106,15 @@ export const posClientRoutes = () => {
   post(router, '/orders', PushOrders, async (pos, body) => ({
     orders: await saveOrders(pos, body.orders),
   }));
+
+  /** An order the till cancelled before it was paid: it goes, and lets go of its vouchers. */
+  post(router, '/orders/cancel', CancelOrder, cancelOrder);
+
+  /** The buyer's vouchers: which discount ones the order can pick, and the bonus units left. */
+  post(router, '/vouchers/buyer', PosVoucherQuery, buyerVouchers);
+
+  /** What the picked voucher and the buyer's bonus vouchers take off the order, or why not. */
+  post(router, '/vouchers/check', PosVoucherCheck, checkPosVouchers);
 
   /** What a loyalty coupon takes off the order, or why it can't be used. */
   post(router, '/coupons/check', PosCouponCheck, checkPosCoupon);
