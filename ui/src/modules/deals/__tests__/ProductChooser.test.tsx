@@ -25,6 +25,7 @@ const product = (id: string, name: string, code: string, categoryId: string | nu
   code,
   unit: 'pcs',
   price: 120_000,
+  listPrice: null,
   currency: 'MNT',
   categoryId,
 });

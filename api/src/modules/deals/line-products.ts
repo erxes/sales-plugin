@@ -6,6 +6,7 @@ import type { pipelines } from '#/db/schema/pipelines.ts';
 import { CursorPage, Id } from '#/modules/shared.ts';
 import { rulePaths } from './catalog.ts';
 import { productAllowed } from './lines.service.ts';
+import { atDealPrices, type LinePlace } from './prepare.ts';
 
 type Pipeline = typeof pipelines.$inferSelect;
 
@@ -23,7 +24,10 @@ export const LineProductsQuery = z.object({
 
 type Query = Omit<z.infer<typeof LineProductsQuery>, 'dealId'>;
 
-/** What a picker shows of a product, and what adding it as a line needs. */
+/**
+ * What a picker shows of a product, and what adding it as a line needs: `price` is what a line
+ * takes where the deal is, and `listPrice` core's own when a base price plan changed it.
+ */
 const LineProduct = Product.pick({
   id: true,
   kind: true,
@@ -33,7 +37,7 @@ const LineProduct = Product.pick({
   price: true,
   currency: true,
   categoryId: true,
-});
+}).extend({ listPrice: z.number().nullable() });
 
 export const LineProducts = CursorPage(LineProduct).extend({
   /** Every product the search finds; null while the pipeline narrows them, or past core's count. */
@@ -41,6 +45,9 @@ export const LineProducts = CursorPage(LineProduct).extend({
 });
 
 type Page = z.infer<typeof LineProducts>;
+
+/** A page as core's products fill it, before the prices where the deal is. */
+type CorePage = Omit<Page, 'items'> & { items: Product[] };
 
 /** Core's pages one request reads, at most, to fill a page the pipeline narrows. */
 const ROUNDS = 5;
@@ -53,12 +60,32 @@ const narrows = (pipeline: Pipeline) =>
     pipeline.excludeCategoryIds,
   ].some((ids) => ids.length > 0);
 
+/** The products at the prices a line takes where the deal is. */
+const atBasePrices = async (orgId: string, place: LinePlace, page: CorePage): Promise<Page> => {
+  const based = await atDealPrices(
+    orgId,
+    place,
+    new Map(page.items.map((product) => [product.id, product])),
+  );
+
+  return {
+    ...page,
+    items: page.items.map((product) => {
+      const price = based.get(product.id)?.price ?? product.price;
+
+      return { ...product, price, listPrice: price === product.price ? null : product.price };
+    }),
+  };
+};
+
 /**
  * A page of core's products, newest first, that the pipeline's deals can take: its product
- * rules applied as adding a line applies them. Core's pages are read until the page is full or
- * `ROUNDS` have gone by; a short page, even an empty one, still has its `nextCursor`.
+ * rules applied as adding a line applies them, at the prices a line takes there. Core's pages
+ * are read until the page is full or `ROUNDS` have gone by; a short page, even an empty one,
+ * still has its `nextCursor`.
  */
-export const lineProducts = async (orgId: string, pipeline: Pipeline, query: Query) => {
+export const lineProducts = async (orgId: string, place: LinePlace, query: Query) => {
+  const { pipeline } = place;
   const pathOf = await rulePaths(orgId, pipeline);
   const narrowed = narrows(pipeline);
 
@@ -66,7 +93,7 @@ export const lineProducts = async (orgId: string, pipeline: Pipeline, query: Que
     cursor: string | undefined,
     found: Product[],
     round: number,
-  ): Promise<Page> => {
+  ): Promise<CorePage> => {
     const page = await core
       .forOrg(orgId)
       .products.list({
@@ -99,5 +126,5 @@ export const lineProducts = async (orgId: string, pipeline: Pipeline, query: Que
     return { items: allowed, nextCursor: next, totalCount };
   };
 
-  return read(query.cursor, [], 0);
+  return atBasePrices(orgId, place, await read(query.cursor, [], 0));
 };

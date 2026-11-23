@@ -173,3 +173,6 @@ export type PricingPlanInput = Parameters<Client['pricing']['create']>[0];
 export type FixedPriceLine = Output<Client['pricingFixedValues']['page']>['items'][number];
 
 export type ActiveWindow = PricingPlan['activeWindows'][number];
+
+/** A sale tried with a plan being edited (`pricing.preview`). */
+export type PlanPreview = Output<Client['pricing']['preview']>;

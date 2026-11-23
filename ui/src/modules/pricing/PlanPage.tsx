@@ -1,27 +1,26 @@
-import { IconDiscount } from '@tabler/icons-react';
+import { IconDiscount, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { Button, useConfirm } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
-import { PageBreadcrumb } from '~/components/PageBreadcrumb.tsx';
-import { SettingsForm } from '~/components/SettingsPage.tsx';
-import { ErrorState, Loading } from '~/components/States.tsx';
+import { SettingsForm, SettingsPage, SettingsSection } from '~/components/SettingsPage.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
-import { useMutationHandlers } from '~/lib/mutations.ts';
+import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
 import type { PricingPlan } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
-import { BuyersSection } from './BuyersSection.tsx';
-import { type PlanDraft, planDraftOf, planInputOf } from './draft.ts';
+import { AudienceSection } from './AudienceSection.tsx';
+import { DiscountSection } from './DiscountSection.tsx';
+import { type PlanDraft, planDraftOf, planInputOf, type PlanStart } from './draft.ts';
 import { FixedPrices } from './FixedPrices.tsx';
-import { GeneralSection } from './GeneralSection.tsx';
+import { PlanSection } from './PlanSection.tsx';
 import { ProductsSection } from './ProductsSection.tsx';
 import { RulesSection } from './RulesSection.tsx';
-import { ScheduleSection } from './ScheduleSection.tsx';
+import { TryCard } from './TryCard.tsx';
+import { WhenSection } from './WhenSection.tsx';
 import { WhereSection } from './WhereSection.tsx';
 
 const useSchema = () => {
@@ -33,43 +32,79 @@ const useSchema = () => {
   });
 };
 
-/** Sales › Pricing › the plan, then its cards in one column, as a settings page has them. */
-const PlanLayout = ({ title, children }: { title: string; children: ReactNode }) => {
+/** Removing the plan with its fixed prices; it asks first. */
+const DeleteSection = ({ plan }: { plan: PricingPlan }) => {
   const { t } = useTranslation('sales');
+  const navigate = useNavigate();
+  const { confirm } = useConfirm();
+
+  const remove = useMutation(
+    orpc.pricing.remove.mutationOptions(
+      useRemoveHandlers([orpc.pricing.key()], () => void navigate(paths.settingsPricing)),
+    ),
+  );
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start variant="flush">
-          <PageBreadcrumb
-            items={[
-              { label: t('pricing', 'Pricing'), to: paths.settingsPricing, icon: IconDiscount },
-              { label: title },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">{children}</div>
-      </ScrollArea>
-    </PageContainer>
+    <SettingsSection
+      title={t('delete-plan', 'Delete plan')}
+      description={t('delete-plan-hint', 'Lines it priced keep their discounts until they change.')}
+    >
+      <Button
+        type="button"
+        variant="destructive"
+        className="self-start"
+        disabled={remove.isPending}
+        onClick={() =>
+          void confirm({
+            message: t('remove-confirm', 'Delete {{name}}?', { name: plan.name }),
+          }).then(() => remove.mutate({ id: plan.id }))
+        }
+      >
+        <IconTrash />
+        {t('delete-plan', 'Delete plan')}
+      </Button>
+    </SettingsSection>
   );
 };
 
-const Editor = ({ plan, canChange }: { plan?: PricingPlan; canChange: boolean }) => {
+/**
+ * The plan's cards in one form, saved by its bar, then what acts at once: fixed prices, trying a
+ * sale and deleting. A new fixed plan stays open after Save, for its prices.
+ */
+const Editor = ({
+  plan,
+  start,
+  posId,
+  canChange,
+}: {
+  plan?: PricingPlan;
+  start?: PlanStart;
+  /** The POS a new plan was added from, where trying a sale starts. */
+  posId?: string | null;
+  canChange: boolean;
+}) => {
   const navigate = useNavigate();
+  const handlers = useMutationHandlers([orpc.pricing.key()]);
 
   const form = useForm<PlanDraft>({
-    defaultValues: planDraftOf(plan),
+    defaultValues: planDraftOf(plan, start),
     resolver: checkWith(useSchema()),
   });
 
   const save = useMutation({
-    ...useMutationHandlers([orpc.pricing.key()], () => void navigate(paths.settingsPricing)),
+    onError: handlers.onError,
     mutationFn: (draft: PlanDraft) =>
       plan
         ? client.pricing.update({ id: plan.id, plan: planInputOf(draft) })
         : client.pricing.create(planInputOf(draft)),
+    onSuccess: async (saved) => {
+      await handlers.onSuccess();
+      void navigate(
+        !plan && saved.type === 'fixed'
+          ? paths.settingsPricingPlan(saved.id)
+          : paths.settingsPricing,
+      );
+    },
   });
 
   return (
@@ -81,22 +116,29 @@ const Editor = ({ plan, canChange }: { plan?: PricingPlan; canChange: boolean })
         saving={save.isPending}
         onSave={(draft) => save.mutate(draft)}
       >
-        <GeneralSection />
+        <PlanSection />
+        <DiscountSection saved={Boolean(plan)} />
         <ProductsSection />
-        <BuyersSection />
         <WhereSection />
+        <AudienceSection />
         <RulesSection />
-        <ScheduleSection />
+        <WhenSection />
       </SettingsForm>
       {plan?.type === 'fixed' && <FixedPrices planId={plan.id} canChange={canChange} />}
+      <TryCard form={form} planId={plan?.id} posId={posId} />
+      {plan && canChange && <DeleteSection plan={plan} />}
     </>
   );
 };
 
-/** `/sales/settings/pricing/:id` (`new` for a blank one): a pricing plan, card by card. */
+/**
+ * `/sales/settings/pricing/:id` (`new` for a blank one, which a POS's page starts in its branch
+ * and department): a pricing plan, card by card.
+ */
 export const PlanPage = () => {
   const { t } = useTranslation('sales');
   const { id = 'new' } = useParams();
+  const [params] = useSearchParams();
   const canChange = useMe().can('pricing.manage');
   const isNew = id === 'new';
 
@@ -106,21 +148,30 @@ export const PlanPage = () => {
     retry: false,
   });
 
+  const parent = { label: t('pricing', 'Pricing'), to: paths.settingsPricing, icon: IconDiscount };
+
   if (isNew) {
+    const start = {
+      branchIds: params.getAll('branchId'),
+      departmentIds: params.getAll('departmentId'),
+    };
+
     return (
-      <PlanLayout title={t('new-plan', 'New plan')}>
-        <Editor canChange={canChange} />
-      </PlanLayout>
+      <SettingsPage parent={parent} title={t('new-plan', 'New plan')}>
+        <Editor start={start} posId={params.get('posId')} canChange={canChange} />
+      </SettingsPage>
     );
   }
 
   return (
-    <PlanLayout title={plan.data?.name ?? t('pricing-plan', 'Pricing plan')}>
-      {plan.isPending && <Loading />}
-      {plan.error && <ErrorState error={plan.error} retry={() => void plan.refetch()} />}
+    <SettingsPage
+      parent={parent}
+      title={plan.data?.name ?? t('pricing-plan', 'Pricing plan')}
+      query={plan}
+    >
       {plan.data && (
         <Editor key={plan.data.updatedAt.toString()} plan={plan.data} canChange={canChange} />
       )}
-    </PlanLayout>
+    </SettingsPage>
   );
 };

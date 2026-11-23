@@ -132,6 +132,16 @@ const Audience = z.object({
 
 export const AUDIENCE_FIELDS = Audience.keyof().options;
 
+/** Where a plan holds: each empty or null holds everywhere. */
+const PlanPlace = {
+  priority: z.enum(PLAN_PRIORITIES).nullable().default(null),
+  departmentIds: list(),
+  branchIds: list(),
+  boardId: Id.nullable().default(null),
+  pipelineId: Id.nullable().default(null),
+  stageId: Id.nullable().default(null),
+};
+
 /** A pricing plan as a member saves it. */
 export const PlanInput = z
   .object({
@@ -142,7 +152,6 @@ export const PlanInput = z
     priceAdjustType: z.enum(PRICE_ADJUST_TYPES).default('none'),
     priceAdjustFactor: z.int().min(0).max(9).default(0),
     bonusProductId: Id.nullable().default(null),
-    priority: z.enum(PLAN_PRIORITIES).nullable().default(null),
     applyType: z.enum(APPLY_TYPES).default('product'),
     productIds: list(),
     excludeProductIds: list(),
@@ -155,11 +164,7 @@ export const PlanInput = z
     ...Audience.shape,
     startDate: z.coerce.date().nullable().default(null),
     endDate: z.coerce.date().nullable().default(null),
-    departmentIds: list(),
-    branchIds: list(),
-    boardId: Id.nullable().default(null),
-    pipelineId: Id.nullable().default(null),
-    stageId: Id.nullable().default(null),
+    ...PlanPlace,
     priceRules: Rules(PriceRuleInput),
     quantityRules: Rules(QuantityRuleInput),
     expiryRules: Rules(ExpiryRuleInput),
@@ -254,21 +259,102 @@ export const LinePricingRow = z.object({
   reasons: z.array(Reason),
 });
 
-/** The schedule a member is editing, checked at wall-clock times they pick. */
-export const ScheduleCheckInput = z.object({
-  activeWindows: Windows,
-  closedDates: ClosedDates.default([]),
-  scheduleMoment: Moment.default('checkout'),
-  checkoutAt: z.string(),
-  orderCreatedAt: z.string().optional(),
+/** A time on the organisation's clock, as a member types one. */
+const LocalTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'YYYY-MM-DDTHH:mm');
+
+/** Where a sale to try is made: anywhere, at a POS, or as a deal in a pipeline. */
+const TryPlace = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('anywhere'), branchId: Id.optional(), departmentId: Id.optional() }),
+  z.object({ kind: z.literal('pos'), posId: Id }),
+  z.object({
+    kind: z.literal('deal'),
+    pipelineId: Id,
+    stageId: Id.optional(),
+    branchId: Id.optional(),
+    departmentId: Id.optional(),
+  }),
+]);
+
+/** A plan as it is being edited, and a sale to price with it, as if it were saved and active. */
+export const PreviewInput = z.object({
+  /** The saved plan the draft stands in for; none for a new one. */
+  planId: Id.optional(),
+  plan: PlanInput,
+  where: TryPlace.default({ kind: 'anywhere' }),
+  customer: Party.optional(),
+  broker: Party.optional(),
+  /** The checkout on the organisation's clock; now when missing. */
+  at: LocalTime.optional(),
+  /** When the order or deal began; missing means at checkout. */
+  orderCreatedAt: LocalTime.optional(),
+  items: z
+    .array(
+      z.object({
+        productId: Id,
+        quantity: z.number().positive().max(1e9),
+        manufacturedAt: z.coerce.date().optional(),
+        conditionCode: z.string().trim().min(1).max(100).optional(),
+      }),
+    )
+    .max(50)
+    .default([]),
 });
 
-export const ScheduleCheckRow = z.object({
+/** What keeps the plan from pricing the sale. */
+export const PREVIEW_BLOCKS = [
+  /** Its start and end dates are around another day. */
+  'dates',
+  /** It holds in other branches, departments, boards, pipelines or stages. */
+  'place',
+  /** A POS base price prices only at a POS, a pipeline base price only in deals. */
+  'priority',
+  /** A pipeline base price that names no branch, department, board or pipeline. */
+  'basePlace',
+  'buyer',
+  'broker',
+  /** The time is outside its windows. */
+  'schedule',
+] as const;
+
+const Bonus = z.object({ productId: z.string(), name: z.string(), quantity: z.number() });
+
+export const PreviewRow = z.object({
+  /** The plan's own status: a draft or archived plan gives this once active. */
   active: z.boolean(),
-  matchedMoment: z.enum(['checkout', 'orderCreated']).nullable(),
-  window: ActiveWindowInput.nullable(),
+  blocks: z.array(z.enum(PREVIEW_BLOCKS)),
+  /** The checkout, and the zone its time was read in. */
+  at: z.date(),
   timeZone: z.string(),
+  /** The window the sale fell in, for a scheduled plan. */
+  window: ActiveWindowInput.nullable(),
+  lines: z.array(
+    z.object({
+      /** The item's place in the sale, from 0. */
+      itemId: z.string(),
+      productId: z.string(),
+      name: z.string(),
+      quantity: z.number(),
+      /** Core's price. */
+      listPrice: z.number(),
+      /** The price where the sale is: with the base price plans there. */
+      price: z.number(),
+      /** The base price plans in `price`. */
+      basePlans: z.array(z.string()),
+      /** Whether the plan prices this product. */
+      inPlan: z.boolean(),
+      /** What the plan takes off each unit; for a base price plan, off core's price. */
+      planDiscount: z.number(),
+      planBonus: z.array(Bonus),
+      /** What every plan together takes off each unit of `price` at checkout. */
+      discount: z.number(),
+      bonus: z.array(Bonus),
+      reasons: z.array(Reason),
+    }),
+  ),
 });
+
+/** Where a plan holds, as it is being edited. */
+export const ReachInput = z.object(PlanPlace);
 
 export const ScheduleStatusInput = z.object({
   productIds: Ids.min(1),

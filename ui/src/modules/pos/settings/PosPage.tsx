@@ -10,6 +10,7 @@ import { useRemoveHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { ClientToken } from './ClientToken.tsx';
+import { PosPricing } from './PosPricing.tsx';
 import { TillPasswords } from './TillPasswords.tsx';
 import { PosForm } from './PosForm.tsx';
 
@@ -58,7 +59,8 @@ const DeleteSection = ({ pos }: { pos: PosDetail }) => {
 export const PosPage = () => {
   const { t } = useTranslation('sales');
   const { posId = '' } = useParams();
-  const canChange = useMe().can('pos.manage');
+  const me = useMe();
+  const canChange = me.can('pos.manage');
   const pos = useQuery(orpc.pos.get.queryOptions({ input: { id: posId } }));
 
   return (
@@ -75,6 +77,7 @@ export const PosPage = () => {
         <>
           {/* Not keyed by updatedAt: a new token changes it, and must not drop unsaved edits. */}
           <PosForm pos={pos.data} />
+          {me.sees('pricing.view') && <PosPricing pos={pos.data} />}
           {canChange && <ClientToken posId={pos.data.id} />}
           {canChange && (
             <TillPasswords userIds={[...new Set([...pos.data.adminIds, ...pos.data.cashierIds])]} />

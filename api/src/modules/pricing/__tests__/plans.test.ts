@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { permission } from '#/core.ts';
+import { ALL_PERMISSIONS, permission } from '#/core.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, listFilter, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
@@ -213,6 +213,54 @@ describe('pricing plans', () => {
 
     expect(changed.lines).toEqual([
       expect.objectContaining({ pricingDiscount: 100, discount: 150 }),
+    ]);
+  });
+
+  it("sells a deal's products at the pipeline base price where the deal is", async () => {
+    const org = 'org-pp7';
+    const owner = clientAs(org);
+    const tea = await addProduct(org, { name: 'Tea', price: 1_000 });
+    const wholesale = await pipelineWith(owner);
+    const retail = await pipelineWith(owner);
+
+    await owner.pricing.create({
+      name: 'Wholesale',
+      type: 'subtraction',
+      value: 100,
+      priority: 'pipelineBase',
+      productIds: [tea.id],
+      pipelineId: wholesale.pipeline.id,
+    });
+
+    const seller = clientAs(
+      org,
+      ALL_PERMISSIONS.filter((granted) => granted !== permission('deal.change_prices')),
+    );
+
+    const dealIn = async ({ stages }: typeof retail) =>
+      owner.deals.create({ stageId: stages[0]?.id ?? '', name: 'Order' });
+
+    const bulk = await dealIn(wholesale);
+    const shop = await dealIn(retail);
+
+    const [line] = await seller.dealLines.add({
+      dealId: bulk.id,
+      lines: [{ productId: tea.id, quantity: 2 }],
+    });
+
+    expect(line).toMatchObject({ unitPrice: 900, amount: 1_800 });
+    expect((await seller.dealLines.products({ dealId: bulk.id })).items).toEqual([
+      expect.objectContaining({ id: tea.id, price: 900, listPrice: 1_000 }),
+    ]);
+
+    const [full] = await seller.dealLines.add({
+      dealId: shop.id,
+      lines: [{ productId: tea.id, quantity: 1 }],
+    });
+
+    expect(full).toMatchObject({ unitPrice: 1_000 });
+    expect((await seller.dealLines.products({ dealId: shop.id })).items).toEqual([
+      expect.objectContaining({ price: 1_000, listPrice: null }),
     ]);
   });
 
