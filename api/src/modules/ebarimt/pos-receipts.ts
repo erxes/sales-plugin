@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
+import type { RECEIPT_KINDS } from '#/db/schema/ebarimt.ts';
 import { pos } from '#/db/schema/pos.ts';
 import { receiptConfig } from './config.ts';
 import { queueReceipt, queueReturns } from './queue.ts';
 
 /** What a saved POS order asks of eBarimt: a receipt once paid, a return once returned. */
-export type PosReceiptAction = 'put' | 'return';
+export type PosReceiptAction = (typeof RECEIPT_KINDS)[number];
 
 /**
  * Makes the POS order's receipt, or the returns of its receipts, in the order's transaction.

@@ -1,15 +1,14 @@
+import type { dealLines } from '#/db/schema/deals.ts';
 import type { ebarimtProductRules, TAX_TYPES } from '#/db/schema/ebarimt.ts';
 
-/** A sold line, in the smallest unit: `amount` is what the buyer pays for it. */
-export interface SaleLine {
-  id: string;
-  productId: string | null;
-  name: string;
-  quantity: number;
-  unitPrice: number;
-  discount: number;
-  amount: number;
-}
+/**
+ * A sold line, in the smallest unit: `amount` is what the buyer pays for it. A deal's line or a
+ * POS order's, which keep these columns alike.
+ */
+export type SaleLine = Pick<
+  typeof dealLines.$inferSelect,
+  'id' | 'productId' | 'name' | 'quantity' | 'unitPrice' | 'discount' | 'amount'
+>;
 
 type Rule = typeof ebarimtProductRules.$inferSelect;
 

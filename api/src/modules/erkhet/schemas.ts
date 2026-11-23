@@ -11,7 +11,8 @@ import {
   erkhetSettings,
   erkhetStageConfigs,
   erkhetSyncLogs,
-  type MoveRule,
+  Code,
+  MoveRule,
 } from '#/db/schema/erkhet.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
@@ -25,7 +26,6 @@ export const StageConfigRow = createSelectSchema(erkhetStageConfigs).omit({ orgI
 export const PosConfigRow = createSelectSchema(erkhetPosConfigs).omit({ orgId: true });
 export const SyncLogRow = createSelectSchema(erkhetSyncLogs).omit({ orgId: true });
 
-const Code = z.string().trim().max(100);
 const Email = z.email().max(200);
 const PayFields = z.record(z.string().trim().min(1).max(50), z.enum(ERKHET_PAY_FIELDS));
 
@@ -54,15 +54,6 @@ export const Settings = z.object({
   ...Codes,
 });
 
-const MoveRuleInput = z.object({
-  branchId: Id.nullable(),
-  departmentId: Id.nullable(),
-  account: Code,
-  location: Code,
-  moveAccount: Code,
-  moveLocation: Code,
-}) satisfies z.ZodType<MoveRule>;
-
 /** What each stage sends; null fields fall back to the settings. */
 export const StageConfig = z.object({
   stageId: Id,
@@ -76,7 +67,7 @@ export const StageConfig = z.object({
   hasVat: z.boolean().nullish(),
   hasCityTax: z.boolean().nullish(),
   ruleIds: Ids.default([]),
-  moveRules: z.array(MoveRuleInput).max(200).default([]),
+  moveRules: z.array(MoveRule).max(200).default([]),
   responseField: z.string().trim().min(1).max(100).nullish(),
 });
 
@@ -104,3 +95,11 @@ export const SyncLogFilters = z.object({
 });
 
 export type SyncLogFilters = z.infer<typeof SyncLogFilters>;
+
+/** Products to count, in a POS's accounts and locations or the ones given (comma-separated). */
+export const RemaindersInput = z.object({
+  productIds: z.array(Id).min(1).max(100),
+  posId: Id.optional(),
+  accounts: z.string().trim().max(500).optional(),
+  locations: z.string().trim().max(500).optional(),
+});

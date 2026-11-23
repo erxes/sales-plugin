@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { BUYER_TYPES, pos, posOrders } from '#/db/schema/pos.ts';
-import { Amount } from '#/modules/pos/schemas.ts';
+import { Amount } from '#/db/schema/posPayments.ts';
 import { Id, Quantity } from '#/modules/shared.ts';
 import {
   checkCoupon,

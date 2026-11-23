@@ -1,6 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
 import { checklistItems, checklists, dealLines, deals } from '#/db/schema/deals.ts';
@@ -20,6 +21,7 @@ import { found } from '#/modules/shared.ts';
 import { nextNumber } from './numbering.ts';
 import { onlineTypes } from './payments.ts';
 import { lastOrder, placeDeal } from './ranking.ts';
+import type { MoveDeal } from './schemas.ts';
 import { recordStageEntry } from './stage-history.ts';
 
 /** A deal entering a won stage makes its leads customers, once it commits. */
@@ -47,7 +49,7 @@ export const convertWhenWon = async (
 export const moveDeal = async (
   tx: Tx,
   member: PluginMember,
-  input: { id: string; stageId: string; beforeId?: string },
+  input: z.output<typeof MoveDeal>,
   afterCommit: (work: FollowUp) => void,
 ) => {
   const { deal, stage: from } = await dealFor(tx, member, input.id);

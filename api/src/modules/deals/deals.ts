@@ -21,7 +21,7 @@ import { linesOf, lockDeal } from './lines.service.ts';
 import { assertPayments, typedPayments } from './payments.ts';
 import { dealConditions, listDeals } from './list.ts';
 import { copyDeal, moveDeal } from './move.ts';
-import { CreateDeal, Deal, DealFilters, DealLine, UpdateDeal } from './schemas.ts';
+import { CreateDeal, Deal, DealFilters, DealLine, MoveDeal, UpdateDeal } from './schemas.ts';
 import { stageHistoryProcedures } from './stage-history.ts';
 import { timelineProcedures } from './timeline.ts';
 import { transferProcedures } from './transfer.ts';
@@ -165,7 +165,7 @@ const update = callsCore(manage)
   });
 
 const move = writes(manage)
-  .input(z.object({ id: Id, stageId: Id, beforeId: Id.optional() }))
+  .input(MoveDeal)
   .output(Deal)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
     const { deal: before } = await dealFor(tx, member, input.id);
