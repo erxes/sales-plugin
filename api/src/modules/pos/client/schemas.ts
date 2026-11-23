@@ -1,13 +1,6 @@
 import { z } from 'zod';
-import {
-  Amount,
-  BUYER_TYPES,
-  COVER_STATUSES,
-  CoverDetail,
-  ORDER_STATUSES,
-  ORDER_TYPES,
-  ReturnInfo,
-} from '#/db/schema/pos.ts';
+import { BUYER_TYPES, COVER_STATUSES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
+import { Amount, CoverDetail, ReturnInfo } from '#/db/schema/posPayments.ts';
 import { Payments } from '#/modules/pos/schemas.ts';
 import { Id, Name, Quantity } from '#/modules/shared.ts';
 

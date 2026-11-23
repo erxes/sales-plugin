@@ -13,9 +13,9 @@ import { z } from 'zod';
 import { Id } from '#/modules/shared.ts';
 import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
-import type { TierBand } from './scores.ts';
 import type { KitchenScreen, PermissionConfig, UiOptions, WaitingScreen } from './posSettings.ts';
 import type { PaymentType } from './pipelines.ts';
+import type { CoverDetail, PaidAmount, ReturnInfo } from './posPayments.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
 // POS client app; it pulls its settings and catalog and pushes its orders and
@@ -45,60 +45,23 @@ export const CategoryProduct = z.object({
   name: z.string().max(200).optional(),
 });
 
-/** Money in the smallest unit. */
-export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
-
-/** A payment the POS took besides cash and the card terminal. */
-export const PaidAmount = z.object({
-  type: z.string().trim().min(1).max(50),
-  amount: Amount,
-  info: z.record(z.string(), z.unknown()).optional(),
-});
-
-export const ReturnInfo = z.object({
-  cashAmount: Amount.default(0),
-  paidAmounts: z.array(PaidAmount).max(30).default([]),
-  returnedAt: z.iso.datetime(),
-  returnedBy: Id.optional(),
-  description: z.string().trim().max(2000).optional(),
-});
-
-/** One payment kind's part of a cash-up. */
-export const CoverDetail = z.object({
-  paidType: z.string().trim().min(1).max(50),
-  paidSummary: z
-    .array(
-      z.object({
-        kind: z.string().max(50),
-        kindOfVal: z.number(),
-        value: z.number(),
-        amount: z.number(),
-      }),
-    )
-    .max(100)
-    .default([]),
-  paidDetail: z.record(z.string(), z.unknown()).optional(),
-  terminalResults: z
-    .array(
-      z.object({
-        id: z.string().max(100),
-        bank: z.string().max(100),
-        response: z.string().max(10_000).optional(),
-        createdAt: z.iso.datetime(),
-      }),
-    )
-    .max(500)
-    .optional(),
-});
-
 type Settings = Record<string, unknown>;
 
 /** The tier whose band holds a paid order's total, set in the wallet; `onlyUpgrade` never lowers it. */
-export interface PosEarnTier {
-  walletId: string;
-  bands: TierBand[];
-  onlyUpgrade: boolean;
-}
+export const PosEarnTier = z.object({
+  walletId: Id,
+  bands: z
+    .array(
+      z.object({
+        tier: z.string().min(1).max(64),
+        min: z.number().min(0).nullish(),
+        max: z.number().min(0).nullish(),
+      }),
+    )
+    .min(1)
+    .max(50),
+  onlyUpgrade: z.boolean().default(false),
+});
 
 /** A receipt for a person, or for a company by its registration number. */
 export type BillTo = { type: 'person' } | { type: 'company'; regNo: string };
@@ -154,7 +117,7 @@ export const pos = table(
     /** The score campaign a paid order earns from; none: orders earn nothing here. */
     earnCampaignId: text(),
     /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */
-    earnTier: jsonb().$type<PosEarnTier>(),
+    earnTier: jsonb().$type<z.infer<typeof PosEarnTier>>(),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<WaitingScreen>().notNull().default({}),
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),
@@ -299,7 +262,7 @@ export const posOrders = table(
     cashAmount: money().notNull().default(0),
     /** Paid online or by card terminal. */
     mobileAmount: money().notNull().default(0),
-    paidAmounts: jsonb().$type<z.infer<typeof PaidAmount>[]>().notNull().default([]),
+    paidAmounts: jsonb().$type<PaidAmount[]>().notNull().default([]),
     currency: text().notNull(),
     paidAt: timestamp({ withTimezone: true }),
     dueAt: timestamp({ withTimezone: true }),

@@ -64,10 +64,13 @@ export const StageChanges = z
 export type StageInput = z.infer<typeof StageInput>;
 
 /** A way to pay as a member saves it: a code and a title unless it pays with a wallet's points. */
-export const PaymentTypeInput = PaymentType.refine((payment) => Boolean(payment.walletId || payment.type), {
+export const PaymentTypeInput = PaymentType.refine(
+  (payment) => Boolean(payment.walletId || payment.type),
+  {
     message: 'Give the payment type a code',
     path: ['type'],
-  })
+  },
+)
   .refine((payment) => Boolean(payment.walletId || payment.title), {
     message: 'Give the payment type a title',
     path: ['title'],

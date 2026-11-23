@@ -1,18 +1,18 @@
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
-  Amount,
   CategoryProduct,
   ORDER_STATUSES,
   ORDER_TYPES,
-  PaidAmount,
   pos,
+  PosEarnTier,
   posCovers,
   posOrderLines,
   posOrders,
   posSlots,
   productGroups,
 } from '#/db/schema/pos.ts';
+import { Amount, PaidAmount } from '#/db/schema/posPayments.ts';
 import { PaymentTypeInput } from '#/modules/pipelines/schemas.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
@@ -100,22 +100,7 @@ export const PosFields = z.object({
   /** Paid orders earn this score campaign's points for their buyer. */
   earnCampaignId: Id.nullish(),
   /** Paid orders set the buyer's tier in this wallet by the order's amount. */
-  earnTier: z
-    .object({
-      walletId: Id,
-      bands: z
-        .array(
-          z.object({
-            tier: z.string().min(1).max(64),
-            min: z.number().min(0).nullish(),
-            max: z.number().min(0).nullish(),
-          }),
-        )
-        .min(1)
-        .max(50),
-      onlyUpgrade: z.boolean().default(false),
-    })
-    .nullish(),
+  earnTier: PosEarnTier.nullish(),
   waitingScreen: WaitingScreen.default({}),
   kioskMachine: Settings.default({}),
   kitchenScreen: KitchenScreen.default({}),
