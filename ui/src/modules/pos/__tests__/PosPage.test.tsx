@@ -1,11 +1,12 @@
 import { setPluginRuntime } from 'erxes-ui';
 import { act } from 'react';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import type { PosDetail } from '~/lib/types.ts';
 import { now } from '~/test/deal.ts';
-import { click, render, typeInto } from '~/test/render.ts';
+import { click, render, tab, typeInto } from '~/test/render.ts';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
 
 /** `pos.update`'s body in oRPC's RPC format. */
@@ -122,9 +123,11 @@ afterEach(() => {
 const page = () =>
   render(
     <MemoryRouter initialEntries={['/pos-1']}>
-      <Routes>
-        <Route path="/:posId" element={<PosPage />} />
-      </Routes>
+      <NuqsTestingAdapter>
+        <Routes>
+          <Route path="/:posId" element={<PosPage />} />
+        </Routes>
+      </NuqsTestingAdapter>
     </MemoryRouter>,
   );
 
@@ -144,6 +147,7 @@ describe('a POS’s settings page', () => {
   it('turns on taking loyalty vouchers', async () => {
     await page();
     await settle();
+    await click(tab('Selling rules'));
     await click(switchOf('Accept loyalty vouchers'));
     await click(button('Save'));
     await settle();

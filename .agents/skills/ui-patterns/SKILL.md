@@ -15,7 +15,8 @@ a comment.
 - `PageContainer`, then `PageHeader`. `PageHeader.Start` holds the breadcrumb:
   the app's icon and name, then each level, as core's `AppBreadcrumb` draws it
   (ghost buttons, last one not a link). `PageHeader.End` holds the page's one
-  primary action ("Add item") and nothing else.
+  primary action ("Add item") and nothing else; on one entry's settings page,
+  what acts on the whole entry (Delete, Archive), as core's portal page has it.
 - No titles, descriptions or stat cards between the header and the list. A
   dashboard is its own page.
 - Several lists under one sidebar item are separate routes in the sidebar, not
@@ -132,10 +133,20 @@ page looks like core's Settings › Profile (`apps/web/src/modules/settings/prof
   `RecordTable`, and each entry opens in core's side panel like a record.
 - Several settings pages are separate routes in the plugin's settings
   sidebar, not tabs.
+- One entry's settings page with more than a few cards (a POS, a wallet, a
+  campaign, a pricing plan) puts them in tabs down a sidebar, one tab's cards
+  beside it, as core lays out an expanded record. The tabs are still one form
+  with one bar: each field names its tab, so a tab shows a mark while it has a
+  broken rule or an unsaved change, and a failed Save opens the first broken
+  tab. A new entry's bar has Next, to step through the tabs in order. What acts
+  at once (a token, a trial) is a tab apart, outside the form and its bar. The
+  open tab is in the address (`?section=`).
 
 In this repo `ui/src/components/SettingsPage.tsx` draws it: `SettingsPage`
 (header, column, loading), `SettingsSection` (the card) and `SettingsForm`
-(the form and its bar); `SettingsFields.tsx` has the fields (`TextSetting`,
+(the form and its bar); `SettingsTabs.tsx` puts the form in tabs, given each
+tab's cards and each field's tab (`fieldTabs`, typed over every field so a new
+field has to name one); `SettingsFields.tsx` has the fields (`TextSetting`,
 `NumberSetting`, `SwitchSetting`, `SettingField`) and `~/lib/formCheck.ts`
 checks the form with a zod schema. Sales' list entries (a tax rule, a
 place, a POS) are settings, not records with fields to read, so instead of

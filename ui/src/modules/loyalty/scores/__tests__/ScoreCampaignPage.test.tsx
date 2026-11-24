@@ -1,10 +1,11 @@
 import { setPluginRuntime } from 'erxes-ui';
 import { act } from 'react';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { now } from '~/test/deal.ts';
-import { click, render, typeInto } from '~/test/render.ts';
+import { click, render, tab, typeInto } from '~/test/render.ts';
 import type { DealRule, ScoreCampaign } from '@/loyalty/scores/labels.ts';
 import { ScoreCampaignPage } from '@/loyalty/scores/settings/ScoreCampaignPage.tsx';
 
@@ -142,9 +143,11 @@ afterEach(() => {
 const page = () =>
   render(
     <MemoryRouter initialEntries={['/camp-1']}>
-      <Routes>
-        <Route path="/:id" element={<ScoreCampaignPage />} />
-      </Routes>
+      <NuqsTestingAdapter>
+        <Routes>
+          <Route path="/:id" element={<ScoreCampaignPage />} />
+        </Routes>
+      </NuqsTestingAdapter>
     </MemoryRouter>,
   );
 
@@ -159,14 +162,15 @@ describe('a score campaign’s page', () => {
   it('shows where the campaign earns, and saves its rules with it', async () => {
     await page();
     await settle();
+    await click(tab('Where it earns'));
 
     const text = document.body.textContent ?? '';
 
-    expect(text).toContain('Where it earns');
     expect(text).toContain('Won');
     expect(text).toContain('Lost');
     expect(text).toContain('Orders of Front till earn it.');
 
+    await click(tab('Campaign'));
     await typeInto(document.querySelector<HTMLInputElement>('input[name="title"]'), 'Points+');
     await click(button('Save'));
     await settle();
@@ -194,6 +198,7 @@ describe('a score campaign’s page', () => {
   it('asks a new rule for its board, pipeline and stages before saving', async () => {
     await page();
     await settle();
+    await click(tab('Where it earns'));
     await click(button('Add stages'));
     await click(button('Save'));
     await settle();
@@ -203,12 +208,14 @@ describe('a score campaign’s page', () => {
     expect(text).toContain('Pick a board');
     expect(text).toContain('Pick a pipeline');
     expect(text).toContain('Pick where deals earn');
+    expect(tab('Where it earns')?.textContent).toContain('Needs a fix');
     expect(sent).toEqual([]);
   });
 
   it('saves no rule once the last is removed, and says deals earn nothing', async () => {
     await page();
     await settle();
+    await click(tab('Where it earns'));
     await click(button('Remove rule'));
 
     expect(document.body.textContent).toContain('Deals earn nothing from this campaign yet.');

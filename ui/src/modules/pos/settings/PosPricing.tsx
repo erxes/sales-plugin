@@ -44,7 +44,7 @@ export const PosPricing = ({ pos }: { pos: PosDetail }) => {
       )}
       action={
         me.can('pricing.manage') && (
-          <Button variant="secondary" render={<Link to={newPlanFor(pos)} />}>
+          <Button variant="secondary" nativeButton={false} render={<Link to={newPlanFor(pos)} />}>
             <IconPlus />
             {t('add-plan', 'Add plan')}
           </Button>
@@ -64,6 +64,7 @@ export const PosPricing = ({ pos }: { pos: PosDetail }) => {
             key={plan.id}
             variant="ghost"
             className="h-auto w-full justify-start"
+            nativeButton={false}
             render={<Link to={paths.settingsPricingPlan(plan.id)} />}
           >
             <span className="min-w-0 flex-1 truncate text-left font-medium">{plan.name}</span>

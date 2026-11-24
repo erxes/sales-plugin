@@ -1,10 +1,17 @@
-import { IconCoins } from '@tabler/icons-react';
+import {
+  IconAdjustmentsHorizontal,
+  IconCoins,
+  IconFilter,
+  IconMapPin,
+  IconTable,
+} from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { SettingsForm, SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsTabs } from '~/components/SettingsTabs.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
@@ -13,7 +20,12 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
 import type { ScoreCampaign } from '@/loyalty/scores/labels.ts';
-import { type CampaignDraft, campaignDraftOf, campaignInputOf } from './campaignDraft.ts';
+import {
+  CAMPAIGN_FIELD_TABS,
+  type CampaignDraft,
+  campaignDraftOf,
+  campaignInputOf,
+} from './campaignDraft.ts';
 import { EarnTableSection, GeneralSection, RestrictionsSection } from './CampaignSections.tsx';
 import { useRuleSchema } from './dealRuleDraft.ts';
 import { EarnPlacesSection } from './EarnPlacesSection.tsx';
@@ -43,6 +55,7 @@ const ScoreCampaignForm = ({
   canChange: boolean;
   currency: string;
 }) => {
+  const { t } = useTranslation('sales');
   const navigate = useNavigate();
 
   const form = useForm<CampaignDraft>({
@@ -65,18 +78,43 @@ const ScoreCampaignForm = ({
   });
 
   return (
-    <SettingsForm
+    <SettingsTabs
+      label={campaign?.title ?? t('new-score-campaign', 'New score campaign')}
       form={form}
       canChange={canChange}
       isNew={!campaign}
       saving={save.isPending}
       onSave={(values) => save.mutate(values)}
-    >
-      <GeneralSection />
-      <EarnPlacesSection campaign={campaign} currency={currency} canChange={canChange} />
-      <EarnTableSection currency={currency} canChange={canChange} />
-      <RestrictionsSection />
-    </SettingsForm>
+      fieldTabs={CAMPAIGN_FIELD_TABS}
+      tabs={[
+        {
+          value: 'campaign',
+          label: t('campaign', 'Campaign'),
+          icon: IconAdjustmentsHorizontal,
+          content: <GeneralSection />,
+        },
+        {
+          value: 'places',
+          label: t('where-it-earns-title', 'Where it earns'),
+          icon: IconMapPin,
+          content: (
+            <EarnPlacesSection campaign={campaign} currency={currency} canChange={canChange} />
+          ),
+        },
+        {
+          value: 'earning',
+          label: t('earning-table', 'Earning table'),
+          icon: IconTable,
+          content: <EarnTableSection currency={currency} canChange={canChange} />,
+        },
+        {
+          value: 'restrictions',
+          label: t('restrictions', 'Restrictions'),
+          icon: IconFilter,
+          content: <RestrictionsSection />,
+        },
+      ]}
+    />
   );
 };
 
@@ -104,6 +142,7 @@ export const ScoreCampaignPage = () => {
       }}
       title={campaign.data ? campaign.data.title : t('new-score-campaign', 'New score campaign')}
       query={query}
+      tabbed={Boolean(currency) && (id === 'new' || Boolean(campaign.data))}
     >
       {currency && (id === 'new' || campaign.data) ? (
         <ScoreCampaignForm

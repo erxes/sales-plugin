@@ -3,20 +3,14 @@ import { toast } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { SettingsForm } from '~/components/SettingsPage.tsx';
+import { SettingsTabs } from '~/components/SettingsTabs.tsx';
 import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
-import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
-import { PosLoyaltyFields } from './PosLoyaltyFields.tsx';
-import { PosScreenFields } from './PosScreenFields.tsx';
-import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
-import { PosTeamFields } from './PosTeamFields.tsx';
 import { groupsOf, type PosValues, slotsOf, valuesOf } from './posDraft.ts';
-import { ProductGroupsEditor } from './ProductGroupsEditor.tsx';
-import { SlotsEditor } from './SlotsEditor.tsx';
+import { POS_FIELD_TABS, usePosTabs } from './PosTabs.tsx';
 
 const useSchema = () => {
   const { t } = useTranslation('sales');
@@ -53,11 +47,12 @@ const useSchema = () => {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The POS's settings, payments, menu and tables: one form, one Save. The
+ * The POS's settings, payments, menu and tables: one form in tabs, one Save. The
  * API keeps them apart, so Save sends only the parts that changed.
  */
 export const PosForm = ({ pos }: { pos: PosDetail }) => {
   const { t } = useTranslation('sales');
+  const { tabs, actions } = usePosTabs(pos);
 
   const form = useForm<PosValues>({
     defaultValues: valuesOf(pos),
@@ -91,27 +86,15 @@ export const PosForm = ({ pos }: { pos: PosDetail }) => {
   });
 
   return (
-    <SettingsForm
+    <SettingsTabs
+      label={pos.name}
       form={form}
       canChange={useMe().can('pos.manage')}
       saving={save.isPending}
       onSave={(values) => save.mutate(values)}
-    >
-      <GeneralFields />
-      <PosTeamFields />
-      <TillFields />
-      <PaymentTypesEditor
-        walletOwners={['customer', 'company', 'user']}
-        description={t(
-          'pos-payments-hint',
-          'Cash and the card terminal are always offered. Add other ways to pay, such as a bank app or a voucher.',
-        )}
-      />
-      <PosLoyaltyFields />
-      <RuleFields />
-      <PosScreenFields />
-      <ProductGroupsEditor />
-      <SlotsEditor />
-    </SettingsForm>
+      tabs={tabs}
+      fieldTabs={POS_FIELD_TABS}
+      actions={actions}
+    />
   );
 };

@@ -1,10 +1,11 @@
 import { setPluginRuntime } from 'erxes-ui';
 import { act } from 'react';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { now } from '~/test/deal.ts';
-import { click, render, typeInto } from '~/test/render.ts';
+import { click, render, tab, typeInto } from '~/test/render.ts';
 import type { VoucherCampaign } from '@/loyalty/vouchers/labels.ts';
 import { VoucherCampaignPage } from '@/loyalty/vouchers/settings/VoucherCampaignPage.tsx';
 
@@ -108,9 +109,11 @@ afterEach(() => {
 const page = (id: string) =>
   render(
     <MemoryRouter initialEntries={[`/${id}`]}>
-      <Routes>
-        <Route path="/:id" element={<VoucherCampaignPage />} />
-      </Routes>
+      <NuqsTestingAdapter>
+        <Routes>
+          <Route path="/:id" element={<VoucherCampaignPage />} />
+        </Routes>
+      </NuqsTestingAdapter>
     </MemoryRouter>,
   );
 
@@ -134,7 +137,9 @@ describe('a voucher campaign’s page', () => {
     await page('new');
     await settle();
     await typeInto(input('title'), 'Birthday');
+    await click(button('Next: What it gives'));
     await typeInto(input('value'), '15');
+    await click(tab('Restrictions'));
     await typeInto(input('minimumSpend'), '50');
     await click(button('Save'));
     await settle();
@@ -167,6 +172,8 @@ describe('a voucher campaign’s page', () => {
 
     expect(text).toContain('A title is needed');
     expect(text).toContain('How much it takes off');
+    expect(tab('Campaign')?.textContent).toContain('Needs a fix');
+    expect(tab('What it gives')?.textContent).toContain('Needs a fix');
     expect(sent).toEqual([]);
   });
 
@@ -208,6 +215,7 @@ describe('a voucher campaign’s page', () => {
     expect(input('bonusCount')?.value).toBe('2');
     expect(text).toContain('Bonus product');
     expect(text).not.toContain('Minimum spend');
+    expect(tab('Restrictions')).toBeUndefined();
     expect(picker('Voucher type')?.disabled).toBe(false);
   });
 });

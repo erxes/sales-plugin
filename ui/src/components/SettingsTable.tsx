@@ -21,13 +21,17 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { column, CursorTable, NameCell, TextCell } from './CursorTable.tsx';
 import { PageBreadcrumb } from './PageBreadcrumb.tsx';
 
-/** Sales › Settings › the page, and its one primary action. */
+/**
+ * Sales › Settings › the page, and its one primary action. A record's page puts
+ * what acts on the whole record (Delete) there instead, as core's portal page does.
+ */
 export const SettingsHeader = ({
   title,
   icon,
   parent,
   addLabel,
   onAdd,
+  actions,
 }: {
   title: string;
   icon?: Icon;
@@ -36,6 +40,7 @@ export const SettingsHeader = ({
   addLabel?: string;
   /** Shown for members who may add. */
   onAdd?: () => void;
+  actions?: ReactNode;
 }) => {
   const { t } = useTranslation('sales');
 
@@ -50,12 +55,15 @@ export const SettingsHeader = ({
           ]}
         />
       </PageHeader.Start>
-      {onAdd && addLabel && (
+      {(actions || (onAdd && addLabel)) && (
         <PageHeader.End>
-          <Button onClick={onAdd}>
-            <IconPlus />
-            {addLabel}
-          </Button>
+          {actions}
+          {onAdd && addLabel && (
+            <Button onClick={onAdd}>
+              <IconPlus />
+              {addLabel}
+            </Button>
+          )}
         </PageHeader.End>
       )}
     </PageHeader>

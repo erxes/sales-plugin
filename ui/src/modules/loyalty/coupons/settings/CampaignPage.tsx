@@ -1,10 +1,17 @@
-import { IconTicket } from '@tabler/icons-react';
+import {
+  IconAdjustmentsHorizontal,
+  IconBarcode,
+  IconFilter,
+  IconPercentage,
+  IconTicket,
+} from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { SettingsForm, SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsTabs } from '~/components/SettingsTabs.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
@@ -13,7 +20,12 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
 import type { CouponCampaign } from '@/loyalty/coupons/labels.ts';
-import { type CampaignDraft, campaignDraftOf, campaignInputOf } from './campaignDraft.ts';
+import {
+  CAMPAIGN_FIELD_TABS,
+  type CampaignDraft,
+  campaignDraftOf,
+  campaignInputOf,
+} from './campaignDraft.ts';
 import { CampaignSection, DiscountSection, RestrictionsSection } from './CampaignSections.tsx';
 import { CodesSection } from './CodesSection.tsx';
 
@@ -47,6 +59,7 @@ const CampaignForm = ({
   canChange: boolean;
   currency: string;
 }) => {
+  const { t } = useTranslation('sales');
   const navigate = useNavigate();
 
   const form = useForm<CampaignDraft>({
@@ -69,18 +82,41 @@ const CampaignForm = ({
   });
 
   return (
-    <SettingsForm
+    <SettingsTabs
+      label={campaign?.title ?? t('new-coupon-campaign', 'New coupon campaign')}
       form={form}
       canChange={canChange}
       isNew={!campaign}
       saving={save.isPending}
       onSave={(values) => save.mutate(values)}
-    >
-      <CampaignSection />
-      <DiscountSection currency={currency} />
-      <RestrictionsSection currency={currency} />
-      <CodesSection />
-    </SettingsForm>
+      fieldTabs={CAMPAIGN_FIELD_TABS}
+      tabs={[
+        {
+          value: 'campaign',
+          label: t('campaign', 'Campaign'),
+          icon: IconAdjustmentsHorizontal,
+          content: <CampaignSection />,
+        },
+        {
+          value: 'discount',
+          label: t('discount', 'Discount'),
+          icon: IconPercentage,
+          content: <DiscountSection currency={currency} />,
+        },
+        {
+          value: 'restrictions',
+          label: t('restrictions', 'Restrictions'),
+          icon: IconFilter,
+          content: <RestrictionsSection currency={currency} />,
+        },
+        {
+          value: 'codes',
+          label: t('codes', 'Codes'),
+          icon: IconBarcode,
+          content: <CodesSection />,
+        },
+      ]}
+    />
   );
 };
 
@@ -108,6 +144,7 @@ export const CampaignPage = () => {
       }}
       title={campaign.data ? campaign.data.title : t('new-coupon-campaign', 'New coupon campaign')}
       query={query}
+      tabbed={Boolean(currency) && (id === 'new' || Boolean(campaign.data))}
     >
       {currency && (id === 'new' || campaign.data) ? (
         <CampaignForm

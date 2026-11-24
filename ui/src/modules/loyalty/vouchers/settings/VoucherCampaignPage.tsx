@@ -1,10 +1,17 @@
-import { IconGiftCard } from '@tabler/icons-react';
+import {
+  IconAdjustmentsHorizontal,
+  IconCoins,
+  IconFilter,
+  IconGiftCard,
+  IconHourglass,
+} from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { type Control, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { SettingsForm, SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsPage } from '~/components/SettingsPage.tsx';
+import { type SettingsTab, SettingsTabs } from '~/components/SettingsTabs.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
@@ -14,7 +21,12 @@ import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
 import { COUPON_KINDS } from '@/loyalty/coupons/labels.ts';
 import { type VoucherCampaign, VOUCHER_TYPES } from '@/loyalty/vouchers/labels.ts';
-import { type CampaignDraft, campaignDraftOf, campaignInputOf } from './campaignDraft.ts';
+import {
+  CAMPAIGN_FIELD_TABS,
+  type CampaignDraft,
+  campaignDraftOf,
+  campaignInputOf,
+} from './campaignDraft.ts';
 import { CampaignSection, GivesSection } from './CampaignSections.tsx';
 import {
   BuySection,
@@ -89,6 +101,67 @@ const useSchema = () => {
     });
 };
 
+type CampaignTab = (typeof CAMPAIGN_FIELD_TABS)[keyof CampaignDraft];
+
+/**
+ * The campaign's tabs, in the order one is set up. A bonus voucher gives its product on any
+ * sale, so it has no restrictions.
+ */
+const useCampaignTabs = ({
+  control,
+  currency,
+  given,
+}: {
+  control: Control<CampaignDraft>;
+  currency: string;
+  given: number;
+}) => {
+  const { t } = useTranslation('sales');
+  const voucherType = useWatch({ control, name: 'voucherType' });
+
+  const restrictions: SettingsTab<CampaignTab> = {
+    value: 'restrictions',
+    label: t('restrictions', 'Restrictions'),
+    icon: IconFilter,
+    content: <RestrictionsSection currency={currency} />,
+  };
+
+  const tabs: [SettingsTab<CampaignTab>, ...SettingsTab<CampaignTab>[]] = [
+    {
+      value: 'campaign',
+      label: t('campaign', 'Campaign'),
+      icon: IconAdjustmentsHorizontal,
+      content: <CampaignSection />,
+    },
+    {
+      value: 'gives',
+      label: t('voucher-gives', 'What it gives'),
+      icon: IconGiftCard,
+      content: <GivesSection currency={currency} given={given} />,
+    },
+    ...(voucherType === 'bonus' ? [] : [restrictions]),
+    {
+      value: 'limits',
+      label: t('voucher-limits-tab', 'Limits and validity'),
+      icon: IconHourglass,
+      content: (
+        <>
+          <LimitsSection />
+          <ValiditySection />
+        </>
+      ),
+    },
+    {
+      value: 'buy',
+      label: t('voucher-buy', 'Buying with points'),
+      icon: IconCoins,
+      content: <BuySection />,
+    },
+  ];
+
+  return tabs;
+};
+
 const CampaignForm = ({
   campaign,
   canChange,
@@ -98,6 +171,7 @@ const CampaignForm = ({
   canChange: boolean;
   currency: string;
 }) => {
+  const { t } = useTranslation('sales');
   const navigate = useNavigate();
 
   const form = useForm<CampaignDraft>({
@@ -119,21 +193,23 @@ const CampaignForm = ({
     },
   });
 
+  const tabs = useCampaignTabs({
+    control: form.control,
+    currency,
+    given: campaign?.issuedCount ?? 0,
+  });
+
   return (
-    <SettingsForm
+    <SettingsTabs
+      label={campaign?.title ?? t('voucher-campaign-new', 'New voucher campaign')}
       form={form}
       canChange={canChange}
       isNew={!campaign}
       saving={save.isPending}
       onSave={(values) => save.mutate(values)}
-    >
-      <CampaignSection />
-      <GivesSection currency={currency} given={campaign?.issuedCount ?? 0} />
-      <RestrictionsSection currency={currency} />
-      <LimitsSection />
-      <ValiditySection />
-      <BuySection />
-    </SettingsForm>
+      fieldTabs={CAMPAIGN_FIELD_TABS}
+      tabs={tabs}
+    />
   );
 };
 
@@ -163,6 +239,7 @@ export const VoucherCampaignPage = () => {
         campaign.data ? campaign.data.title : t('voucher-campaign-new', 'New voucher campaign')
       }
       query={query}
+      tabbed={Boolean(currency) && (id === 'new' || Boolean(campaign.data))}
     >
       {currency && (id === 'new' || campaign.data) ? (
         <CampaignForm

@@ -166,6 +166,7 @@ export const PointsPage = ({ source }: { source: PointSource }) => {
         <PageHeader.End>
           <Button
             variant="outline"
+            nativeButton={false}
             render={<Link to={deal ? paths.dealPointInsights : paths.posPointInsights} />}
           >
             <IconChartBar />

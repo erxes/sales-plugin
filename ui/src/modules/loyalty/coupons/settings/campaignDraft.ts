@@ -32,6 +32,36 @@ export type CampaignDraft = RestrictionsDraft & {
   redemptionLimitPerUser: number | null;
 };
 
+/** The tab of the campaign's page each field is on. */
+export const CAMPAIGN_FIELD_TABS: Record<
+  keyof CampaignDraft,
+  'campaign' | 'discount' | 'restrictions' | 'codes'
+> = {
+  title: 'campaign',
+  description: 'campaign',
+  status: 'campaign',
+  startDate: 'campaign',
+  endDate: 'campaign',
+  finishDateOfUse: 'campaign',
+  kind: 'discount',
+  value: 'discount',
+  buyScore: 'discount',
+  buyWalletId: 'discount',
+  minimumSpend: 'restrictions',
+  maximumSpend: 'restrictions',
+  scope: 'restrictions',
+  oneCode: 'codes',
+  staticCode: 'codes',
+  size: 'codes',
+  codeLength: 'codes',
+  pattern: 'codes',
+  prefix: 'codes',
+  postfix: 'codes',
+  charSet: 'codes',
+  usageLimit: 'codes',
+  redemptionLimitPerUser: 'codes',
+};
+
 /** The form's values for a campaign, or a blank one running from today for a month. */
 export const campaignDraftOf = (campaign: CouponCampaign | undefined, currency: string) => {
   const today = new Date();

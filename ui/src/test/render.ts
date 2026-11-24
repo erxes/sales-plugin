@@ -65,6 +65,10 @@ export const click = async (element: Element | null | undefined) => {
   await act(async () => new Promise((done) => setTimeout(done, 20)));
 };
 
+/** The tab whose name starts with `name`; a mark ("Not saved") comes after the name. */
+export const tab = (name: string) =>
+  [...document.querySelectorAll('[role="tab"]')].find((each) => each.textContent?.startsWith(name));
+
 /**
  * The date field labelled `label`: erxes-ui names its button by the field's label
  * (`aria-labelledby`). Found afresh each time, as the trigger is a new button once pressed.
