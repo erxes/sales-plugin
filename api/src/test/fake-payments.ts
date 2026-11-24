@@ -108,6 +108,17 @@ export const fakePayments = (orgId: string) => ({
 
     return invoice;
   },
+  cancelInvoice: async ({ id }: { id: string }) => {
+    const invoice = invoicesOf(orgId).get(id);
+
+    if (!invoice) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+    const cancelled = { ...invoice, status: 'cancelled' as const };
+
+    invoicesOf(orgId).set(id, cancelled);
+
+    return cancelled;
+  },
 });
 
 /** The invoices the plugin asked core for in an organisation, oldest first. */

@@ -143,6 +143,12 @@ export const Settle = z.object({
     .regex(/^\d{7,12}$/, 'Регистрийн дугаар 7-12 оронтой тоо байна')
     .nullish(),
   companyName: z.string().trim().max(300).nullish(),
+  /** A person's eBarimt consumer number, for their receipt. */
+  consumerNo: z
+    .string()
+    .trim()
+    .regex(/^\d{8}$/, 'Хэрэглэгчийн дугаар 8 оронтой тоо байна')
+    .nullish(),
 });
 
 export const ReturnInput = z.object({

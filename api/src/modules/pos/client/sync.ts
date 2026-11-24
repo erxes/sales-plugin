@@ -15,9 +15,10 @@ import { redeemPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
 import { syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity } from '../activity.ts';
-import { orderEffects } from './effects.ts';
+import { orderEffects, subjectOf } from './effects.ts';
 import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
+import { saveTillReceipts } from './receipts.ts';
 import type { CancelOrder, ClientOrder, PushCover, ReopenedAck } from './schemas.ts';
 import { pickedCoverage, releaseOrderVouchers, syncOrderVouchers } from './vouchers.ts';
 
@@ -106,6 +107,7 @@ const upsertOrder = async (
     lines: _lines,
     couponCode: _couponCode,
     voucherId: _voucherId,
+    receipts,
     ...fields
   } = order;
 
@@ -152,6 +154,15 @@ const upsertOrder = async (
         .insert(posOrderLines)
         .values(prices.lines.map((line) => ({ ...line, orgId: ref.orgId, orderId: saved.id })));
     }
+  }
+
+  if (receipts) {
+    await saveTillReceipts(
+      tx,
+      ref,
+      { ...saved, userId: order.userId ?? null, subject: subjectOf(order) },
+      receipts,
+    );
   }
 
   return {

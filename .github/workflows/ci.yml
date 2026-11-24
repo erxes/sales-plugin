@@ -1,7 +1,8 @@
 # The sales plugin: static checks, tests on Postgres, the image with a
 # vulnerability scan, and a smoke test plus the daily flows in Chromium on a
 # stack of core's published images and this image. Images go to Docker Hub on pushes
-# to main only after every job passes. Require the `Check` job in branch protection.
+# to main only after every job passes (the plugin and the POS hub). Require the `Check` job in
+# branch protection.
 name: CI
 
 on:
@@ -182,4 +183,32 @@ jobs:
           image="docker.io/erxes/sales-plugin"
           pnpm image:context
           docker build --build-arg VERSION=${{ github.sha }} -t "$image:sha-${GITHUB_SHA::12}" -t "$image:main" .
+          docker push --all-tags "$image"
+
+  push-pos:
+    # The POS hub each shop runs (pos/deploy): built from the same commit, after every job passed.
+    name: Push the POS hub image to Docker Hub
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push sha-<12> and main
+        run: |
+          image="docker.io/erxes/sales-pos-hub"
+          pnpm image:pos-context
+          docker build -f pos/Dockerfile -t "$image:sha-${GITHUB_SHA::12}" -t "$image:main" .
           docker push --all-tags "$image"

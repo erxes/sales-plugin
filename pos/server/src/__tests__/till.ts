@@ -6,11 +6,17 @@ import { answer, config, PASSWORD, TOKEN } from './salesApi.ts';
 export const hub = (token?: string) =>
   createRouterClient(router, { context: { authorization: token ? `Bearer ${token}` : undefined } });
 
-/** The hub set up with a POS whose settings `pos` changes, and a cashier signed in. */
-export const till = async (pos: Record<string, unknown> = {}) => {
+/**
+ * The hub set up with a POS whose settings `pos` changes, the rest of its config `rest`, and a
+ * cashier signed in.
+ */
+export const till = async (
+  pos: Record<string, unknown> = {},
+  rest: Record<string, unknown> = {},
+) => {
   const base = config();
 
-  answer.body = { ...base, pos: { ...base.pos, ...pos } };
+  answer.body = { ...base, ...rest, pos: { ...base.pos, ...pos } };
   await hub().configs.fetch({ token: TOKEN });
 
   const { token } = await hub().auth.login({

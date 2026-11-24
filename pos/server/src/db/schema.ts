@@ -8,7 +8,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import type { LineDiscount, PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
-import type { CoverDetail } from '@sales/api/pos-client';
+import type { CoverDetail, TillInvoice } from '@sales/api/pos-client';
 import type { LogChange } from '#/logs/shapes.ts';
 
 /** A POS this hub sells for: the token erxes showed once, and the config it last pulled. */
@@ -231,4 +231,96 @@ export const orderLogs = sqliteTable(
     index('order_logs_pos_time_idx').on(t.posId, t.occurredAt),
     index('order_logs_order_idx').on(t.orderId),
   ],
+);
+
+export const RECEIPT_KINDS = ['put', 'return'] as const;
+
+/** `unsent`: built but kept off PosAPI, its lines taxed NOT_SEND: the buyer gets an inner one. */
+export const RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unsent'] as const;
+
+/**
+ * An eBarimt receipt the hub issued at the shop's PosAPI for a paid order, or its return.
+ * Amounts are in minor units. Pushed with its order; a failed one waits for the cashier to send it
+ * again from history.
+ */
+export const receipts = sqliteTable(
+  'receipts',
+  {
+    id: text().primaryKey(),
+    posId: text()
+      .notNull()
+      .references(() => poses.id, { onDelete: 'cascade' }),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    kind: text({ enum: RECEIPT_KINDS }).notNull(),
+    status: text({ enum: RECEIPT_STATUSES }).notNull().default('pending'),
+    /** Core's eBarimt config whose PosAPI it went to; its return goes the same way. */
+    ebarimtId: text(),
+    /** A return: the receipt it gives back. */
+    returnOfId: text(),
+    type: text({ enum: ['B2C_RECEIPT', 'B2B_RECEIPT'] }),
+    /** The company's registration number the cashier gave, looked up for its tax number. */
+    registerNumber: text(),
+    customerTin: text(),
+    customerName: text(),
+    /** The buyer's eBarimt consumer number, 8 digits. */
+    consumerNo: text(),
+    totalAmount: integer().notNull().default(0),
+    totalVat: integer().notNull().default(0),
+    totalCityTax: integer().notNull().default(0),
+    /** PosAPI's id and date, which a return needs. */
+    billId: text(),
+    billDate: text(),
+    lottery: text(),
+    qrData: text(),
+    error: text(),
+    request: text({ mode: 'json' }).$type<Record<string, unknown>>(),
+    response: text({ mode: 'json' }).$type<unknown>(),
+    /** When a send last took it; a pending one taken two minutes ago was interrupted. */
+    sentAt: integer({ mode: 'timestamp_ms' }),
+    /** Returned, or never issued before its order was: no longer counts. */
+    inactiveAt: integer({ mode: 'timestamp_ms' }),
+    createdBy: text(),
+    createdAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('receipts_order_idx').on(t.orderId, t.createdAt)],
+);
+
+/** Core's invoice statuses. */
+export const INVOICE_STATUSES = [
+  'pending',
+  'paid',
+  'cancelled',
+  'expired',
+  'failed',
+  'refunded',
+] as const;
+
+/**
+ * An online payment for an unpaid order: core's invoice through one of the POS's gateways. Once
+ * paid, its amount is a payment on the order (`paidAmounts`, the gateway's key as its type).
+ */
+export const invoices = sqliteTable(
+  'invoices',
+  {
+    /** Core's id. */
+    id: text().primaryKey(),
+    posId: text()
+      .notNull()
+      .references(() => poses.id, { onDelete: 'cascade' }),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    gatewayId: text().notNull(),
+    amount: integer().notNull(),
+    status: text({ enum: INVOICE_STATUSES }).notNull().default('pending'),
+    /** The QR and links the payer opens. */
+    payment: text({ mode: 'json' }).$type<TillInvoice['payment']>().notNull(),
+    createdBy: text().notNull(),
+    createdAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('invoices_order_idx').on(t.orderId)],
 );

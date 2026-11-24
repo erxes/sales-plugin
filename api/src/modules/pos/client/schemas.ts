@@ -1,4 +1,6 @@
+import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { BUYER_TYPES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
 import { COVER_STATUSES } from '#/db/schema/posCovers.ts';
 import { Amount, CoverDetail, ReturnInfo } from '#/db/schema/posPayments.ts';
@@ -21,6 +23,38 @@ const ClientLine = z.object({
   isTake: z.boolean().default(false),
   description: Text.nullish(),
 });
+
+/**
+ * A receipt the till issued at the shop's PosAPI, or its return, as the till keeps it. Its ids
+ * are the till's; `returnOfId` names the till's receipt a return gives back.
+ */
+export const TillReceipt = createInsertSchema(ebarimtReceipts)
+  .pick({
+    kind: true,
+    status: true,
+    type: true,
+    customerTin: true,
+    customerName: true,
+    consumerNo: true,
+    totalAmount: true,
+    totalVat: true,
+    totalCityTax: true,
+    billId: true,
+    billDate: true,
+    lottery: true,
+    qrData: true,
+    error: true,
+    request: true,
+    response: true,
+  })
+  .extend({
+    id: Id,
+    ebarimtId: Id.nullish(),
+    returnOfId: Id.nullish(),
+    inactiveAt: When.nullish(),
+  });
+
+export type TillReceipt = z.infer<typeof TillReceipt>;
 
 export const ClientOrder = Payments.extend({
   /** The client's id for the order: sending it again updates the same order. */
@@ -61,6 +95,11 @@ export const ClientOrder = Payments.extend({
    * while open, used once it is paid. None lets go of the one it held.
    */
   voucherId: Id.nullish(),
+  /**
+   * The receipts the till issued for the order, pushed again whenever one changes. Given (even
+   * none), the till issues the order's receipts and returns, and sales sends none to PosAPI.
+   */
+  receipts: z.array(TillReceipt).max(20).optional(),
 });
 
 export type ClientOrder = z.infer<typeof ClientOrder>;
@@ -104,3 +143,15 @@ export const PosBuyerCreate = z
 
 /** `POST /pos-client/remainders`: the products to count in Erkhet, by the POS's account and location. */
 export const PosRemainderQuery = z.object({ productIds: z.array(Id).min(1).max(100) });
+
+/** `POST /pos-client/invoices`: an invoice for the till's unpaid order, through one of its gateways. */
+export const TillInvoiceCreate = z.object({
+  /** The till's id for the order: the invoice's reference. */
+  orderId: Id,
+  number: z.string().trim().min(1).max(50),
+  amount: Amount.min(1),
+  gatewayId: Id,
+});
+
+/** `POST /pos-client/invoices/check` and `/invoices/cancel`: one of the till's invoices. */
+export const TillInvoiceRef = z.object({ id: Id });

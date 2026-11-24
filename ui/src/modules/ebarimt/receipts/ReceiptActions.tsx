@@ -7,7 +7,10 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { ReceiptDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 
-/** Sends a failed receipt again, or returns an issued one at PosAPI; both ask first. */
+/**
+ * Sends a failed receipt again, or returns an issued one at PosAPI; both ask first. A POS till's
+ * receipt went to the shop's PosAPI, so only the till acts on it.
+ */
 export const ReceiptActions = ({ receipt }: { receipt: ReceiptDetail }) => {
   const { t } = useTranslation('sales');
   const me = useMe();
@@ -17,6 +20,14 @@ export const ReceiptActions = ({ receipt }: { receipt: ReceiptDetail }) => {
   const returnReceipt = useMutation(orpc.ebarimt.returnReceipt.mutationOptions(handlers));
 
   if (!me.can('ebarimt.manage') || receipt.kind !== 'put') return null;
+
+  if (receipt.issuer === 'till') {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t('till-receipt', 'Issued by the POS till: send it again or return it there')}
+      </p>
+    );
+  }
 
   if (receipt.status === 'failed') {
     return (

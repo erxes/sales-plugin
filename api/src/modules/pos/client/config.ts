@@ -2,7 +2,8 @@ import type { Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { asc, eq } from 'drizzle-orm';
 import { config } from '#/config.ts';
-import { withOrg } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
 import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
 import {
@@ -133,13 +134,39 @@ const inOrgCurrency = async ({ orgId, posId }: PosRef, currency: string) => {
     ).flat();
 };
 
+/** Sales' product rules and its active groups, which the till's receipts are taxed by. */
+const receiptRules = async (tx: Tx) => ({
+  rules: await tx
+    .select({
+      kind: ebarimtProductRules.kind,
+      productIds: ebarimtProductRules.productIds,
+      categoryIds: ebarimtProductRules.categoryIds,
+      excludeProductIds: ebarimtProductRules.excludeProductIds,
+      excludeCategoryIds: ebarimtProductRules.excludeCategoryIds,
+      stageIds: ebarimtProductRules.stageIds,
+      taxType: ebarimtProductRules.taxType,
+      taxCode: ebarimtProductRules.taxCode,
+      taxPercent: ebarimtProductRules.taxPercent,
+    })
+    .from(ebarimtProductRules)
+    .orderBy(asc(ebarimtProductRules.createdAt)),
+  groups: await tx
+    .select({
+      mainProductId: ebarimtProductGroups.mainProductId,
+      subProductId: ebarimtProductGroups.subProductId,
+    })
+    .from(ebarimtProductGroups)
+    .where(eq(ebarimtProductGroups.active, true))
+    .orderBy(asc(ebarimtProductGroups.order)),
+});
+
 /**
  * Everything a POS client needs to sell: its settings, its menu with core's
  * products, its tables, the products its settings name (service charge,
- * category add-ons), its eBarimt config and its payment gateways.
+ * category add-ons), its eBarimt config with sales' product rules, and its payment gateways.
  */
 export const clientConfig = async ({ orgId, posId }: PosRef) => {
-  const { settings, groups, slots, hashes } = await withOrg(orgId, async (tx) => {
+  const { settings, groups, slots, hashes, rules } = await withOrg(orgId, async (tx) => {
     await tx.update(pos).set({ lastSyncedAt: new Date() }).where(eq(pos.id, posId));
 
     const found = await posFor(tx, posId);
@@ -157,6 +184,7 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
         .from(posSlots)
         .where(eq(posSlots.posId, posId))
         .orderBy(asc(posSlots.code)),
+      rules: await receiptRules(tx),
     };
   });
 
@@ -198,6 +226,7 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
       : [],
     // Only what the hub needs: core's own fields (gateway settings, tax rules) stay in core.
     ebarimt: ebarimt?.status === 'active' ? EbarimtTaxpayer.parse(ebarimt) : null,
+    receiptRules: rules,
     paymentGateways: offeredGateways(gateways, settings.paymentGatewayIds).gateways.map((gateway) =>
       OfferedGateway.parse(gateway),
     ),

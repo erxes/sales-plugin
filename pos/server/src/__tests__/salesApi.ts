@@ -1,5 +1,11 @@
 import { randomBytes, scryptSync } from 'node:crypto';
-import { PushCover, ReopenedAck } from '@sales/api/pos-client';
+import {
+  PushCover,
+  ReopenedAck,
+  type TillInvoice,
+  TillInvoiceCreate,
+  TillInvoiceRef,
+} from '@sales/api/pos-client';
 import express from 'express';
 import { z } from 'zod';
 import { offerRoutes } from './salesApiOffers.ts';
@@ -133,6 +139,7 @@ export const config = (
   settingsUrl: 'http://erxes.test/sales/settings/pos/pos-1',
   extraProducts: [],
   ebarimt: null,
+  receiptRules: { rules: [], groups: [] },
   paymentGateways: [],
 });
 
@@ -249,6 +256,55 @@ app.get('/pos-client/config', (req, res) => {
 
   res.status(answer.status).json(answer.body);
 });
+
+/** Core's invoices the stand-in made, by id; tests pay them. */
+export const coreInvoices = new Map<string, TillInvoice>();
+
+app.post('/pos-client/invoices', (req, res) => {
+  const asked = TillInvoiceCreate.parse(req.body);
+  const id = `invoice-${coreInvoices.size + 1}`;
+
+  const invoice: TillInvoice = {
+    id,
+    gatewayId: asked.gatewayId,
+    status: 'pending',
+    amount: asked.amount,
+    currency: 'MNT',
+    paidAmount: null,
+    payment: {
+      qrText: `qr:${id}`,
+      qrImage: null,
+      shortUrl: `https://pay.test/${id}`,
+      links: [{ name: 'Khan bank', logo: null, link: `khanbank://pay/${id}` }],
+      inApp: null,
+      bankTransfer: null,
+    },
+  };
+
+  coreInvoices.set(id, invoice);
+  res.json(invoice);
+});
+
+const invoiceRoute = (path: string, change: (invoice: TillInvoice) => TillInvoice) =>
+  app.post(path, (req, res) => {
+    const { id } = TillInvoiceRef.parse(req.body);
+    const invoice = coreInvoices.get(id);
+
+    if (!invoice) {
+      res.status(404).json({ message: 'No such invoice' });
+
+      return;
+    }
+
+    coreInvoices.set(id, change(invoice));
+    res.json(coreInvoices.get(id));
+  });
+
+invoiceRoute('/pos-client/invoices/check', (invoice) => invoice);
+
+invoiceRoute('/pos-client/invoices/cancel', (invoice) =>
+  invoice.status === 'pending' ? { ...invoice, status: 'cancelled' } : invoice,
+);
 
 offerRoutes(app, BOLD.id);
 

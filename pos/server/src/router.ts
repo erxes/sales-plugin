@@ -3,6 +3,8 @@ import { authProcedures } from '#/auth/auth.ts';
 import { buyerProcedures } from '#/buyers/buyers.ts';
 import { configProcedures } from '#/configs/configs.ts';
 import { coverProcedures } from '#/covers/covers.ts';
+import { receiptProcedures } from '#/ebarimt/receipts.ts';
+import { invoiceProcedures } from '#/invoices/procedures.ts';
 import { logProcedures } from '#/logs/logs.ts';
 import { loyaltyProcedures } from '#/loyalty/loyalty.ts';
 import { orderProcedures } from '#/orders/orders.ts';
@@ -21,6 +23,8 @@ export const router = {
   orders: orderProcedures,
   pricing: pricingProcedures,
   covers: coverProcedures,
+  receipts: receiptProcedures,
+  invoices: invoiceProcedures,
   remainders: remainderProcedures,
   report: reportProcedures,
   sync: syncProcedures,

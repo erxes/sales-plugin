@@ -1,5 +1,6 @@
-import { Product, ProductCategory } from '@erxes/core-contract';
+import { Invoice, Product, ProductCategory } from '@erxes/core-contract';
 import { z } from 'zod';
+import { GroupRow, RuleRow } from '#/modules/ebarimt/schemas.ts';
 import { AccountDetail } from '#/modules/loyalty/schemas.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
@@ -27,6 +28,24 @@ export const TillUser = z.object({
   passwordHash: z.string(),
 });
 
+/** Sales' product rules and groups: they tax the till's receipts as they tax sales' own. */
+export const ReceiptRules = z.object({
+  rules: z.array(
+    RuleRow.pick({
+      kind: true,
+      productIds: true,
+      categoryIds: true,
+      excludeProductIds: true,
+      excludeCategoryIds: true,
+      stageIds: true,
+      taxType: true,
+      taxCode: true,
+      taxPercent: true,
+    }),
+  ),
+  groups: z.array(GroupRow.pick({ mainProductId: true, subProductId: true })),
+});
+
 /** `GET /pos-client/config`: the POS's settings, menu, tables and till users. */
 export const ClientConfig = z.object({
   pos: Pos.extend({ lastSyncedAt: When.nullable(), createdAt: When, updatedAt: When }),
@@ -41,6 +60,7 @@ export const ClientConfig = z.object({
   extraProducts: z.array(WireProduct),
   /** Core's eBarimt config the POS's receipts come from, its PosAPI and merchant; null: none, or off. */
   ebarimt: EbarimtTaxpayer.nullable(),
+  receiptRules: ReceiptRules,
   /** The gateways the till offers, first shown first: the POS's own, else every active one. */
   paymentGateways: z.array(OfferedGateway),
 });
@@ -53,6 +73,22 @@ export const PushOrdersAnswer = z.object({
     z.object({ clientId: z.string(), id: z.string().optional(), error: z.string().optional() }),
   ),
 });
+
+/**
+ * `POST /pos-client/invoices`, `/invoices/check` and `/invoices/cancel`: core's invoice for a
+ * till's order, with the QR and links the payer opens.
+ */
+export const TillInvoice = Invoice.pick({
+  id: true,
+  gatewayId: true,
+  status: true,
+  amount: true,
+  currency: true,
+  paidAmount: true,
+  payment: true,
+});
+
+export type TillInvoice = z.infer<typeof TillInvoice>;
 
 /** `POST /pos-client/covers`: the cash-up's id in sales. */
 export const PushCoverAnswer = z.object({ id: z.string() });
@@ -135,4 +171,7 @@ export {
   PushCover,
   PushOrders,
   ReopenedAck,
+  TillInvoiceCreate,
+  TillInvoiceRef,
+  TillReceipt,
 } from './schemas.ts';

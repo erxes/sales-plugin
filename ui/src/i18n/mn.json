@@ -969,6 +969,7 @@
   "terminal-pending": "Терминал хариу өгөөгүй",
   "terminal-results-of": "{{title}}: терминалын {{count}} хаалт",
   "thu": "Пү",
+  "till-receipt": "POS кассын баримт: дахин илгээх, буцаахыг кассаас хийнэ",
   "tier": "Зэрэглэл",
   "tier-bands": "Дүнгээр зэрэглэл",
   "tier-from-to": "{{from}} → {{to}}",

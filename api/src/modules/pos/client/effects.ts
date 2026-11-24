@@ -12,7 +12,8 @@ import type { ClientOrder } from './schemas.ts';
 /** The order as it was before this push; undefined when it is new. */
 export type Before = { paidAt: Date | null; status: string } | undefined;
 
-const subjectOf = (order: ClientOrder) =>
+/** The customer or company the order is about, for its events. */
+export const subjectOf = (order: ClientOrder) =>
   order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
     ? { subjectType: order.buyerType, subjectId: order.buyerId }
     : { subjectType: null, subjectId: null };
@@ -26,7 +27,8 @@ const changesOf = (order: ClientOrder, before: Before) => ({
 
 /**
  * Publishes what the push did and queues what follows from it, in the order's transaction:
- * eBarimt receipts, the Erkhet document and the buyer's lead conversion. Returns what to send
+ * eBarimt receipts (unless the till pushed its own), the Erkhet document and the buyer's lead
+ * conversion. Returns what to send
  * once it commits.
  */
 export const orderEffects = async (
@@ -94,7 +96,10 @@ export const orderEffects = async (
 
   if (!action) return { receiptIds: [], erkhetLogId: null, converts };
 
-  const receiptIds = await queuePosReceipt(tx, ref, { ...saved, userId }, action);
+  // A till that pushes its receipts issued and returns them at the shop's PosAPI itself.
+  const receiptIds = order.receipts
+    ? []
+    : await queuePosReceipt(tx, ref, { ...saved, userId }, action);
 
   const erkhetLogId = await queuePosErkhet(
     tx,

@@ -1,0 +1,1 @@
+ALTER TABLE "sales_ebarimt_receipts" ADD COLUMN "issuer" text DEFAULT 'sales' NOT NULL;
