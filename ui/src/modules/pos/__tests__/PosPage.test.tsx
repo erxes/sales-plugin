@@ -54,6 +54,8 @@ const posOf = (fields: Partial<PosDetail> = {}): PosDetail => ({
   cardsConfig: {},
   permissionConfig: {},
   customerCreateConfig: {},
+  paymentGatewayIds: [],
+  ebarimtId: null,
   lastSyncedAt: null,
   createdBy: 'user-1',
   createdAt: now,
@@ -103,6 +105,10 @@ beforeEach(() => {
       }
 
       if (path === '/rpc/pos/get') return Response.json({ json: pos });
+
+      if (path === '/rpc/payments/options') {
+        return Response.json({ json: { gateways: [], ebarimtConfigs: [] } });
+      }
 
       if (path === '/rpc/pos/update') {
         sent.push(UpdateBody.parse(JSON.parse(await new Response(init?.body).text())).json);

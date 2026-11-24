@@ -11,6 +11,8 @@ import type { BuyerSource } from './buyer.ts';
 /** What a receipt is built from: the sale as it is now. */
 export interface Sale {
   currency: string;
+  /** The eBarimt config its POS or pipeline picked; null: the organisation's default. */
+  ebarimtId: string | null;
   content: ReceiptContent & BuyerSource;
 }
 
@@ -48,7 +50,11 @@ const unreceipted = (types: PaymentType[]) =>
 const dealSale = (orgId: string, dealId: string) =>
   withOrg(orgId, async (tx): Promise<Sale | null> => {
     const [found] = await tx
-      .select({ deal: deals, paymentTypes: pipelines.paymentTypes })
+      .select({
+        deal: deals,
+        paymentTypes: pipelines.paymentTypes,
+        ebarimtId: pipelines.ebarimtId,
+      })
       .from(deals)
       .innerJoin(stages, eq(stages.id, deals.stageId))
       .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
@@ -66,6 +72,7 @@ const dealSale = (orgId: string, dealId: string) =>
 
     return {
       currency: deal.currency,
+      ebarimtId: found.ebarimtId,
       content: {
         number: deal.number,
         date: new Date(),
@@ -83,7 +90,7 @@ const dealSale = (orgId: string, dealId: string) =>
 const orderSale = (orgId: string, orderId: string) =>
   withOrg(orgId, async (tx): Promise<Sale | null> => {
     const [found] = await tx
-      .select({ order: posOrders, paymentTypes: pos.paymentTypes })
+      .select({ order: posOrders, paymentTypes: pos.paymentTypes, ebarimtId: pos.ebarimtId })
       .from(posOrders)
       .innerJoin(pos, eq(pos.id, posOrders.posId))
       .where(eq(posOrders.id, orderId));
@@ -100,6 +107,7 @@ const orderSale = (orgId: string, orderId: string) =>
 
     return {
       currency: order.currency,
+      ebarimtId: found.ebarimtId,
       content: {
         number: order.number,
         date: order.paidAt ?? new Date(),

@@ -17,12 +17,13 @@ import {
 
 test('a refused receipt shows why, and sending it again tries once more', async ({
   page,
+  api,
   sales,
   pluginURL,
   fakes,
   errors,
 }) => {
-  await ebarimtOn(sales, fakes.posApi);
+  await ebarimtOn(api, sales, fakes.posApi);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}`, issueEbarimt: true });
   const number = `E2E-${unique()}`;
@@ -68,12 +69,13 @@ test('a refused receipt shows why, and sending it again tries once more', async 
 
 test('the receipts list narrows by status, source and date', async ({
   page,
+  api,
   sales,
   pluginURL,
   fakes,
   errors,
 }) => {
-  await ebarimtOn(sales, fakes.posApi);
+  await ebarimtOn(api, sales, fakes.posApi);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}`, issueEbarimt: true });
   const number = `E2E-${unique()}`;
@@ -121,7 +123,7 @@ test('a paid POS order gets a receipt, which is opened and returned', async ({
   errors,
 }) => {
   await expectMnt(api);
-  await ebarimtOn(sales, fakes.posApi);
+  await ebarimtOn(api, sales, fakes.posApi);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}`, issueEbarimt: true });
   const number = `E2E-${unique()}`;
@@ -182,7 +184,7 @@ test('a receipt PosAPI missed is sent again once it is back', async ({
   errors,
 }) => {
   await expectMnt(api);
-  await ebarimtOn(sales, fakes.posApi);
+  await ebarimtOn(api, sales, fakes.posApi);
 
   const pos = await sales.pos.create({ name: `Cafe ${unique()}`, issueEbarimt: true });
   const number = `E2E-${unique()}`;
@@ -235,7 +237,7 @@ test("a deal entering an eBarimt stage gets a receipt, shown on the deal's eBari
   fakes,
   errors,
 }) => {
-  await ebarimtOn(sales, fakes.posApi);
+  await ebarimtOn(api, sales, fakes.posApi);
 
   const { stage } = await pipelineWith(sales, ['New', 'Paid']);
   const product = await productIn(api, 'Desk');

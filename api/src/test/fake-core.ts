@@ -3,6 +3,7 @@ import type { Company, Customer, Product, ProductCategory } from '@erxes/core-co
 import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
+import { fakeEbarimt } from './fake-ebarimt.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, products } from './fake-products.ts';
@@ -177,6 +178,7 @@ export const fakeCore = {
       units: fakeUnits(orgId),
       views: fakeViews(orgId),
       payments: fakePayments(orgId),
+      ebarimt: fakeEbarimt(orgId),
       exchangeRates: fakeExchangeRates(orgId),
       fields: fakeFields(orgId),
       users: {

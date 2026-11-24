@@ -89,7 +89,7 @@ export const PaymentTypesEditor = ({
 
   return (
     <SettingsSection
-      title={t('payments', 'Payments')}
+      title={t('payment-types', 'Payment types')}
       description={description}
       action={
         <Button

@@ -1,11 +1,12 @@
 import { IconLayoutKanban, IconTrash } from '@tabler/icons-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, toast, useConfirm } from 'erxes-ui';
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { FieldGrid, NumberSetting, TextSetting } from '~/components/SettingsFields.tsx';
+import { type PaymentChoice, PaymentsCard } from '~/components/PaymentsCard.tsx';
 import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
 import { SettingsForm, SettingsPage, SettingsSection } from '~/components/SettingsPage.tsx';
 import { paths } from '~/layout/paths.ts';
@@ -13,7 +14,7 @@ import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
 import type { PipelineDetail } from '~/lib/types.ts';
-import { orpc } from '~/orpc.ts';
+import { client, orpc } from '~/orpc.ts';
 import { LabelsEditor } from './LabelsEditor.tsx';
 import { PipelineAccess } from './PipelineAccess.tsx';
 import { draftOf, type PipelineDraft } from './pipelineDraft.ts';
@@ -145,13 +146,25 @@ const DeleteSection = ({ pipeline }: { pipeline: PipelineDetail }) => {
 
 /**
  * `/sales/settings/pipelines/:id`: one pipeline's settings, access and stages
- * as one form; its labels and deleting it act at once, after the form.
+ * as one form; its payments card, labels and deleting it act at once, after the form.
  */
 export const PipelinePage = () => {
   const { t } = useTranslation('sales');
   const { pipelineId = '' } = useParams();
   const canChange = useMe().can('pipeline.manage');
   const pipeline = useQuery(orpc.pipelines.get.queryOptions({ input: { id: pipelineId } }));
+  const queryClient = useQueryClient();
+
+  // The form starts again from a refetched pipeline (its `updatedAt`): the card's saves change
+  // only their own fields here, so unsaved edits in the form stay.
+  const savedPayments = ({ gatewayIds, ebarimtId }: PaymentChoice) => {
+    queryClient.setQueryData(
+      orpc.pipelines.get.queryKey({ input: { id: pipelineId } }),
+      (old) => old && { ...old, paymentGatewayIds: gatewayIds, ebarimtId },
+    );
+
+    return queryClient.invalidateQueries({ queryKey: orpc.dealInvoices.key() });
+  };
 
   return (
     <SettingsPage
@@ -167,6 +180,18 @@ export const PipelinePage = () => {
         <>
           {/* A saved pipeline comes back with its new stages' ids: the form starts again from it. */}
           <PipelineForm key={pipeline.data.updatedAt.toString()} pipeline={pipeline.data} />
+          {canChange && (
+            <PaymentsCard
+              saved={{
+                gatewayIds: pipeline.data.paymentGatewayIds,
+                ebarimtId: pipeline.data.ebarimtId,
+              }}
+              scope={`sales-payments:pipeline:${pipeline.data.id}`}
+              canChange
+              save={(choice) => client.pipelines.setPayments({ id: pipelineId, ...choice })}
+              onSaved={(choice) => savedPayments(choice)}
+            />
+          )}
           {canChange && (
             <LabelsEditor pipelineId={pipeline.data.id} labels={pipeline.data.labels} />
           )}

@@ -3,7 +3,6 @@ import { and, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-
 import { EBARIMT_JOB } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { type CONTENT_TYPES, ebarimtReceipts } from '#/db/schema/ebarimt.ts';
-import { enabledSettings } from './config.ts';
 
 // A sale's receipts start in the sale's own transaction: the receipt row, pending, and a core
 // job that sends it. Right after the sale commits the plugin sends it (`send.ts`); the job,
@@ -53,7 +52,8 @@ const queueJob = (tx: Tx, orgId: string, receiptId: string) =>
 
 /**
  * Makes the sale's receipt, pending, and queues its job. Returns its id, or null when the key was
- * taken. Call it in the sale's transaction, once eBarimt is known to be on for the sale.
+ * taken. Call it in the sale's transaction; which eBarimt config issues it is
+ * asked of core once that commits (`issue.ts`).
  */
 export const queueReceipt = async (
   tx: Tx,
@@ -98,8 +98,6 @@ export const queueReturns = async (tx: Tx, orgId: string, sale: Sale & { receipt
     ),
     RETURNED_FIRST,
   );
-
-  if (!(await enabledSettings(tx))) return [];
 
   const originals = await tx
     .select({

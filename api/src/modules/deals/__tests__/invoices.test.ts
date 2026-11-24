@@ -5,7 +5,7 @@ import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProduct, fakeCore } from '#/test/fake-core.ts';
-import { coreInvoices, payInvoice, refundInvoice } from '#/test/fake-payments.ts';
+import { addGateway, coreInvoices, payInvoice, refundInvoice } from '#/test/fake-payments.ts';
 
 // Core signs events; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -48,7 +48,7 @@ const setUp = async (orgId: string) => {
     lines: [{ productId: phone.id, quantity: 1 }],
   });
 
-  return { client, deal };
+  return { client, deal, pipeline };
 };
 
 /** Core telling the plugin about its invoice, with what the event carries. */
@@ -217,5 +217,69 @@ describe('online invoices on deals', () => {
     expect(await client.dealInvoices.list({ dealId: deal.id })).toMatchObject([
       { paymentType: 'qpay', amount: 25_000, status: 'paid', createdBy: 'member-1' },
     ]);
+  });
+
+  it("goes through the gateway picked among the pipeline's, or its only one", async () => {
+    const orgId = 'org-inv4';
+    const { client, deal, pipeline } = await setUp(orgId);
+    const qpay = addGateway(orgId, { name: 'QPay main' });
+    const card = addGateway(orgId, { name: 'Golomt', key: 'golomt', integrationName: 'Golomt' });
+
+    addGateway(orgId, { name: 'Old QPay', status: 'disabled' });
+
+    const ask = (gatewayId?: string) =>
+      client.dealInvoices.create({
+        dealId: deal.id,
+        paymentType: 'qpay',
+        amount: 1_000,
+        gatewayId,
+      });
+
+    // None picked: every active gateway is offered, and core's default takes an invoice.
+    await expect(client.dealInvoices.gateways({ dealId: deal.id })).resolves.toMatchObject({
+      own: false,
+      gateways: [
+        { id: qpay.id, name: 'QPay main' },
+        { id: card.id, integrationName: 'Golomt' },
+      ],
+    });
+    expect(asked(orgId, (await ask()).id)).toMatchObject({ gatewayId: 'gateway-test' });
+
+    await expect(
+      client.pipelines.setPayments({
+        id: pipeline.id,
+        gatewayIds: [addGateway('org-inv4-other', { name: 'Theirs' }).id],
+        ebarimtId: null,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'No such payment account' });
+
+    await client.pipelines.setPayments({ id: pipeline.id, gatewayIds: [card.id], ebarimtId: null });
+
+    expect(asked(orgId, (await ask()).id)).toMatchObject({ gatewayId: card.id });
+    await expect(ask(qpay.id)).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'This payment account is not offered here',
+    });
+
+    await client.pipelines.setPayments({
+      id: pipeline.id,
+      gatewayIds: [card.id, qpay.id],
+      ebarimtId: null,
+    });
+
+    await expect(client.pipelines.get({ id: pipeline.id })).resolves.toMatchObject({
+      paymentGatewayIds: [card.id, qpay.id],
+      ebarimtId: null,
+    });
+    await expect(client.dealInvoices.gateways({ dealId: deal.id })).resolves.toMatchObject({
+      own: true,
+      gateways: [{ id: card.id }, { id: qpay.id }],
+    });
+    expect(asked(orgId, (await ask(qpay.id)).id)).toMatchObject({
+      gatewayId: qpay.id,
+      taxReceipt: false,
+    });
+    // Two to pick from and none picked: core's default.
+    expect(asked(orgId, (await ask()).id)).toMatchObject({ gatewayId: 'gateway-test' });
   });
 });

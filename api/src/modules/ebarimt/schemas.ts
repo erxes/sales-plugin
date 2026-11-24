@@ -13,14 +13,22 @@ import {
   TAX_TYPES,
   BuyerRules,
   Code,
-  Overridable,
   Percent,
   ReceiptOverrides,
 } from '#/db/schema/ebarimt.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
-export const SettingsRow = createSelectSchema(ebarimtSettings).omit({ orgId: true });
+export const SettingsRow = createSelectSchema(ebarimtSettings).pick({
+  checkTaxpayerUrl: true,
+  skip: true,
+  sendEmail: true,
+  buyer: true,
+  updatedBy: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const StageConfigRow = createSelectSchema(ebarimtStageConfigs).omit({ orgId: true });
 export const RuleRow = createSelectSchema(ebarimtProductRules).omit({ orgId: true });
 export const GroupRow = createSelectSchema(ebarimtProductGroups).omit({ orgId: true });
@@ -35,21 +43,12 @@ export const CompanyLookup = z.object({ no: z.string().trim().min(7).max(20) });
 /** What the tax office knows of a company: its tax number, and its name if it has one. */
 export const TaxpayerCompany = z.object({ tin: z.string(), name: z.string().nullable() });
 
+/** How sales builds its receipts; where they go is core's eBarimt config. */
 export const Settings = z.object({
-  ...Overridable,
-  posNo: Code.default(''),
-  branchNo: Code.default(''),
-  hasVat: z.boolean().default(true),
-  vatPercent: Percent.default(10),
-  hasCityTax: z.boolean().default(false),
-  cityTaxPercent: Percent.default(0),
+  checkTaxpayerUrl: z.url().max(500).default(TAXPAYER_URL),
   skip: z.boolean().default(false),
   sendEmail: z.boolean().default(false),
   buyer: BuyerRules.default({}),
-  enabled: z.boolean().default(true),
-  posApiUrl: z.url().max(500),
-  checkTaxpayerUrl: z.url().max(500).default(TAXPAYER_URL),
-  companyRd: Code.default(''),
 });
 
 export const StageConfig = z.object({

@@ -1,23 +1,16 @@
 import { answerTo, expect, expectAccessible, pageAction, test, unique } from './fixtures.ts';
 
-// Both colour schemes share one organisation, so the settings test saves the same values in each.
-const SETTINGS = {
-  posApiUrl: 'http://127.0.0.1:7080',
-  companyName: 'E2E Shop LLC',
-  merchantTin: '12345678901',
-  districtCode: '0101',
-  classificationCode: '1234567',
-};
-
 test('general settings are saved and kept', async ({ page, sales, errors }) => {
+  // Both colour schemes share one organisation: each saves its own address.
+  const lookup = `http://127.0.0.1:7081/${unique()}`;
+
   await page.goto('/sales/settings/ebarimt/general');
-  await page.getByLabel('PosAPI address').fill(SETTINGS.posApiUrl);
-  await page.getByLabel('Company name').fill(SETTINGS.companyName);
-  await page.getByLabel('Merchant tax number').fill(SETTINGS.merchantTin);
-  await page.getByLabel('District code (4 digits)').fill(SETTINGS.districtCode);
-  await page.getByLabel('Default classification code (7 digits)').fill(SETTINGS.classificationCode);
-  // The other colour scheme may have saved the same values: a new lookup address keeps Save on.
-  await page.getByLabel('Taxpayer lookup address').fill(`http://127.0.0.1:7081/${unique()}`);
+  // The merchant and its PosAPI are core's eBarimt configs now.
+  await expect(page.getByRole('link', { name: 'Manage in Settings › eBarimt' })).toHaveAttribute(
+    'href',
+    '/settings/integrations/ebarimt',
+  );
+  await page.getByLabel('Taxpayer lookup address').fill(lookup);
   await expectAccessible(page);
 
   const saved = answerTo(page, 'ebarimt/saveSettings');
@@ -26,9 +19,8 @@ test('general settings are saved and kept', async ({ page, sales, errors }) => {
   await saved;
 
   await page.reload();
-  await expect(page.getByLabel('Company name')).toHaveValue(SETTINGS.companyName);
-  await expect(page.getByLabel('District code (4 digits)')).toHaveValue(SETTINGS.districtCode);
-  await expect(sales.ebarimt.settings()).resolves.toMatchObject(SETTINGS);
+  await expect(page.getByLabel('Taxpayer lookup address')).toHaveValue(lookup);
+  await expect(sales.ebarimt.settings()).resolves.toMatchObject({ checkTaxpayerUrl: lookup });
   expect(errors).toEqual([]);
 });
 
@@ -53,13 +45,18 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
   await page.getByRole('option', { name: `${board} / Retail` }).click();
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Paid' }).click();
-  await page.getByLabel('POS number').fill('7');
+  await page.getByRole('switch', { name: 'Email the receipt to the buyer' }).click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText(title)).toBeVisible();
   await expect(sales.ebarimt.stageConfigs()).resolves.toContainEqual(
-    expect.objectContaining({ title, kind: 'put', stageName: 'Paid', overrides: { posNo: '7' } }),
+    expect.objectContaining({
+      title,
+      kind: 'put',
+      stageName: 'Paid',
+      overrides: { sendEmail: true },
+    }),
   );
   await expectAccessible(page);
   expect(errors).toEqual([]);

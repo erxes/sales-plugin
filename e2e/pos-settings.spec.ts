@@ -36,7 +36,7 @@ const fillPos = async (page: Page, [name, branch, team, category]: string[]) => 
   await pick(page, /^Categories the till opens on:/, category ?? '');
   await textbox(page, "A day's first order number").fill('100');
   await page.getByRole('spinbutton', { name: 'Service charge, %' }).fill('10');
-  await openTab(page, 'Payments');
+  await openTab(page, 'Payment types');
 
   for (const title of ['Voucher', 'Golomt']) {
     await button(page, 'Add payment').click();
@@ -46,7 +46,7 @@ const fillPos = async (page: Page, [name, branch, team, category]: string[]) => 
 
   // A row's remove button names it, as the stages' do.
   await expect(button(page, 'Remove Golomt')).toBeVisible();
-  await page.getByRole('region', { name: 'Payments' }).getByRole('button').last().click();
+  await page.getByRole('region', { name: 'Payment types' }).getByRole('button').last().click();
   await openTab(page, 'Selling rules');
   await page.getByRole('switch', { name: 'Refuse to sell what is out of stock' }).click();
   await pick(page, /^Sell these categories without stock:/, category ?? '');
@@ -82,7 +82,7 @@ test('each section of a POS saves, and shows after a reload', async ({
   await expect(button(page, /^Branch:/)).toContainText(branch.name);
   await openTab(page, 'Selling rules');
   await expect(button(page, /^Sell these categories without stock:/)).toContainText(category.name);
-  await openTab(page, 'Payments');
+  await openTab(page, 'Payment types');
   await expectValues(textbox(page, 'Payment title'), ['Voucher']);
   await openTab(page, 'Menu');
   await expect(textbox(page, 'Group name')).toHaveValue('Coffee');

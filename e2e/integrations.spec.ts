@@ -1,4 +1,3 @@
-import { TAXPAYER } from '../api/src/test/fake-posapi.ts';
 import { expectAccessible, unique } from './fixtures.ts';
 import {
   expect,
@@ -12,7 +11,7 @@ import {
   test,
 } from './integrations.ts';
 
-// eBarimt's settings pages: the organisation's connection and taxes, the stages that issue
+// eBarimt's settings pages: how the organisation's receipts are built, the stages that issue
 // receipts, tax rules and product groups.
 
 test('eBarimt general settings are checked, saved and kept', async ({
@@ -22,24 +21,13 @@ test('eBarimt general settings are checked, saved and kept', async ({
   errors,
 }) => {
   await page.goto('/sales/settings/ebarimt/general');
-  await page.getByLabel('PosAPI address').fill(fakes.posApi.url);
   await page.getByLabel('Taxpayer lookup address').fill(fakes.posApi.checkTaxpayerUrl);
-  await page.getByLabel('Company name').fill('E2E Shop LLC');
-  await page.getByLabel('Merchant tax number').fill('12345678901');
-  await page.getByLabel('District code (4 digits)').fill('0101');
-  await page.getByLabel('Default classification code (7 digits)').fill('1234567');
+  await page.getByLabel('Deal property: registration number').fill('regNo');
 
-  if (!(await page.getByRole('switch', { name: 'Charge VAT' }).isChecked())) {
-    await page.getByRole('switch', { name: 'Charge VAT' }).click();
+  if (!(await page.getByRole('switch', { name: 'Email the receipt to the buyer' }).isChecked())) {
+    await page.getByRole('switch', { name: 'Email the receipt to the buyer' }).click();
   }
 
-  await page.getByLabel('VAT percent').fill('10');
-
-  if (!(await page.getByRole('switch', { name: 'Charge city tax' }).isChecked())) {
-    await page.getByRole('switch', { name: 'Charge city tax' }).click();
-  }
-
-  await page.getByLabel('City tax percent').fill('2');
   await expectAccessible(page);
   await saved(page, /ebarimt\/saveSettings/, () =>
     page.getByRole('button', { name: 'Save' }).click(),
@@ -47,54 +35,32 @@ test('eBarimt general settings are checked, saved and kept', async ({
   await expect(page.getByText('Settings saved')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel('PosAPI address')).toHaveValue(fakes.posApi.url, LOADED);
-  await expect(page.getByRole('switch', { name: 'Charge city tax' })).toBeChecked();
-  await expect(page.getByLabel('City tax percent')).toHaveValue('2');
-  await expect(sales.ebarimt.settings()).resolves.toMatchObject({
-    posApiUrl: fakes.posApi.url,
-    hasVat: true,
-    vatPercent: 10,
-    hasCityTax: true,
-    cityTaxPercent: 2,
-  });
-
-  // The registration number fills the tax number and name, as the tax office knows them.
-  await page.getByLabel('Company registration number').fill(TAXPAYER.regNo);
-  await page.getByRole('button', { name: 'Look up' }).click();
-  await expect(page.getByLabel('Merchant tax number')).toHaveValue(TAXPAYER.tin);
-  await expect(page.getByLabel('Company name')).toHaveValue(TAXPAYER.name);
-
-  // City tax off hides its percent; VAT stays on.
-  await page.getByRole('switch', { name: 'Charge city tax' }).click();
-  await expect(page.getByLabel('City tax percent')).toBeHidden();
-  await saved(page, /ebarimt\/saveSettings/, () =>
-    page.getByRole('button', { name: 'Save' }).click(),
+  await expect(page.getByLabel('Taxpayer lookup address')).toHaveValue(
+    fakes.posApi.checkTaxpayerUrl,
+    LOADED,
   );
-  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await expect(page.getByRole('switch', { name: 'Email the receipt to the buyer' })).toBeChecked();
   await expect(sales.ebarimt.settings()).resolves.toMatchObject({
-    merchantTin: TAXPAYER.tin,
-    companyName: TAXPAYER.name,
-    companyRd: TAXPAYER.regNo,
-    hasCityTax: false,
+    checkTaxpayerUrl: fakes.posApi.checkTaxpayerUrl,
+    sendEmail: true,
+    buyer: { regNoField: 'regNo' },
   });
 
   // The toast sits over the Save bar until it goes.
   await page.mouse.move(0, 0);
   await expect(page.getByText('Settings saved')).toBeHidden(LOADED);
 
-  // A bad tax number and district are named under their fields; nothing is sent.
+  // A bad address is named under its field; nothing is sent.
   const sent: string[] = [];
 
   page.on('request', (request) => {
     if (request.url().includes('saveSettings')) sent.push(request.url());
   });
-  await page.getByLabel('Merchant tax number').fill('123');
-  await page.getByLabel('District code (4 digits)').fill('12');
+  await page.getByLabel('Taxpayer lookup address').fill('not an address');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('A tax number has 11 to 14 digits')).toBeVisible();
-  await expect(page.getByText('A district code has 4 digits')).toBeVisible();
+  await expect(page.getByText('A full address, such as http://localhost:7080')).toBeVisible();
   // What was typed stays for the member to fix.
-  await expect(page.getByLabel('Merchant tax number')).toHaveValue('123');
+  await expect(page.getByLabel('Taxpayer lookup address')).toHaveValue('not an address');
   expect(sent).toEqual([]);
   expect(errors).toEqual([]);
   await expectAccessible(page);
@@ -112,7 +78,7 @@ test('eBarimt stages are added, edited and deleted', async ({ page, sales, error
   await page.getByRole('option', { name: `${board.name} / Retail` }).click();
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Paid' }).click();
-  await page.getByLabel('POS number').fill('7');
+  await page.getByRole('switch', { name: 'Email the receipt to the buyer' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   // Back on the list, the new row is there without a reload.
@@ -122,12 +88,14 @@ test('eBarimt stages are added, edited and deleted', async ({ page, sales, error
   );
 
   await page.getByRole('cell', { name: title }).getByText(title).click();
-  await expect(page.getByLabel('POS number')).toHaveValue('7', LOADED);
+  await expect(page.getByRole('switch', { name: 'Email the receipt to the buyer' })).toBeChecked(
+    LOADED,
+  );
   await page.getByLabel('Title').fill(`${title} returns`);
   await page.getByRole('combobox', { name: 'On entering the stage' }).click();
   await page.getByRole('option', { name: 'Return the receipts' }).click();
   // A return changes no receipt settings: those fields go.
-  await expect(page.getByLabel('POS number')).toBeHidden();
+  await expect(page.getByRole('switch', { name: 'Email the receipt to the buyer' })).toBeHidden();
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Refunded' }).click();
   await expectAccessible(page);

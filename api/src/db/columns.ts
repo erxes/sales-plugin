@@ -31,5 +31,15 @@ export const updatedAt = () =>
 
 export const emptyTextArray = sql`'{}'::text[]`;
 
+/**
+ * What a seller (a POS, a pipeline) is paid through, by core's ids: the payment gateways it
+ * offers, first shown first (none: the organisation's default), and the eBarimt config that
+ * issues its receipts (null: the organisation's default). Ids core no longer has are ignored.
+ */
+export const paymentChoice = () => ({
+  paymentGatewayIds: text().array().notNull().default(emptyTextArray),
+  ebarimtId: text(),
+});
+
 /** Ordering in a list: a row moved between two others takes the midpoint. */
 export const sortOrder = () => doublePrecision().notNull().default(0);

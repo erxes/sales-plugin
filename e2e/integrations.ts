@@ -84,19 +84,38 @@ export const test = base.extend<{ fakesHost: string; fakes: Fakes }>({
   ],
 });
 
-/** The organisation's eBarimt settings, pointed at this test's PosAPI. */
-export const ebarimtOn = (sales: Client, posApi: Fakes['posApi']) =>
-  sales.ebarimt.saveSettings({
+/**
+ * Core's default eBarimt config pointed at this test's PosAPI (one config, kept across runs), and
+ * sales looking companies up there. POS and pipelines that pick none issue through it.
+ */
+export const ebarimtOn = async (
+  api: ReturnType<typeof coreClient>,
+  sales: Client,
+  posApi: Fakes['posApi'],
+) => {
+  const fields = {
+    name: 'E2E PosAPI',
     posApiUrl: posApi.url,
-    checkTaxpayerUrl: posApi.checkTaxpayerUrl,
     companyName: 'E2E Shop LLC',
     merchantTin: '12345678901',
     districtCode: '0101',
     classificationCode: '1234567',
-    hasVat: true,
     vatPercent: 10,
-    hasCityTax: false,
-  });
+    cityTaxPercent: 0,
+    isDefault: true,
+    status: 'active' as const,
+  };
+
+  const existing = (await api.ebarimt.configs()).data.find((config) => config.name === fields.name);
+
+  const config = existing
+    ? await api.ebarimt.updateConfig({ id: existing.id, ...fields })
+    : await api.ebarimt.createConfig(fields);
+
+  await sales.ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
+
+  return config;
+};
 
 /** The organisation's Erkhet settings, pointed at this test's Erkhet. */
 export const erkhetOn = (sales: Client, erkhet: Fakes['erkhet']) =>

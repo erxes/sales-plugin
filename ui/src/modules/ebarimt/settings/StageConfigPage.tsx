@@ -17,8 +17,7 @@ import type { Overrides, StageConfig, StageConfigInput } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { EbarimtPage } from './EbarimtHeader.tsx';
 import { PaymentCodes } from './PaymentCodes.tsx';
-import { MerchantFields, TaxFields } from './ReceiptFields.tsx';
-import { useReceiptRules } from './receiptSchema.ts';
+import { EbarimtConfigField, SendingFields } from './ReceiptFields.tsx';
 
 /** The form: the stage and what entering it does, with the overrides beside them. */
 type Values = StageChoice & Pick<StageConfigInput, 'kind' | 'title'> & Overrides;
@@ -42,7 +41,6 @@ const useSchema = () => {
   const { t } = useTranslation('sales');
 
   return z.object({
-    ...useReceiptRules().stage,
     title: z.string().trim().min(1, t('title-needed', 'A title is needed')),
     stageId: z.string().min(1, t('stage-needed', 'Pick a stage')),
   });
@@ -91,13 +89,15 @@ const Basics = () => {
   );
 };
 
-/** Only a stage that issues receipts changes the settings; empty fields keep the organisation's. */
+/**
+ * Only a stage that issues receipts changes the settings: another of core's eBarimt configs than
+ * its pipeline's, and sending; what it leaves keeps the pipeline's and the General settings.
+ */
 const Overriding = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<Values>();
   const [kind, pipelineId] = useWatch({ control, name: ['kind', 'pipelineId'] });
   const settings = useQuery(orpc.ebarimt.settings.queryOptions());
-  const inherited = settings.data ?? {};
 
   if (kind !== 'put') return null;
 
@@ -105,15 +105,21 @@ const Overriding = () => {
     <>
       <SettingsSection
         title={t('stage-merchant', 'Merchant')}
-        description={t('stage-overrides-hint', 'Left empty, a field keeps the General settings.')}
+        description={t(
+          'stage-ebarimt-hint',
+          'The eBarimt config this stage’s receipts go through, its merchant and taxes.',
+        )}
       >
-        <MerchantFields inherited={inherited} />
+        <EbarimtConfigField<Values>
+          name="ebarimtId"
+          inherit={t('pipeline-ebarimt', 'The pipeline’s')}
+        />
       </SettingsSection>
       <SettingsSection
-        title={t('taxes', 'Taxes')}
-        description={t('stage-taxes-hint', "What this stage's receipts charge.")}
+        title={t('sending', 'Sending')}
+        description={t('stage-sending-hint', 'Left as is, the General settings.')}
       >
-        <TaxFields inherited={inherited} />
+        <SendingFields inherited={settings.data ?? undefined} />
       </SettingsSection>
       {pipelineId && <PaymentCodes pipelineId={pipelineId} />}
     </>

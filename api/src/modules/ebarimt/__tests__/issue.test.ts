@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { addCompany, addProduct } from '#/test/fake-core.ts';
+import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
 import { addRate } from '#/test/fake-rates.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 import { deliverJobs } from '#/test/jobs.ts';
@@ -23,11 +24,15 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 });
 
 const posApi = await startPosApi();
+
+// A second merchant's PosAPI, for a pipeline or stage that picks another eBarimt config.
+const branchApi = await startPosApi();
 const app = await startApp();
 
 afterAll(async () => {
   app.close();
   await posApi.close();
+  await branchApi.close();
 });
 
 /** eBarimt on, a pipeline whose Paid stage issues receipts and Returned stage returns them. */
@@ -36,14 +41,8 @@ const setUp = async (orgId: string) => {
   const { pipeline, stages } = await pipelineWith(client, ['New', 'Paid', 'Returned']);
   const [open, paid, returned] = stages.map((stage) => stage.id);
 
-  await client.ebarimt.saveSettings({
-    companyName: 'Shop LLC',
-    posApiUrl: posApi.url,
-    checkTaxpayerUrl: posApi.checkTaxpayerUrl,
-    merchantTin: '12345678901',
-    districtCode: '0101',
-    classificationCode: '1234567',
-  });
+  addEbarimtConfig(orgId, { posApiUrl: posApi.url });
+  await client.ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
   await client.ebarimt.saveStageConfig({ stageId: paid ?? '', kind: 'put', title: 'Paid' });
   await client.ebarimt.saveStageConfig({
     stageId: returned ?? '',

@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import type { RECEIPT_KINDS } from '#/db/schema/ebarimt.ts';
 import { pos } from '#/db/schema/pos.ts';
-import { receiptConfig } from './config.ts';
 import { queueReceipt, queueReturns } from './queue.ts';
 
 /** What a saved POS order asks of eBarimt: a receipt once paid, a return once returned. */
@@ -10,8 +9,8 @@ export type PosReceiptAction = (typeof RECEIPT_KINDS)[number];
 
 /**
  * Makes the POS order's receipt, or the returns of its receipts, in the order's transaction.
- * Returns their ids, to send with `sendQuietly` once it commits. A receipt needs eBarimt on and
- * a POS that issues them.
+ * Returns their ids, to send with `sendQuietly` once it commits. A receipt needs a POS that
+ * issues them.
  */
 export const queuePosReceipt = async (
   tx: Tx,
@@ -33,7 +32,8 @@ export const queuePosReceipt = async (
     .from(pos)
     .where(eq(pos.id, posId));
 
-  if (!till?.issueEbarimt || !(await receiptConfig(tx, null))) return [];
+  // Whether core has an eBarimt config for it is asked once the order commits (`issue.ts`).
+  if (!till?.issueEbarimt) return [];
 
   const id = await queueReceipt(tx, orgId, { ...sale, stageId: null, number: order.number });
 

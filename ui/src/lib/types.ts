@@ -29,6 +29,12 @@ export type DealRate = DealDetail['rates'][number];
 /** A product of core's a deal's lines can take, as its pickers list it. */
 export type LineProduct = Output<Client['dealLines']['products']>['items'][number];
 
+/** What a seller's payments card offers: core's active gateways and eBarimt configs. */
+export type PaymentOptions = Output<Client['payments']['options']>;
+
+/** The gateways a deal's online invoice may go through. */
+export type DealGateways = Output<Client['dealInvoices']['gateways']>;
+
 /** An online invoice core's payments made for a deal. */
 export type DealInvoice = Output<Client['dealInvoices']['list']>[number];
 

@@ -7,65 +7,33 @@ import { SettingsForm, SettingsSection } from '~/components/SettingsPage.tsx';
 import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import type { EbarimtSettings } from '~/lib/types.ts';
+import type { EbarimtSettings, SettingsInput } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { BuyerFields, type Connection, ConnectionFields } from './ConnectionFields.tsx';
 import { EbarimtPage } from './EbarimtHeader.tsx';
-import { MerchantFields, type ReceiptFieldValues, TaxFields } from './ReceiptFields.tsx';
-import { useReceiptRules } from './receiptSchema.ts';
+import {
+  BuyerFields,
+  EbarimtConfigsLink,
+  SendingFields,
+  TaxpayerUrlField,
+} from './ReceiptFields.tsx';
 
-type Values = ReceiptFieldValues & Connection;
+type Values = Required<SettingsInput>;
 
-const NEW: Values = {
-  enabled: true,
-  posApiUrl: '',
-  checkTaxpayerUrl: '',
-  companyRd: '',
-  companyName: '',
-  merchantTin: '',
-  districtCode: '',
-  classificationCode: '',
-  posNo: '',
-  branchNo: '',
-  hasVat: true,
-  vatPercent: 10,
-  hasCityTax: false,
-  cityTaxPercent: 0,
-  skip: false,
-  sendEmail: false,
-  buyer: {},
-};
-
-const valuesOf = (saved: EbarimtSettings | null): Values =>
-  saved
-    ? {
-        enabled: saved.enabled,
-        posApiUrl: saved.posApiUrl,
-        checkTaxpayerUrl: saved.checkTaxpayerUrl,
-        companyRd: saved.companyRd,
-        buyer: saved.buyer,
-        companyName: saved.companyName,
-        merchantTin: saved.merchantTin,
-        districtCode: saved.districtCode,
-        classificationCode: saved.classificationCode,
-        posNo: saved.posNo,
-        branchNo: saved.branchNo,
-        hasVat: saved.hasVat,
-        vatPercent: saved.vatPercent,
-        hasCityTax: saved.hasCityTax,
-        cityTaxPercent: saved.cityTaxPercent,
-        skip: saved.skip,
-        sendEmail: saved.sendEmail,
-      }
-    : NEW;
+const valuesOf = (saved: EbarimtSettings | null): Values => ({
+  checkTaxpayerUrl: saved?.checkTaxpayerUrl ?? '',
+  skip: saved?.skip ?? false,
+  sendEmail: saved?.sendEmail ?? false,
+  buyer: saved?.buyer ?? {},
+});
 
 const useSchema = () => {
-  const rules = useReceiptRules();
+  const { t } = useTranslation('sales');
 
   return z.object({
-    ...rules.org,
-    posApiUrl: rules.url,
-    checkTaxpayerUrl: z.union([rules.url, z.literal('')]).optional(),
+    checkTaxpayerUrl: z.union([
+      z.url(t('url-needed', 'A full address, such as http://localhost:7080')),
+      z.literal(''),
+    ]),
   });
 };
 
@@ -92,51 +60,39 @@ const GeneralSettingsForm = ({ saved }: { saved: EbarimtSettings | null }) => {
       isNew={!saved}
       saving={save.isPending}
       onSave={(values) =>
-        save.mutate({
-          ...values,
-          // Left empty, the API uses the tax office's own lookup.
-          checkTaxpayerUrl: values.checkTaxpayerUrl || undefined,
-          companyName: values.companyName ?? '',
-          merchantTin: values.merchantTin ?? '',
-          districtCode: values.districtCode ?? '',
-          classificationCode: values.classificationCode ?? '',
-        })
+        // Left empty, the API uses the tax office's own lookup.
+        save.mutate({ ...values, checkTaxpayerUrl: values.checkTaxpayerUrl || undefined })
       }
     >
       <SettingsSection
-        title={t('connection', 'Connection')}
-        description={t('connection-hint', 'Where PosAPI runs; eBarimt is off until this is saved.')}
-      >
-        <ConnectionFields />
-      </SettingsSection>
-      <SettingsSection
-        title={t('merchant', 'Merchant')}
-        description={t('merchant-hint', 'The company printed on every receipt.')}
-      >
-        <MerchantFields />
-      </SettingsSection>
-      <SettingsSection
-        title={t('taxes', 'Taxes')}
+        title={t('ebarimt-merchant', 'Merchant and PosAPI')}
         description={t(
-          'taxes-hint',
-          'What a receipt charges, unless a stage or a tax rule differs.',
+          'ebarimt-merchant-hint',
+          'Each POS and pipeline picks one of the organisation’s eBarimt configs on its Payments card; the default config issues for the rest.',
         )}
       >
-        <TaxFields />
+        <EbarimtConfigsLink />
+      </SettingsSection>
+      <SettingsSection
+        title={t('sending', 'Sending')}
+        description={t('sending-hint', 'What happens to a receipt once it is built.')}
+      >
+        <SendingFields />
       </SettingsSection>
       <SettingsSection
         title={t('buyer', 'Buyer')}
         description={t('buyer-hint', 'How a deal says who the receipt is for.')}
       >
         <BuyerFields />
+        <TaxpayerUrlField />
       </SettingsSection>
     </SettingsForm>
   );
 };
 
 /**
- * `/sales/settings/ebarimt/general`: the organisation's PosAPI connection and
- * default receipt settings; eBarimt is off until saved.
+ * `/sales/settings/ebarimt/general`: how sales builds its receipts. The merchant, its PosAPI
+ * and taxes are core's eBarimt configs.
  */
 export const EbarimtGeneralPage = () => {
   const { t } = useTranslation('sales');

@@ -11,7 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { Id } from '#/modules/shared.ts';
-import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
+import { createdAt, emptyTextArray, id, orgId, paymentChoice, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 
 export const VISIBILITIES = ['public', 'private'] as const;
@@ -136,6 +136,8 @@ export const pipelines = table(
     productIds: text().array().notNull().default(emptyTextArray),
     excludeProductIds: text().array().notNull().default(emptyTextArray),
     paymentTypes: jsonb().$type<PaymentType[]>().notNull().default([]),
+    /** Its online invoices' gateways and its deals' eBarimt config. */
+    ...paymentChoice(),
     archivedAt: timestamp({ withTimezone: true }),
     createdBy: text().notNull(),
     createdAt: createdAt(),

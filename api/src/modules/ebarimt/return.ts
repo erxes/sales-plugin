@@ -4,20 +4,51 @@ import { withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { logger } from '#/logger.ts';
-import { enabledSettings } from './config.ts';
+import { ebarimtConfigsOf, pickEbarimt } from '#/modules/payments/payments.service.ts';
+import { noTaxpayer } from './config.ts';
 import { type Outcome, type Receipt, update } from './issue.ts';
 import { cancelUnissued, RETURNED_FIRST } from './queue.ts';
 import { deleteReceipt } from './posapi.ts';
 
-/** The receipt being returned and where PosAPI is; null settings when eBarimt is off. */
-const prepare = (orgId: string, returnOfId: string | null) =>
+/** The receipt being returned. */
+const originalOf = (orgId: string, returnOfId: string | null) =>
   withOrg(orgId, async (tx) => {
     const [original] = returnOfId
       ? await tx.select().from(ebarimtReceipts).where(eq(ebarimtReceipts.id, returnOfId))
       : [];
 
-    return { settings: await enabledSettings(tx), original: original ?? null };
+    return original ?? null;
   });
+
+/**
+ * Core's eBarimt config whose PosAPI issued the receipt (the default's for one that names
+ * none), while it is on; else why the return can't go, and whether asking again may help.
+ */
+const taxpayerOf = async (orgId: string, original: Receipt) => {
+  try {
+    const configs = await ebarimtConfigsOf(orgId);
+
+    const taxpayer = original.ebarimtId
+      ? (configs.find((config) => config.id === original.ebarimtId) ?? null)
+      : pickEbarimt(configs);
+
+    if (original.ebarimtId && !taxpayer) {
+      return {
+        taxpayer: null,
+        error: 'The eBarimt config that issued it is gone from core',
+        retryable: false,
+      };
+    }
+
+    return taxpayer?.status === 'active'
+      ? { taxpayer, error: null, retryable: false }
+      : { taxpayer: null, error: noTaxpayer(taxpayer), retryable: false };
+  } catch (error) {
+    logger.warn({ err: error, orgId, receiptId: original.id }, 'eBarimt configs unreachable');
+
+    return { taxpayer: null, error: 'Core could not be reached', retryable: true };
+  }
+};
 
 /** What the return takes from its receipt: who it was for, its amounts and its bill. */
 const copied = (original: Receipt) => ({
@@ -30,6 +61,7 @@ const copied = (original: Receipt) => ({
   totalCityTax: original.totalCityTax,
   billId: original.billId,
   billDate: original.billDate,
+  ebarimtId: original.ebarimtId,
   request: { id: original.billId, date: original.billDate },
 });
 
@@ -40,17 +72,10 @@ const copied = (original: Receipt) => ({
  * stored on the return, never thrown.
  */
 export const returnReceipt = async (orgId: string, giveBack: Receipt): Promise<Outcome> => {
-  const { settings, original } = await prepare(orgId, giveBack.returnOfId);
+  const original = await originalOf(orgId, giveBack.returnOfId);
 
   const settle = (fields: Partial<Receipt>) =>
     withOrg(orgId, (tx) => update(tx, giveBack.id, fields));
-
-  if (!settings) {
-    return {
-      receipt: await settle({ status: 'failed', error: 'eBarimt is off' }),
-      retryable: false,
-    };
-  }
 
   // A receipt that failed may still be retried: cancel it, or wait when a retry took it first.
   const unissued =
@@ -80,7 +105,16 @@ export const returnReceipt = async (orgId: string, giveBack: Receipt): Promise<O
     };
   }
 
-  const failure = await deleteReceipt(settings.posApiUrl, {
+  const found = await taxpayerOf(orgId, original);
+
+  if (!found.taxpayer) {
+    return {
+      receipt: await settle({ ...copied(original), status: 'failed', error: found.error }),
+      retryable: found.retryable,
+    };
+  }
+
+  const failure = await deleteReceipt(found.taxpayer.posApiUrl, {
     id: original.billId,
     date: original.billDate,
   });

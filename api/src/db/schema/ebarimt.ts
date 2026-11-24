@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { Id } from '#/modules/shared.ts';
 import { createdAt, emptyTextArray, id, money, orgId, sortOrder, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { stages } from './pipelines.ts';
@@ -42,37 +43,22 @@ export const BuyerRules = z.object({
   useDealCompany: z.boolean().optional(),
 });
 
-/** The settings a stage may override. */
-export const Overridable = {
-  companyName: z.string().trim().min(1).max(200),
-  merchantTin: z
-    .string()
-    .trim()
-    .regex(/^\d{11,14}$/, 'A tax number has 11 to 14 digits'),
-  districtCode: z
-    .string()
-    .trim()
-    .regex(/^\d{4}$/, 'A district code has 4 digits'),
-  posNo: Code,
-  branchNo: Code,
-  hasVat: z.boolean(),
-  vatPercent: Percent,
-  hasCityTax: z.boolean(),
-  cityTaxPercent: Percent,
-  classificationCode: z
-    .string()
-    .trim()
-    .regex(/^\d{7}$/, 'A classification code has 7 digits'),
+/** The receipt settings a stage may change. */
+const Overridable = {
+  /** Build receipts without sending them to PosAPI. */
   skip: z.boolean(),
+  /** Issued receipts' events ask automations to email the buyer. */
   sendEmail: z.boolean(),
   buyer: BuyerRules,
 };
 
-/** What a stage may change in the organisation's settings. */
+/** What a stage may change in the organisation's settings and its pipeline's eBarimt config. */
 export const ReceiptOverrides = z
   .object(Overridable)
   .partial()
   .extend({
+    /** Core's eBarimt config for this stage's receipts; none: the pipeline's. */
+    ebarimtId: Id.nullish(),
     /** PosAPI payment code by the pipeline's payment type; unlisted: card types pay by card. */
     paymentCodes: z.record(z.string().max(50), z.enum(PAYMENT_CODES)).optional(),
     /** Payment types an earlier receipt already covered (a prepayment): their share is left off. */
@@ -81,32 +67,43 @@ export const ReceiptOverrides = z
 
 export type ReceiptOverrides = z.infer<typeof ReceiptOverrides>;
 
-/** The organisation's eBarimt connection; none: eBarimt is off. */
+/**
+ * How sales builds its receipts; none saved: the defaults. Where they go (PosAPI, the merchant,
+ * its VAT) is core's eBarimt config, picked by each POS and pipeline (`ebarimtId`).
+ */
 export const ebarimtSettings = table('ebarimt_settings', {
   orgId: text().primaryKey(),
-  enabled: boolean().notNull().default(true),
-  companyName: text().notNull(),
-  /** The merchant's PosAPI, for example `http://localhost:7080`. */
-  posApiUrl: text().notNull(),
   /** The tax office's taxpayer lookup. */
   checkTaxpayerUrl: text().notNull(),
-  /** The merchant's registration number, printed on receipts. */
-  companyRd: text().notNull().default(''),
-  merchantTin: text().notNull(),
-  districtCode: text().notNull(),
-  posNo: text().notNull().default(''),
-  branchNo: text().notNull().default(''),
-  hasVat: boolean().notNull().default(true),
-  vatPercent: doublePrecision().notNull().default(10),
-  hasCityTax: boolean().notNull().default(false),
-  cityTaxPercent: doublePrecision().notNull().default(0),
-  /** The product classification code sent on lines no rule classifies. */
-  classificationCode: text().notNull(),
-  /** Build receipts without sending them to PosAPI. */
   skip: boolean().notNull().default(false),
-  /** Issued receipts' events ask automations to email the buyer. */
   sendEmail: boolean().notNull().default(false),
   buyer: jsonb().$type<z.infer<typeof BuyerRules>>().notNull().default({}),
+  /** Retired: core's eBarimt config's status turns its receipts off. */
+  enabled: boolean().notNull().default(true),
+  /** Retired: core's eBarimt config holds the merchant. */
+  companyName: text(),
+  /** Retired: core's eBarimt config holds the PosAPI address. */
+  posApiUrl: text(),
+  /** Retired: never sent on a receipt. */
+  companyRd: text().notNull().default(''),
+  /** Retired: core's eBarimt config holds the merchant. */
+  merchantTin: text(),
+  /** Retired: core's eBarimt config holds the merchant. */
+  districtCode: text(),
+  /** Retired: core's eBarimt config holds the merchant. */
+  posNo: text().notNull().default(''),
+  /** Retired: core's eBarimt config holds the merchant. */
+  branchNo: text().notNull().default(''),
+  /** Retired: core's eBarimt config's `vatPercent` (0: no VAT). */
+  hasVat: boolean().notNull().default(true),
+  /** Retired: core's eBarimt config's `vatPercent`. */
+  vatPercent: doublePrecision().notNull().default(10),
+  /** Retired: core's eBarimt config's `cityTaxPercent` (0: none). */
+  hasCityTax: boolean().notNull().default(false),
+  /** Retired: core's eBarimt config's `cityTaxPercent`. */
+  cityTaxPercent: doublePrecision().notNull().default(0),
+  /** Retired: core's eBarimt config's `classificationCode`. */
+  classificationCode: text(),
   updatedBy: text().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -199,6 +196,8 @@ export const ebarimtReceipts = table(
     contentId: text().notNull(),
     /** The deal's stage that issued it. */
     stageId: text(),
+    /** Core's eBarimt config it went to PosAPI with; its return goes the same way. */
+    ebarimtId: text(),
     number: text(),
     status: text({ enum: RECEIPT_STATUSES }).notNull().default('pending'),
     type: text({ enum: ['B2C_RECEIPT', 'B2B_RECEIPT'] }),
