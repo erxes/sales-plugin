@@ -5,11 +5,14 @@
 # libSQL is native: its production dependencies install here, for the image's platform, at the
 # versions the deployed lockfile pins. The deploy drops the workspace's catalog, so the lockfile
 # guides the install rather than freezing it; the dev dependencies (the sales API, bundled into
-# dist) point at the host's checkout, so they go first.
+# dist) point at the host's checkout, so they go first. The deploy's pnpm-workspace.yaml also drops
+# the workspace's minimumReleaseAgeExclude, so erxes' own packages are exempted again here, as in
+# the root pnpm-workspace.yaml: a core release is installed the day it is published.
 FROM node:26-bookworm-slim AS deps
 WORKDIR /app
 COPY .runtime-pos/ ./
 RUN node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json'));delete p.devDependencies;fs.writeFileSync('package.json',JSON.stringify(p))" \
+  && printf "minimumReleaseAgeExclude:\n  - '@erxes/*'\n" >> pnpm-workspace.yaml \
   && rm -rf node_modules && npx -y pnpm@11.5.2 install --prod --no-frozen-lockfile --ignore-scripts
 
 FROM node:26-bookworm-slim
