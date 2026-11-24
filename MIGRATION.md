@@ -262,7 +262,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 ### Procedures
 
 - [x] mutation `posCoversEdit` → procedure `pos.posCoversEdit` (returns `PosCover`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59` → `posCovers.update`
-- [x] mutation `posCoversRemove` → procedure `pos.posCoversRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59` → `posCovers.remove`
+- [x] mutation `posCoversRemove` → procedure `pos.posCoversRemove` (returns `JSON`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:59` → `posCovers.remove`, which sends the cover back to its till as the old one unpublished it: kept in `sales_pos_cover_reopenings` until the POS hub has opened it again (`/pos-client/covers/reopened`)
 - [x] query `posCovers` → procedure `pos.posCovers` (returns `[PosCover]`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64` → `posCovers.list`
 - [x] query `posCoversCount` → procedure `pos.posCoversCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64` → `posCovers.list` pages by cursor
 - [x] query `posCoverDetail` → procedure `pos.posCoverDetail` (returns `PosCover`) `sales_api/src/modules/pos/graphql/schemas/covers.ts:64` → `posCovers.get`

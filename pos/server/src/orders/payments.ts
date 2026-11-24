@@ -165,9 +165,16 @@ export const cancel = async (till: Till, { id, password }: z.infer<typeof Cancel
   return { id };
 };
 
-/** Returns a paid sale: what goes back to the buyer must be what they paid. */
+/**
+ * Returns a paid sale: what goes back to the buyer must be what they paid. An admin's to do, as
+ * in the old client: a cashier who could return their own sales could hide what a cash-up counts.
+ */
 export const returnOrder = (till: Till, input: z.infer<typeof ReturnInput>) =>
   changed(till, input.id, async (order) => {
+    if (!till.config.pos.adminIds.includes(till.userId)) {
+      throw new ORPCError('FORBIDDEN', { message: 'Захиалгыг зөвхөн админ буцаана' });
+    }
+
     if (!order.paidAt)
       throw new ORPCError('BAD_REQUEST', { message: 'Төлөгдөөгүй захиалгыг цуцална уу' });
 

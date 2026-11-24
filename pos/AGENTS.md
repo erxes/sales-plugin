@@ -12,6 +12,13 @@ ported.
   `api/src/modules/pos/client/contract.ts` (`@sales/api/pos-client`).
 - Cashiers sign in with their email and the till password set in erxes' POS settings. The hub
   checks it against the hash in the config, so sign-in works offline (`server/src/auth`).
+- A hub sells for each POS whose token it was given: the first at Init, more through the login
+  screen's Add POS. With two or more, the login screen's picker chooses the device's POS.
+- A cash-up (cover) is the control that catches missing money, so the hub owns its facts: its
+  dates and what its cashier's paid orders took come from `covers.fetchAmounts`, never from the
+  till, which sends only what was counted. Its parts are the sales API's `CoverDetail`, kept and
+  pushed unchanged, so erxes shows what the cashier saw. Returns and the cleanup of sent orders
+  are admins', because either can change what a cash-up counts.
 - `ui/` is the till, a single-page app the hub serves (`UI_DIR`). Its look is the old POS
   client's: same screens, layout and classes, ported to React Router, oRPC and Tailwind v4.
   Don't redesign a screen while porting it. Its components live in `ui/src/components/ui`

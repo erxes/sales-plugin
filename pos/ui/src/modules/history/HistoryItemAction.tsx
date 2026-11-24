@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useConfig } from '@/hooks/useConfig';
 import type { OrderRow } from '@/lib/types';
 import { useOpenOrder } from '@/modules/orders/ActiveOrders';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
@@ -17,7 +18,7 @@ import { OrderReturn } from './OrderReturn';
 
 /**
  * An order's actions: open it in the till while unpaid, print its receipt once paid, show its
- * detail, return it once paid, or delete it while unpaid.
+ * detail, return it once paid (an admin's to do), or delete it while unpaid.
  */
 export const HistoryItemAction = ({
   order,
@@ -31,6 +32,7 @@ export const HistoryItemAction = ({
   const [printing, setPrinting] = useState(false);
   const [returning, setReturning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const { isAdmin } = useConfig();
   const paid = Boolean(order.paidAt);
 
   return (
@@ -53,7 +55,7 @@ export const HistoryItemAction = ({
           <DropdownMenuItem onClick={onDetail}>Дэлгэрэнгүй</DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => setReturning(true)}
-            disabled={!paid || order.status === 'return'}
+            disabled={!isAdmin || !paid || order.status === 'return'}
           >
             Буцааx
           </DropdownMenuItem>

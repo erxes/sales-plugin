@@ -6,13 +6,13 @@ import {
   ORDER_TYPES,
   pos,
   PosEarnTier,
-  posCovers,
   posOrderLines,
   posOrders,
   posSlots,
   productGroups,
 } from '#/db/schema/pos.ts';
-import { Amount, PaidAmount } from '#/db/schema/posPayments.ts';
+import { posCovers } from '#/db/schema/posCovers.ts';
+import { Amount, CoverDetail, PaidAmount } from '#/db/schema/posPayments.ts';
 import { PaymentTypeInput } from '#/modules/pipelines/schemas.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
@@ -22,7 +22,11 @@ export const PosProductGroup = createSelectSchema(productGroups).omit({ orgId: t
 export const PosSlot = createSelectSchema(posSlots).omit({ orgId: true });
 export const PosOrder = createSelectSchema(posOrders).omit({ orgId: true });
 export const PosOrderLine = createSelectSchema(posOrderLines).omit({ orgId: true });
-export const PosCover = createSelectSchema(posCovers).omit({ orgId: true });
+
+/** A cash-up as erxes keeps it; its details read as the hub sent them (`CoverDetail`). */
+export const PosCover = createSelectSchema(posCovers, { details: z.array(CoverDetail) }).omit({
+  orgId: true,
+});
 
 const Text = z.string().trim().max(2000);
 const Settings = z.record(z.string(), z.unknown());

@@ -1,8 +1,9 @@
 import { setPluginRuntime } from 'erxes-ui';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { click, render } from '~/test/render.ts';
+import { click, render, tab } from '~/test/render.ts';
 import { PlanPage } from '@/pricing/PlanPage.tsx';
 
 /** `pricing.preview`'s body in oRPC's RPC format: the fields this test reads. */
@@ -79,9 +80,11 @@ const menuItem = (text: string) =>
 const openPlan = async (url: string) => {
   await render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path="/sales/settings/pricing/:id" element={<PlanPage />} />
-      </Routes>
+      <NuqsTestingAdapter>
+        <Routes>
+          <Route path="/sales/settings/pricing/:id" element={<PlanPage />} />
+        </Routes>
+      </NuqsTestingAdapter>
     </MemoryRouter>,
   );
   await vi.waitFor(() => expect(button('Try')).toBeDefined());
@@ -96,6 +99,7 @@ const who = () =>
 describe('a pricing plan', () => {
   it('names who it is for one condition at a time, and takes one off again', async () => {
     await openPlan('/sales/settings/pricing/new');
+    await click(tab('Who'));
 
     expect(who()).toContain('BuyerAnyone');
 
@@ -117,6 +121,7 @@ describe('a pricing plan', () => {
 
   it('tries a sale at the POS it was added from, before it has a name, and says what keeps it out', async () => {
     await openPlan('/sales/settings/pricing/new?posId=pos-1');
+    await click(tab('Try it'));
     await vi.waitFor(() => expect(button('Where: At Bar')).toBeDefined());
 
     await click(button('Try'));

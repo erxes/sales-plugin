@@ -20,6 +20,7 @@ import { formatDate } from '@/lib/dates';
 import { modeAtom, printOnlyNewItemsAtom, scrollWidthAtom } from '@/store/ui.store';
 import { SettingsButton } from './components/Button';
 import { FetchRemainders } from './FetchRemainders';
+import { GolomtConfig } from './GolomtConfig';
 import { DeleteOrders, SyncOrders, SyncState } from './SyncOrders';
 import { SyncConfig } from './SyncConfig';
 
@@ -108,7 +109,7 @@ const PrintItemStatus = () => {
 
 /** The device's settings, as the old client showed them over the till. */
 export const SettingsPage = () => {
-  const { config } = useConfig();
+  const { config, isAdmin } = useConfig();
 
   return (
     <div className="flex h-screen w-screen justify-center bg-black md:items-center">
@@ -125,7 +126,8 @@ export const SettingsPage = () => {
             </SettingsButton>
           </div>
           <SyncState />
-          <DeleteOrders />
+          {isAdmin && <DeleteOrders />}
+          <GolomtConfig />
           <ScrollerWidth />
           <PrintItemStatus />
         </div>

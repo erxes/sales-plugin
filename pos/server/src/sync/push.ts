@@ -129,11 +129,7 @@ const pushCovers = async (posId: string, token: string) => {
         endAt: cover.endAt,
         description: cover.description,
         userId: cover.userId,
-        details: cover.details.map((detail) => ({
-          paidType: detail.paidType,
-          paidSummary: detail.paidSummary,
-          paidDetail: { expected: detail.expected, counted: detail.counted },
-        })),
+        details: cover.details,
       }).then(
         () =>
           db

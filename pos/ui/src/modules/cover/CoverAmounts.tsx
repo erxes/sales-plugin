@@ -6,20 +6,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useConfig } from '@/hooks/useConfig';
 import { formatNum, toMajor } from '@/lib/money';
+import type { Cover } from '@/lib/types';
 import { paymentLabel } from '@/modules/payment/labels';
-import { NOTES } from './coverDetails';
-
-/** What the cashier typed: how many of each note, and each other type's total. */
-export interface Counting {
-  counts: Record<number, string>;
-  counted: Record<string, string>;
-  description: string;
-}
+import { BankAmount } from './BankAmount';
+import { type Counting, NOTES } from './coverDetails';
+import { hasSettled, settlingBanks, terminalNoteId } from './settled';
+import type { TerminalFetch } from './useTerminalFetch';
 
 /** A count typed in: a whole positive number, or nothing. */
 const countOf = (value: string) => (Number(value) > 0 ? String(Number(value)) : '');
@@ -125,22 +123,79 @@ const Amount = ({
   </Card>
 );
 
-/** The cash-up's amounts: cash by notes and the note on the left, the other types on the right. */
+/** The cash-up's note, and a terminal's settlement still on its way. */
+const Description = ({
+  value,
+  onChange,
+  terminal,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  terminal: TerminalFetch;
+}) => (
+  <Card>
+    <CardHeader>
+      <CardTitle>Хаалтын тэмдэглэл</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      <Textarea
+        aria-label="Хаалтын тэмдэглэл"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {terminal.busy && <p role="status">Терминалын хүсэлт боловсруулагдаж байна...</p>}
+      {terminal.pending && !terminal.busy && (
+        <div role="alert" className="space-y-2">
+          <p>Терминалын үр дүн хадгалагдаж дуусаагүй. Дахин терминал дуудахгүйгээр хадгална уу.</p>
+          {!terminal.pending.response && (
+            <p>
+              Хүсэлт тасарсан тул терминал дээр хаалт хийгдсэн эсэхийг шалгана уу. Тасарсан
+              хүсэлтийг тодорхойгүй үр дүнтэйгээр бүртгэнэ.
+            </p>
+          )}
+          <Button type="button" onClick={terminal.retryPending}>
+            {terminal.pending.response ? 'Үр дүнг дахин хадгалах' : 'Тасарсан хүсэлтийг бүртгэх'}
+          </Button>
+        </div>
+      )}
+    </CardContent>
+  </Card>
+);
+
+/**
+ * The cash-up's amounts: cash by notes and the note on the left; on the right the other types,
+ * a bank's card type with its terminal's settlements. `checked` once saving was tried, to mark
+ * the banks that haven't settled.
+ */
 export const CoverAmounts = ({
+  cover,
   types,
-  expected,
   counting,
   onCounting,
   disabled,
+  checked,
+  terminal,
 }: {
+  cover: Cover;
   types: string[];
-  expected: Map<string, number>;
   counting: Counting;
   onCounting: (counting: Counting) => void;
   disabled: boolean;
+  checked: boolean;
+  terminal: TerminalFetch;
 }) => {
   const { config, currency } = useConfig();
-  const major = (type: string) => toMajor(expected.get(type) ?? 0, currency);
+  const detailOf = (type: string) => cover.details.find((one) => one.paidType === type);
+  const major = (type: string) => toMajor(detailOf(type)?.expected ?? 0, currency);
+  const banks = settlingBanks(config, types);
+
+  const amountProps = (type: string) => ({
+    title: paymentLabel(config, type),
+    expected: major(type),
+    value: counting.counted[type] ?? '',
+    onChange: (value: string) =>
+      onCounting({ ...counting, counted: { ...counting.counted, [type]: value } }),
+  });
 
   return (
     <fieldset disabled={disabled} className="my-4 grid gap-2 md:grid-cols-2">
@@ -150,33 +205,29 @@ export const CoverAmounts = ({
           counts={counting.counts}
           onCounts={(counts) => onCounting({ ...counting, counts })}
         />
-        <Card>
-          <CardHeader>
-            <CardTitle>Хаалтын тэмдэглэл</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Textarea
-              aria-label="Хаалтын тэмдэглэл"
-              value={counting.description}
-              onChange={(event) => onCounting({ ...counting, description: event.target.value })}
-            />
-          </CardContent>
-        </Card>
+        <Description
+          value={counting.description}
+          onChange={(description) => onCounting({ ...counting, description })}
+          terminal={terminal}
+        />
       </div>
       <div className="space-y-2">
         {types
-          .filter((type) => type !== 'cash')
+          .filter((type) => type !== 'cash' && !banks.some((bank) => bank === type))
           .map((type) => (
-            <Amount
-              key={type}
-              title={paymentLabel(config, type)}
-              expected={major(type)}
-              value={counting.counted[type] ?? ''}
-              onChange={(value) =>
-                onCounting({ ...counting, counted: { ...counting.counted, [type]: value } })
-              }
-            />
+            <Amount key={type} {...amountProps(type)} />
           ))}
+        {banks.map((bank) => (
+          <BankAmount
+            key={bank}
+            id={terminalNoteId(bank)}
+            {...amountProps(bank)}
+            results={detailOf(bank)?.terminalResults ?? []}
+            invalid={checked && !hasSettled(cover, bank)}
+            loading={terminal.busy}
+            onFetch={() => terminal.fetchTerminal(bank)}
+          />
+        ))}
       </div>
     </fieldset>
   );

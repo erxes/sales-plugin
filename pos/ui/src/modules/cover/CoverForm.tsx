@@ -6,136 +6,105 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { onError, toast } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
-import { toMajor } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import type { Cover } from '@/lib/types';
-import { type Counting, CoverAmounts } from './CoverAmounts';
+import { CoverAmounts } from './CoverAmounts';
 import { CoverDates } from './CoverDates';
-import { coverDetails } from './coverDetails';
+import { countedDetails, countingOf, typesOf } from './coverDetails';
+import { hasSettled, settlingBanks, terminalNoteId } from './settled';
+import { useTerminalFetch } from './useTerminalFetch';
 
-/** The stretch the cash-up counts, and what each payment type's sales came to in it. */
-interface Fetched {
-  beginAt: Date;
-  endAt: Date;
-  expected: Map<string, number>;
-}
-
-const fetchedOf = (cover: Cover | undefined): Fetched | null =>
-  cover
-    ? {
-        beginAt: cover.beginAt,
-        endAt: cover.endAt,
-        expected: new Map(cover.details.map((detail) => [detail.paidType, detail.expected])),
-      }
-    : null;
-
-const countingOf = (cover: Cover | undefined, currency: string): Counting => ({
-  counts: Object.fromEntries(
-    (cover?.details.find((detail) => detail.paidType === 'cash')?.paidSummary ?? [])
-      .filter((note) => note.value)
-      .map((note) => [note.kindOfVal, String(note.value)]),
-  ),
-  counted: Object.fromEntries(
-    (cover?.details ?? [])
-      .filter((detail) => detail.paidType !== 'cash' && detail.counted)
-      .map((detail) => [detail.paidType, String(toMajor(detail.counted, currency))]),
-  ),
-  description: cover?.description ?? '',
-});
-
-/** Saves the cash-up, then goes back to the list. */
-const useSaveCover = () => {
-  const navigate = useNavigate();
+/** Counts the sales up to an end into the cash-up `id` names, or into a new one. */
+export const useFetchAmounts = (id: string | undefined, onFetched: (cover: Cover) => void) => {
   const queryClient = useQueryClient();
 
-  return useMutation(
-    orpc.covers.save.mutationOptions({
-      onSuccess: async () => {
-        toast({ description: 'Хаалт хадгалагдлаа' });
-        await queryClient.invalidateQueries({ queryKey: orpc.covers.key() });
-        void navigate('/cover');
-      },
-      onError: ({ message }) => onError(message),
-    }),
-  );
+  return useMutation({
+    mutationFn: (endAt: Date) => orpc.covers.fetchAmounts.call({ id, endAt }),
+    onSuccess: async (cover) => {
+      queryClient.setQueryData(orpc.covers.detail.queryKey({ input: { id: cover.id } }), cover);
+      await queryClient.invalidateQueries({ queryKey: orpc.covers.list.key() });
+      onFetched(cover);
+    },
+    onError: ({ message }) => onError(message),
+  });
 };
 
 /**
- * A cash-up being made or changed: its end, the sales fetched up to it, and what the cashier
- * counted. A confirmed one only shows.
+ * A cash-up being counted: its end, what the sales up to it came to, and what the cashier
+ * counted. Fetching the amounts again starts every type but cash at what was sold, as the old
+ * client did. Save needs each bank's terminal settled. A confirmed cash-up only shows.
  */
-export const CoverForm = ({ cover }: { cover?: Cover }) => {
+export const CoverForm = ({ cover }: { cover: Cover }) => {
   const { config, currency } = useConfig();
-  const [fetched, setFetched] = useState(() => fetchedOf(cover));
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [counting, setCounting] = useState(() => countingOf(cover, currency));
-  const confirmed = cover?.status === 'confirm';
+  const [checked, setChecked] = useState(false);
+  const types = typesOf(config, cover);
 
-  const amounts = useMutation({
-    mutationFn: (endAt: Date) => orpc.covers.amounts.call({ id: cover?.id, endAt }),
-    onSuccess: (found) =>
-      setFetched({
-        beginAt: found.beginAt,
-        endAt: found.endAt,
-        expected: new Map(found.amounts.map((one) => [one.paidType, one.amount])),
-      }),
+  const saveCounts = async () => {
+    const saved = await orpc.covers.save.call({
+      id: cover.id,
+      description: counting.description || null,
+      details: countedDetails(types, counting, currency),
+    });
+
+    queryClient.setQueryData(orpc.covers.detail.queryKey({ input: { id: saved.id } }), saved);
+  };
+
+  const terminal = useTerminalFetch(cover, saveCounts);
+
+  const amounts = useFetchAmounts(cover.id, (found) =>
+    setCounting((typed) => ({ ...typed, counted: countingOf(found, currency).counted })),
+  );
+
+  const save = useMutation({
+    mutationFn: saveCounts,
+    onSuccess: async () => {
+      toast({ description: 'Хаалт хадгалагдлаа' });
+      await queryClient.invalidateQueries({ queryKey: orpc.covers.list.key() });
+      void navigate('/cover');
+    },
     onError: ({ message }) => onError(message),
   });
 
-  const save = useSaveCover();
+  const disabled = cover.status === 'confirm' || terminal.busy;
 
-  const types = [
-    ...new Set([
-      'cash',
-      ...config.pos.paymentTypes.map((one) => one.type),
-      ...(fetched?.expected.keys() ?? []),
-    ]),
-  ];
+  /** Saves once every bank's terminal has settled; else shows the one still missing. */
+  const onSave = () => {
+    const missing = settlingBanks(config, types).find((bank) => !hasSettled(cover, bank));
+
+    setChecked(true);
+
+    if (missing) document.getElementById(terminalNoteId(missing))?.focus();
+    else save.mutate();
+  };
 
   return (
     <div className="flex-auto overflow-hidden">
       <ScrollArea className="h-full max-h-full px-5 py-4">
         <div className="flex items-start justify-between">
           <CoverDates
-            beginAt={fetched?.beginAt ?? null}
-            endAt={fetched?.endAt ?? null}
-            disabled={confirmed}
+            beginAt={cover.beginAt}
+            endAt={cover.endAt}
+            disabled={disabled}
             loading={amounts.isPending}
             onFetch={amounts.mutate}
           />
-          {fetched && (
-            <Button
-              className="mt-4"
-              loading={save.isPending}
-              disabled={confirmed}
-              onClick={() =>
-                save.mutate({
-                  id: cover?.id,
-                  beginAt: fetched.beginAt,
-                  endAt: fetched.endAt,
-                  description: counting.description || null,
-                  details: coverDetails({
-                    types,
-                    expected: fetched.expected,
-                    ...counting,
-                    currency,
-                  }),
-                })
-              }
-            >
-              <AlarmCheckIcon className="mr-1 h-4 w-4 -translate-x-1" />
-              Хадгалах
-            </Button>
-          )}
+          <Button className="mt-4" loading={save.isPending} disabled={disabled} onClick={onSave}>
+            <AlarmCheckIcon className="mr-1 h-4 w-4 -translate-x-1" />
+            Хадгалах
+          </Button>
         </div>
-        {fetched && (
-          <CoverAmounts
-            types={types}
-            expected={fetched.expected}
-            counting={counting}
-            onCounting={setCounting}
-            disabled={confirmed}
-          />
-        )}
+        <CoverAmounts
+          cover={cover}
+          types={types}
+          counting={counting}
+          onCounting={setCounting}
+          disabled={disabled}
+          checked={checked}
+          terminal={terminal}
+        />
       </ScrollArea>
     </div>
   );

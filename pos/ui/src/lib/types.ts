@@ -4,6 +4,9 @@ export type Config = Outputs['configs']['current'];
 
 export type Product = Config['extraProducts'][number];
 
+/** A table of the POS, which an order can be on. */
+export type Slot = Config['slots'][number];
+
 export type Order = Outputs['orders']['detail'];
 
 export type OrderRow = Outputs['orders']['list']['orders'][number];
@@ -21,6 +24,12 @@ export type BillType = Inputs['orders']['settle']['billType'];
 export type Cover = Outputs['covers']['detail'];
 
 export type CoverDetail = Cover['details'][number];
+
+/** What the cashier counted of one payment type, as the hub takes it. */
+export type CoverCount = NonNullable<Inputs['covers']['save']['details']>[number];
+
+/** A bank whose card terminal settles at a cash-up, by its payment type's code. */
+export type Bank = Inputs['covers']['terminalResult']['bank'];
 
 /** One cashier's part of the daily report. */
 export type ReportPart = Outputs['report']['daily'][number];

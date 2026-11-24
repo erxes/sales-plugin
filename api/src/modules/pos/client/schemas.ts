@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { BUYER_TYPES, COVER_STATUSES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
+import { BUYER_TYPES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
+import { COVER_STATUSES } from '#/db/schema/posCovers.ts';
 import { Amount, CoverDetail, ReturnInfo } from '#/db/schema/posPayments.ts';
 import { Payments } from '#/modules/pos/schemas.ts';
 import { Id, Name, Quantity } from '#/modules/shared.ts';
@@ -78,6 +79,9 @@ export const PushCover = z.object({
   userId: Id.nullish(),
   details: z.array(CoverDetail).max(50).default([]),
 });
+
+/** The sent-back cash-ups the hub has dealt with, by its own ids. */
+export const ReopenedAck = z.object({ ids: z.array(Id).max(1000) });
 
 const BuyerText = z.string().trim().max(200);
 

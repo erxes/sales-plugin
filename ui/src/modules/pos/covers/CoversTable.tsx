@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, type RecordTableColumnDef, useFormat } from 'erxes-ui';
+import { Badge, type RecordTableColumnDef } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
@@ -10,7 +10,8 @@ import type { ListParams, PosCover } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { useCoverStatusLabels } from '@/pos/labels.ts';
-import { coverTotal } from './coverTotals.ts';
+import { useOrgMoney } from '@/pos/reports/useOrgMoney.ts';
+import { coverTotals } from './coverTotals.ts';
 
 const PAGE = 50;
 
@@ -35,8 +36,16 @@ const Cashier = ({ cover }: { cover: PosCover }) => {
 };
 
 const Counted = ({ cover }: { cover: PosCover }) => (
-  <TextCell align="end">{useFormat().number(coverTotal(cover))}</TextCell>
+  <TextCell align="end">{useOrgMoney()(coverTotals(cover).counted)}</TextCell>
 );
+
+/** What the orders say less what was counted, as the till shows it; none when they agree. */
+const Difference = ({ cover }: { cover: PosCover }) => {
+  const money = useOrgMoney();
+  const { difference } = coverTotals(cover);
+
+  return <TextCell align="end">{difference === 0 ? '' : money(difference)}</TextCell>;
+};
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosCover>[] => {
   const { t } = useTranslation('sales');
@@ -60,6 +69,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosCover
     column<PosCover>('counted', t('counted', 'Counted'), FIELD_ICONS.amount, 130, (cover) => (
       <Counted cover={cover} />
     )),
+    column<PosCover>(
+      'difference',
+      t('difference', 'Difference'),
+      FIELD_ICONS.amount,
+      130,
+      (cover) => <Difference cover={cover} />,
+    ),
     column<PosCover>('note', t('note', 'Note'), FIELD_ICONS.description, 260, (cover) => (
       <TextCell>{cover.note}</TextCell>
     )),

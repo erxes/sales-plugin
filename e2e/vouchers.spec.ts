@@ -1,5 +1,6 @@
 import { OWNER } from './owner.ts';
 import { expectAccessible, openPanelTab, pageAction, unique } from './fixtures.ts';
+import { openTab } from './settings.ts';
 import {
   choose,
   expect,
@@ -40,6 +41,7 @@ test('a discount campaign is set up in settings and lists', async ({ page, sales
   await expectAccessible(page);
   await pageAction(page, 'Add campaign').click();
   await page.getByRole('textbox', { name: 'Title' }).fill(title);
+  await openTab(page, 'What it gives');
   await page.getByRole('button', { name: /^Voucher type:/ }).click();
   await choose(page, 'Discount', true);
   await page.getByRole('button', { name: /^Discount kind:/ }).click();

@@ -162,9 +162,10 @@ describe('pos client', () => {
     expect(events[2]?.payload).toMatchObject({ refundAmount: 700_000 });
   });
 
-  it('upserts covers and keeps the office note', async () => {
+  it('upserts covers as the hub keeps them, and keeps the office note', async () => {
     const client = clientAs('org-c4');
     const { id: posId, token } = await client.pos.create({ name: 'Till' });
+    const settled = { id: 'r1', response: '{"ok":true}', createdAt: '2026-11-10T11:59:00.000Z' };
 
     const cover = {
       id: 'cover-1',
@@ -172,8 +173,12 @@ describe('pos client', () => {
       details: [
         {
           paidType: 'cash',
-          paidSummary: [{ kind: 'note', kindOfVal: 1000, value: 3, amount: 3000 }],
+          expected: 300_000,
+          counted: 300_000,
+          paidSummary: [{ kind: 'cash', kindOfVal: 1000, value: 3, amount: 300_000 }],
         },
+        // Cash given back for a card sale takes what the orders say below zero.
+        { paidType: 'khaanCard', expected: -50_000, terminalResults: [settled] },
       ],
     };
 
@@ -197,6 +202,16 @@ describe('pos client', () => {
       status: 'confirm',
       note: 'Counted twice',
       posName: 'Till',
+      details: [
+        { paidType: 'cash', expected: 300_000, counted: 300_000, terminalResults: [] },
+        {
+          paidType: 'khaanCard',
+          expected: -50_000,
+          counted: 0,
+          paidSummary: [],
+          terminalResults: [settled],
+        },
+      ],
     });
     await expect(client.posCovers.list({ posId })).resolves.toMatchObject({
       items: [{ id: coverId }],
@@ -221,5 +236,46 @@ describe('pos client', () => {
       id: coverId,
     });
     await expect(client.posCovers.list({})).resolves.toMatchObject({ items: [] });
+  });
+
+  it('sends a deleted cover back to its till, until the hub has opened it again', async () => {
+    const client = clientAs('org-c5');
+    const { id: posId, token } = await client.pos.create({ name: 'Till' });
+    const other = await client.pos.create({ name: 'Other till' });
+    const sentBack = async (as = token) => (await call(as, '/covers/reopened')).json;
+
+    const push = async (id: string) =>
+      Cover.parse(
+        (await call(token, '/covers', { id, status: 'confirm', endAt: '2026-11-10T12:00:00Z' }))
+          .json,
+      ).id;
+
+    const first = await push('cover-1');
+    const second = await push('cover-2');
+
+    expect(await sentBack()).toEqual({ ids: [] });
+
+    await client.posCovers.remove({ id: first });
+    await client.posCovers.remove({ id: second });
+
+    expect(await sentBack()).toEqual({ ids: ['cover-1', 'cover-2'] });
+    // Another POS's hub isn't told, nor another organisation's.
+    expect(await sentBack(other.token)).toEqual({ ids: [] });
+    await expect(clientAs('org-c6').posCovers.list({})).resolves.toMatchObject({ items: [] });
+
+    // The hub opened the first again: it is no longer sent back.
+    expect((await call(token, '/covers/reopened', { ids: ['cover-1'] })).json).toEqual({
+      ok: true,
+    });
+    expect(await sentBack()).toEqual({ ids: ['cover-2'] });
+
+    // The second comes back corrected: here again, and no longer sent back.
+    await push('cover-2');
+
+    expect(await sentBack()).toEqual({ ids: [] });
+    await expect(client.posCovers.list({ posId })).resolves.toMatchObject({
+      items: [{ clientId: 'cover-2', status: 'confirm' }],
+      totalCount: 1,
+    });
   });
 });

@@ -61,10 +61,13 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 
 - [x] First run: the POS token, as the old Init screen; the sales API is the hub's `SALES_URL` (`posConfigsFetch`)
 - [x] Several POSes on one hub: the login screen's POS picker (`posclientConfigs`, `currentConfig`,
-      `posChooseConfig`)
+      `posChooseConfig`), and its Add POS, which takes one more POS's token
 - [x] Pull the config again on a timer (`syncConfig`), hourly, and on demand (Sync Config)
-- [x] Outbox: push orders and covers every 30 s, retry, show what is waiting or refused (`syncOrders`)
-- [x] Delete synced orders older than a date (`deleteOrders`)
+- [x] Outbox: push orders and covers every 30 s, retry, show what is waiting or refused (`syncOrders`).
+      A cash-up erxes refused shows why on its row, is sent again from there, and every hour
+- [x] Delete synced orders older than a date (`deleteOrders`): the old client's did nothing. An
+      admin's, and only the orders no cash-up still has to count: ones a confirmed cash-up erxes
+      has counted, ones no cashier took, and a cashier's who makes no cash-ups
 
 ## Settings erxes doesn't edit yet
 
@@ -78,9 +81,16 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] The cashier switch: the old till had none past logout and sign-in. `posUsers` only fed the
       report's cashier filter, now the config's users; nothing used `posUserChanged`
 - [x] `/`: the till, with the main, coffee shop and restaurant layouts and the barcode scanner
+- [x] A new order: the header's New order button and the logo, asking first when the cart has
+      unsaved changes (the old till only had the logo, and discarded them). Ordering clears the
+      till for the next order; the order waits in the header and on its table
 - [ ] The market, kiosk and mobile layouts (`modules/kiosk`, `modules/mobile`), with the kiosk's
       `/choose-type`: eat in or take away
 - [x] Slots: tables and their status, live (`poscSlots`, `slotsStatusUpdated`)
+- [x] A table's menu, as the old one's (`slotActions`): its unpaid orders, to open one; the open
+      order, to move onto it; and a new order on it. The old till opened a busy table's order
+      at once, so a second order on that table had no way in, and it listed several only by
+      filtering the header. A free table still takes the till's new order with one tap
 - [x] Payment dialog: cash and the POS's payment types, split amounts, eBarimt buyer
       (`ordersAddPayment`, `ordersSettlePayment`)
 - [x] Company lookup on the receipt dialog (`ordersCheckCompany`): F10 picks a company's receipt,
@@ -94,10 +104,25 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       order completes once it has shown the POS's waiting time
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,
       `orderDetail`, `ordersReturn`, `ordersCancel`), as the old filters, columns, actions menu,
-      detail sheet and return form; the hub checks the order password before a delete
+      detail sheet and return form; the hub checks the order password before a delete. A return
+      is an admin's, as the old API refused a cashier's
 - [x] `/cover`: cash-up (`covers`, `coverDetail`, `coverAmounts`, `coversAdd`, `coversEdit`,
-      `coversConfirm`, `coversRemove`), as the old list (date range, actions menu) and detail page
-- [ ] Terminal results on a cash-up (`posclientCoverTerminalResultSave`)
+      `coversConfirm`, `coversRemove`), as the old list (date range, actions menu) and detail page.
+      Fetching the amounts makes the cash-up on the hub, as the old draft, and counts its
+      cashier's paid orders since their cash-up before: a return is netted by how the money went
+      back, and each type but cash starts counted at what was sold, as before. The hub now keeps
+      what the old client took from the till: the dates and what the orders came to, and refuses
+      an end still to come, one not after the cash-up before, and a change of end under a later
+      cash-up. Saving, confirming and deleting each run in one transaction
+- [x] Terminal results on a cash-up (`posclientCoverTerminalResultSave`): each bank card type the
+      POS takes (`golomtCard`, `khaanCard`, `TDBCard`, `capitron`) settles its terminal from the
+      cash-up, booked on the hub before the terminal is called and kept once answered; a request
+      the browser lost is finished without calling the terminal again. Saving and confirming
+      need each bank settled, and confirming none still out. The Golomt terminal's id and port
+      are the device's settings
+- [x] A cash-up the office deletes in erxes comes back to be corrected (`covers.remove`, the old
+      `reconf`): sales keeps it as sent back until the hub, which asks on the cash-up page, on
+      Resync and hourly, has opened it again
 - [x] `/report`: daily report (`dailyReport`) by cashier, date type and time range, printed as the
       old receipt
 - [x] `/order-logs`: change logs (`posclientOrderChangeLogs`, `posclientOrderAuditLogs`,

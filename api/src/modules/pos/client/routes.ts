@@ -24,7 +24,7 @@ import { PosCheck, PosScheduleQuery } from '#/modules/pricing/posSchemas.ts';
 import { posOfToken } from '../tokens.ts';
 import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, type PosRef } from './config.ts';
-import type { ClientConfig, PosRemainders } from './contract.ts';
+import type { ClientConfig, PosRemainders, ReopenedCovers } from './contract.ts';
 import {
   CancelOrder,
   PosBuyerCreate,
@@ -32,10 +32,11 @@ import {
   PosRemainderQuery,
   PushCover,
   PushOrders,
+  ReopenedAck,
 } from './schemas.ts';
 import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
 import { remainders } from '#/modules/erkhet/stock.ts';
-import { cancelOrder, saveCover, saveOrders } from './sync.ts';
+import { cancelOrder, reopenedCovers, saveCover, saveOrders, settleReopened } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
 // with its POS's token (`Authorization: Bearer pos_…`, from pos.create or
@@ -161,6 +162,19 @@ export const posClientRoutes = () => {
 
   /** A cash-up the cashier confirmed. */
   post(router, '/covers', PushCover, saveCover);
+
+  /** The cash-ups the office sent back, for the hub to open again. */
+  router.get(
+    '/covers/reopened',
+    signedIn(async (_req, res, pos) => {
+      const sentBack: z.input<typeof ReopenedCovers> = await reopenedCovers(pos);
+
+      res.json(sentBack);
+    }),
+  );
+
+  /** The ones the hub has opened again. */
+  post(router, '/covers/reopened', ReopenedAck, settleReopened);
 
   // Core unreachable or the POS gone: say so; anything else is logged.
   router.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

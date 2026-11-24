@@ -10,6 +10,62 @@ type Kept = Omit<
 
 export type PlanDraft = Kept & { priority: NonNullable<PricingPlan['priority']> | 'none' };
 
+/** The tab of the plan's page each field is on. */
+export const PLAN_FIELD_TABS: Record<
+  keyof PlanDraft,
+  'plan' | 'products' | 'where' | 'who' | 'rules' | 'when'
+> = {
+  name: 'plan',
+  status: 'plan',
+  type: 'plan',
+  value: 'plan',
+  priceAdjustType: 'plan',
+  priceAdjustFactor: 'plan',
+  bonusProductId: 'plan',
+  applyType: 'products',
+  productIds: 'products',
+  excludeProductIds: 'products',
+  bundles: 'products',
+  categoryIds: 'products',
+  excludeCategoryIds: 'products',
+  tagIds: 'products',
+  excludeTagIds: 'products',
+  segmentIds: 'products',
+  priority: 'where',
+  branchIds: 'where',
+  departmentIds: 'where',
+  boardId: 'where',
+  pipelineId: 'where',
+  stageId: 'where',
+  customerIds: 'who',
+  customerSegmentIds: 'who',
+  customerTagIds: 'who',
+  customerExcludeTagIds: 'who',
+  companyIds: 'who',
+  companySegmentIds: 'who',
+  companyTagIds: 'who',
+  companyExcludeTagIds: 'who',
+  userIds: 'who',
+  brokerCustomerIds: 'who',
+  brokerCustomerSegmentIds: 'who',
+  brokerCustomerTagIds: 'who',
+  brokerCustomerExcludeTagIds: 'who',
+  brokerCompanyIds: 'who',
+  brokerCompanySegmentIds: 'who',
+  brokerCompanyTagIds: 'who',
+  brokerCompanyExcludeTagIds: 'who',
+  brokerUserIds: 'who',
+  priceRules: 'rules',
+  quantityRules: 'rules',
+  expiryRules: 'rules',
+  conditionRules: 'rules',
+  startDate: 'when',
+  endDate: 'when',
+  activeWindows: 'when',
+  closedDates: 'when',
+  scheduleMoment: 'when',
+};
+
 export type RuleDiscount = Pick<
   PricingPlan['priceRules'][number],
   'discountType' | 'discountValue' | 'bonusProductId' | 'priceAdjustType' | 'priceAdjustFactor'

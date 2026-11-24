@@ -1,10 +1,19 @@
-import { IconArchive, IconArchiveOff, IconWallet } from '@tabler/icons-react';
+import {
+  IconAdjustmentsHorizontal,
+  IconArchive,
+  IconArchiveOff,
+  IconCalendarRepeat,
+  IconCoins,
+  IconStairsUp,
+  IconWallet,
+} from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, useConfirm } from 'erxes-ui';
+import { Badge, Button, useConfirm } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { SettingsForm, SettingsPage, SettingsSection } from '~/components/SettingsPage.tsx';
+import { SettingsPage } from '~/components/SettingsPage.tsx';
+import { SettingsTabs } from '~/components/SettingsTabs.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
@@ -20,48 +29,59 @@ import { TiersSection } from './TiersSection.tsx';
 import { TimeSection } from './TimeSection.tsx';
 import {
   updateInputOf,
+  WALLET_FIELD_TABS,
   type WalletDraft,
   walletDraftOf,
   walletInputOf,
   walletRules,
 } from './walletDraft.ts';
 
-/** An archived wallet stops earning and spending; its balances stay and come back on restore. */
-const ArchiveSection = ({ wallet }: { wallet: LoyaltyWallet }) => {
+/**
+ * Archives the wallet, asking first, or restores an archived one. An archived wallet stops
+ * earning and spending; its balances stay and come back on restore.
+ */
+const ArchiveWallet = ({ wallet }: { wallet: LoyaltyWallet }) => {
   const { t } = useTranslation('sales');
   const { confirm } = useConfirm();
   const handlers = useMutationHandlers([orpc.loyaltyWallets.key(), orpc.loyaltyAccounts.key()]);
   const archive = useMutation(orpc.loyaltyWallets.archive.mutationOptions(handlers));
   const restore = useMutation(orpc.loyaltyWallets.restore.mutationOptions(handlers));
 
-  return (
-    <SettingsSection
-      title={wallet.archivedAt ? t('archived', 'Archived') : t('archive', 'Archive')}
-      description={t(
-        'archive-wallet-hint',
-        'An archived wallet stops earning and spending. Balances stay.',
-      )}
-    >
-      {wallet.archivedAt ? (
-        <Button type="button" variant="secondary" onClick={() => restore.mutate({ id: wallet.id })}>
+  if (wallet.archivedAt) {
+    return (
+      <>
+        <Badge variant="secondary">{t('archived', 'Archived')}</Badge>
+        <Button
+          variant="ghost"
+          disabled={restore.isPending}
+          onClick={() => restore.mutate({ id: wallet.id })}
+        >
           <IconArchiveOff />
           {t('restore', 'Restore')}
         </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() =>
-            void confirm({
-              message: t('archive-wallet-confirm', 'Archive {{name}}?', { name: wallet.name }),
-            }).then(() => archive.mutate({ id: wallet.id }))
-          }
-        >
-          <IconArchive />
-          {t('archive', 'Archive')}
-        </Button>
-      )}
-    </SettingsSection>
+      </>
+    );
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      disabled={archive.isPending}
+      onClick={() =>
+        void confirm({
+          message: t('archive-wallet-confirm', 'Archive {{name}}?', { name: wallet.name }),
+          options: {
+            description: t(
+              'archive-wallet-hint',
+              'An archived wallet stops earning and spending. Balances stay.',
+            ),
+          },
+        }).then(() => archive.mutate({ id: wallet.id }))
+      }
+    >
+      <IconArchive />
+      {t('archive', 'Archive')}
+    </Button>
   );
 };
 
@@ -97,19 +117,46 @@ const WalletForm = ({
   });
 
   return (
-    <SettingsForm
+    <SettingsTabs
+      label={wallet?.name ?? t('new-wallet', 'New wallet')}
       form={form}
       canChange={canChange}
       isNew={!wallet}
       saving={save.isPending}
       onSave={(values) => save.mutate(values)}
-    >
-      <GeneralSection isNew={!wallet} />
-      <PointsSection currency={currency} />
-      <SpendSection />
-      <TiersSection wallet={wallet} currency={currency} />
-      <TimeSection wallet={wallet} />
-    </SettingsForm>
+      fieldTabs={WALLET_FIELD_TABS}
+      tabs={[
+        {
+          value: 'general',
+          label: t('general', 'General'),
+          icon: IconAdjustmentsHorizontal,
+          content: <GeneralSection isNew={!wallet} />,
+        },
+        {
+          value: 'points',
+          label: t('points-worth', 'Points'),
+          icon: IconCoins,
+          content: (
+            <>
+              <PointsSection currency={currency} />
+              <SpendSection />
+            </>
+          ),
+        },
+        {
+          value: 'tiers',
+          label: t('tiers', 'Tiers'),
+          icon: IconStairsUp,
+          content: <TiersSection wallet={wallet} currency={currency} />,
+        },
+        {
+          value: 'time',
+          label: t('time', 'Time'),
+          icon: IconCalendarRepeat,
+          content: <TimeSection wallet={wallet} />,
+        },
+      ]}
+    />
   );
 };
 
@@ -122,6 +169,8 @@ export const WalletPage = () => {
   const wallets = useQuery(orpc.loyaltyWallets.list.queryOptions({ input: {} }));
   const wallet = wallets.data?.find((each) => each.id === id);
 
+  const found = id === 'new' || wallet !== undefined;
+
   return (
     <SettingsPage
       parent={{
@@ -130,18 +179,17 @@ export const WalletPage = () => {
         icon: IconWallet,
       }}
       title={wallet?.name ?? t('new-wallet', 'New wallet')}
+      actions={wallet && canChange && <ArchiveWallet wallet={wallet} />}
       query={wallets}
+      tabbed={Boolean(currency) && found}
     >
-      {!currency ? null : id === 'new' || wallet ? (
-        <>
-          <WalletForm
-            key={wallet?.updatedAt.toString() ?? 'new'}
-            wallet={wallet}
-            canChange={canChange}
-            currency={currency}
-          />
-          {wallet && canChange && <ArchiveSection wallet={wallet} />}
-        </>
+      {!currency ? null : found ? (
+        <WalletForm
+          key={wallet?.updatedAt.toString() ?? 'new'}
+          wallet={wallet}
+          canChange={canChange}
+          currency={currency}
+        />
       ) : (
         <EmptyState icon={<IconWallet />} title={t('not-found', 'Not found')} />
       )}

@@ -1,45 +1,46 @@
+import { CoverDetail, TerminalResult } from '@sales/api/pos-client';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { covers } from '#/db/schema.ts';
 import { Amount } from '#/orders/shapes.ts';
 
-/** What a cashier counted of one payment type: the cash notes, or the terminal's total. */
-export const CoverDetail = z.object({
-  paidType: z.string().trim().min(1).max(50),
-  /** The notes and coins counted: how many of each value. */
-  paidSummary: z
-    .array(
-      z.object({
-        kind: z.string().max(50),
-        kindOfVal: z.number(),
-        value: z.number(),
-        amount: Amount,
-      }),
-    )
-    .max(100)
-    .default([]),
-  /** What the orders say was paid this way. */
-  expected: Amount.default(0),
-  /** What the cashier counted. */
+const Id = z.string().trim().min(1).max(100);
+
+/**
+ * The banks whose card terminals settle at a cash-up, by the payment type's code the POS gives
+ * each in erxes, as the old client knew them.
+ */
+export const BANK_CARD_TYPES = ['golomtCard', 'khaanCard', 'TDBCard', 'capitron'] as const;
+
+/** What the cashier counted of one payment type: the cash by its notes, any other as a total. */
+const Counted = z.object({
+  paidType: CoverDetail.shape.paidType,
   counted: Amount.default(0),
+  paidSummary: CoverDetail.shape.paidSummary,
 });
 
-export type CoverDetail = z.infer<typeof CoverDetail>;
-
+/**
+ * What the cashier typed on a cash-up. Its dates and what its orders took are the hub's own
+ * (`fetchAmounts`), so a till can't make them up.
+ */
 export const CoverInput = z.object({
-  id: z.string().trim().min(1).max(100).optional(),
-  beginAt: z.coerce.date(),
-  endAt: z.coerce.date(),
+  id: Id,
   description: z.string().trim().max(2000).nullish(),
-  details: z.array(CoverDetail).max(50).default([]),
+  details: z.array(Counted).max(50).default([]),
+});
+
+/**
+ * A settlement asked of a bank's terminal. Without `response` it books the request before the
+ * terminal is called; with it, it keeps what the terminal answered.
+ */
+export const TerminalInput = z.object({
+  id: Id,
+  resultId: TerminalResult.shape.id,
+  bank: z.enum(BANK_CARD_TYPES),
+  response: TerminalResult.shape.response.nullable(),
 });
 
 /** A cash-up as the hub keeps it. */
 export const CoverRow = createSelectSchema(covers, { details: z.array(CoverDetail) });
 
-/** What the cashier's paid orders took by payment type, for a new cash-up to count against. */
-export const CoverAmounts = z.object({
-  beginAt: z.date(),
-  endAt: z.date(),
-  amounts: z.array(z.object({ paidType: z.string(), amount: z.number() })),
-});
+export type CoverRow = z.infer<typeof CoverRow>;

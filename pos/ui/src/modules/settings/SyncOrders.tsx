@@ -52,7 +52,10 @@ export const SyncState = () => {
   );
 };
 
-/** Deletes orders erxes already has, paid before a day, to keep the hub small. */
+/**
+ * Deletes orders erxes already has, paid before a day, to keep the hub small: for admins. The
+ * hub keeps the ones a cash-up still has to count.
+ */
 export const DeleteOrders = () => {
   const [before, setBefore] = useState(() => dayInput(new Date(Date.now() - 30 * 86_400_000)));
 

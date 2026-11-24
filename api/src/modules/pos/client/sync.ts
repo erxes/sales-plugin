@@ -1,10 +1,11 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { EVENTS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
-import { pos, posCovers, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { posCoverReopenings, posCovers } from '#/db/schema/posCovers.ts';
 import { sendQuietly as sendReceipts } from '#/modules/ebarimt/send.ts';
 import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
@@ -17,7 +18,7 @@ import { coverEntity } from '../activity.ts';
 import { orderEffects } from './effects.ts';
 import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
-import type { CancelOrder, ClientOrder, PushCover } from './schemas.ts';
+import type { CancelOrder, ClientOrder, PushCover, ReopenedAck } from './schemas.ts';
 import { pickedCoverage, releaseOrderVouchers, syncOrderVouchers } from './vouchers.ts';
 
 /** The order's lines priced, or why they can't be. */
@@ -248,7 +249,10 @@ export const cancelOrder = (ref: PosRef, { id: clientId, userId }: z.infer<typeo
     return { clientId };
   });
 
-/** Saves a cash-up the POS client confirmed; the office's note is kept. */
+/**
+ * Saves a cash-up the POS client confirmed; the office's note is kept. One the office had sent
+ * back is here again, corrected: it stops being sent back.
+ */
 export const saveCover = async (
   { orgId, posId }: PosRef,
   { id: clientId, ...fields }: z.infer<typeof PushCover>,
@@ -270,6 +274,10 @@ export const saveCover = async (
       .returning({ id: posCovers.id });
 
     if (!saved) throw new Error(`Cash-up ${clientId} was not saved`);
+
+    await tx
+      .delete(posCoverReopenings)
+      .where(and(eq(posCoverReopenings.posId, posId), eq(posCoverReopenings.clientId, clientId)));
 
     const event = {
       ...coverEntity(saved.id),
@@ -302,4 +310,27 @@ export const saveCover = async (
     }
 
     return saved;
+  });
+
+/** The cash-ups the office deleted and sent back to this POS, by the hub's own ids. */
+export const reopenedCovers = ({ orgId, posId }: PosRef) =>
+  withOrg(orgId, async (tx) => {
+    const sentBack = await tx
+      .select({ clientId: posCoverReopenings.clientId })
+      .from(posCoverReopenings)
+      .where(eq(posCoverReopenings.posId, posId));
+
+    return { ids: sentBack.map((one) => one.clientId) };
+  });
+
+/** The hub opened these again, or no longer has them: they stop being sent back. */
+export const settleReopened = ({ orgId, posId }: PosRef, { ids }: z.infer<typeof ReopenedAck>) =>
+  withOrg(orgId, async (tx) => {
+    if (ids.length) {
+      await tx
+        .delete(posCoverReopenings)
+        .where(and(eq(posCoverReopenings.posId, posId), inArray(posCoverReopenings.clientId, ids)));
+    }
+
+    return { ok: true };
   });

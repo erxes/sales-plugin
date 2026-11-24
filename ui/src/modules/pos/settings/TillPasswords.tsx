@@ -80,7 +80,10 @@ export const TillPasswords = ({ userIds }: { userIds: string[] }) => {
     >
       {userIds.length === 0 && (
         <p className="text-muted-foreground text-sm">
-          {t('till-passwords-none', 'Add admins or cashiers above, then save, to set theirs.')}
+          {t(
+            'till-passwords-none',
+            'Add admins or cashiers under General, then save, to set theirs.',
+          )}
         </p>
       )}
       <ul className="flex flex-col gap-2">

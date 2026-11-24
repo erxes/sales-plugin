@@ -28,6 +28,29 @@ export type WalletDraft = Omit<
     spendRules: NonNullable<WalletInput['spendRules']>;
   };
 
+/** The tab of the wallet's page each field is on. */
+export const WALLET_FIELD_TABS: Record<keyof WalletDraft, 'general' | 'points' | 'tiers' | 'time'> =
+  {
+    name: 'general',
+    ownerType: 'general',
+    frozenBlocks: 'general',
+    earnSegmentId: 'general',
+    currencyRatio: 'points',
+    pointValue: 'points',
+    spendRules: 'points',
+    tiers: 'tiers',
+    tierMeasure: 'tiers',
+    tierWindow: 'tiers',
+    tierWindowMonths: 'tiers',
+    tierCountsFrom: 'tiers',
+    tierOnlyUp: 'tiers',
+    resetPeriod: 'time',
+    resetTierTo: 'time',
+    expiryMode: 'time',
+    expiryMonths: 'time',
+    pendingDays: 'time',
+  };
+
 /** A saved threshold as typed: money spent as an amount, points and purchases as they are. */
 const thresholdText = (
   threshold: number | null | undefined,

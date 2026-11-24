@@ -46,6 +46,24 @@ export type CampaignDraft = {
   rules: RuleDraft[];
 };
 
+/** The tab of the campaign's page each field is on. */
+export const CAMPAIGN_FIELD_TABS: Record<
+  keyof CampaignDraft,
+  'campaign' | 'places' | 'earning' | 'restrictions'
+> = {
+  title: 'campaign',
+  description: 'campaign',
+  status: 'campaign',
+  order: 'campaign',
+  walletId: 'campaign',
+  rules: 'places',
+  amountSource: 'earning',
+  rounding: 'earning',
+  rows: 'earning',
+  scope: 'restrictions',
+  discountCheck: 'restrictions',
+};
+
 const EMPTY_SCOPE = {
   productIds: [],
   excludeProductIds: [],

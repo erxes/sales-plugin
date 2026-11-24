@@ -32,6 +32,33 @@ export type CampaignDraft = RestrictionsDraft & {
   buyWalletId: string | null;
 };
 
+/** The tab of the campaign's page each field is on. */
+export const CAMPAIGN_FIELD_TABS: Record<
+  keyof CampaignDraft,
+  'campaign' | 'gives' | 'restrictions' | 'limits' | 'buy'
+> = {
+  title: 'campaign',
+  description: 'campaign',
+  status: 'campaign',
+  startDate: 'campaign',
+  endDate: 'campaign',
+  finishDateOfUse: 'campaign',
+  voucherType: 'gives',
+  kind: 'gives',
+  value: 'gives',
+  bonusProductId: 'gives',
+  bonusCount: 'gives',
+  minimumSpend: 'restrictions',
+  maximumSpend: 'restrictions',
+  scope: 'restrictions',
+  ownerLimit: 'limits',
+  ownerLimitPeriod: 'limits',
+  validityCount: 'limits',
+  validityUnit: 'limits',
+  buyScore: 'buy',
+  buyWalletId: 'buy',
+};
+
 /** The form's values for a campaign, or a blank discount campaign giving from now on. */
 export const campaignDraftOf = (
   campaign: VoucherCampaign | undefined,
