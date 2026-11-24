@@ -7,23 +7,49 @@ import { expect, openTab } from './settings.ts';
 
 type Api = ReturnType<typeof coreClient>;
 
-/** A test gateway in core by name, connected once and kept across runs. */
-const gatewayNamed = async (api: Api, name: string) =>
-  (await api.payments.gateways()).data.find((gateway) => gateway.name === name) ??
-  api.integrations.connect({ key: 'test', name, keys: {} });
+/**
+ * Finds a test record by name, or creates it once and keeps it across runs. The light and dark
+ * projects run at once, so both can miss it and create it: the one that loses, refused for the
+ * taken name, reads the winner's.
+ */
+const findOrCreate = async <T>(find: () => Promise<T | undefined>, create: () => Promise<T>) => {
+  const found = await find();
 
-/** An eBarimt config in core by name, added once and kept across runs; never the default. */
+  if (found) return found;
+
+  try {
+    return await create();
+  } catch (error) {
+    const created = await find();
+
+    if (created) return created;
+
+    throw error;
+  }
+};
+
+/** A test gateway in core by name. */
+const gatewayNamed = async (api: Api, name: string) =>
+  findOrCreate(
+    async () => (await api.payments.gateways()).data.find((gateway) => gateway.name === name),
+    async () => api.integrations.connect({ key: 'test', name, keys: {} }),
+  );
+
+/** An eBarimt config in core by name; never the default. */
 const ebarimtNamed = async (api: Api, name: string) =>
-  (await api.ebarimt.configs()).data.find((config) => config.name === name) ??
-  api.ebarimt.createConfig({
-    name,
-    posApiUrl: 'http://127.0.0.1:7080',
-    companyName: 'E2E Branch LLC',
-    merchantTin: '12345678901',
-    districtCode: '0101',
-    classificationCode: '1234567',
-    isDefault: false,
-  });
+  findOrCreate(
+    async () => (await api.ebarimt.configs()).data.find((config) => config.name === name),
+    async () =>
+      api.ebarimt.createConfig({
+        name,
+        posApiUrl: 'http://127.0.0.1:7080',
+        companyName: 'E2E Branch LLC',
+        merchantTin: '12345678901',
+        districtCode: '0101',
+        classificationCode: '1234567',
+        isDefault: false,
+      }),
+  );
 
 /** Ticks B, then A, and picks the config, on the card the page shows. */
 const pickOnCard = async (page: Page) => {
