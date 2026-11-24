@@ -1,7 +1,6 @@
 import { EVENTS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
-import { queuePosReceipt } from '#/modules/ebarimt/pos-receipts.ts';
 import { queuePosErkhet } from '#/modules/erkhet/hooks.ts';
 import { queueLeadConversion } from '#/modules/leads/convert.ts';
 import { paidTotal } from '../schemas.ts';
@@ -12,7 +11,8 @@ import type { ClientOrder } from './schemas.ts';
 /** The order as it was before this push; undefined when it is new. */
 export type Before = { paidAt: Date | null; status: string } | undefined;
 
-const subjectOf = (order: ClientOrder) =>
+/** The customer or company the order is about, for its events. */
+export const subjectOf = (order: ClientOrder) =>
   order.buyerId && (order.buyerType === 'customer' || order.buyerType === 'company')
     ? { subjectType: order.buyerType, subjectId: order.buyerId }
     : { subjectType: null, subjectId: null };
@@ -25,8 +25,9 @@ const changesOf = (order: ClientOrder, before: Before) => ({
 });
 
 /**
- * Publishes what the push did and queues what follows from it, in the order's transaction:
- * eBarimt receipts, the Erkhet document and the buyer's lead conversion. Returns what to send
+ * Publishes what the push did and queues what follows from it, in the order's transaction: the
+ * Erkhet document and the buyer's lead conversion. The till issues the order's eBarimt receipts
+ * and pushes them with it (`receipts.ts`). Returns what to send
  * once it commits.
  */
 export const orderEffects = async (
@@ -92,9 +93,7 @@ export const orderEffects = async (
 
   const converts = changes.paid && Boolean(order.buyerId);
 
-  if (!action) return { receiptIds: [], erkhetLogId: null, converts };
-
-  const receiptIds = await queuePosReceipt(tx, ref, { ...saved, userId }, action);
+  if (!action) return { erkhetLogId: null, converts };
 
   const erkhetLogId = await queuePosErkhet(
     tx,
@@ -104,5 +103,5 @@ export const orderEffects = async (
     userId,
   );
 
-  return { receiptIds, erkhetLogId, converts };
+  return { erkhetLogId, converts };
 };

@@ -63,7 +63,10 @@ const BillChoice = ({
   );
 };
 
-/** Settles the order, then closes the dialog and prints its receipt. */
+/**
+ * Settles the order, then closes the dialog and prints its receipt. A receipt PosAPI refused or
+ * never got leaves the sale paid: the cashier is told, and sends it again from history.
+ */
 const useSettle = (setOpen: (open: boolean) => void, setPrinting: (id: string) => void) => {
   const queryClient = useQueryClient();
 
@@ -71,6 +74,17 @@ const useSettle = (setOpen: (open: boolean) => void, setPrinting: (id: string) =
     orpc.orders.settle.mutationOptions({
       onSuccess: async (paid) => {
         await refreshOrders(queryClient);
+
+        const issued = await queryClient.query(
+          orpc.receipts.ofOrder.queryOptions({ input: { orderId: paid.id } }),
+        );
+
+        const failed = issued.find((receipt) => receipt.status === 'failed');
+
+        if (failed) {
+          onError(`И-баримт гарсангүй: ${failed.error ?? ''}. Түүхээс дахин илгээнэ үү.`);
+        }
+
         setOpen(false);
         setPrinting(paid.id);
       },
@@ -87,9 +101,13 @@ export const Ebarimt = () => {
   const [open, setOpen] = useState(false);
   const buyer = useAtomValue(buyerAtom);
 
+  // A company buyer gets a company's receipt, under its registration number.
   const companyCode =
     buyer?.kind === 'company' && /^\d{7,12}$/.test(buyer.code ?? '') ? buyer.code : null;
-  // A company buyer gets a company's receipt, under its registration number.
+
+  // A customer whose code is 8 digits has it as their eBarimt consumer number.
+  const consumerNo =
+    buyer?.kind === 'customer' && /^\d{8}$/.test(buyer.code ?? '') ? buyer.code : null;
 
   const [billType, setBillType] = useState<NonNullable<BillType>>(
     companyCode ? 'company' : 'person',
@@ -113,6 +131,7 @@ export const Ebarimt = () => {
       billType: type,
       registerNumber: type === 'company' ? (check.company?.registerNumber ?? null) : null,
       companyName: type === 'company' ? (check.company?.name ?? null) : null,
+      consumerNo: type === 'person' ? consumerNo : null,
     });
 
   return (

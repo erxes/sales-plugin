@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
-import type { Order } from '@/lib/types';
+import type { Order, Receipt } from '@/lib/types';
 import { paidByType, paymentLabel } from '@/modules/payment/labels';
+import { EbarimtBlock } from './EbarimtBlock';
 import { PrintPortal } from './PrintPortal';
 
 const stamp = (date: Date | null) =>
@@ -134,10 +135,12 @@ const ReceiptContent = ({
   order,
   kind,
   onlyNew,
+  receipts,
 }: {
   order: Order;
   kind: ReceiptKind;
   onlyNew?: boolean;
+  receipts?: Receipt[];
 }) => (
   <div className="receipt-print space-y-2">
     <Header order={order} />
@@ -150,10 +153,17 @@ const ReceiptContent = ({
       </>
     )}
     {kind === 'ebarimt' && (
-      <footer className="receipt-print__section text-center text-[11px]">Баярлалаа!</footer>
+      <>
+        <EbarimtBlock order={order} receipts={receipts} />
+        <footer className="receipt-print__section text-center text-[11px]">Баярлалаа!</footer>
+      </>
     )}
   </div>
 );
+
+/** The order's eBarimt receipts, for the sale's printout only. */
+const useOrderReceipts = (orderId: string, enabled: boolean) =>
+  useQuery({ ...orpc.receipts.ofOrder.queryOptions({ input: { orderId } }), enabled });
 
 /**
  * Prints an order's receipt without leaving the page, once the order is loaded; a kitchen ticket
@@ -171,10 +181,12 @@ export const PrintReceipt = ({
   onDone: () => void;
 }) => {
   const { data: order } = useQuery(orpc.orders.detail.queryOptions({ input: { id: orderId } }));
+  const { data: receipts } = useOrderReceipts(orderId, kind === 'ebarimt');
 
-  return order ? (
+  // The sale's receipt prints once its eBarimt receipts are here too.
+  return order && (receipts || kind !== 'ebarimt') ? (
     <PrintPortal onDone={onDone}>
-      <ReceiptContent order={order} kind={kind} onlyNew={onlyNew} />
+      <ReceiptContent order={order} kind={kind} onlyNew={onlyNew} receipts={receipts} />
     </PrintPortal>
   ) : null;
 };
@@ -189,11 +201,14 @@ export const ReceiptPage = ({ kind }: { kind: 'ebarimt' | 'progress' }) => {
     enabled: Boolean(id),
   });
 
+  const { data: receipts } = useOrderReceipts(id, kind === 'ebarimt' && Boolean(id));
+
   if (!order) return null;
 
   return (
     <>
       <ReceiptContent
+        receipts={receipts}
         order={order}
         kind={kind === 'ebarimt' ? 'ebarimt' : params.has('customer') ? 'customer' : 'kitchen'}
       />

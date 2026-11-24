@@ -10,7 +10,19 @@ export type SaleLine = Pick<
   'id' | 'productId' | 'name' | 'quantity' | 'unitPrice' | 'discount' | 'amount'
 >;
 
-type Rule = typeof ebarimtProductRules.$inferSelect;
+/** What a product rule decides by: the products and stages it covers, and the tax it sets. */
+export type TaxRule = Pick<
+  typeof ebarimtProductRules.$inferSelect,
+  | 'kind'
+  | 'productIds'
+  | 'categoryIds'
+  | 'excludeProductIds'
+  | 'excludeCategoryIds'
+  | 'stageIds'
+  | 'taxType'
+  | 'taxCode'
+  | 'taxPercent'
+>;
 
 const EPSILON = 1e-9;
 
@@ -83,7 +95,7 @@ const overlaps = (a: string[], b: string[]) => a.some((value) => b.includes(valu
 
 /** The rule covers the product: listed or in a listed category, and not excluded. */
 export const ruleCovers = (
-  rule: Rule,
+  rule: TaxRule,
   productId: string,
   categoryPath: string[],
   stageId: string | null,
@@ -110,7 +122,7 @@ export interface LineTax {
  * its product. Only VAT_ABLE lines carry VAT and city tax.
  */
 export const lineTax = (
-  rules: Rule[],
+  rules: TaxRule[],
   config: { vatPercent: number; cityTaxPercent: number },
   product: { id: string; categoryPath: string[] } | null,
   stageId: string | null,

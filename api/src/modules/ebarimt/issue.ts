@@ -24,6 +24,7 @@ import {
 } from './config.ts';
 import { type Sale, saleOf } from './content.ts';
 import { putReceipt } from './posapi.ts';
+import { queueRecord, recordQuietly } from './register.ts';
 
 export type Receipt = typeof ebarimtReceipts.$inferSelect;
 
@@ -192,6 +193,8 @@ const send = async (
 
     if (built.previous) await update(tx, built.previous.id, { inactiveAt: new Date() });
 
+    await queueRecord(tx, orgId, receipt.id);
+
     await publishEvent(tx, {
       type: EVENTS.ebarimtIssued,
       payload: {
@@ -211,6 +214,8 @@ const send = async (
 
     return issued;
   });
+
+  await recordQuietly(orgId, [receipt.id]);
 
   return { receipt: row, retryable: false };
 };
@@ -254,7 +259,12 @@ export const issueReceipt = async (orgId: string, receipt: Receipt): Promise<Out
       ebarimtConfigsOf(orgId),
     ]);
 
-    if (!sale) return await fail(orgId, receipt.id, 'The sale is gone', false);
+    if (!sale) {
+      const why =
+        receipt.contentType === 'deal' ? 'The sale is gone' : 'The POS till sends its own receipts';
+
+      return await fail(orgId, receipt.id, why, false);
+    }
 
     if (!local) return await fail(orgId, receipt.id, 'eBarimt is off for this sale', false);
 

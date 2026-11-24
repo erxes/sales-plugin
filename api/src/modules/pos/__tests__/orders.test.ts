@@ -33,6 +33,7 @@ const order = (id: string, fields: Partial<Parameters<typeof saveOrders>[1][numb
   mobileAmount: 0,
   paidAmounts: [],
   lines: [],
+  receipts: [],
   ...fields,
 });
 

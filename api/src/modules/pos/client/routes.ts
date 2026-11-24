@@ -33,7 +33,10 @@ import {
   PushCover,
   PushOrders,
   ReopenedAck,
+  TillInvoiceCreate,
+  TillInvoiceRef,
 } from './schemas.ts';
+import { cancelTillInvoice, checkTillInvoice, createTillInvoice } from './invoices.ts';
 import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
 import { remainders } from '#/modules/erkhet/stock.ts';
 import { cancelOrder, reopenedCovers, saveCover, saveOrders, settleReopened } from './sync.ts';
@@ -159,6 +162,15 @@ export const posClientRoutes = () => {
       remainders: await remainders(pos.orgId, { productIds: body.productIds, posId: pos.posId }),
     }),
   );
+
+  /** An online payment: core's invoice for the till's unpaid order, through one of its gateways. */
+  post(router, '/invoices', TillInvoiceCreate, createTillInvoice);
+
+  /** The invoice as core has it now: the till asks until it is paid. */
+  post(router, '/invoices/check', TillInvoiceRef, checkTillInvoice);
+
+  /** The cashier backed out: the waiting invoice is cancelled. */
+  post(router, '/invoices/cancel', TillInvoiceRef, cancelTillInvoice);
 
   /** A cash-up the cashier confirmed. */
   post(router, '/covers', PushCover, saveCover);

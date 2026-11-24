@@ -6,7 +6,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { posCoverReopenings, posCovers } from '#/db/schema/posCovers.ts';
-import { sendQuietly as sendReceipts } from '#/modules/ebarimt/send.ts';
+import { recordQuietly } from '#/modules/ebarimt/register.ts';
 import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
@@ -15,9 +15,10 @@ import { redeemPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
 import { syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity } from '../activity.ts';
-import { orderEffects } from './effects.ts';
+import { orderEffects, subjectOf } from './effects.ts';
 import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
+import { saveTillReceipts } from './receipts.ts';
 import type { CancelOrder, ClientOrder, PushCover, ReopenedAck } from './schemas.ts';
 import { pickedCoverage, releaseOrderVouchers, syncOrderVouchers } from './vouchers.ts';
 
@@ -55,7 +56,10 @@ const lockOrder = (tx: Tx, posId: string, clientId: string) =>
 const writeOrder = async (
   tx: Tx,
   { orgId, posId }: PosRef,
-  values: Omit<ClientOrder, 'id' | 'lines'> & { totalAmount: number; currency: string },
+  values: Omit<ClientOrder, 'id' | 'lines' | 'receipts'> & {
+    totalAmount: number;
+    currency: string;
+  },
   clientId: string,
   paid: boolean,
 ) => {
@@ -106,6 +110,7 @@ const upsertOrder = async (
     lines: _lines,
     couponCode: _couponCode,
     voucherId: _voucherId,
+    receipts,
     ...fields
   } = order;
 
@@ -154,8 +159,16 @@ const upsertOrder = async (
     }
   }
 
+  const unrecorded = await saveTillReceipts(
+    tx,
+    ref,
+    { ...saved, userId: order.userId ?? null, subject: subjectOf(order) },
+    receipts,
+  );
+
   return {
     id: saved.id,
+    unrecorded,
     ...(await orderEffects(
       tx,
       ref,
@@ -172,7 +185,10 @@ const upsertOrder = async (
   };
 };
 
-/** One order: saved in its own transaction, then its receipts, Erkhet and leads sent. */
+/**
+ * One order: saved in its own transaction, then its till's receipts recorded in core's register,
+ * and Erkhet and leads sent.
+ */
 const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
   const prices = priced(order);
 
@@ -187,7 +203,7 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
 
     if ('error' in saved) return { clientId: order.id, error: saved.error };
 
-    await sendReceipts(ref.orgId, saved.receiptIds);
+    await recordQuietly(ref.orgId, saved.unrecorded);
 
     if (saved.erkhetLogId) await sendQuietly(ref.orgId, saved.erkhetLogId);
 

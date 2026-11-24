@@ -34,11 +34,37 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       by email and password. New: each admin and cashier gets a till password in the POS
       settings (`posPasswords`, `sales_pos_passwords`, scrypt); the config carries the hashes
       and the hub checks a sign-in itself, so it works offline. Same email and password screen.
-- [ ] eBarimt. Old: the posclient called the shop's PosAPI (`ebarimtUrl/rest/receipt`), which
-      works offline and prints the receipt at the till. New: the hub does the same and pushes
-      the receipt with the order; `/pos-client/orders` takes it and skips `queuePosReceipt`.
-- [ ] Online payments. `GenerateInvoiceUrl` and `invoiceUpdated` came from the old payment
-      plugin (QPay and others). Find what core offers plugins for invoices; a **gap** if none.
+- [x] eBarimt. Old: the posclient called the shop's PosAPI (`ebarimtUrl/rest/receipt`), which
+      works offline and prints the receipt at the till. New: the hub does the same with the
+      config's eBarimt config (`posApiUrl`, merchant, VAT and city tax) and sales' product rules
+      and groups (`receiptRules`), built by sales' own builder (`@sales/api/ebarimt`). Settling a
+      paid order makes the receipt in its transaction, then sends it: a person's with the buyer's
+      8-digit code as consumer number, or a company's under the tax number of its register; lines
+      taxed NOT_SEND print as an inner receipt. A refusal or an unreachable PosAPI keeps the sale
+      paid and the receipt failed, with why, for the cashier to send again from History. A return
+      gives issued receipts back (`DELETE /rest/receipt`). The printout shows the bill id, lottery
+      and QR. The push carries the order's receipts (`receipts`, always, even none); sales keeps
+      them in `sales_ebarimt_receipts` (`issuer` till, the POS's `ebarimtId`), idempotent by the
+      hub's ids, and sends nothing to PosAPI for that order; erxes leaves sending again and
+      returning them to the till
+- [x] Core's eBarimt register: each receipt or return that went through, a till's and a deal's,
+      is recorded with `ebarimt.recordReceipt` once the transaction that settled it commits
+      (`api/src/modules/ebarimt/register.ts`): the sale as `pos_order` or `deal` and its id, the
+      receipt's key as `dedupeKey`, its eBarimt config as `settingsId`, and a return's receipt
+      (or a replaced one) recorded first as `previousId`. Core's id stays on the row
+      (`coreReceiptId`); while core is out of reach the `ebarimt.record` job, and the order's next
+      push, record it again. A failed receipt stays sales' own
+- [x] Sales sends no receipt of its own for a POS order: the push always carries the till's
+      (`receipts`, none by default), and the API's and e2e receipt flows run on deals and till
+      receipts
+- [x] Online payments. Old: `GenerateInvoiceUrl` and `invoiceUpdated` from the payment plugin. New:
+      the payment dialog offers the POS's gateways (`paymentGateways`); the hub asks
+      `/pos-client/invoices` for core's invoice (`payments.createInvoice` with the gateway,
+      `taxReceipt: false`, the hub's order id as `pos_order` reference), shows its QR and links,
+      and asks `/pos-client/invoices/check` every 3 s. Paid, the amount goes on the order under the
+      gateway's key and the receipt dialog opens. Backing out, settling another way or deleting
+      the order cancels a waiting one (`/pos-client/invoices/cancel`). Online only: the dialog
+      says so
 - [x] Remainders. `refetchRemainder` read stock from Erkhet. Now `/pos-client/remainders` counts
       it in the POS's Erkhet account and location; the hub keeps it, takes paid orders off it,
       and with `checkRemainder` sells no more than it, offline too.
@@ -54,6 +80,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] `pos/AGENTS.md`
 - [x] `pos/Dockerfile`: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .`; the
       SQLite file on the `/data` volume
+- [x] CI pushes `erxes/sales-pos-hub:sha-<12>` and `:main` on pushes to main (`push-pos`);
+      `pos/deploy` runs it on a shop computer with Docker, PosAPI on the host as
+      `host.docker.internal`
+- [ ] A Windows installer that sets the hub up without Docker
 - [x] Contract types for `/pos-client/config` imported from `api/` (`@sales/api/pos-client`), written once
 - [x] The same for the push routes' answers (`PushOrdersAnswer`, `PushCoverAnswer`)
 

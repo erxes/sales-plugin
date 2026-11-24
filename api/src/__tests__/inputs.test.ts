@@ -106,6 +106,7 @@ const seed = async (orgId: string): Promise<Seeded> => {
           isTake: false,
         },
       ],
+      receipts: [],
     },
   ]);
 

@@ -12,7 +12,8 @@ import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom } from '@/store/ui.store';
 import { Ebarimt } from './Ebarimt';
-import { paymentLabel } from './labels';
+import { GatewayEntry } from './GatewayEntry';
+import { GATEWAY_PREFIX, paymentLabel } from './labels';
 import { PaymentEntry } from './PaymentEntry';
 import { SelectPaymentType } from './SelectPaymentType';
 
@@ -57,7 +58,11 @@ const PaymentSection = () => {
         {type ? `${paymentLabel(config, type)}:` : 'Төлбөрийн нөхцөлөө сонгоно уу.'}
       </h2>
       <ScrollArea className="flex-1">
-        {type ? <PaymentEntry key={type} /> : <SelectPaymentType />}
+        {!type && <SelectPaymentType />}
+        {type?.startsWith(GATEWAY_PREFIX) && (
+          <GatewayEntry key={type} gatewayId={type.slice(GATEWAY_PREFIX.length)} />
+        )}
+        {type && !type.startsWith(GATEWAY_PREFIX) && <PaymentEntry key={type} />}
       </ScrollArea>
     </div>
   );

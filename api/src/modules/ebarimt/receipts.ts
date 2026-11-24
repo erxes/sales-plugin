@@ -56,6 +56,15 @@ const conditions = (filters: ReceiptFilters, userId: string) => {
   );
 };
 
+/** A till's receipt went to the shop's PosAPI, which sales can't reach: the till acts on it. */
+const notTills = (receipt: { issuer: string }, action: string) => {
+  if (receipt.issuer === 'till') {
+    throw new ORPCError('CONFLICT', {
+      message: `The POS till issued this receipt: ${action} at the till`,
+    });
+  }
+};
+
 /** Newest first; `nextCursor` is the id to pass for the next page. */
 const list = reads(view)
   .input(
@@ -140,6 +149,8 @@ const resend = callsCore(manage)
       throw new ORPCError('CONFLICT', { message: 'Only a failed receipt can be sent again' });
     }
 
+    notTills(receipt, 'send it again from the order');
+
     const sent = await sendReceipt(member.orgId, receipt.id, 'retry');
 
     return one(sent.receipt ? [sent.receipt] : []);
@@ -160,6 +171,8 @@ const returnOne = callsCore(manage)
           message: 'Only an issued, active receipt can be returned',
         });
       }
+
+      notTills(receipt, 'return the order');
 
       return queueReturns(tx, member.orgId, {
         contentType: receipt.contentType,

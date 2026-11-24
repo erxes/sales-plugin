@@ -12,7 +12,13 @@ const BANK_LABELS: Record<Bank, string> = {
 
 export const isBank = (type: string): type is Bank => BANKS.some((bank) => bank === type);
 
-/** A payment type's name: cash, mobile and the banks by their own, the POS's by its title. */
+/** The payment type an online gateway's choice stands for in the payment dialog. */
+export const GATEWAY_PREFIX = 'gateway:';
+
+/**
+ * A payment type's name: cash, mobile and the banks by their own, the POS's by its title, an
+ * online gateway's payment by the gateway's name.
+ */
 export const paymentLabel = (config: Config, type: string) => {
   if (type === 'cash') return 'Бэлнээр';
 
@@ -20,7 +26,17 @@ export const paymentLabel = (config: Config, type: string) => {
 
   if (isBank(type)) return BANK_LABELS[type];
 
-  return config.pos.paymentTypes.find((one) => one.type === type)?.title || type;
+  if (type.startsWith(GATEWAY_PREFIX)) {
+    const id = type.slice(GATEWAY_PREFIX.length);
+
+    return config.paymentGateways.find((gateway) => gateway.id === id)?.name ?? type;
+  }
+
+  return (
+    config.pos.paymentTypes.find((one) => one.type === type)?.title ||
+    config.paymentGateways.find((gateway) => gateway.key === type)?.name ||
+    type
+  );
 };
 
 /** The order's other payments, one per type with their sum. */

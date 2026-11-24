@@ -197,12 +197,26 @@ export const removeRow = async (page: Page, title: string) => {
 
 const PushAnswer = z.object({ orders: z.array(z.object({ id: z.string() })) });
 
-/** Sends what the POS app sends for one paid order, signed with its POS's token: 2 × 2,500 MNT. */
+/** A receipt the POS hub issued at its shop's PosAPI, as it pushes it with the order. */
+export const tillReceipt = (fields: Record<string, unknown>) => ({
+  id: `till-${unique()}`,
+  kind: 'put',
+  type: 'B2C_RECEIPT',
+  totalAmount: 500_000,
+  totalVat: 45_455,
+  totalCityTax: 0,
+  ...fields,
+});
+
+/**
+ * Sends what the POS hub sends for one paid order, signed with its POS's token: 2 × 2,500 MNT, with
+ * the eBarimt receipts the hub issued for it.
+ */
 export const paidOrder = async (
   page: Page,
   pluginURL: string,
   pos: { token: string },
-  number: string,
+  { number, receipts }: { number: string; receipts: Record<string, unknown>[] },
 ) => {
   const now = new Date().toISOString();
 
@@ -219,6 +233,7 @@ export const paidOrder = async (
           paidAt: now,
           cashAmount: 500_000,
           lines: [{ productId: 'e2e-latte', name: 'Latte', quantity: 2, unitPrice: 250_000 }],
+          receipts,
         },
       ],
     },
@@ -231,19 +246,53 @@ export const paidOrder = async (
   return orders[0]?.id ?? '';
 };
 
-/** The order's receipts once PosAPI's first answer is in. */
-export const receiptsOf = async (sales: Client, orderId: string) => {
+/**
+ * A deal of 2 × 2,500 MNT, numbered `<prefix>1` by its own pipeline, moved into the stage that issues
+ * its eBarimt receipt.
+ */
+export const paidDeal = async (api: ReturnType<typeof coreClient>, sales: Client) => {
+  const prefix = `E2E-${unique()}-`;
+  const board = await sales.boards.create({ name: `Board ${unique()}` });
+
+  const pipeline = await sales.pipelines.create({
+    boardId: board.id,
+    name: 'Retail',
+    numberFormat: prefix,
+    stages: [{ name: 'New' }, { name: 'Paid' }],
+  });
+
+  const { stages } = await sales.pipelines.get({ id: pipeline.id });
+  const [open, paid] = stages;
+  const product = await productIn(api, 'Desk');
+
+  await sales.ebarimt.saveStageConfig({
+    stageId: paid?.id ?? '',
+    kind: 'put',
+    title: `Paid ${prefix}`,
+  });
+
+  const deal = await sales.deals.create({
+    stageId: open?.id ?? '',
+    name: `Desk ${unique()}`,
+    lines: [{ productId: product.id, quantity: 2, unitPrice: 250_000 }],
+  });
+
+  await sales.deals.move({ id: deal.id, stageId: paid?.id ?? '' });
+
+  return { id: deal.id, number: `${prefix}1` };
+};
+
+/** The deal's or POS order's receipts once PosAPI's first answer is in. */
+export const receiptsOf = async (sales: Client, contentId: string) => {
   await expect
     .poll(
       async () =>
-        (await sales.ebarimt.receipts({ contentType: 'pos_order', contentId: orderId })).items.map(
-          (receipt) => receipt.status,
-        ),
+        (await sales.ebarimt.receipts({ contentId })).items.map((receipt) => receipt.status),
       LOADED,
     )
     .not.toContain('pending');
 
-  return (await sales.ebarimt.receipts({ contentType: 'pos_order', contentId: orderId })).items;
+  return (await sales.ebarimt.receipts({ contentId })).items;
 };
 
 /** Narrows the receipts list with the filter bar's Number field. */

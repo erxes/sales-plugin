@@ -39,3 +39,9 @@ export type ReportDateType = NonNullable<Inputs['report']['daily']['dateType']>;
 
 /** What the order history asks the hub for. */
 export type OrderListInput = Inputs['orders']['list'];
+
+/** An eBarimt receipt the hub issued for an order, or its return. */
+export type Receipt = Outputs['receipts']['ofOrder'][number];
+
+/** An online payment's invoice, with the QR and links the payer opens. */
+export type Invoice = Outputs['invoices']['create'];

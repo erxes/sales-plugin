@@ -4,7 +4,7 @@ import type { CONTENT_TYPES } from '#/db/schema/ebarimt.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { inDealCurrency } from '#/modules/deals/lines.service.ts';
 import { pipelines, stages, type PaymentType } from '#/db/schema/pipelines.ts';
-import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import type { posOrders } from '#/db/schema/pos.ts';
 import type { ReceiptContent } from './build.ts';
 import type { BuyerSource } from './buyer.ts';
 
@@ -86,47 +86,11 @@ const dealSale = (orgId: string, dealId: string) =>
     };
   });
 
-/** The POS order with its lines as a sale; null when it is gone. */
-const orderSale = (orgId: string, orderId: string) =>
-  withOrg(orgId, async (tx): Promise<Sale | null> => {
-    const [found] = await tx
-      .select({ order: posOrders, paymentTypes: pos.paymentTypes, ebarimtId: pos.ebarimtId })
-      .from(posOrders)
-      .innerJoin(pos, eq(pos.id, posOrders.posId))
-      .where(eq(posOrders.id, orderId));
-
-    if (!found) return null;
-
-    const { order } = found;
-
-    const lines = await tx
-      .select()
-      .from(posOrderLines)
-      .where(eq(posOrderLines.orderId, orderId))
-      .orderBy(asc(posOrderLines.order));
-
-    return {
-      currency: order.currency,
-      ebarimtId: found.ebarimtId,
-      content: {
-        number: order.number,
-        date: order.paidAt ?? new Date(),
-        payments: paymentsOf(order),
-        unreceipted: unreceipted(found.paymentTypes),
-        customerId: order.buyerType === 'customer' ? order.buyerId : null,
-        companyId: order.buyerType === 'company' ? order.buyerId : null,
-        properties: {},
-        billTo: order.billTo,
-        lines: lines.map(lineOf),
-      },
-    };
-  });
-
-/** The deal or POS order a receipt is for, read in its own transaction. */
+/**
+ * The deal a receipt is for, read in its own transaction; null when it is gone, and for a POS
+ * order's, which its till issues at its shop's PosAPI.
+ */
 export const saleOf = (
   orgId: string,
   receipt: { contentType: (typeof CONTENT_TYPES)[number]; contentId: string },
-) =>
-  receipt.contentType === 'deal'
-    ? dealSale(orgId, receipt.contentId)
-    : orderSale(orgId, receipt.contentId);
+) => (receipt.contentType === 'deal' ? dealSale(orgId, receipt.contentId) : Promise.resolve(null));

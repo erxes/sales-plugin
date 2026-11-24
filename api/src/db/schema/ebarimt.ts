@@ -26,6 +26,9 @@ export const STAGE_CONFIG_KINDS = ['put', 'return'] as const;
 export const CONTENT_TYPES = ['deal', 'pos_order'] as const;
 export const RECEIPT_KINDS = ['put', 'return'] as const;
 
+/** Who sent it to PosAPI: sales, or a POS hub at the till, which pushes it with its order. */
+export const RECEIPT_ISSUERS = ['sales', 'till'] as const;
+
 /** `unsent`: built but kept off PosAPI (skip mode, or lines taxed NOT_SEND). */
 export const RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unsent'] as const;
 
@@ -198,6 +201,8 @@ export const ebarimtReceipts = table(
     stageId: text(),
     /** Core's eBarimt config it went to PosAPI with; its return goes the same way. */
     ebarimtId: text(),
+    /** A till's receipt went to the shop's PosAPI: only that till sends it again or returns it. */
+    issuer: text({ enum: RECEIPT_ISSUERS }).notNull().default('sales'),
     number: text(),
     status: text({ enum: RECEIPT_STATUSES }).notNull().default('pending'),
     type: text({ enum: ['B2C_RECEIPT', 'B2B_RECEIPT'] }),
@@ -219,6 +224,8 @@ export const ebarimtReceipts = table(
     returnOfId: text(),
     /** A put that replaced an earlier receipt of the same sale. */
     replacesId: text(),
+    /** Its id in core's register once `recordReceipt` took it; null: not in core yet. */
+    coreReceiptId: text(),
     /** Returned or replaced: no longer counts. */
     inactiveAt: timestamp({ withTimezone: true }),
     /** When a send last took it; a pending one taken over two minutes ago was interrupted. */

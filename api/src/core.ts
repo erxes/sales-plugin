@@ -160,6 +160,9 @@ export const ERKHET_JOB = 'erkhet.sync';
 /** `<api>/jobs/ebarimt.send`: sends a receipt or return the first try missed (`modules/ebarimt/jobs.ts`). */
 export const EBARIMT_JOB = 'ebarimt.send';
 
+/** `<api>/jobs/ebarimt.record`: records a receipt in core's register once core answers (`modules/ebarimt/register.ts`). */
+export const EBARIMT_RECORD_JOB = 'ebarimt.record';
+
 /** Core's invoice events: what an online invoice paid goes on its deal (`modules/deals/invoices.ts`). */
 export const PAYMENT_EVENTS = 'core.payment.';
 
@@ -248,6 +251,7 @@ export const manifest = {
     { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
     { name: ERKHET_JOB },
     { name: EBARIMT_JOB },
+    { name: EBARIMT_RECORD_JOB },
     // Hourly, so each organisation's day starts on time in any time zone (`modules/loyalty/runs.ts`).
     { name: LOYALTY_PERIOD_JOB, cron: '5 * * * *' },
     // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.

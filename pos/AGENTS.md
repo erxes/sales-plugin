@@ -32,3 +32,6 @@ ported.
   `pnpm dev:pos-ui` the till on 3498, proxying `/rpc` to the hub.
 - Image: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .` from the repo root.
   The sales API is bundled into the hub's `dist`; libSQL's native module installs in the image.
+  CI pushes it to Docker Hub as `erxes/sales-pos-hub`; `deploy/compose.yaml` runs it in a shop.
+- eBarimt: the hub issues receipts at the shop's PosAPI with sales' builder
+  (`@sales/api/ebarimt`), never the sales API, and pushes them with their order (`server/src/ebarimt`).

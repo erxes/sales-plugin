@@ -2,12 +2,15 @@ import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { takeSold } from '#/remainders/remainders.ts';
+import { issuesReceipts, queueReceipt, queueReturns, sendWaiting } from '#/ebarimt/issue.ts';
+import { cancelWaitingInvoices } from '#/invoices/invoices.ts';
 import { db } from '#/db/client.ts';
 import { logOrder } from '#/logs/write.ts';
 import { orderItems, orders, SALE_TYPES } from '#/db/schema.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
 import type { Till } from './save.ts';
+import type { ReceiptBuyer } from '#/ebarimt/issue.ts';
 import type { AddPayment, CancelInput, ReturnInput, Settle } from './shapes.ts';
 import { statusAfter } from './status.ts';
 
@@ -72,11 +75,15 @@ const markPaid = async (
   till: Till,
   order: OrderDetail,
   fields: Partial<typeof orders.$inferInsert>,
+  buyer: ReceiptBuyer | null,
 ) => {
   const now = new Date();
 
   await db.transaction(async (tx) => {
     await takeSold(tx, till.posId, order.items);
+
+    if (buyer && issuesReceipts(till)) await queueReceipt(tx, till, order.id, buyer);
+
     await tx
       .update(orders)
       .set({
@@ -95,8 +102,21 @@ const markPaid = async (
   });
 };
 
-/** Closes a sale its payments cover exactly, with the eBarimt receipt the buyer asked for. */
-export const settle = (till: Till, input: z.infer<typeof Settle>) =>
+/**
+ * Closes a sale its payments cover exactly, then issues the eBarimt receipt the buyer asked for and
+ * cancels the order's invoices still waiting. A receipt PosAPI refused or never got keeps the sale
+ * paid; the cashier sends it again from history.
+ */
+export const settle = async (till: Till, input: z.infer<typeof Settle>) => {
+  const paid = await settleOrder(till, input);
+
+  await sendWaiting(till, input.id);
+  await cancelWaitingInvoices(till, input.id);
+
+  return orderDetail(db, till.posId, paid.id);
+};
+
+const settleOrder = (till: Till, input: z.infer<typeof Settle>) =>
   changed(till, input.id, async (found) => {
     const order = unpaid(found);
 
@@ -114,11 +134,25 @@ export const settle = (till: Till, input: z.infer<typeof Settle>) =>
       throw new ORPCError('BAD_REQUEST', { message: 'Байгууллагын регистрийн дугаар оруулна уу' });
     }
 
-    await markPaid(till, order, {
-      billType: input.billType,
-      registerNumber: input.billType === 'company' ? (input.registerNumber ?? null) : null,
-      companyName: input.billType === 'company' ? (input.companyName ?? null) : null,
-    });
+    const company = input.billType === 'company';
+
+    await markPaid(
+      till,
+      order,
+      {
+        billType: input.billType,
+        registerNumber: company ? (input.registerNumber ?? null) : null,
+        companyName: company ? (input.companyName ?? null) : null,
+      },
+      input.billType === 'inner'
+        ? null
+        : {
+            billType: input.billType,
+            registerNumber: input.registerNumber ?? null,
+            companyName: input.companyName ?? null,
+            consumerNo: input.consumerNo ?? null,
+          },
+    );
   });
 
 /** Closes a spend, loss or reject order: stock out with nothing paid. */
@@ -132,12 +166,12 @@ export const finish = (till: Till, id: string) =>
       });
     }
 
-    await markPaid(till, order, {
-      billType: 'inner',
-      cashAmount: 0,
-      mobileAmount: 0,
-      paidAmounts: [],
-    });
+    await markPaid(
+      till,
+      order,
+      { billType: 'inner', cashAmount: 0, mobileAmount: 0, paidAmounts: [] },
+      null,
+    );
   });
 
 /** Deletes an unpaid order, given the POS's order password when it has one. */
@@ -149,6 +183,7 @@ export const cancel = async (till: Till, { id, password }: z.infer<typeof Cancel
 
   const before = unpaid(await orderDetail(db, till.posId, id));
 
+  await cancelWaitingInvoices(till, id);
   await db.transaction(async (tx) => {
     await tx.delete(orders).where(and(eq(orders.posId, till.posId), eq(orders.id, id)));
     await logOrder(tx, {
@@ -168,8 +203,17 @@ export const cancel = async (till: Till, { id, password }: z.infer<typeof Cancel
 /**
  * Returns a paid sale: what goes back to the buyer must be what they paid. An admin's to do, as
  * in the old client: a cashier who could return their own sales could hide what a cash-up counts.
+ * Its issued eBarimt receipts are given back at PosAPI once the return is saved.
  */
-export const returnOrder = (till: Till, input: z.infer<typeof ReturnInput>) =>
+export const returnOrder = async (till: Till, input: z.infer<typeof ReturnInput>) => {
+  const returned = await returnSale(till, input);
+
+  await sendWaiting(till, input.id);
+
+  return orderDetail(db, till.posId, returned.id);
+};
+
+const returnSale = (till: Till, input: z.infer<typeof ReturnInput>) =>
   changed(till, input.id, async (order) => {
     if (!till.config.pos.adminIds.includes(till.userId)) {
       throw new ORPCError('FORBIDDEN', { message: 'Захиалгыг зөвхөн админ буцаана' });
@@ -188,6 +232,7 @@ export const returnOrder = (till: Till, input: z.infer<typeof ReturnInput>) =>
     }
 
     await db.transaction(async (tx) => {
+      await queueReturns(tx, till, order.id);
       await tx
         .update(orders)
         .set({

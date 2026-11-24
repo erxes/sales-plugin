@@ -1,6 +1,6 @@
-import type { ebarimtProductRules, TAX_TYPES } from '#/db/schema/ebarimt.ts';
+import type { TAX_TYPES } from '#/db/schema/ebarimt.ts';
 import type { ReceiptConfig } from './config.ts';
-import { combineGroups, lineTax, type SaleLine } from './lines.ts';
+import { combineGroups, lineTax, type SaleLine, type TaxRule } from './lines.ts';
 
 // Builds the PosAPI 3.0 receipt. The plugin keeps money in the smallest unit;
 // PosAPI takes tögrög with two decimals, so amounts are divided by 100 only here.
@@ -43,10 +43,24 @@ export interface ProductInfo {
   categoryPath: string[];
 }
 
+/** What the builder reads of the settings: the merchant, its taxes and the payment codes. */
+export type BuildConfig = Pick<
+  ReceiptConfig,
+  | 'merchantTin'
+  | 'districtCode'
+  | 'branchNo'
+  | 'posNo'
+  | 'vatPercent'
+  | 'cityTaxPercent'
+  | 'classificationCode'
+  | 'paymentCodes'
+  | 'preTaxPaymentTypes'
+>;
+
 export interface BuildInput {
   content: ReceiptContent;
-  config: ReceiptConfig;
-  rules: (typeof ebarimtProductRules.$inferSelect)[];
+  config: BuildConfig;
+  rules: TaxRule[];
   groups: { mainProductId: string; subProductId: string }[];
   products: Map<string, ProductInfo>;
   buyer: Buyer;
@@ -66,14 +80,14 @@ interface Item {
 }
 
 /** Payment types the receipt leaves out: an earlier receipt covered them, or they take none. */
-const notReceipted = (content: ReceiptContent, config: ReceiptConfig) =>
+const notReceipted = (content: ReceiptContent, config: BuildConfig) =>
   new Set([...config.preTaxPaymentTypes, ...content.unreceipted]);
 
 /**
  * The share of payment types the receipt leaves out comes off every line. The share is of what
  * the sale comes to, or of what was paid when that is more: what is not paid yet is cash.
  */
-const withoutPrepaid = (lines: SaleLine[], content: ReceiptContent, config: ReceiptConfig) => {
+const withoutPrepaid = (lines: SaleLine[], content: ReceiptContent, config: BuildConfig) => {
   const paid = Object.values(content.payments).reduce((sum, amount) => sum + amount, 0);
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
   const left = notReceipted(content, config);
@@ -119,7 +133,7 @@ const itemsOf = (input: BuildInput): Item[] => {
   });
 };
 
-const posItem = ({ line, product, taxCode, vat, cityTax }: Item, config: ReceiptConfig) => {
+const posItem = ({ line, product, taxCode, vat, cityTax }: Item, config: BuildConfig) => {
   const barcode = product?.barcode ?? '';
 
   return {
@@ -143,7 +157,7 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
   items.reduce((total, item) => total + pick(item), 0);
 
 /** Card and other payments by their PosAPI code; the rest of the total is cash. */
-const paymentsOf = (total: number, content: ReceiptContent, config: ReceiptConfig) => {
+const paymentsOf = (total: number, content: ReceiptContent, config: BuildConfig) => {
   const byCode = new Map<string, number>();
   const leftOut = notReceipted(content, config);
   let left = total;

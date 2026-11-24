@@ -4,16 +4,34 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import { callSales } from '#/configs/cloud.ts';
 import { db } from '#/db/client.ts';
-import { covers, orderItems, orders, poses } from '#/db/schema.ts';
+import { covers, orderItems, orders, poses, receipts } from '#/db/schema.ts';
 
 type Order = typeof orders.$inferSelect;
 
 type Item = typeof orderItems.$inferSelect;
 
+type Receipt = typeof receipts.$inferSelect;
+
+/** A receipt as sales keeps it: the hub's own bookkeeping stays here. */
+const wireReceipt = ({
+  posId: _posId,
+  orderId: _orderId,
+  registerNumber: _registerNumber,
+  sentAt: _sentAt,
+  createdBy: _createdBy,
+  createdAt: _createdAt,
+  updatedAt: _updatedAt,
+  ...receipt
+}: Receipt) => receipt;
+
 const BATCH = 50;
 
-/** The order as `/pos-client/orders` takes it. */
-const wireOrder = (order: Order, items: Item[]): z.input<typeof ClientOrder> => ({
+/** The order as `/pos-client/orders` takes it, with the receipts the hub issued for it. */
+const wireOrder = (
+  order: Order,
+  items: Item[],
+  issued: Receipt[],
+): z.input<typeof ClientOrder> => ({
   id: order.id,
   number: order.number,
   status: order.status,
@@ -52,6 +70,8 @@ const wireOrder = (order: Order, items: Item[]): z.input<typeof ClientOrder> => 
     isTake: item.isTake,
     description: item.description,
   })),
+  // Always sent: the hub issues its orders' receipts, so sales sends none of its own.
+  receipts: issued.map(wireReceipt),
 });
 
 /** Sends a POS's waiting orders to sales; each is marked synced, or refused with why. */
@@ -76,11 +96,23 @@ const pushOrders = async (posId: string, token: string) => {
     )
     .orderBy(asc(orderItems.position));
 
+  const issued = await db
+    .select()
+    .from(receipts)
+    .where(
+      inArray(
+        receipts.orderId,
+        waiting.map((order) => order.id),
+      ),
+    )
+    .orderBy(asc(receipts.createdAt));
+
   const answer = await callSales(token, '/orders', PushOrdersAnswer, {
     orders: waiting.map((order) =>
       wireOrder(
         order,
         items.filter((item) => item.orderId === order.id),
+        issued.filter((receipt) => receipt.orderId === order.id),
       ),
     ),
   });
