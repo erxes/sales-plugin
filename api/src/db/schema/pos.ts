@@ -140,9 +140,8 @@ export const pos = table(
 );
 
 /**
- * Which POS a client token opens. No org_id and no row-level security: the
- * POS client's request names no organisation, so this is how it finds one.
- * Only the token's SHA-256 is kept.
+ * Which POS a client token opens. No org_id: row-level security keys on pos_org_id, the
+ * organisation the token names. Only the token's SHA-256 is kept.
  */
 export const posTokens = table(
   'pos_tokens',

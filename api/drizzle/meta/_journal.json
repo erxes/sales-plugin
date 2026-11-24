@@ -148,6 +148,13 @@
       "when": 1795431307242,
       "tag": "0020_deal_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795503978662,
+      "tag": "0021_pos_token_tenancy",
+      "breakpoints": true
     }
   ]
 }
