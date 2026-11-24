@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { SplitButton } from '@/components/ui/split-button';
-import { onError } from '@/components/ui/use-toast';
+import { onError, toast } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
 import { useSaveOrder } from '@/hooks/useSaveOrder';
@@ -65,13 +65,21 @@ export const BuyAction = () => {
   };
 
   const kitchen = useKitchenTicket();
+  const setInitial = useSetAtom(setInitialAtom);
+  const { config } = useConfig();
 
   const { save, loading, button } = useSaveOrder((saved, pressed) => {
     if (pressed === 'pay') openPayment();
 
     if (pressed === 'customer') setPrinting(saved.id);
 
-    if (pressed === 'order') kitchen.printFor(saved);
+    // Ordered, it goes to the kitchen and waits in the header and on its table: the till clears
+    // for the next order.
+    if (pressed === 'order') {
+      kitchen.printFor(saved);
+      setInitial(config.pos.allowTypes[0]);
+      toast({ description: `#${saved.number.split('_')[1] ?? saved.number} захиалга бүртгэгдлээ` });
+    }
   });
 
   const disabled = loading || !cart.length;

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cva } from 'class-variance-authority';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { AlarmClockIcon, CheckIcon } from 'lucide-react';
+import { AlarmClockIcon, CheckIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import {
   AlertDialog,
@@ -20,8 +20,9 @@ import { onError } from '@/components/ui/use-toast';
 import { ORDER_STATUS_LABELS } from '@/lib/constants';
 import { orpc } from '@/lib/orpc';
 import type { OrderRow } from '@/lib/types';
-import { cartChangedAtom, activeOrderIdAtom } from '@/store/cart.store';
-import { openOrderAtom } from '@/store/order.store';
+import { configAtom } from '@/store/config.store';
+import { cartAtom, cartChangedAtom, activeOrderIdAtom } from '@/store/cart.store';
+import { openOrderAtom, setInitialAtom } from '@/store/order.store';
 
 const statusVariants = cva(
   'font-extrabold relative overflow-visible my-2 mx-1 py-2 h-auto text-sm whitespace-nowrap',
@@ -74,25 +75,31 @@ const ChooseOrder = ({
 );
 
 /**
- * Opens a saved order in the till, then runs `onOpened`; asks first when the cart has changes
- * not yet saved.
+ * Opens a saved order in the till, or clears the till for a new one (`null`), then runs the
+ * call's `after`, else `onOpened`; asks first when the cart has changes not yet saved.
  */
 export const useOpenOrder = (onOpened?: () => void) => {
   const queryClient = useQueryClient();
   const changed = useAtomValue(cartChangedAtom);
+  const config = useAtomValue(configAtom);
   const openOrder = useSetAtom(openOrderAtom);
-  const [asking, setAsking] = useState<string | null>(null);
+  const setInitial = useSetAtom(setInitialAtom);
+  const [asking, setAsking] = useState<{ id: string | null; after?: () => void } | null>(null);
 
-  const open = async (id: string) => {
+  const open = async (id: string | null, after = onOpened) => {
     try {
-      openOrder(await queryClient.query(orpc.orders.detail.queryOptions({ input: { id } })));
-      onOpened?.();
+      if (id)
+        openOrder(await queryClient.query(orpc.orders.detail.queryOptions({ input: { id } })));
+      else setInitial(config?.pos.allowTypes[0]);
+
+      after?.();
     } catch (error) {
       onError(error instanceof Error ? error.message : String(error));
     }
   };
 
-  const choose = (id: string) => (changed ? setAsking(id) : void open(id));
+  const choose = (id: string | null, after?: () => void) =>
+    changed ? setAsking({ id, after }) : void open(id, after);
 
   const dialog = (
     <AlertDialog open={Boolean(asking)} onOpenChange={() => setAsking(null)}>
@@ -100,12 +107,16 @@ export const useOpenOrder = (onOpened?: () => void) => {
         <AlertDialogHeader>
           <AlertDialogTitle>Захиалга солих уу?</AlertDialogTitle>
           <AlertDialogDescription>
-            Сагсанд хадгалаагүй өөрчлөлт байна. Орхиод өөр захиалга нээх үү?
+            {asking?.id
+              ? 'Сагсанд хадгалаагүй өөрчлөлт байна. Орхиод өөр захиалга нээх үү?'
+              : 'Сагсанд хадгалаагүй өөрчлөлт байна. Орхиод шинэ захиалга эхлэх үү?'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Болих</AlertDialogCancel>
-          <AlertDialogAction onClick={() => asking && void open(asking)}>Нээх</AlertDialogAction>
+          <AlertDialogAction onClick={() => asking && void open(asking.id, asking.after)}>
+            {asking?.id ? 'Нээх' : 'Эхлэх'}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -114,9 +125,13 @@ export const useOpenOrder = (onOpened?: () => void) => {
   return { choose, dialog };
 };
 
-/** The POS's unpaid orders across the header, for the cashier to open. */
+/**
+ * The POS's unpaid orders across the header, for the cashier to open, after the button that
+ * clears the till for a new order (off while the till already holds a new, empty one).
+ */
 export const ActiveOrders = () => {
   const activeId = useAtomValue(activeOrderIdAtom);
+  const cart = useAtomValue(cartAtom);
   const { choose, dialog } = useOpenOrder();
 
   const { data } = useQuery(
@@ -124,8 +139,17 @@ export const ActiveOrders = () => {
   );
 
   return (
-    <div className="flex-auto overflow-hidden h-[52px]">
-      <ScrollArea orientation="horizontal" className="h-full">
+    <div className="flex flex-auto items-center overflow-hidden h-[52px]">
+      <Button
+        variant="outline"
+        className="my-2 mx-1 h-auto flex-none py-2 text-sm font-extrabold whitespace-nowrap"
+        disabled={!activeId && !cart.length}
+        onClick={() => choose(null)}
+      >
+        <PlusIcon className="h-4 w-4 mr-1 -ml-1" strokeWidth={3} />
+        Шинэ захиалга
+      </Button>
+      <ScrollArea orientation="horizontal" className="h-full flex-auto">
         <div className="flex items-center">
           {(data?.orders ?? []).map((order) => (
             <ChooseOrder

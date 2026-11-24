@@ -8,7 +8,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import type { LineDiscount, PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
-import type { CoverDetail } from '#/covers/shapes.ts';
+import type { CoverDetail } from '@sales/api/pos-client';
 import type { LogChange } from '#/logs/shapes.ts';
 
 /** A POS this hub sells for: the token erxes showed once, and the config it last pulled. */
@@ -171,7 +171,11 @@ export const orderItems = sqliteTable(
   (t) => [index('order_items_order_idx').on(t.orderId, t.position)],
 );
 
-export const COVER_STATUSES = ['new', 'confirm'] as const;
+/**
+ * A cash-up is `new` until the cashier confirms it. `reconf`: the office deleted it in erxes and
+ * sent it back, to be corrected and confirmed again.
+ */
+export const COVER_STATUSES = ['new', 'reconf', 'confirm'] as const;
 
 /** A cash-up: what a cashier counted for a stretch of time, by payment type. */
 export const covers = sqliteTable(
@@ -193,6 +197,8 @@ export const covers = sqliteTable(
     updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
     syncState: text({ enum: SYNC_STATES }).notNull().default('local'),
     syncError: text(),
+    /** When the hub's cleanup deleted orders it counted: its amounts can't be fetched again. */
+    ordersDeletedAt: integer({ mode: 'timestamp_ms' }),
   },
   (t) => [index('covers_pos_end_idx').on(t.posId, t.endAt)],
 );

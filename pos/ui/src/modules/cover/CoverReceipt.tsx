@@ -21,7 +21,10 @@ const Heads = ({ cells }: { cells: [string, string, string] }) => (
   </div>
 );
 
-/** One payment type: the notes counted for cash, then what was sold, the difference and the count. */
+/**
+ * One payment type: the notes counted for cash, then what was sold, the difference and the count,
+ * and when a bank's terminal settled.
+ */
 const DetailSection = ({ detail }: { detail: CoverDetail }) => {
   const { config, currency } = useConfig();
   const money = (amount: number) => formatNum(toMajor(amount, currency));
@@ -52,6 +55,18 @@ const DetailSection = ({ detail }: { detail: CoverDetail }) => {
         ]}
       />
       <Separator className="bg-black/15" />
+      {detail.terminalResults.length > 0 && (
+        <>
+          <div className="font-semibold">Терминалын хаалт:</div>
+          {detail.terminalResults.map((result) => (
+            <div key={result.id} className="receipt-print__row">
+              {formatDate(new Date(result.createdAt))}
+              {result.response === undefined && ' (хариу ирээгүй)'}
+            </div>
+          ))}
+          <Separator className="bg-black/15" />
+        </>
+      )}
     </div>
   );
 };

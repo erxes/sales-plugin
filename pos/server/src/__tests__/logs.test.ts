@@ -77,10 +77,7 @@ describe('change logs', () => {
     await api.orders.settle({ id: order.id });
     await api.orders.return({ id: order.id, cashAmount: order.totalAmount });
 
-    const cover = await api.covers.save({
-      beginAt: new Date('2026-11-22T00:00:00Z'),
-      endAt: new Date('2026-11-22T10:00:00Z'),
-    });
+    const cover = await api.covers.fetchAmounts({ endAt: new Date() });
 
     await api.covers.remove({ id: cover.id });
 

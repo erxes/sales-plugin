@@ -64,7 +64,30 @@ const ReceiptSheet = ({
   );
 };
 
-/** A cash-up's actions: print it once confirmed; change, confirm or delete it until then. */
+/** Asks before a cash-up is confirmed or deleted: neither can be undone on the till. */
+const Sure = ({ deleting, onSure }: { deleting: boolean; onSure: () => void }) => (
+  <AlertDialogContent>
+    <AlertDialogHeader>
+      <AlertDialogTitle>Та үнэхээр итгэлтэй байна уу?</AlertDialogTitle>
+      <AlertDialogDescription>
+        Энэ үйлдлийг буцаах боломжгүй. Энэ нь таны хаалтыг бүрмөсөн{' '}
+        {deleting ? 'устгана' : 'баталгаажуулна'}
+      </AlertDialogDescription>
+    </AlertDialogHeader>
+    <AlertDialogFooter>
+      <AlertDialogCancel>Цуцлах</AlertDialogCancel>
+      <AlertDialogAction variant={deleting ? 'destructive' : 'default'} onClick={onSure}>
+        Үргэлжлүүлэх
+      </AlertDialogAction>
+    </AlertDialogFooter>
+  </AlertDialogContent>
+);
+
+/**
+ * A cash-up's actions: print it once confirmed; change, confirm or delete it until then. One
+ * still waiting on a terminal it asked to settle can't be confirmed. A confirmed one erxes hasn't
+ * taken yet can be sent again.
+ */
 export const CoverItemAction = ({ cover }: { cover: Cover }) => {
   const queryClient = useQueryClient();
   const [actionType, setActionType] = useState<'confirm' | 'delete'>('confirm');
@@ -72,6 +95,8 @@ export const CoverItemAction = ({ cover }: { cover: Cover }) => {
   const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.covers.key() });
   const options = { onSuccess: refresh, onError: ({ message }: Error) => onError(message) };
   const confirm = useMutation(orpc.covers.confirm.mutationOptions(options));
+  // Sends what waits for erxes now, a confirmed cash-up it hasn't taken among it.
+  const resend = useMutation(orpc.sync.now.mutationOptions(options));
 
   const remove = useMutation(
     orpc.covers.remove.mutationOptions({
@@ -84,6 +109,10 @@ export const CoverItemAction = ({ cover }: { cover: Cover }) => {
   );
 
   const confirmed = cover.status === 'confirm';
+
+  const waiting = cover.details.some((detail) =>
+    detail.terminalResults.some((result) => result.response === undefined),
+  );
 
   return (
     <>
@@ -106,10 +135,16 @@ export const CoverItemAction = ({ cover }: { cover: Cover }) => {
             <AlertDialogTrigger
               asChild
               onClick={() => setActionType('confirm')}
-              disabled={confirmed}
+              disabled={confirmed || waiting}
             >
               <DropdownMenuItem>Баталгаажуулах</DropdownMenuItem>
             </AlertDialogTrigger>
+            <DropdownMenuItem
+              disabled={!confirmed || cover.syncState === 'synced' || resend.isPending}
+              onClick={() => resend.mutate({})}
+            >
+              erxes рүү дахин илгээх
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <AlertDialogTrigger
               asChild
@@ -120,24 +155,10 @@ export const CoverItemAction = ({ cover }: { cover: Cover }) => {
             </AlertDialogTrigger>
           </DropdownMenuContent>
         </DropdownMenu>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Та үнэхээр итгэлтэй байна уу?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Энэ үйлдлийг буцаах боломжгүй. Энэ нь таны хаалтыг бүрмөсөн{' '}
-              {actionType === 'delete' ? 'устгана' : 'баталгаажуулна'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Цуцлах</AlertDialogCancel>
-            <AlertDialogAction
-              variant={actionType === 'delete' ? 'destructive' : 'default'}
-              onClick={() => (actionType === 'delete' ? remove : confirm).mutate({ id: cover.id })}
-            >
-              Үргэлжлүүлэх
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
+        <Sure
+          deleting={actionType === 'delete'}
+          onSure={() => (actionType === 'delete' ? remove : confirm).mutate({ id: cover.id })}
+        />
       </AlertDialog>
       <ReceiptSheet cover={cover} open={openSheet} onOpenChange={setOpenSheet} />
     </>

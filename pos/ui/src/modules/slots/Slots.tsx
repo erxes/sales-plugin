@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { cva } from 'class-variance-authority';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { Button } from '@/components/ui/button';
+import { useAtom, useAtomValue } from 'jotai';
+import { Button, type ButtonProps } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc } from '@/lib/orpc';
-import { useOpenOrder } from '@/modules/orders/ActiveOrders';
-import { cartChangedAtom } from '@/store/cart.store';
+import type { OrderRow, Slot } from '@/lib/types';
 import { slotCodeAtom } from '@/store/order.store';
 import { selectedTabAtom } from '@/store/ui.store';
+import { SlotMenu, useSlotActions } from './SlotMenu';
 
 const slotVariants = cva(
   'relative flex aspect-square h-auto flex-col items-center justify-center rounded-lg border-2 text-base font-black',
@@ -24,14 +24,38 @@ const slotVariants = cva(
   },
 );
 
-/** The POS's tables: free, busy with an unpaid order, or the one chosen for the cart. */
+/** A table's button: its code and name, and its unpaid order's number, or how many it has. */
+const SlotButton = ({
+  table,
+  orders,
+  chosen,
+  ...props
+}: ButtonProps & { table: Slot; orders: OrderRow[]; chosen: boolean }) => (
+  <Button
+    {...props}
+    variant="ghost"
+    className={slotVariants({ status: chosen ? 'chosen' : orders.length ? 'busy' : 'free' })}
+  >
+    {table.code}
+    {table.name && <small className="font-medium">{table.name}</small>}
+    {orders[0] && (
+      <small className="font-medium">
+        {orders.length > 1 ? `${orders.length} захиалга` : `#${orders[0].number.split('_')[1]}`}
+      </small>
+    )}
+  </Button>
+);
+
+/**
+ * The POS's tables: free, busy with unpaid orders, or the one the till's order is on. A free
+ * table takes the till's new order at once; one with orders, or any while the till has a saved
+ * order open, asks what to do (`SlotMenu`).
+ */
 export const Slots = () => {
   const { config } = useConfig();
-  const [slotCode, setSlotCode] = useAtom(slotCodeAtom);
-  const setTab = useSetAtom(selectedTabAtom);
-  const setChanged = useSetAtom(cartChangedAtom);
+  const slotCode = useAtomValue(slotCodeAtom);
   const tab = useAtomValue(selectedTabAtom);
-  const { choose, dialog } = useOpenOrder();
+  const actions = useSlotActions();
 
   const { data } = useQuery(
     orpc.orders.list.queryOptions({ input: { paid: false, perPage: 200 } }),
@@ -39,42 +63,29 @@ export const Slots = () => {
 
   if (!config.slots.length || tab !== 'slots') return null;
 
-  const busy = new Map(
-    (data?.orders ?? []).flatMap((order) => (order.slotCode ? [[order.slotCode, order]] : [])),
-  );
-
   return (
     <ScrollArea className="flex-auto">
       <div className="grid grid-cols-4 gap-3 pr-3 md:grid-cols-6">
         {config.slots.map((slot) => {
-          const order = busy.get(slot.code);
+          const orders = (data?.orders ?? []).filter((order) => order.slotCode === slot.code);
+          const chosen = slot.code === slotCode;
 
-          return (
-            <Button
+          return orders.length || actions.activeId ? (
+            <SlotMenu key={slot.id} table={slot} orders={orders} chosen={chosen} actions={actions}>
+              <SlotButton table={slot} orders={orders} chosen={chosen} />
+            </SlotMenu>
+          ) : (
+            <SlotButton
               key={slot.id}
-              variant="ghost"
-              className={slotVariants({
-                status: slot.code === slotCode ? 'chosen' : order ? 'busy' : 'free',
-              })}
-              onClick={() => {
-                if (order) {
-                  choose(order.id);
-                } else {
-                  setSlotCode(slot.code);
-                  setChanged(true);
-                }
-
-                setTab('products');
-              }}
-            >
-              {slot.code}
-              {slot.name && <small className="font-medium">{slot.name}</small>}
-              {order && <small className="font-medium">#{order.number.split('_')[1]}</small>}
-            </Button>
+              table={slot}
+              orders={orders}
+              chosen={chosen}
+              onClick={() => actions.seat(slot.code)}
+            />
           );
         })}
       </div>
-      {dialog}
+      {actions.dialog}
     </ScrollArea>
   );
 };

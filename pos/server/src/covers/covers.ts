@@ -1,45 +1,19 @@
-import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
-import { and, desc, eq, gt, gte, isNotNull, lte, ne, type SQL } from 'drizzle-orm';
+import type { CoverDetail } from '@sales/api/pos-client';
+import { and, desc, eq, gte, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '#/db/client.ts';
-import { covers, orders } from '#/db/schema.ts';
+import { covers } from '#/db/schema.ts';
 import { writeLog } from '#/logs/write.ts';
 import { tillProcedure } from '#/orders/orders.ts';
 import type { Till } from '#/orders/save.ts';
-import { CoverAmounts, CoverInput, CoverRow } from './shapes.ts';
+import { fetchAmounts } from './amounts.ts';
+import { reopenSentBackQuietly } from './reopen.ts';
+import { CoverInput, CoverRow, TerminalInput } from './shapes.ts';
+import { coverOf, editableCover, isAdmin, meaningful, settlingBanks } from './stored.ts';
+import { saveTerminalResult } from './terminal.ts';
 
 const CoverId = z.object({ id: z.string().min(1) });
-
-const isAdmin = (till: Till) => till.config.pos.adminIds.includes(till.userId);
-
-/** A cash-up the cashier may see: their own, or any for an admin. */
-const coverOf = async (till: Till, id: string) => {
-  const [cover] = await db
-    .select()
-    .from(covers)
-    .where(
-      and(
-        eq(covers.posId, till.posId),
-        eq(covers.id, id),
-        isAdmin(till) ? undefined : eq(covers.userId, till.userId),
-      ),
-    );
-
-  if (!cover) throw new ORPCError('NOT_FOUND', { message: 'Хаалт олдсонгүй' });
-
-  return cover;
-};
-
-const editable = async (till: Till, id: string) => {
-  const cover = await coverOf(till, id);
-
-  if (cover.status === 'confirm') {
-    throw new ORPCError('CONFLICT', { message: 'Баталгаажсан хаалтыг засахгүй' });
-  }
-
-  return cover;
-};
 
 /** The cash-ups that ended in the range, newest first. */
 const list = tillProcedure
@@ -72,151 +46,169 @@ const list = tillProcedure
 const detail = tillProcedure
   .input(CoverId)
   .output(CoverRow)
-  .handler(({ context: { till }, input }) => coverOf(till, input.id));
+  .handler(({ context: { till }, input }) => coverOf(db, till, input.id));
+
+/** Counts the cashier's takings up to `endAt` into a cash-up (`fetchAmounts`). */
+const amounts = tillProcedure
+  .input(z.object({ id: z.string().min(1).optional(), endAt: z.coerce.date() }))
+  .output(CoverRow)
+  .handler(({ context: { till }, input }) => fetchAmounts(till, input));
 
 /**
- * What the cashier's paid orders took by payment type since their last cash-up, up to `endAt`:
- * the amounts a new cash-up counts against. It begins where the last one ended, or at the first
- * of these orders.
+ * The cash-up's parts with what the cashier counted. What the orders took and the terminals'
+ * settlements stay the hub's; the cash is what its notes add up to.
  */
-const amounts = tillProcedure
-  .input(z.object({ id: z.string().optional(), endAt: z.coerce.date() }))
-  .output(CoverAmounts)
-  .handler(async ({ context: { till }, input }) => {
-    const [last] = await db
-      .select({ endAt: covers.endAt })
-      .from(covers)
-      .where(
-        and(
-          eq(covers.posId, till.posId),
-          eq(covers.userId, till.userId),
-          input.id ? ne(covers.id, input.id) : undefined,
-        ),
-      )
-      .orderBy(desc(covers.endAt))
-      .limit(1);
+const countedInto = (
+  till: Till,
+  kept: CoverDetail[],
+  typed: z.infer<typeof CoverInput>['details'],
+) =>
+  [...new Set([...kept, ...typed].map((one) => one.paidType))]
+    .map((paidType): CoverDetail => {
+      const before = kept.find((one) => one.paidType === paidType);
+      const count = typed.find((one) => one.paidType === paidType);
+      const paidSummary = count?.paidSummary ?? before?.paidSummary ?? [];
+      const notes = paidSummary.reduce((sum, note) => sum + note.amount, 0);
+      const total = paidType === 'cash' && paidSummary.length ? notes : count?.counted;
 
-    const conditions: SQL[] = [
-      eq(orders.posId, till.posId),
-      eq(orders.userId, till.userId),
-      isNotNull(orders.paidAt),
-      ne(orders.status, 'return'),
-      lte(orders.paidAt, input.endAt),
-    ];
+      return {
+        paidType,
+        expected: before?.expected ?? 0,
+        counted: count ? (total ?? 0) : (before?.counted ?? 0),
+        paidSummary,
+        terminalResults: before?.terminalResults ?? [],
+      };
+    })
+    .filter(meaningful(till));
 
-    if (last) conditions.push(gt(orders.paidAt, last.endAt));
-
-    const paid = await db
-      .select({
-        cash: orders.cashAmount,
-        mobile: orders.mobileAmount,
-        other: orders.paidAmounts,
-        paidAt: orders.paidAt,
-      })
-      .from(orders)
-      .where(and(...conditions));
-
-    const byType = new Map<string, number>();
-
-    const add = (type: string, amount: number) => {
-      if (amount) byType.set(type, (byType.get(type) ?? 0) + amount);
-    };
-
-    for (const order of paid) {
-      add('cash', order.cash);
-      add('mobile', order.mobile);
-
-      for (const one of order.other) add(one.type, one.amount);
-    }
-
-    const first = paid
-      .flatMap((order) => (order.paidAt ? [order.paidAt] : []))
-      .reduce<Date | null>(
-        (earliest, paidAt) => (earliest && earliest <= paidAt ? earliest : paidAt),
-        null,
-      );
-
-    return {
-      beginAt: last?.endAt ?? first ?? input.endAt,
-      endAt: input.endAt,
-      amounts: [...byType].map(([paidType, amount]) => ({ paidType, amount })),
-    };
-  });
-
-/** Saves a cash-up: new without `id`, the same unconfirmed one again with it. */
+/** Saves what the cashier counted and noted on a cash-up not yet confirmed. */
 const save = tillProcedure
   .input(CoverInput)
   .output(CoverRow)
-  .handler(async ({ context: { till }, input }) => {
-    const now = new Date();
+  .handler(({ context: { till }, input }) =>
+    db.transaction(
+      async (tx) => {
+        const cover = await editableCover(tx, till, input.id);
+        const types = input.details.map((one) => one.paidType);
 
-    const fields = {
-      beginAt: input.beginAt,
-      endAt: input.endAt,
-      description: input.description ?? null,
-      details: input.details,
-      updatedBy: till.userId,
-      updatedAt: now,
-    };
+        if (new Set(types).size !== types.length) {
+          throw new ORPCError('BAD_REQUEST', { message: 'Төлбөрийн төрөл давхардсан байна' });
+        }
 
-    if (input.id) {
-      await editable(till, input.id);
-      await db.update(covers).set(fields).where(eq(covers.id, input.id));
+        await tx
+          .update(covers)
+          .set({
+            description: input.description ?? null,
+            details: countedInto(till, cover.details, input.details),
+            updatedBy: till.userId,
+            updatedAt: new Date(),
+          })
+          .where(eq(covers.id, cover.id));
 
-      return coverOf(till, input.id);
-    }
+        return coverOf(tx, till, cover.id);
+      },
+      { behavior: 'immediate' },
+    ),
+  );
 
-    const id = randomUUID();
-
-    await db
-      .insert(covers)
-      .values({ ...fields, id, posId: till.posId, userId: till.userId, createdAt: now });
-
-    return coverOf(till, id);
-  });
-
-/** Confirms a cash-up; the outbox sends it to sales. */
+/**
+ * Confirms a cash-up; the outbox sends it to sales. One still waiting on a terminal it asked to
+ * settle is refused, as the old client refused to publish it, and so is one with a bank's card
+ * type that never settled: the old form asked for it on Save, which the list's Confirm got round.
+ */
 const confirm = tillProcedure
   .input(CoverId)
   .output(CoverRow)
-  .handler(async ({ context: { till }, input }) => {
-    await editable(till, input.id);
-    await db
-      .update(covers)
-      .set({
-        status: 'confirm',
-        syncState: 'pending',
-        syncError: null,
-        updatedBy: till.userId,
-        updatedAt: new Date(),
-      })
-      .where(eq(covers.id, input.id));
+  .handler(({ context: { till }, input }) =>
+    db.transaction(
+      async (tx) => {
+        const cover = await editableCover(tx, till, input.id);
 
-    return coverOf(till, input.id);
-  });
+        const waiting = cover.details.some((one) =>
+          one.terminalResults.some((result) => result.response === undefined),
+        );
 
-/** Deletes a cash-up not yet confirmed, logging what it held. */
+        if (waiting) {
+          throw new ORPCError('CONFLICT', {
+            message: 'Терминалын хүлээгдэж буй үр дүнг эхлээд хадгална уу',
+          });
+        }
+
+        const unsettled = settlingBanks(till).find(
+          (bank) =>
+            !cover.details.some((one) => one.paidType === bank && one.terminalResults.length),
+        );
+
+        if (unsettled) {
+          throw new ORPCError('CONFLICT', {
+            message: `Банкны терминалаас хаалтаа татна уу: ${unsettled}`,
+          });
+        }
+
+        await tx
+          .update(covers)
+          .set({
+            status: 'confirm',
+            syncState: 'pending',
+            syncError: null,
+            updatedBy: till.userId,
+            updatedAt: new Date(),
+          })
+          .where(eq(covers.id, cover.id));
+
+        return coverOf(tx, till, cover.id);
+      },
+      { behavior: 'immediate' },
+    ),
+  );
+
+/** Deletes a cash-up not yet confirmed, logging what it held, its terminals' answers included. */
 const remove = tillProcedure
   .input(CoverId)
   .output(CoverId)
-  .handler(async ({ context: { till }, input }) => {
-    const cover = await editable(till, input.id);
+  .handler(({ context: { till }, input }) =>
+    db.transaction(
+      async (tx) => {
+        const cover = await editableCover(tx, till, input.id);
 
-    await db.transaction(async (tx) => {
-      await tx.delete(covers).where(eq(covers.id, input.id));
-      await writeLog(tx, {
-        posId: till.posId,
-        source: 'cover',
-        action: 'delete',
-        userId: till.userId,
-        coverId: input.id,
-        changes: (['beginAt', 'endAt', 'status', 'description', 'details'] as const).map(
-          (field) => ({ field, oldValue: cover[field], newValue: null }),
-        ),
-      });
-    });
+        await tx.delete(covers).where(eq(covers.id, cover.id));
+        await writeLog(tx, {
+          posId: till.posId,
+          source: 'cover',
+          action: 'delete',
+          userId: till.userId,
+          coverId: cover.id,
+          changes: (['beginAt', 'endAt', 'status', 'description', 'details'] as const).map(
+            (field) => ({ field, oldValue: cover[field], newValue: null }),
+          ),
+        });
 
-    return { id: input.id };
-  });
+        return { id: cover.id };
+      },
+      { behavior: 'immediate' },
+    ),
+  );
 
-export const coverProcedures = { list, detail, amounts, save, confirm, remove };
+/** Books a settlement asked of a bank's terminal, then keeps its answer (`saveTerminalResult`). */
+const terminalResult = tillProcedure
+  .input(TerminalInput)
+  .output(CoverRow)
+  .handler(({ context: { till }, input }) => saveTerminalResult(till, input));
+
+/** Opens again the cash-ups the office sent back; a hub offline has none to open yet. */
+const reopen = tillProcedure
+  .output(z.object({ reopened: z.int().min(0) }))
+  .handler(async ({ context: { till } }) => ({
+    reopened: await reopenSentBackQuietly(till.posId, till.token),
+  }));
+
+export const coverProcedures = {
+  list,
+  detail,
+  fetchAmounts: amounts,
+  save,
+  confirm,
+  remove,
+  terminalResult,
+  reopen,
+};

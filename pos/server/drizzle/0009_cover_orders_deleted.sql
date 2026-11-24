@@ -1,0 +1,1 @@
+ALTER TABLE `covers` ADD `orders_deleted_at` integer;

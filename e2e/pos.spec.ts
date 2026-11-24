@@ -47,13 +47,16 @@ test('a POS is set up in settings, given a token and listed in the sidebar', asy
     page.getByRole('navigation', { name: 'breadcrumb' }).locator('[aria-current="page"]'),
   ).toHaveText(name);
 
+  await page.getByRole('tab', { name: /^Selling rules/ }).click();
   await page.getByRole('switch', { name: 'Issue an eBarimt receipt for each paid order' }).click();
+  await page.getByRole('tab', { name: /^Payments/ }).click();
   await page.getByRole('button', { name: 'Add payment' }).click();
   await page.getByLabel('Payment code').fill('voucher');
   await page.getByLabel('Payment title').fill('Voucher');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expectAccessible(page);
 
+  await page.getByRole('tab', { name: /^Sign-in/ }).click();
   await page.getByRole('button', { name: 'Issue new token' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(
@@ -130,11 +133,18 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
     status: 'confirm',
     beginAt: new Date(Date.now() - 8 * 3_600_000).toISOString(),
     endAt: new Date().toISOString(),
+    // As the POS hub pushes it, in the smallest unit: 60,000 sold in cash, 59,000 counted.
     details: [
       {
         paidType: 'cash',
-        paidSummary: [{ kind: 'note', kindOfVal: 20_000, value: 3, amount: 60_000 }],
+        expected: 6_000_000,
+        counted: 5_900_000,
+        paidSummary: [
+          { kind: 'cash', kindOfVal: 20_000, value: 2, amount: 4_000_000 },
+          { kind: 'cash', kindOfVal: 1000, value: 19, amount: 1_900_000 },
+        ],
       },
+      { paidType: 'khaanCard', expected: 4_500_000, counted: 4_500_000 },
     ],
   });
 
@@ -145,7 +155,9 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
   await expect(
     page.getByRole('navigation', { name: 'breadcrumb' }).getByText(pos.name),
   ).toBeVisible();
-  await expect(page.getByRole('cell', { name: '60,000' })).toBeVisible();
+  // Counted over both types, and the 1,000 the cash is short.
+  await expect(page.getByRole('cell', { name: /104,000\.00/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /(^|\D)1,000\.00/ })).toBeVisible();
   await expectAccessible(page);
 
   // The shift's end opens it; the start beside it reads the same way.
@@ -159,6 +171,14 @@ test('the covers page lists a cash-up and opens it', async ({ page, sales, plugi
 
   const panel = page.locator('[data-record-side-panel]');
 
+  // Each type: what its orders came to, what was counted, what is missing.
+  await expect(
+    panel.getByRole('row', { name: /Cash.*60,000\.00.*59,000\.00.*1,000\.00/ }),
+  ).toBeVisible();
+  await expect(panel.getByRole('row', { name: /khaanCard.*45,000\.00.*45,000\.00/ })).toBeVisible();
+  await expect(
+    panel.getByRole('row', { name: /Total.*105,000\.00.*104,000\.00.*1,000\.00/ }),
+  ).toBeVisible();
   await panel.getByLabel('Note').fill(note);
   await panel.getByRole('button', { name: 'Save note' }).click();
   await expect(panel.getByRole('button', { name: 'Save note' })).toBeDisabled();

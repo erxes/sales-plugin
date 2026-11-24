@@ -1,25 +1,12 @@
-import type { Locator, Page } from '@playwright/test';
-import { expect as baseExpect, expectAccessible, openRow, test, unique } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expectAccessible, openRow, test, unique } from './fixtures.ts';
+import { button, expect, pushFromTill } from './settings.ts';
 
 // The pages of a POS the test creates, in the browser: the orders table with its filters and
 // sums, an order's and a cover's panel, the reports, and a long list. The till's orders are
-// pushed to /pos-client, as the POS app sends them. The settings are in setup-actions.spec.ts.
-
-// On a busy stack a page can take seconds to answer.
-const expect = baseExpect.configure({ timeout: 10_000 });
-
-const button = (on: Page | Locator, name: string | RegExp) =>
-  on.getByRole('button', { name, exact: true });
+// pushed to /pos-client, as the POS app sends them. The settings are in pos-settings.spec.ts.
 
 const sums = (page: Page) => page.getByLabel('Orders summary').getByRole('definition');
-
-/** Sends what the POS app sends, signed with its POS's token. */
-const pushFromTill = async (page: Page, url: string, token: string, body: unknown) => {
-  const headers = { authorization: `Bearer ${token}` };
-  const response = await page.request.post(url, { headers, data: body });
-
-  expect(response.ok(), await response.text()).toBe(true);
-};
 
 type Line = [name: string, quantity: number, unitPrice: number];
 

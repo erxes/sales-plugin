@@ -1,0 +1,42 @@
+import { useSetAtom } from 'jotai';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { toast } from '@/components/ui/use-toast';
+import { posIdAtom } from '@/store/session.store';
+import { TokenForm } from './configsFetch';
+
+/**
+ * Sets the hub up for one more POS, by the token erxes showed for it in the POS's Sign-in
+ * settings. The login screen's picker then offers every POS the hub has, the new one picked.
+ */
+export const AddPos = () => {
+  const [open, setOpen] = useState(false);
+  const setPosId = useSetAtom(posIdAtom);
+
+  return (
+    <>
+      <Button type="button" variant="link" onClick={() => setOpen(true)}>
+        Add POS
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Add POS</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-neutral-500">
+            erxes-ийн POS тохиргооны «Нэвтрэлт» хэсэгт гаргасан token-ыг оруулна уу.
+          </p>
+          <TokenForm
+            submit="Add"
+            onAdded={(pos) => {
+              setPosId(pos.id);
+              setOpen(false);
+              toast({ description: `${pos.name} нэмэгдлээ` });
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};

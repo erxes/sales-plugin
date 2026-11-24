@@ -1,4 +1,5 @@
 import { randomBytes, scryptSync } from 'node:crypto';
+import { PushCover, ReopenedAck } from '@sales/api/pos-client';
 import express from 'express';
 import { z } from 'zod';
 import { offerRoutes } from './salesApiOffers.ts';
@@ -90,7 +91,8 @@ const pos = (name: string) => ({
   updatedAt: when,
 });
 
-const user = (id: string, email: string, isAdmin: boolean) => ({
+/** A till user with the tests' password. */
+export const user = (id: string, email: string, isAdmin: boolean) => ({
   id,
   email,
   fullName: email.split('@')[0] ?? null,
@@ -205,9 +207,33 @@ app.post('/pos-client/remainders', (req, res) => {
   });
 });
 
+// Checked with the sales API's own schemas, so a cash-up it would refuse fails the push here too.
 app.post('/pos-client/covers', (req, res) => {
+  const cover = PushCover.safeParse(req.body);
+
+  if (!cover.success) {
+    res.status(400).json({ message: z.prettifyError(cover.error) });
+
+    return;
+  }
+
   pushed.covers.push(z.unknown().parse(req.body));
   res.json({ id: 'sales-cover' });
+});
+
+/** The cash-ups the office sent back, by the hub's ids, and the ones the hub said it dealt with. */
+export const sentBack: { ids: string[]; settled: string[] } = { ids: [], settled: [] };
+
+app.get('/pos-client/covers/reopened', (_req, res) => {
+  res.json({ ids: sentBack.ids });
+});
+
+app.post('/pos-client/covers/reopened', (req, res) => {
+  const { ids } = ReopenedAck.parse(req.body);
+
+  sentBack.settled.push(...ids);
+  sentBack.ids = sentBack.ids.filter((id) => !ids.includes(id));
+  res.json({ ok: true });
 });
 
 app.get('/pos-client/config', (req, res) => {

@@ -24,30 +24,50 @@ export const ReturnInfo = z.object({
   description: z.string().trim().max(2000).optional(),
 });
 
-/** One payment kind's part of a cash-up. */
+/** Money that returns can take below zero: cash given back for a sale paid another way. */
+const SignedAmount = z.int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * A settlement the till asked a bank's card terminal for. It is kept before the terminal is
+ * called, so one that never answered stays on record without a `response`.
+ */
+export const TerminalResult = z.object({
+  id: z.string().trim().min(1).max(100),
+  /** What the terminal answered, as it sent it. */
+  response: z
+    .string()
+    .min(1)
+    .max(512 * 1024)
+    .optional(),
+  createdAt: z.iso.datetime(),
+});
+
+export type TerminalResult = z.infer<typeof TerminalResult>;
+
+/**
+ * One payment type's part of a cash-up. The POS hub (pos/server) keeps and pushes this same
+ * shape, so erxes shows what the cashier saw.
+ */
 export const CoverDetail = z.object({
   paidType: z.string().trim().min(1).max(50),
+  /** What the cashier's orders took this way, less what returns gave back. */
+  expected: SignedAmount.default(0),
+  /** What the cashier counted. */
+  counted: Amount.default(0),
+  /** The cash counted: how many of each note. */
   paidSummary: z
     .array(
       z.object({
         kind: z.string().max(50),
         kindOfVal: z.number(),
         value: z.number(),
-        amount: z.number(),
+        amount: Amount,
       }),
     )
     .max(100)
     .default([]),
-  paidDetail: z.record(z.string(), z.unknown()).optional(),
-  terminalResults: z
-    .array(
-      z.object({
-        id: z.string().max(100),
-        bank: z.string().max(100),
-        response: z.string().max(10_000).optional(),
-        createdAt: z.iso.datetime(),
-      }),
-    )
-    .max(500)
-    .optional(),
+  /** The card terminal's settlements for this type, oldest first. */
+  terminalResults: z.array(TerminalResult).max(100).default([]),
 });
+
+export type CoverDetail = z.infer<typeof CoverDetail>;

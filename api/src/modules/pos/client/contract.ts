@@ -52,6 +52,12 @@ export const PushOrdersAnswer = z.object({
 /** `POST /pos-client/covers`: the cash-up's id in sales. */
 export const PushCoverAnswer = z.object({ id: z.string() });
 
+/** `GET /pos-client/covers/reopened`: the cash-ups the office sent back, by the hub's own ids. */
+export const ReopenedCovers = z.object({ ids: z.array(z.string()) });
+
+/** `POST /pos-client/covers/reopened`: the hub has opened them again. */
+export const ReopenedAnswer = z.object({ ok: z.boolean() });
+
 const WireBalance = AccountDetail.shape.balances.element
   .pick({
     walletId: true,
@@ -99,6 +105,8 @@ export const PosRemainders = z.object({
   ),
 });
 
+export { CoverDetail, TerminalResult } from '#/db/schema/posPayments.ts';
+
 export { CompanyLookup, TaxpayerCompany } from '#/modules/ebarimt/schemas.ts';
 
 export { PosCouponCheck, PosCouponChecked } from '#/modules/loyalty/coupons/schemas.ts';
@@ -121,4 +129,5 @@ export {
   PosRemainderQuery,
   PushCover,
   PushOrders,
+  ReopenedAck,
 } from './schemas.ts';

@@ -2,7 +2,8 @@ import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
-import { pos, posCovers } from '#/db/schema/pos.ts';
+import { pos } from '#/db/schema/pos.ts';
+import { posCoverReopenings, posCovers } from '#/db/schema/posCovers.ts';
 import { reads, writes } from '#/orpc.ts';
 import { escapeLike, FilterParam } from '@erxes/plugin-sdk/filter';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
@@ -97,7 +98,10 @@ const update = writes(manage)
     ),
   );
 
-/** Removes a cover; the POS client may send it again after the cashier corrects it. */
+/**
+ * Deletes a cover and sends it back to its till: the POS hub opens it again for the cashier to
+ * correct and confirm, which sends it here anew.
+ */
 const remove = writes(manage)
   .input(z.object({ id: Id }))
   .output(Removed)
@@ -105,6 +109,11 @@ const remove = writes(manage)
     const cover = one(
       await tx.delete(posCovers).where(eq(posCovers.id, input.id)).returning(columns),
     );
+
+    await tx
+      .insert(posCoverReopenings)
+      .values({ orgId: member.orgId, posId: cover.posId, clientId: cover.clientId })
+      .onConflictDoNothing();
 
     await audit(tx, member.userId, {
       action: 'pos_cover.removed',

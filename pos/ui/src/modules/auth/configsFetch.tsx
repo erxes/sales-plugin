@@ -13,28 +13,43 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
+import { cn } from '@/lib/utils';
 import { orpc } from '@/lib/orpc';
 
 const FormSchema = z.object({
   token: z.string({ error: 'Please enter a token to init.' }).min(8),
 });
 
-/** The hub's first run: the POS token erxes showed. */
-export const ConfigsFetch = () => {
+/**
+ * The token erxes showed for a POS, which sets the hub up for it; `onAdded` gets the POS once
+ * the hub has pulled it and lists it.
+ */
+export const TokenForm = ({
+  submit,
+  className,
+  onAdded,
+}: {
+  submit: string;
+  className?: string;
+  onAdded?: (pos: { id: string; name: string }) => void;
+}) => {
   const queryClient = useQueryClient();
   const form = useForm<z.infer<typeof FormSchema>>({ resolver: zodResolver(FormSchema) });
 
   const configsFetch = useMutation(
     orpc.configs.fetch.mutationOptions({
       onError: (error) => toast({ description: error.message, variant: 'destructive' }),
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: orpc.configs.key() }),
+      onSuccess: async (pos) => {
+        await queryClient.invalidateQueries({ queryKey: orpc.configs.key() });
+        onAdded?.(pos);
+      },
     }),
   );
 
   return (
     <Form {...form}>
       <form
-        className="w-80 space-y-3"
+        className={cn('space-y-3', className)}
         onSubmit={(event) => void form.handleSubmit((data) => configsFetch.mutate(data))(event)}
       >
         <FormField
@@ -55,9 +70,12 @@ export const ConfigsFetch = () => {
           className="w-full font-bold uppercase"
           loading={configsFetch.isPending}
         >
-          Init
+          {submit}
         </Button>
       </form>
     </Form>
   );
 };
+
+/** The hub's first run: the POS token erxes showed. */
+export const ConfigsFetch = () => <TokenForm submit="Init" className="w-80" />;

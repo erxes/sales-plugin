@@ -15,7 +15,7 @@ import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from
 import { table } from '../table.ts';
 import type { KitchenScreen, PermissionConfig, UiOptions, WaitingScreen } from './posSettings.ts';
 import type { PaymentType } from './pipelines.ts';
-import type { CoverDetail, PaidAmount, ReturnInfo } from './posPayments.ts';
+import type { PaidAmount, ReturnInfo } from './posPayments.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
 // POS client app; it pulls its settings and catalog and pushes its orders and
@@ -324,40 +324,6 @@ export const posOrderLines = table(
       columns: [t.orgId, t.orderId],
       foreignColumns: [posOrders.orgId, posOrders.id],
       name: 'sales_pos_order_lines_order_fk',
-    }).onDelete('cascade'),
-  ],
-);
-
-export const COVER_STATUSES = ['new', 'confirm'] as const;
-
-/** A cashier's cash-up: what the till took per payment kind over a shift. */
-export const posCovers = table(
-  'pos_covers',
-  {
-    id: id(),
-    orgId: orgId(),
-    posId: text().notNull(),
-    clientId: text().notNull(),
-    status: text({ enum: COVER_STATUSES }).notNull().default('new'),
-    beginAt: timestamp({ withTimezone: true }),
-    endAt: timestamp({ withTimezone: true }),
-    description: text(),
-    /** The cashier: a core team member. */
-    userId: text(),
-    details: jsonb().$type<z.infer<typeof CoverDetail>[]>().notNull().default([]),
-    /** A note from the office, which the POS client never changes. */
-    note: text(),
-    updatedBy: text(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (t) => [
-    uniqueIndex('sales_pos_covers_org_client_key').on(t.orgId, t.posId, t.clientId),
-    index('sales_pos_covers_org_end_idx').on(t.orgId, t.endAt),
-    foreignKey({
-      columns: [t.orgId, t.posId],
-      foreignColumns: [pos.orgId, pos.id],
-      name: 'sales_pos_covers_pos_fk',
     }).onDelete('cascade'),
   ],
 );

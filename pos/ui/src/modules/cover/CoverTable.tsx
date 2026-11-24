@@ -1,4 +1,4 @@
-import { ArrowUpDownIcon, CheckCircle2Icon, CircleIcon } from 'lucide-react';
+import { ArrowUpDownIcon, CheckCircle2Icon, CircleIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,18 +16,32 @@ import { CoverItemAction } from './CoverItemAction';
 
 const STATUS_ICONS: Record<Cover['status'], typeof CircleIcon> = {
   new: CircleIcon,
+  reconf: XCircleIcon,
   confirm: CheckCircle2Icon,
 };
 
 const PAGE_SIZE = 10;
 
-const Status = ({ status }: { status: Cover['status'] }) => {
-  const Icon = STATUS_ICONS[status];
+/**
+ * The cash-up's status, and under a confirmed one whether erxes has it yet: the hub sends it once
+ * it is online, and shows why erxes refused one.
+ */
+const Status = ({ cover }: { cover: Cover }) => {
+  const Icon = STATUS_ICONS[cover.status];
+  const waiting = cover.status === 'confirm' && cover.syncState !== 'synced';
 
   return (
-    <div className="flex w-[100px] items-center">
-      <Icon className="mr-2 h-4 w-4 text-muted-foreground" />
-      <span>{status}</span>
+    <div className="min-w-[100px]">
+      <div className="flex items-center">
+        <Icon className="mr-2 h-4 w-4 text-muted-foreground" />
+        <span>{cover.status}</span>
+      </div>
+      {waiting && cover.syncState !== 'refused' && (
+        <small className="text-muted-foreground">erxes рүү илгээгдээгүй</small>
+      )}
+      {waiting && cover.syncState === 'refused' && (
+        <small className="text-destructive">erxes татгалзсан: {cover.syncError}</small>
+      )}
     </div>
   );
 };
@@ -104,7 +118,7 @@ export const CoverTable = ({ covers }: { covers: Cover[] }) => {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Status status={cover.status} />
+                  <Status cover={cover} />
                 </TableCell>
                 <TableCell>
                   <div className="lowercase">{emails.get(cover.userId) || '-'}</div>

@@ -48,7 +48,10 @@ export const CoverTitle = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-/** The header's menu: delete, for members who manage covers. */
+/**
+ * The header's menu: delete, for members who manage covers. A deleted cover goes back to its
+ * till (the POS hub opens it again), as the old POS sent one back to be corrected.
+ */
 export const CoverActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const me = useMe();
@@ -80,8 +83,8 @@ export const CoverActions = ({ contentId }: TRecordSlotProps) => {
           onClick={() =>
             void confirm({
               message: t(
-                'remove-cover-confirm',
-                'Delete this cover? The POS app may send it again.',
+                'send-cover-back-confirm',
+                'Delete this cover? It goes back to its till, for the cashier to correct and confirm again.',
               ),
             }).then(() => remove.mutate({ id: contentId }))
           }
@@ -160,6 +163,12 @@ const Shift = ({ cover }: { cover: PosCover }) => {
           {cover.description}
         </Row>
       )}
+      <Row icon={FIELD_ICONS.date} label={t('created-at', 'Created')}>
+        {dates.dateTime(cover.createdAt)}
+      </Row>
+      <Row icon={FIELD_ICONS.date} label={t('updated-at', 'Updated')}>
+        {dates.dateTime(cover.updatedAt)}
+      </Row>
     </>
   );
 };

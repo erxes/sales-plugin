@@ -1,10 +1,24 @@
-import type { Config } from '@/lib/types';
+import type { Bank, Config } from '@/lib/types';
 
-/** A payment type's name: cash and mobile by their own, the POS's by its title. */
+/** The banks whose card terminals the till knows, by their payment type's code. */
+export const BANKS = ['khaanCard', 'golomtCard', 'TDBCard', 'capitron'] as const satisfies Bank[];
+
+const BANK_LABELS: Record<Bank, string> = {
+  khaanCard: 'Хаан банк',
+  golomtCard: 'Голомт банк',
+  TDBCard: 'ХXБанк',
+  capitron: 'Капитрон банк',
+};
+
+export const isBank = (type: string): type is Bank => BANKS.some((bank) => bank === type);
+
+/** A payment type's name: cash, mobile and the banks by their own, the POS's by its title. */
 export const paymentLabel = (config: Config, type: string) => {
   if (type === 'cash') return 'Бэлнээр';
 
   if (type === 'mobile') return 'Цахимаар';
+
+  if (isBank(type)) return BANK_LABELS[type];
 
   return config.pos.paymentTypes.find((one) => one.type === type)?.title || type;
 };

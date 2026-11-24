@@ -20,6 +20,7 @@ import { orpc } from '@/lib/orpc';
 import { SyncConfig } from '@/modules/settings/SyncConfig';
 import { configAtom, currentPosIdAtom } from '@/store/config.store';
 import { sessionTokenAtom } from '@/store/session.store';
+import { AddPos } from '../addPos';
 import { ChooseConfig } from '../chooseConfig';
 
 const PASSWORD_REVEAL_TIMEOUT = 10_000;
@@ -134,6 +135,7 @@ export const Login = () => {
             <SyncConfig variant="link" className="">
               Sync Config
             </SyncConfig>
+            <AddPos />
             <Button Component="a" variant="link" href={config.settingsUrl} target="_blank">
               Go to Settings
             </Button>

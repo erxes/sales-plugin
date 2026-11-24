@@ -24,3 +24,7 @@ export const scrollWidthAtom = atomWithStorage('scrollWidth', 8);
 
 /** The kitchen ticket printed on ordering holds only the lines not printed before. */
 export const printOnlyNewItemsAtom = atomWithStorage('printOnlyNewItems', false);
+
+/** This device's Golomt terminal: its id, and its port when it isn't the terminal's usual one. */
+export const golomtIdAtom = atomWithStorage('golomtId', '');
+export const golomtPortNoAtom = atomWithStorage('golomtPortNo', '');
