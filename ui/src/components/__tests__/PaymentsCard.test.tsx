@@ -68,8 +68,21 @@ const card = async (saved: PaymentChoice, canChange = true) => {
 const checkbox = (name: string) =>
   document.querySelector<HTMLElement>(`[role="checkbox"][aria-label="${name}"]`);
 
+const arrow = (name: string) => document.querySelector<HTMLElement>(`button[aria-label="${name}"]`);
+
+/** Each gateway row, top to bottom: its name, and its place once ticked, as read out. */
+const rows = () =>
+  [...document.querySelectorAll('li')].map((row) =>
+    [
+      row.querySelector('[role="checkbox"]')?.getAttribute('aria-label'),
+      /Shown \d+ of \d+/.exec(row.textContent)?.[0],
+    ]
+      .filter(Boolean)
+      .join(': '),
+  );
+
 describe('the payments card', () => {
-  it('saves each tick at once and in order, the first ticked shown first', async () => {
+  it('saves each tick at once and in order, never moving a row', async () => {
     await card({ gatewayIds: [], ebarimtId: null });
 
     expect(document.body.textContent).toContain('None picked: the organisation’s default gateway.');
@@ -82,8 +95,21 @@ describe('the payments card', () => {
       { gatewayIds: ['g-card'], ebarimtId: null },
       { gatewayIds: ['g-card', 'g-qpay'], ebarimtId: null },
     ]);
+    // Rows stay in core's order; each ticked one shows its place in the seller's.
+    expect(rows()).toEqual(['QPay main: Shown 2 of 2', 'Card: Shown 1 of 2']);
     expect(checkbox('Card')?.getAttribute('aria-checked')).toBe('true');
-    expect(document.querySelector('[aria-label="Move Card"]')).not.toBeNull();
+  });
+
+  it('changes the order only by the arrows', async () => {
+    await card({ gatewayIds: ['g-card', 'g-qpay'], ebarimtId: null });
+
+    expect(arrow('Move Card up')?.hasAttribute('disabled')).toBe(true);
+
+    await click(arrow('Move QPay main up'));
+    await settle();
+
+    expect(saves).toEqual([{ gatewayIds: ['g-qpay', 'g-card'], ebarimtId: null }]);
+    expect(rows()).toEqual(['QPay main: Shown 1 of 2', 'Card: Shown 2 of 2']);
   });
 
   it('warns when the chosen eBarimt config is off, and ignores ids core no longer has', async () => {

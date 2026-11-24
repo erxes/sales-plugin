@@ -59,6 +59,12 @@ test("a POS's payments card saves its gateways in order and its eBarimt config",
     .poll(() => sales.pos.get({ id: pos.id }))
     .toMatchObject({ paymentGatewayIds: [second.id, first.id], ebarimtId: config.id });
 
+  // Ticking moved no row; only the arrows change the order.
+  await card.getByRole('button', { name: 'Move E2E gateway A up' }).click();
+  await expect
+    .poll(() => sales.pos.get({ id: pos.id }))
+    .toMatchObject({ paymentGatewayIds: [first.id, second.id] });
+
   // The open tab is in the address, so the reload shows the card as saved.
   await page.reload();
   await expect(card.getByRole('checkbox', { name: 'E2E gateway B' })).toBeChecked();
