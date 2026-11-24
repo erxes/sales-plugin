@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Form, Select } from 'erxes-ui';
+import { Form, Select, Spinner } from 'erxes-ui';
 import { useForm, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -119,7 +119,12 @@ const Overriding = () => {
         title={t('sending', 'Sending')}
         description={t('stage-sending-hint', 'Left as is, the General settings.')}
       >
-        <SendingFields inherited={settings.data ?? undefined} />
+        {/* The switches show the General settings until the stage sets its own: not before they load. */}
+        {settings.isPending ? (
+          <Spinner />
+        ) : (
+          <SendingFields inherited={settings.data ?? undefined} />
+        )}
       </SettingsSection>
       {pipelineId && <PaymentCodes pipelineId={pipelineId} />}
     </>

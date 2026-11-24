@@ -78,7 +78,12 @@ test('eBarimt stages are added, edited and deleted', async ({ page, sales, error
   await page.getByRole('option', { name: `${board.name} / Retail` }).click();
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Paid' }).click();
-  await page.getByRole('switch', { name: 'Email the receipt to the buyer' }).click();
+  // The switch starts at the organisation's setting, which the test above turns on: the stage
+  // flips it.
+  const sendEmail = page.getByRole('switch', { name: 'Email the receipt to the buyer' });
+  const inherited = await sendEmail.isChecked();
+
+  await sendEmail.click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   // Back on the list, the new row is there without a reload.
@@ -88,14 +93,12 @@ test('eBarimt stages are added, edited and deleted', async ({ page, sales, error
   );
 
   await page.getByRole('cell', { name: title }).getByText(title).click();
-  await expect(page.getByRole('switch', { name: 'Email the receipt to the buyer' })).toBeChecked(
-    LOADED,
-  );
+  await expect(sendEmail).toBeChecked({ ...LOADED, checked: !inherited });
   await page.getByLabel('Title').fill(`${title} returns`);
   await page.getByRole('combobox', { name: 'On entering the stage' }).click();
   await page.getByRole('option', { name: 'Return the receipts' }).click();
   // A return changes no receipt settings: those fields go.
-  await expect(page.getByRole('switch', { name: 'Email the receipt to the buyer' })).toBeHidden();
+  await expect(sendEmail).toBeHidden();
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Refunded' }).click();
   await expectAccessible(page);
