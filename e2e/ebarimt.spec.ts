@@ -45,7 +45,11 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
   await page.getByRole('option', { name: `${board} / Retail` }).click();
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Paid' }).click();
-  await page.getByRole('switch', { name: 'Email the receipt to the buyer' }).click();
+  // The switch starts at the organisation's setting, which other specs change: the stage flips it.
+  const sendEmail = page.getByRole('switch', { name: 'Email the receipt to the buyer' });
+  const inherited = await sendEmail.isChecked();
+
+  await sendEmail.click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Save' }).click();
 
@@ -55,7 +59,7 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
       title,
       kind: 'put',
       stageName: 'Paid',
-      overrides: { sendEmail: true },
+      overrides: { sendEmail: !inherited },
     }),
   );
   await expectAccessible(page);
