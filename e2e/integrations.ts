@@ -65,7 +65,7 @@ type Fakes = {
 export const test = base.extend<{ fakesHost: string; fakes: Fakes }>({
   fakesHost: ['host.docker.internal', { option: true }],
   fakes: [
-    async ({ fakesHost }, use) => {
+    async ({ fakesHost, sales }, use) => {
       await lock();
 
       const posApi = await startPosApi(fakesHost);
@@ -74,6 +74,10 @@ export const test = base.extend<{ fakesHost: string; fakes: Fakes }>({
       try {
         await use({ posApi, erkhet });
       } finally {
+        // Off before the fakes close: later specs send nothing to an address that is gone, and
+        // the plugin answers core's queued Erkhet retries as done instead of failing them.
+        await ebarimtOn(sales, posApi, false);
+        await erkhetOn(sales, erkhet, false);
         await posApi.close();
         await erkhet.close();
         await rm(LOCK, { recursive: true, force: true });
@@ -85,8 +89,9 @@ export const test = base.extend<{ fakesHost: string; fakes: Fakes }>({
 });
 
 /** The organisation's eBarimt settings, pointed at this test's PosAPI. */
-export const ebarimtOn = (sales: Client, posApi: Fakes['posApi']) =>
+export const ebarimtOn = (sales: Client, posApi: Fakes['posApi'], enabled = true) =>
   sales.ebarimt.saveSettings({
+    enabled,
     posApiUrl: posApi.url,
     checkTaxpayerUrl: posApi.checkTaxpayerUrl,
     companyName: 'E2E Shop LLC',
@@ -99,8 +104,9 @@ export const ebarimtOn = (sales: Client, posApi: Fakes['posApi']) =>
   });
 
 /** The organisation's Erkhet settings, pointed at this test's Erkhet. */
-export const erkhetOn = (sales: Client, erkhet: Fakes['erkhet']) =>
+export const erkhetOn = (sales: Client, erkhet: Fakes['erkhet'], enabled = true) =>
   sales.erkhet.saveSettings({
+    enabled,
     url: erkhet.url,
     apiKey: 'e2e-key',
     apiSecret: 'e2e-secret',
