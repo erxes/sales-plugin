@@ -2,5 +2,5 @@
 -- reads them. A tenant_key names the column the table's tenant policy keys on
 -- (core_enable_tenant_rls's second argument).
 insert into no_org_id (table_name, tenant_key, reason) values
-  ('sales_pos_tokens', null,
-   'Maps a POS client token''s hash to its organisation and POS: the client''s request names no organisation, so this is read before withOrg.');
+  ('sales_pos_tokens', 'pos_org_id',
+   'Maps a POS client token''s hash to its POS; the organisation is the one the token names.');
