@@ -51,7 +51,7 @@ CREATE OR REPLACE FUNCTION core_enqueue_job(
   p_run_at timestamptz DEFAULT NULL, p_dedupe_key text DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
-  IF p_org_id IS DISTINCT FROM current_setting('app.org_id', true) THEN
+  IF p_org_id IS NOT DISTINCT FROM current_setting('app.org_id', true) THEN
     RAISE EXCEPTION 'core_enqueue_job: not the organisation in scope';
   END IF;
   IF p_dedupe_key IS NOT NULL AND EXISTS (
