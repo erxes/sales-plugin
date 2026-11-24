@@ -49,7 +49,7 @@ test('a POS is set up in settings, given a token and listed in the sidebar', asy
 
   await page.getByRole('tab', { name: /^Selling rules/ }).click();
   await page.getByRole('switch', { name: 'Issue an eBarimt receipt for each paid order' }).click();
-  await page.getByRole('tab', { name: /^Payments/ }).click();
+  await page.getByRole('tab', { name: /^Payment types/ }).click();
   await page.getByRole('button', { name: 'Add payment' }).click();
   await page.getByLabel('Payment code').fill('voucher');
   await page.getByLabel('Payment title').fill('Voucher');

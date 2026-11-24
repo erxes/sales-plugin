@@ -38,8 +38,9 @@ test("an automation on a deal's move is conditioned on its stage", async ({
   await inspector.getByRole('button', { name: /Customer created/ }).click();
   await page.keyboard.type('Deal moved');
   await page.getByRole('option', { name: 'Deal moved to another stage' }).click();
+  // Core's trigger button names the event, then the app it comes from.
   await expect(
-    inspector.getByRole('button', { name: 'Sales Deal moved to another stage' }),
+    inspector.getByRole('button', { name: 'Deal moved to another stage Sales' }),
   ).toBeVisible();
 
   // The stage is picked from sales' stages by name, above the other conditions, not typed as an id.
