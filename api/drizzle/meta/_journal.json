@@ -169,6 +169,13 @@
       "when": 1795549706379,
       "tag": "0023_till_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795554651723,
+      "tag": "0024_core_register",
+      "breakpoints": true
     }
   ]
 }

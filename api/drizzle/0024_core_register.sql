@@ -1,0 +1,1 @@
+ALTER TABLE "sales_ebarimt_receipts" ADD COLUMN "core_receipt_id" text;

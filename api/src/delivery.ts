@@ -5,6 +5,7 @@ import { config, PLUGIN } from '#/config.ts';
 import {
   CATALOG_EVENTS,
   EBARIMT_JOB,
+  EBARIMT_RECORD_JOB,
   ERKHET_JOB,
   LEAD_JOB,
   PAYMENT_EVENTS,
@@ -17,6 +18,7 @@ import { keepAccountingResponse } from '#/modules/accounting/responses.ts';
 import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
 import { applyInvoiceEvent } from '#/modules/deals/invoices.ts';
 import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
+import { runRecordJob } from '#/modules/ebarimt/register.ts';
 import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
@@ -32,6 +34,7 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [UNITS_JOB, (job) => resyncUnits(job.orgId)],
   [ERKHET_JOB, runErkhetJob],
   [EBARIMT_JOB, runEbarimtJob],
+  [EBARIMT_RECORD_JOB, runRecordJob],
   [LOYALTY_PERIOD_JOB, runPeriodJob],
   [LOYALTY_ASSIGN_JOB, runAssignJob],
 ]);

@@ -96,10 +96,10 @@ export const ClientOrder = Payments.extend({
    */
   voucherId: Id.nullish(),
   /**
-   * The receipts the till issued for the order, pushed again whenever one changes. Given (even
-   * none), the till issues the order's receipts and returns, and sales sends none to PosAPI.
+   * The eBarimt receipts and returns the till issued for the order at its shop's PosAPI, pushed
+   * again whenever one changes. Sales sends a POS order none of its own.
    */
-  receipts: z.array(TillReceipt).max(20).optional(),
+  receipts: z.array(TillReceipt).max(20).default([]),
 });
 
 export type ClientOrder = z.infer<typeof ClientOrder>;

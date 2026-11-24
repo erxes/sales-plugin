@@ -224,6 +224,8 @@ export const ebarimtReceipts = table(
     returnOfId: text(),
     /** A put that replaced an earlier receipt of the same sale. */
     replacesId: text(),
+    /** Its id in core's register once `recordReceipt` took it; null: not in core yet. */
+    coreReceiptId: text(),
     /** Returned or replaced: no longer counts. */
     inactiveAt: timestamp({ withTimezone: true }),
     /** When a send last took it; a pending one taken over two minutes ago was interrupted. */

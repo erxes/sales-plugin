@@ -38,7 +38,7 @@ afterAll(async () => {
 
 const JOB = 'ebarimt.send';
 
-/** eBarimt on, a POS that issues receipts and one product. */
+/** eBarimt on, a pipeline whose Paid stage issues receipts and Returned returns them, a product. */
 const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
 
@@ -46,26 +46,28 @@ const setUp = async (orgId: string) => {
   await client.ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
 
   const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
-  const { token } = await client.pos.create({ name: 'Till', issueEbarimt: true });
+  const { stages } = await pipelineWith(client, ['New', 'Paid', 'Returned']);
+  const [open = '', paid = '', back = ''] = stages.map((stage) => stage.id);
 
-  const paidOrder = (id: string, fields: Record<string, unknown> = {}) => ({
-    id,
-    number: `N-${id}`,
-    createdAt: '2026-11-14T02:00:00Z',
-    paidAt: '2026-11-14T02:05:00Z',
-    status: 'complete',
-    cashAmount: 11_000,
-    lines: [{ productId: tea.id, name: 'Tea', quantity: 2, unitPrice: 5_500 }],
-    ...fields,
+  await client.ebarimt.saveStageConfig({ stageId: paid, kind: 'put', title: 'Paid' });
+  await client.ebarimt.saveStageConfig({ stageId: back, kind: 'return', title: 'Returned' });
+
+  const deal = await client.deals.create({
+    stageId: open,
+    name: 'Tea sale',
+    lines: [{ productId: tea.id, quantity: 2 }],
   });
 
-  const push = (order: ReturnType<typeof paidOrder>) =>
-    app.callPos(token, '/orders', { orders: [order] });
+  /** The deal paid: it enters the stage that issues its receipt. */
+  const sell = () => client.deals.move({ id: deal.id, stageId: paid });
+
+  /** The deal given back: it enters the stage that returns its receipts. */
+  const giveBack = () => client.deals.move({ id: deal.id, stageId: back });
 
   const receipts = async () =>
-    (await client.ebarimt.receipts({ contentType: 'pos_order' })).items.toReversed();
+    (await client.ebarimt.receipts({ contentId: deal.id })).items.toReversed();
 
-  return { client, paidOrder, push, receipts };
+  return { client, sell, giveBack, receipts };
 };
 
 /** Puts the receipt back where a crash leaves it: pending, sent `sentAgo` ago or never. */
@@ -78,25 +80,22 @@ const crashed = (orgId: string, id: string, sentAgo: string | null) =>
   );
 
 describe('eBarimt receipts outlive failures', () => {
-  it('issues a receipt PosAPI never got through its job, and a pushed-again order adds none', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d1');
+  it('issues a receipt PosAPI never got through its job, once however often it comes', async () => {
+    const { sell, receipts } = await setUp('org-d1');
     const before = posApi.puts.length;
 
     posApi.control.down = true;
 
-    const pushed = await push(paidOrder('o1'));
-
-    expect(pushed.status).toBe(200);
+    // The deal moves all the same; its receipt waits.
+    await expect(sell()).resolves.toMatchObject({ name: 'Tea sale' });
     expect(await receipts()).toMatchObject([{ kind: 'put', status: 'failed', response: null }]);
 
-    // The till pushes the paid order again: the order was already paid, so no new receipt.
-    await push(paidOrder('o1'));
     posApi.control.down = false;
 
     expect(await deliverJobs(app, 'org-d1', JOB)).toEqual([204]);
     const [issued] = await receipts();
 
-    expect(issued).toMatchObject({ status: 'success' });
+    expect(issued).toMatchObject({ status: 'success', totalAmount: 11_000 });
     expect(issued?.billId).toBeTruthy();
     expect(posApi.puts.length).toBe(before + 1);
 
@@ -106,24 +105,24 @@ describe('eBarimt receipts outlive failures', () => {
   });
 
   it('keeps the job retrying while PosAPI stays down', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d2');
+    const { sell, receipts } = await setUp('org-d2');
 
     posApi.control.down = true;
-    await push(paidOrder('o1'));
+    await sell();
 
     expect(await deliverJobs(app, 'org-d2', JOB)).toEqual([500]);
     expect(await receipts()).toMatchObject([{ status: 'failed' }]);
   });
 
   it('takes over a receipt a crash left pending, once its send is stuck', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d3');
+    const { sell, receipts } = await setUp('org-d3');
 
-    await push(paidOrder('o1'));
+    await sell();
 
     const [issued] = await receipts();
     const before = posApi.puts.length;
 
-    // The process died after the order committed, before it sent the receipt.
+    // The process died after the deal committed, before it sent the receipt.
     await crashed('org-d3', issued?.id ?? '', null);
     expect(await deliverJobs(app, 'org-d3', JOB)).toEqual([204]);
     expect(posApi.puts.length).toBe(before + 1);
@@ -140,10 +139,10 @@ describe('eBarimt receipts outlive failures', () => {
   });
 
   it('sends a receipt once when several sends reach it at the same time', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d4');
+    const { sell, receipts } = await setUp('org-d4');
 
     posApi.control.down = true;
-    await push(paidOrder('o1'));
+    await sell();
 
     const before = posApi.puts.length;
 
@@ -157,20 +156,15 @@ describe('eBarimt receipts outlive failures', () => {
     expect(await receipts()).toMatchObject([{ status: 'success' }]);
   });
 
-  it('returns a receipt only once it is issued, when the order is returned meanwhile', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d5');
+  it('returns a receipt only once it is issued, when the sale is returned meanwhile', async () => {
+    const { sell, giveBack, receipts } = await setUp('org-d5');
 
-    await push(paidOrder('o1'));
+    await sell();
 
     const [issued] = await receipts();
 
     await crashed('org-d5', issued?.id ?? '', '30 seconds');
-    await push(
-      paidOrder('o1', {
-        status: 'return',
-        returnInfo: { cashAmount: 11_000, returnedAt: '2026-11-14T03:00:00Z' },
-      }),
-    );
+    await giveBack();
 
     // The receipt is still being issued: the return waits for it.
     expect(await receipts()).toMatchObject([
@@ -186,52 +180,19 @@ describe('eBarimt receipts outlive failures', () => {
     // In the order queued: the receipt goes, then its return.
     expect(await deliverJobs(app, 'org-d5', JOB)).toEqual([204, 204]);
     expect(posApi.returns.length).toBe(returns + 1);
-    const [returned, giveBack] = await receipts();
+    const [returned, back] = await receipts();
 
     expect(returned).toMatchObject({ kind: 'put', status: 'success' });
     expect(returned?.inactiveAt).toBeInstanceOf(Date);
-    expect(giveBack).toMatchObject({ kind: 'return', status: 'success' });
-  });
-
-  it('issues a deal’s receipt through its job when PosAPI was down as the deal moved', async () => {
-    const { client } = await setUp('org-d6');
-    const { stages } = await pipelineWith(client, ['New', 'Paid']);
-    const [open, paid] = stages.map((stage) => stage.id);
-    const phone = await addProduct('org-d6', { name: 'Phone', price: 110_000 });
-
-    await client.ebarimt.saveStageConfig({ stageId: paid ?? '', kind: 'put', title: 'Paid' });
-
-    const deal = await client.deals.create({
-      stageId: open ?? '',
-      name: 'Phone sale',
-      lines: [{ productId: phone.id, quantity: 1 }],
-    });
-
-    posApi.control.down = true;
-
-    await expect(client.deals.move({ id: deal.id, stageId: paid ?? '' })).resolves.toMatchObject({
-      stageId: paid,
-    });
-
-    posApi.control.down = false;
-
-    expect(await deliverJobs(app, 'org-d6', JOB)).toEqual([204]);
-    await expect(client.ebarimt.receipts({ contentId: deal.id })).resolves.toMatchObject({
-      items: [{ status: 'success', totalAmount: 110_000 }],
-    });
+    expect(back).toMatchObject({ kind: 'return', status: 'success' });
   });
 
   it('cancels a receipt PosAPI never issued once its sale is returned', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d7');
+    const { sell, giveBack, receipts } = await setUp('org-d7');
 
     posApi.control.down = true;
-    await push(paidOrder('o1'));
-    await push(
-      paidOrder('o1', {
-        status: 'return',
-        returnInfo: { cashAmount: 11_000, returnedAt: '2026-11-14T03:00:00Z' },
-      }),
-    );
+    await sell();
+    await giveBack();
     posApi.control.down = false;
 
     const before = posApi.puts.length;
@@ -250,10 +211,10 @@ describe('eBarimt receipts outlive failures', () => {
   });
 
   it('leaves a receipt PosAPI refused for a member to send again', async () => {
-    const { push, paidOrder, receipts } = await setUp('org-d8');
+    const { sell, receipts } = await setUp('org-d8');
 
     posApi.control.refuse = true;
-    await push(paidOrder('o1'));
+    await sell();
     posApi.control.refuse = false;
 
     const before = posApi.puts.length;

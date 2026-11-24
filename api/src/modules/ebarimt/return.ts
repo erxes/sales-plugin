@@ -9,6 +9,7 @@ import { noTaxpayer } from './config.ts';
 import { type Outcome, type Receipt, update } from './issue.ts';
 import { cancelUnissued, RETURNED_FIRST } from './queue.ts';
 import { deleteReceipt } from './posapi.ts';
+import { queueRecord, recordQuietly } from './register.ts';
 
 /** The receipt being returned. */
 const originalOf = (orgId: string, returnOfId: string | null) =>
@@ -146,8 +147,12 @@ export const returnReceipt = async (orgId: string, giveBack: Receipt): Promise<O
       ...(giveBack.createdBy && { actorUserId: giveBack.createdBy }),
     });
 
+    await queueRecord(tx, orgId, giveBack.id);
+
     return update(tx, giveBack.id, { ...copied(original), status: 'success', error: null });
   });
+
+  await recordQuietly(orgId, [giveBack.id]);
 
   return { receipt, retryable: false };
 };

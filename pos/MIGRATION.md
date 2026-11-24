@@ -45,14 +45,17 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       gives issued receipts back (`DELETE /rest/receipt`). The printout shows the bill id, lottery
       and QR. The push carries the order's receipts (`receipts`, always, even none); sales keeps
       them in `sales_ebarimt_receipts` (`issuer` till, the POS's `ebarimtId`), idempotent by the
-      hub's ids, and sends nothing to PosAPI for that order: `orderEffects` skips
-      `queuePosReceipt`, and erxes leaves sending again and returning them to the till
-- [ ] Core's eBarimt register: `ebarimt.recordReceipt` (core PR erxes#11025) takes each receipt a
-      till issued. It goes where `saveTillReceipts` (`api/src/modules/pos/client/receipts.ts`) sees
-      one go through and publishes its `sales.ebarimt.issued` or `returned` event, once the
-      contract releases it
-- [ ] Sales still issues a receipt for a pushed order that carries no `receipts`, as for a till
-      before the hub. Drop that path once the API's and e2e receipt flows run on deals or on till
+      hub's ids, and sends nothing to PosAPI for that order; erxes leaves sending again and
+      returning them to the till
+- [x] Core's eBarimt register: each receipt or return that went through, a till's and a deal's,
+      is recorded with `ebarimt.recordReceipt` once the transaction that settled it commits
+      (`api/src/modules/ebarimt/register.ts`): the sale as `pos_order` or `deal` and its id, the
+      receipt's key as `dedupeKey`, its eBarimt config as `settingsId`, and a return's receipt
+      (or a replaced one) recorded first as `previousId`. Core's id stays on the row
+      (`coreReceiptId`); while core is out of reach the `ebarimt.record` job, and the order's next
+      push, record it again. A failed receipt stays sales' own
+- [x] Sales sends no receipt of its own for a POS order: the push always carries the till's
+      (`receipts`, none by default), and the API's and e2e receipt flows run on deals and till
       receipts
 - [x] Online payments. Old: `GenerateInvoiceUrl` and `invoiceUpdated` from the payment plugin. New:
       the payment dialog offers the POS's gateways (`paymentGateways`); the hub asks

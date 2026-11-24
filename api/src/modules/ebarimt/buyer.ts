@@ -13,8 +13,6 @@ export interface BuyerSource {
   customerId: string | null;
   companyId: string | null;
   properties: Record<string, unknown>;
-  /** What the sale says outright (a POS order); otherwise read from `properties`. */
-  billTo?: BillTo | null;
 }
 
 const textOf = (value: unknown) =>
@@ -98,7 +96,7 @@ export const findBuyer = async (
   config: ReceiptConfig,
   source: BuyerSource,
 ): Promise<Buyer> => {
-  const asked = source.billTo ?? askedIn(config.buyer, source.properties);
+  const asked = askedIn(config.buyer, source.properties);
 
   if (asked?.type === 'company') return company(config.checkTaxpayerUrl, asked.regNo, null);
 
