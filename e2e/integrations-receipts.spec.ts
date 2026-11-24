@@ -178,7 +178,7 @@ test('a deal’s receipt is opened and returned', async ({ page, api, sales, fak
   await filterByNumber(page, deal.number);
 
   // Returned, the bill gets a second row, its return's: this is the sale's.
-  const row = page.getByRole('row', { name: billId }).filter({ hasText: deal.number });
+  const row = page.getByRole('row', { name: billId }).filter({ hasText: 'Deal' });
 
   await expect(row).toContainText('5,000.00');
   await expect(row).toContainText('454.55');
