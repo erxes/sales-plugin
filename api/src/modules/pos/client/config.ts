@@ -14,6 +14,13 @@ import {
   productsInCategory,
   withSubcategories,
 } from '#/modules/deals/catalog.ts';
+import {
+  activeGateways,
+  ebarimtConfigsOf,
+  offeredGateways,
+  pickEbarimt,
+} from '#/modules/payments/payments.service.ts';
+import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { withPosBase } from '#/modules/pricing/pos.ts';
 import { columnsOf } from '#/modules/shared.ts';
 import { convertAmount } from '#/money.ts';
@@ -128,8 +135,8 @@ const inOrgCurrency = async ({ orgId, posId }: PosRef, currency: string) => {
 
 /**
  * Everything a POS client needs to sell: its settings, its menu with core's
- * products, its tables, and the products its settings name (service charge,
- * category add-ons).
+ * products, its tables, the products its settings name (service charge,
+ * category add-ons), its eBarimt config and its payment gateways.
  */
 export const clientConfig = async ({ orgId, posId }: PosRef) => {
   const { settings, groups, slots, hashes } = await withOrg(orgId, async (tx) => {
@@ -168,6 +175,8 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
   );
 
   const extraIds = settings.categoryProducts.map((mapping) => mapping.productId);
+  const [gateways, configs] = await Promise.all([activeGateways(orgId), ebarimtConfigsOf(orgId)]);
+  const ebarimt = pickEbarimt(configs, settings.ebarimtId);
 
   if (settings.serviceChargeProductId) extraIds.push(settings.serviceChargeProductId);
 
@@ -187,5 +196,10 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
     extraProducts: extraIds.length
       ? await priced([...(await lookupProducts(orgId, extraIds)).values()])
       : [],
+    // Only what the hub needs: core's own fields (gateway settings, tax rules) stay in core.
+    ebarimt: ebarimt?.status === 'active' ? EbarimtTaxpayer.parse(ebarimt) : null,
+    paymentGateways: offeredGateways(gateways, settings.paymentGatewayIds).gateways.map((gateway) =>
+      OfferedGateway.parse(gateway),
+    ),
   };
 };

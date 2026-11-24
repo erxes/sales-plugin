@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs, listFilter } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 
 const posApi = await startPosApi();
@@ -16,14 +17,8 @@ afterAll(async () => {
 const setUp = async (orgId: string, issueEbarimt: boolean) => {
   const client = clientAs(orgId);
 
-  await client.ebarimt.saveSettings({
-    companyName: 'Cafe LLC',
-    posApiUrl: posApi.url,
-    checkTaxpayerUrl: posApi.checkTaxpayerUrl,
-    merchantTin: '12345678901',
-    districtCode: '0101',
-    classificationCode: '1234567',
-  });
+  addEbarimtConfig(orgId, { companyName: 'Cafe LLC', posApiUrl: posApi.url });
+  await client.ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
 
   const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
   const { id: posId, token } = await client.pos.create({ name: 'Till', issueEbarimt });

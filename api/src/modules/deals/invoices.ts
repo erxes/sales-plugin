@@ -7,6 +7,12 @@ import { core, permission } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { dealInvoices, deals, type INVOICE_STATUSES } from '#/db/schema/deals.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
+import {
+  activeGateways,
+  invoiceGateway,
+  offeredGateways,
+} from '#/modules/payments/payments.service.ts';
+import { OfferedGateway } from '#/modules/payments/schemas.ts';
 import { assertStageAllows } from '#/modules/pipelines/visibility.ts';
 import { columnsOf, found, goneFromCore, Id } from '#/modules/shared.ts';
 import { dealFor } from './deals.service.ts';
@@ -168,11 +174,19 @@ export const applyInvoiceEvent = async (event: DeliveredEvent) => {
 
 /**
  * Asks core for an invoice for one of the pipeline's online payment types; the payer pays it
- * by its QR or link. It may ask for no more than the deal has left to pay, counting invoices
- * still waiting.
+ * by its QR or link. It goes through `gatewayId` (one the pipeline offers), else the pipeline's
+ * only gateway, else core's default. It may ask for no more than the deal has left to pay,
+ * counting invoices still waiting.
  */
 const create = callsCore(permission('deal.manage'))
-  .input(z.object({ dealId: Id, paymentType: z.string().max(50), amount: Money.min(1) }))
+  .input(
+    z.object({
+      dealId: Id,
+      paymentType: z.string().max(50),
+      amount: Money.min(1),
+      gatewayId: Id.optional(),
+    }),
+  )
   .output(WithPayment)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const { deal, stage, pipeline, waiting, rates } = await withOrg(member.orgId, async (tx) => {
@@ -217,9 +231,16 @@ const create = callsCore(permission('deal.manage'))
       });
     }
 
+    const gatewayId = invoiceGateway(
+      await activeGateways(member.orgId),
+      pipeline.paymentGatewayIds,
+      input.gatewayId,
+    );
+
     const invoice = await core
       .forOrg(member.orgId)
       .payments.createInvoice({
+        ...(gatewayId && { gatewayId }),
         amount: input.amount,
         currency: deal.currency,
         description: (deal.number ? `${deal.number} ${deal.name}` : deal.name).slice(0, 255),
@@ -311,4 +332,17 @@ const get = readsCore(view)
     return { ...row, payment: invoice.payment };
   });
 
-export const invoiceProcedures = { create, list, get };
+/**
+ * The gateways the deal's invoices may go through: its pipeline's, in its order, or every active
+ * one when it picked none (`own` false: leaving the pick empty uses core's default).
+ */
+const gateways = readsCore(view)
+  .input(z.object({ dealId: Id }))
+  .output(z.object({ gateways: z.array(OfferedGateway), own: z.boolean() }))
+  .handler(async ({ input, context: { member } }) => {
+    const { pipeline } = await withOrg(member.orgId, (tx) => dealFor(tx, member, input.dealId));
+
+    return offeredGateways(await activeGateways(member.orgId), pipeline.paymentGatewayIds);
+  });
+
+export const invoiceProcedures = { create, list, get, gateways };

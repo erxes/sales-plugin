@@ -57,14 +57,7 @@ describe('pos client buyers', () => {
   });
 
   it('finds the company a receipt is made out to at the tax office', async () => {
-    await clientAs('org-b3').ebarimt.saveSettings({
-      companyName: 'Shop LLC',
-      posApiUrl: posApi.url,
-      checkTaxpayerUrl: posApi.checkTaxpayerUrl,
-      merchantTin: '12345678901',
-      districtCode: '0101',
-      classificationCode: '1234567',
-    });
+    await clientAs('org-b3').ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
 
     const call = await till('org-b3');
     const found = await call('/companies/find', { no: TAXPAYER.regNo });

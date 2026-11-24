@@ -1,9 +1,10 @@
 import { IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, buttonVariants, Input, useMoney } from 'erxes-ui';
+import { Badge, Button, buttonVariants, Input, Select, useMoney } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutationHandlers } from '~/lib/mutations.ts';
-import type { DealDetail, DealInvoice, PaymentType } from '~/lib/types.ts';
+import type { DealDetail, DealGateways, DealInvoice, PaymentType } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { amountOf } from './payDraft.ts';
 
@@ -20,6 +21,45 @@ const useStatusLabels = () => {
     refunded: t('invoice-refunded', 'Refunded'),
     failed: t('invoice-failed', 'Failed'),
   } satisfies Record<DealInvoice['status'], string>;
+};
+
+const ORG_DEFAULT = 'default';
+
+/**
+ * Which of the pipeline's gateways the invoice goes through, when it has more than one to offer:
+ * its first by default, or the organisation's default when it picked none.
+ */
+const GatewayPick = ({
+  offered,
+  value,
+  onChange,
+}: {
+  offered: DealGateways;
+  value: string | undefined;
+  onChange: (next: string | undefined) => void;
+}) => {
+  const { t } = useTranslation('sales');
+
+  return (
+    <Select
+      value={value ?? ORG_DEFAULT}
+      onValueChange={(next) => onChange(next === ORG_DEFAULT ? undefined : (next ?? undefined))}
+    >
+      <Select.Trigger aria-label={t('payment-account', 'Payment account')} className="w-40">
+        <Select.Value />
+      </Select.Trigger>
+      <Select.Content>
+        {!offered.own && (
+          <Select.Item value={ORG_DEFAULT}>{t('org-default', 'Organisation default')}</Select.Item>
+        )}
+        {offered.gateways.map((gateway) => (
+          <Select.Item key={gateway.id} value={gateway.id}>
+            {gateway.name}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
+  );
 };
 
 /**
@@ -48,9 +88,17 @@ export const OnlineRow = ({
     orpc.dealInvoices.create.mutationOptions(useMutationHandlers([orpc.dealInvoices.key()])),
   );
 
+  const offered = useQuery(orpc.dealInvoices.gateways.queryOptions({ input: { dealId: deal.id } }));
+  const [picked, setPicked] = useState<string | undefined>();
+  // The pipeline's own gateways start on its first; with none of its own, on core's default.
+  const gatewayId = picked ?? (offered.data?.own ? offered.data.gateways[0]?.id : undefined);
+
   return (
-    <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{payment.title}</span>
+      {offered.data && offered.data.gateways.length > 1 && (
+        <GatewayPick offered={offered.data} value={gatewayId} onChange={setPicked} />
+      )}
       <Input
         inputMode="decimal"
         className="w-36 text-right"
@@ -63,7 +111,7 @@ export const OnlineRow = ({
         disabled={amount === 0 || create.isPending}
         onClick={() =>
           create.mutate(
-            { dealId: deal.id, paymentType: payment.type, amount },
+            { dealId: deal.id, paymentType: payment.type, amount, gatewayId },
             { onSuccess: (invoice) => onCreated(invoice.id) },
           )
         }

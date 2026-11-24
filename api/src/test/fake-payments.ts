@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Invoice } from '@erxes/core-contract';
+import type { Invoice, PaymentGateway } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
 /** Core's invoices in memory, per organisation, for `fakeCore`. */
@@ -16,7 +16,34 @@ const invoicesOf = (orgId: string) => {
   return found;
 };
 
+/** Core's connected payment gateways, per organisation, oldest first. */
+const gateways = new Map<string, PaymentGateway[]>();
+
+const gatewaysOf = (orgId: string) => gateways.get(orgId) ?? [];
+
+/** Connects a payment gateway in core, as Settings › Integrations would. */
+export const addGateway = (
+  orgId: string,
+  fields: Partial<PaymentGateway> & { name: string },
+): PaymentGateway => {
+  const gateway: PaymentGateway = {
+    id: randomUUID(),
+    key: 'qpay',
+    integrationName: 'QPay',
+    pays: 'bank-qr',
+    status: 'active',
+    settings: {},
+    createdAt: new Date().toISOString(),
+    ...fields,
+  };
+
+  gateways.set(orgId, [...gatewaysOf(orgId), gateway]);
+
+  return gateway;
+};
+
 interface InvoiceInput {
+  gatewayId?: string;
   amount: number;
   currency?: string;
   description: string;
@@ -27,13 +54,19 @@ interface InvoiceInput {
 }
 
 export const fakePayments = (orgId: string) => ({
+  gateways: async () => ({ data: gatewaysOf(orgId) }),
   createInvoice: async (input: InvoiceInput): Promise<Invoice> => {
+    if (input.gatewayId && !gatewaysOf(orgId).some((gateway) => gateway.id === input.gatewayId)) {
+      throw new ORPCError('BAD_REQUEST', { status: 400, message: 'No such gateway' });
+    }
+
     const id = randomUUID();
     const now = new Date();
 
     const invoice: Invoice = {
       id,
-      gatewayId: 'gateway-test',
+      // None asked for: the organisation's default.
+      gatewayId: input.gatewayId ?? 'gateway-test',
       method: 'gateway',
       source: 'sales',
       referenceType: input.referenceType,

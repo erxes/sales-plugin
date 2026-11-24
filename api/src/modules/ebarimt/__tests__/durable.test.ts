@@ -5,6 +5,7 @@ import { withOrg } from '#/db/client.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 
@@ -41,14 +42,8 @@ const JOB = 'ebarimt.send';
 const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
 
-  await client.ebarimt.saveSettings({
-    companyName: 'Cafe LLC',
-    posApiUrl: posApi.url,
-    checkTaxpayerUrl: posApi.checkTaxpayerUrl,
-    merchantTin: '12345678901',
-    districtCode: '0101',
-    classificationCode: '1234567',
-  });
+  addEbarimtConfig(orgId, { companyName: 'Cafe LLC', posApiUrl: posApi.url });
+  await client.ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
 
   const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T1' });
   const { token } = await client.pos.create({ name: 'Till', issueEbarimt: true });

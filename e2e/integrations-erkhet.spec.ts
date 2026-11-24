@@ -241,7 +241,8 @@ test('a deal Erkhet refused is sent again once Erkhet takes it', async ({
   // Taken: the log reads synced in the sheet and the list, without a reload.
   await expect(sheet.getByText('Synced', { exact: true })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Send again' })).toBeHidden();
-  expect(fakes.erkhet.received).toHaveLength(1);
+  // Products other specs add meanwhile reach Erkhet too (its catalog sync): count the deal's sends.
+  expect(fakes.erkhet.received.filter((sent) => sent.action === refused?.action)).toHaveLength(1);
   await expect(logs()).resolves.toMatchObject([{ status: 'success' }]);
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Close' }).click();

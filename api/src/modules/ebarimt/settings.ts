@@ -4,16 +4,27 @@ import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { ebarimtSettings, ebarimtStageConfigs } from '#/db/schema/ebarimt.ts';
 import { stages } from '#/db/schema/pipelines.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
+import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { columnsOf, found, Id, notFound, Removed } from '#/modules/shared.ts';
 import { Settings, SettingsRow, StageConfig, StageConfigRow } from './schemas.ts';
 
 const view = permission('ebarimt.view');
 const manage = permission('ebarimt.manage');
-const settingsColumns = columnsOf(ebarimtSettings);
+
+const settingsColumns = {
+  checkTaxpayerUrl: ebarimtSettings.checkTaxpayerUrl,
+  skip: ebarimtSettings.skip,
+  sendEmail: ebarimtSettings.sendEmail,
+  buyer: ebarimtSettings.buyer,
+  updatedBy: ebarimtSettings.updatedBy,
+  createdAt: ebarimtSettings.createdAt,
+  updatedAt: ebarimtSettings.updatedAt,
+};
+
 const stageColumns = columnsOf(ebarimtStageConfigs);
 
-/** The organisation's eBarimt settings; null until saved, and eBarimt is off till then. */
+/** How the organisation's receipts are built; null until saved, when the defaults apply. */
 const get = reads(view)
   .output(SettingsRow.nullable())
   .handler(async ({ context: { tx } }) => {
@@ -42,7 +53,7 @@ const save = writes(manage)
       targetType: 'ebarimt_settings',
       targetId: member.orgId,
       label: 'eBarimt settings',
-      changes: { enabled: input.enabled, posApiUrl: input.posApiUrl },
+      changes: { skip: input.skip, sendEmail: input.sendEmail },
     });
 
     return row;
@@ -59,28 +70,38 @@ const stageConfigs = reads(view)
       .orderBy(asc(ebarimtStageConfigs.createdAt)),
   );
 
-/** Sets what entering the stage does; one setting per stage. */
-const saveStageConfig = writes(manage)
+/**
+ * Sets what entering the stage does; one setting per stage. An eBarimt config it names instead
+ * of its pipeline's is checked against core's first.
+ */
+const saveStageConfig = callsCore(manage)
   .input(StageConfig)
   .output(StageConfigRow)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const [stage] = await tx
-      .select({ id: stages.id })
-      .from(stages)
-      .where(eq(stages.id, input.stageId));
+  .handler(async ({ input, context: { member, inOrg } }) => {
+    await assertPaymentChoice(member.orgId, {
+      gatewayIds: [],
+      ebarimtId: input.overrides.ebarimtId ?? null,
+    });
 
-    if (!stage) throw notFound('stage');
+    return inOrg(async (tx) => {
+      const [stage] = await tx
+        .select({ id: stages.id })
+        .from(stages)
+        .where(eq(stages.id, input.stageId));
 
-    return found('stage setting')(
-      await tx
-        .insert(ebarimtStageConfigs)
-        .values({ ...input, orgId: member.orgId, createdBy: member.userId })
-        .onConflictDoUpdate({
-          target: [ebarimtStageConfigs.orgId, ebarimtStageConfigs.stageId],
-          set: { kind: input.kind, title: input.title, overrides: input.overrides },
-        })
-        .returning(stageColumns),
-    );
+      if (!stage) throw notFound('stage');
+
+      return found('stage setting')(
+        await tx
+          .insert(ebarimtStageConfigs)
+          .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+          .onConflictDoUpdate({
+            target: [ebarimtStageConfigs.orgId, ebarimtStageConfigs.stageId],
+            set: { kind: input.kind, title: input.title, overrides: input.overrides },
+          })
+          .returning(stageColumns),
+      );
+    });
   });
 
 const removeStageConfig = writes(manage)

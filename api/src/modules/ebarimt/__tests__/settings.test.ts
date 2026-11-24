@@ -1,50 +1,36 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
+import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
 
-const SETTINGS = {
-  companyName: 'Shop LLC',
-  posApiUrl: 'http://127.0.0.1:7080',
-  merchantTin: '12345678901',
-  districtCode: '0101',
-  classificationCode: '1234567',
-};
+const SETTINGS = { skip: true, sendEmail: true, buyer: { useDealCompany: true } };
 
 describe('ebarimt settings', () => {
-  it('is off until saved, then reads back what was saved', async () => {
+  it('is unsaved until saved, then reads back what was saved', async () => {
     const client = clientAs('org-e1');
 
     await expect(client.ebarimt.settings()).resolves.toBeNull();
 
-    await client.ebarimt.saveSettings({ ...SETTINGS, cityTaxPercent: 1, hasCityTax: true });
+    await client.ebarimt.saveSettings(SETTINGS);
 
     await expect(client.ebarimt.settings()).resolves.toMatchObject({
       ...SETTINGS,
-      enabled: true,
-      hasVat: true,
-      vatPercent: 10,
-      hasCityTax: true,
-      cityTaxPercent: 1,
       checkTaxpayerUrl: 'https://api.ebarimt.mn/api/info/check',
     });
 
-    await client.ebarimt.saveSettings({ ...SETTINGS, companyName: 'Renamed', skip: true });
+    await client.ebarimt.saveSettings({ checkTaxpayerUrl: 'https://tax.example.com/check' });
 
     await expect(client.ebarimt.settings()).resolves.toMatchObject({
-      companyName: 'Renamed',
-      skip: true,
+      checkTaxpayerUrl: 'https://tax.example.com/check',
+      skip: false,
+      sendEmail: false,
     });
     await expect(clientAs('org-e1-other').ebarimt.settings()).resolves.toBeNull();
   });
 
-  it('refuses a malformed tax number or district', async () => {
-    const client = clientAs('org-e2');
-
+  it('refuses a malformed taxpayer lookup address', async () => {
     await expect(
-      client.ebarimt.saveSettings({ ...SETTINGS, merchantTin: 'abc' }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-    await expect(
-      client.ebarimt.saveSettings({ ...SETTINGS, districtCode: '1' }),
+      clientAs('org-e2').ebarimt.saveSettings({ checkTaxpayerUrl: 'not an address' }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
@@ -53,12 +39,14 @@ describe('ebarimt settings', () => {
     const { pipeline, stages } = await pipelineWith(client, ['New', 'Paid']);
     const paid = stages[1]?.id ?? '';
 
+    const branch = addEbarimtConfig('org-e3', { name: 'Branch', posApiUrl: 'http://pos.test' });
+
     await client.ebarimt.saveStageConfig({ stageId: paid, kind: 'put', title: 'Paid' });
     await client.ebarimt.saveStageConfig({
       stageId: paid,
       kind: 'put',
       title: 'Paid by card',
-      overrides: { posNo: '7', paymentCodes: { visa: 'PAYMENT_CARD' } },
+      overrides: { ebarimtId: branch.id, paymentCodes: { visa: 'PAYMENT_CARD' } },
     });
 
     await expect(client.ebarimt.stageConfigs()).resolves.toMatchObject([
@@ -66,9 +54,18 @@ describe('ebarimt settings', () => {
         stageId: paid,
         stageName: 'Paid',
         title: 'Paid by card',
-        overrides: { posNo: '7', paymentCodes: { visa: 'PAYMENT_CARD' } },
+        overrides: { ebarimtId: branch.id, paymentCodes: { visa: 'PAYMENT_CARD' } },
       },
     ]);
+    // An eBarimt config core doesn't have, such as another organisation's, is refused.
+    await expect(
+      client.ebarimt.saveStageConfig({
+        stageId: paid,
+        kind: 'put',
+        title: 'Paid',
+        overrides: { ebarimtId: addEbarimtConfig('org-e3-other', { posApiUrl: 'http://x' }).id },
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'No such eBarimt config' });
     await expect(clientAs('org-e3-other').ebarimt.stageConfigs()).resolves.toEqual([]);
     await expect(
       client.ebarimt.saveStageConfig({ stageId: 'nowhere', kind: 'put', title: 'X' }),

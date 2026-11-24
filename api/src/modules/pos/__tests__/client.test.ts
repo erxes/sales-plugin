@@ -2,7 +2,10 @@ import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { clientAs, eventsOf, listFilter } from '#/test/client.ts';
 import { startApp } from '#/test/app.ts';
+import { ClientConfig } from '#/modules/pos/client/contract.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { addEbarimtConfig, editEbarimtConfig } from '#/test/fake-ebarimt.ts';
+import { addGateway } from '#/test/fake-payments.ts';
 
 const app = await startApp();
 
@@ -79,6 +82,67 @@ describe('pos client', () => {
       tea.name,
     ]);
     expect((await client.pos.get({ id: created.id })).lastSyncedAt).toBeInstanceOf(Date);
+  });
+
+  it("carries the POS's eBarimt config and its payment gateways, in its order", async () => {
+    const orgId = 'org-c-pay';
+    const client = clientAs(orgId);
+    const created = await client.pos.create({ name: 'Till' });
+    const qpay = addGateway(orgId, { name: 'QPay main' });
+    const card = addGateway(orgId, { name: 'Golomt', key: 'golomt', integrationName: 'Golomt' });
+    const off = addGateway(orgId, { name: 'Old', status: 'disabled' });
+
+    addEbarimtConfig(orgId, { name: 'Main shop', posApiUrl: 'http://main.test' });
+
+    const branch = addEbarimtConfig(orgId, {
+      name: 'Branch',
+      posApiUrl: 'http://branch.test',
+      merchantTin: '22222222222',
+      posNo: '3',
+    });
+
+    const pulled = async () => ClientConfig.parse((await call(created.token, '/config')).json);
+
+    // Nothing picked: every active gateway and the organisation's default config.
+    expect(await pulled()).toMatchObject({
+      ebarimt: { name: 'Main shop', posApiUrl: 'http://main.test' },
+      paymentGateways: [{ id: qpay.id }, { id: card.id }],
+    });
+
+    await client.pos.setPayments({
+      id: created.id,
+      gatewayIds: [card.id, off.id, qpay.id],
+      ebarimtId: branch.id,
+    });
+
+    const config = await pulled();
+
+    expect(config.pos).toMatchObject({
+      paymentGatewayIds: [card.id, off.id, qpay.id],
+      ebarimtId: branch.id,
+    });
+    expect(config.ebarimt).toEqual({
+      id: branch.id,
+      name: 'Branch',
+      posApiUrl: 'http://branch.test',
+      companyName: 'Shop LLC',
+      merchantTin: '22222222222',
+      posNo: '3',
+      districtCode: '0101',
+      branchNo: '',
+      vatPercent: 10,
+      cityTaxPercent: 0,
+      classificationCode: '1234567',
+    });
+    // A turned-off gateway is left out; what core keeps on its own (settings) never goes.
+    expect(config.paymentGateways).toEqual([
+      { id: card.id, key: 'golomt', name: 'Golomt', integrationName: 'Golomt', pays: 'bank-qr' },
+      { id: qpay.id, key: 'qpay', name: 'QPay main', integrationName: 'QPay', pays: 'bank-qr' },
+    ]);
+
+    // A config turned off in core issues nothing: the hub gets none.
+    editEbarimtConfig(orgId, branch.id, { status: 'disabled' });
+    expect((await pulled()).ebarimt).toBeNull();
   });
 
   it('refuses unknown tokens and bad bodies', async () => {

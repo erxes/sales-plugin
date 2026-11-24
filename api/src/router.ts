@@ -27,6 +27,7 @@ import { voucherProcedures } from '#/modules/loyalty/vouchers/vouchers.ts';
 import { me } from '#/modules/me.ts';
 import { posCoverProcedures } from '#/modules/pos/covers.ts';
 import { posOrderProcedures } from '#/modules/pos/orders.ts';
+import { paymentProcedures } from '#/modules/payments/payments.ts';
 import { placeProcedures } from '#/modules/places/places.ts';
 import { posProcedures } from '#/modules/pos/pos.ts';
 import { posPasswordProcedures } from '#/modules/pos/passwords.ts';
@@ -48,6 +49,7 @@ export const router = {
   dealLines: { ...lineProcedures, ...lineFigureProcedures },
   dealRates: rateProcedures,
   dealInvoices: invoiceProcedures,
+  payments: paymentProcedures,
   checklists: checklistProcedures,
   places: placeProcedures,
   pos: posProcedures,

@@ -7,10 +7,12 @@ import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { OWNER_TYPES } from '#/db/schema/loyalty.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
 import { assertCampaigns, assertTierBands } from '#/modules/loyalty/scores/campaigns.service.ts';
 import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
+import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
+import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
@@ -192,6 +194,42 @@ const setSlots = writes(manage)
     return saveSlots(tx, member.orgId, input.posId, input.slots);
   });
 
+/**
+ * The gateways the till offers, first shown first, and the eBarimt config its receipts come
+ * from; checked against core's, then saved at once (the payments card).
+ */
+const setPayments = callsCore(manage)
+  .input(PaymentChoice)
+  .output(SavedChoice)
+  .handler(async ({ input: { id, gatewayIds, ebarimtId }, context: { member, inOrg } }) => {
+    await assertPaymentChoice(member.orgId, { gatewayIds, ebarimtId });
+
+    return inOrg(async (tx) => {
+      const { name, ...saved } = one(
+        await tx
+          .update(pos)
+          .set({ paymentGatewayIds: gatewayIds, ebarimtId })
+          .where(eq(pos.id, id))
+          .returning({
+            id: pos.id,
+            name: pos.name,
+            paymentGatewayIds: pos.paymentGatewayIds,
+            ebarimtId: pos.ebarimtId,
+          }),
+      );
+
+      await audit(tx, member.userId, {
+        action: 'pos.payments_changed',
+        targetType: 'pos',
+        targetId: id,
+        label: name,
+        changes: { gatewayIds, ebarimtId },
+      });
+
+      return saved;
+    });
+  });
+
 export const posProcedures = {
   list,
   get,
@@ -201,4 +239,5 @@ export const posProcedures = {
   remove,
   setProductGroups,
   setSlots,
+  setPayments,
 };

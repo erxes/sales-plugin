@@ -25,6 +25,10 @@ export const paths = {
   settingsEbarimtGroup: (id: string) => `/sales/settings/ebarimt/groups/${id}`,
   /** Core's settings page for branches and departments, outside the plugin. */
   coreStructure: '/settings/structure',
+  /** Core's payment gateways and other connections. */
+  coreIntegrations: '/settings/integrations',
+  /** Core's eBarimt configs. */
+  coreEbarimt: '/settings/integrations/ebarimt',
   erkhetHistory: '/sales/erkhet/history',
   erkhetRemainders: '/sales/erkhet/remainders',
   settingsErkhet: '/sales/settings/erkhet/general',

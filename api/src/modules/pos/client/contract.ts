@@ -1,6 +1,7 @@
 import { Product, ProductCategory } from '@erxes/core-contract';
 import { z } from 'zod';
 import { AccountDetail } from '#/modules/loyalty/schemas.ts';
+import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
 // What `/pos-client` sends and takes, as JSON on the wire: the POS hub (pos/server) imports these
@@ -38,6 +39,10 @@ export const ClientConfig = z.object({
   users: z.array(TillUser),
   settingsUrl: z.url(),
   extraProducts: z.array(WireProduct),
+  /** Core's eBarimt config the POS's receipts come from, its PosAPI and merchant; null: none, or off. */
+  ebarimt: EbarimtTaxpayer.nullable(),
+  /** The gateways the till offers, first shown first: the POS's own, else every active one. */
+  paymentGateways: z.array(OfferedGateway),
 });
 
 export type ClientConfig = z.infer<typeof ClientConfig>;

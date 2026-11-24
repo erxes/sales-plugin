@@ -11,7 +11,16 @@ import {
 } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { Id } from '#/modules/shared.ts';
-import { createdAt, emptyTextArray, id, money, orgId, quantity, updatedAt } from '../columns.ts';
+import {
+  createdAt,
+  emptyTextArray,
+  id,
+  money,
+  orgId,
+  paymentChoice,
+  quantity,
+  updatedAt,
+} from '../columns.ts';
 import { table } from '../table.ts';
 import type { KitchenScreen, PermissionConfig, UiOptions, WaitingScreen } from './posSettings.ts';
 import type { PaymentType } from './pipelines.ts';
@@ -108,7 +117,7 @@ export const pos = table(
     saveRemainder: boolean().notNull().default(false),
     /** Whole quantities only. */
     banFractions: boolean().notNull().default(false),
-    /** Paid orders get an eBarimt receipt (with eBarimt on in the settings). */
+    /** Paid orders get an eBarimt receipt, from `ebarimtId`'s config. */
     issueEbarimt: boolean().notNull().default(false),
     /** The till takes loyalty coupons; off by default, so a POS without them never asks for one. */
     acceptCoupons: boolean().notNull().default(false),
@@ -127,6 +136,8 @@ export const pos = table(
     cardsConfig: jsonb().$type<Settings>().notNull().default({}),
     permissionConfig: jsonb().$type<PermissionConfig>().notNull().default({}),
     customerCreateConfig: jsonb().$type<Settings>().notNull().default({}),
+    /** The gateways the till offers and the eBarimt config its receipts come from. */
+    ...paymentChoice(),
     /** When the POS client last pulled its settings. */
     lastSyncedAt: timestamp({ withTimezone: true }),
     createdBy: text().notNull(),

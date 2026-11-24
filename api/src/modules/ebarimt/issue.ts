@@ -14,7 +14,14 @@ import {
   type ReceiptContent,
 } from './build.ts';
 import { findBuyer } from './buyer.ts';
-import { type ReceiptConfig, receiptConfig } from './config.ts';
+import { ebarimtConfigsOf, pickEbarimt } from '#/modules/payments/payments.service.ts';
+import {
+  behaviourOf,
+  noTaxpayer,
+  type ReceiptConfig,
+  receiptConfig,
+  stageAction,
+} from './config.ts';
 import { type Sale, saleOf } from './content.ts';
 import { putReceipt } from './posapi.ts';
 
@@ -62,12 +69,15 @@ const activeReceipts = (receipt: Receipt) =>
     ne(ebarimtReceipts.id, receipt.id),
   );
 
-/** The settings, rules and groups the receipt is built with; null when eBarimt is off for it. */
+/**
+ * Sales' side of the receipt: its settings and its stage's changes, the rules and groups, and
+ * the receipt it replaces; null when its stage no longer issues receipts.
+ */
 const prepare = (orgId: string, receipt: Receipt) =>
   withOrg(orgId, async (tx) => {
-    const config = await receiptConfig(tx, receipt.stageId);
+    const action = receipt.stageId ? await stageAction(tx, receipt.stageId) : null;
 
-    if (!config) return null;
+    if (receipt.stageId && action?.kind !== 'put') return null;
 
     const [previous] = await tx
       .select()
@@ -77,7 +87,8 @@ const prepare = (orgId: string, receipt: Receipt) =>
       .limit(1);
 
     return {
-      config,
+      behaviour: await behaviourOf(tx),
+      overrides: action?.overrides ?? {},
       previous: previous ?? null,
       rules: await tx
         .select()
@@ -91,7 +102,7 @@ const prepare = (orgId: string, receipt: Receipt) =>
     };
   });
 
-type Prepared = NonNullable<Awaited<ReturnType<typeof prepare>>>;
+type Prepared = NonNullable<Awaited<ReturnType<typeof prepare>>> & { config: ReceiptConfig };
 
 /** Core's products on the lines, with each one's category and its ancestors. */
 const productsOf = async (orgId: string, lines: ReceiptContent['lines'], categories: boolean) => {
@@ -149,7 +160,7 @@ const send = async (
   built: { previous: Receipt | null; sent: BuiltReceipt; buyer: Buyer },
 ): Promise<Outcome> => {
   const result = await putReceipt(config.posApiUrl, built.sent.request);
-  const fields = { ...built.buyer, ...fieldsOf(built.sent) };
+  const fields = { ...built.buyer, ...fieldsOf(built.sent), ebarimtId: config.ebarimtId };
 
   if (!result.ok) {
     logger.warn({ orgId, receiptId: receipt.id, error: result.error }, 'eBarimt receipt failed');
@@ -205,13 +216,19 @@ const send = async (
 };
 
 /** Lines kept off PosAPI (NOT_SEND) next to sent ones: an unsent receipt of their own. */
-const keepUnsent = (orgId: string, receipt: Receipt, unsent: BuiltReceipt, buyer: Buyer) =>
+const keepUnsent = (
+  orgId: string,
+  receipt: Receipt,
+  unsent: BuiltReceipt,
+  { buyer, config }: { buyer: Buyer; config: ReceiptConfig },
+) =>
   withOrg(orgId, (tx) =>
     tx
       .insert(ebarimtReceipts)
       .values({
         ...buyer,
         ...fieldsOf(unsent),
+        ebarimtId: config.ebarimtId,
         orgId,
         key: `${receipt.key}:unsent`,
         kind: 'put',
@@ -231,30 +248,52 @@ const keepUnsent = (orgId: string, receipt: Receipt, unsent: BuiltReceipt, buyer
  */
 export const issueReceipt = async (orgId: string, receipt: Receipt): Promise<Outcome> => {
   try {
-    const [sale, prepared] = await Promise.all([saleOf(orgId, receipt), prepare(orgId, receipt)]);
+    const [sale, local, configs] = await Promise.all([
+      saleOf(orgId, receipt),
+      prepare(orgId, receipt),
+      ebarimtConfigsOf(orgId),
+    ]);
 
     if (!sale) return await fail(orgId, receipt.id, 'The sale is gone', false);
 
-    if (!prepared) return await fail(orgId, receipt.id, 'eBarimt is off for this sale', false);
+    if (!local) return await fail(orgId, receipt.id, 'eBarimt is off for this sale', false);
+
+    // The stage's own config, else its POS's or pipeline's, else the organisation's default.
+    const taxpayer = pickEbarimt(configs, local.overrides.ebarimtId, sale.ebarimtId);
+
+    if (taxpayer?.status !== 'active') {
+      return await fail(orgId, receipt.id, noTaxpayer(taxpayer), false);
+    }
+
+    const prepared = {
+      ...local,
+      config: receiptConfig(taxpayer, local.behaviour, local.overrides),
+    };
 
     const { sent, unsent, buyer } = await build(orgId, receipt, sale, prepared);
+    const { config } = prepared;
 
-    if (sent && unsent) await keepUnsent(orgId, receipt, unsent, buyer);
+    if (sent && unsent) await keepUnsent(orgId, receipt, unsent, { buyer, config });
 
     const built = sent ?? unsent;
 
     if (!built) throw new Error('The sale has no lines to put on a receipt');
 
-    if (prepared.config.skip || !sent) {
+    if (config.skip || !sent) {
       return {
         receipt: await withOrg(orgId, (tx) =>
-          update(tx, receipt.id, { ...buyer, ...fieldsOf(built), status: 'unsent' }),
+          update(tx, receipt.id, {
+            ...buyer,
+            ...fieldsOf(built),
+            ebarimtId: config.ebarimtId,
+            status: 'unsent',
+          }),
         ),
         retryable: false,
       };
     }
 
-    return await send(orgId, receipt, sale, prepared.config, {
+    return await send(orgId, receipt, sale, config, {
       previous: prepared.previous,
       sent,
       buyer,

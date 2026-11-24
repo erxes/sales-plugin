@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
+import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
+import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertNoDeals, copyPipeline, saveStages, stagesOf } from './pipelines.service.ts';
 import { Label, Pipeline, PipelineInput, Stage } from './schemas.ts';
@@ -211,6 +213,42 @@ const copy = writes(manage)
     return copyPipeline(tx, member, source, input.boardId);
   });
 
+/**
+ * The gateways the pipeline's online invoices go through, first offered first, and the eBarimt
+ * config its deals' receipts come from; checked against core's, then saved at once.
+ */
+const setPayments = callsCore(manage)
+  .input(PaymentChoice)
+  .output(SavedChoice)
+  .handler(async ({ input: { id, gatewayIds, ebarimtId }, context: { member, inOrg } }) => {
+    await assertPaymentChoice(member.orgId, { gatewayIds, ebarimtId });
+
+    return inOrg(async (tx) => {
+      const { name, ...saved } = one(
+        await tx
+          .update(pipelines)
+          .set({ paymentGatewayIds: gatewayIds, ebarimtId })
+          .where(eq(pipelines.id, id))
+          .returning({
+            id: pipelines.id,
+            name: pipelines.name,
+            paymentGatewayIds: pipelines.paymentGatewayIds,
+            ebarimtId: pipelines.ebarimtId,
+          }),
+      );
+
+      await audit(tx, member.userId, {
+        action: 'pipeline.payments_changed',
+        targetType: 'pipeline',
+        targetId: id,
+        label: name,
+        changes: { gatewayIds, ebarimtId },
+      });
+
+      return saved;
+    });
+  });
+
 export const pipelineProcedures = {
   list,
   get,
@@ -222,4 +260,5 @@ export const pipelineProcedures = {
   restore: setArchived(false),
   remove,
   copy,
+  setPayments,
 };

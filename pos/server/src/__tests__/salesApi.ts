@@ -85,6 +85,8 @@ const pos = (name: string) => ({
   cardsConfig: {},
   permissionConfig: {},
   customerCreateConfig: {},
+  paymentGatewayIds: [],
+  ebarimtId: null,
   lastSyncedAt: when,
   createdBy: 'admin-1',
   createdAt: when,
@@ -130,6 +132,8 @@ export const config = (
   users,
   settingsUrl: 'http://erxes.test/sales/settings/pos/pos-1',
   extraProducts: [],
+  ebarimt: null,
+  paymentGateways: [],
 });
 
 /** What `/pos-client/config` answers next; tests change it. */

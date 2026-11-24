@@ -68,7 +68,9 @@ test('a stage places lines in a branch and prints its slip', async ({
 
   const slip = page.getByRole('article').filter({ hasText: 'Kitchen order' });
 
-  await expect(slip.getByText(branch.name)).toBeVisible();
+  // The tab's first render, lines grid and slips together, has taken 5 s on CI's busy runner
+  // with no request in flight (trace of a dark run): the slips are asked for only after it.
+  await expect(slip.getByText(branch.name)).toBeVisible({ timeout: 20_000 });
   await expect(slip.getByRole('cell', { name: product.name })).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);

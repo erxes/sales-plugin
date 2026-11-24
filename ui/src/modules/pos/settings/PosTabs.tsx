@@ -9,12 +9,16 @@ import {
   IconDiscount,
   IconKey,
   IconListCheck,
+  IconWallet,
 } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { PaymentsCard } from '~/components/PaymentsCard.tsx';
 import { PaymentTypesEditor } from '~/components/PaymentTypesEditor.tsx';
 import type { SettingsTab } from '~/components/SettingsTabs.tsx';
 import { useMe } from '~/lib/me.ts';
 import type { PosDetail } from '~/lib/types.ts';
+import { client, orpc } from '~/orpc.ts';
 import { ClientToken } from './ClientToken.tsx';
 import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
 import { PosLoyaltyFields } from './PosLoyaltyFields.tsx';
@@ -77,10 +81,30 @@ export const POS_FIELD_TABS: Record<keyof PosValues, PosTab> = {
   slots: 'tables',
 };
 
-/** What acts at once on a POS: the plans pricing at it, and how its app and staff sign in. */
+/**
+ * What acts at once on a POS: how it is paid (core's gateways and eBarimt config), the plans
+ * pricing at it, and how its app and staff sign in.
+ */
 const useActionTabs = (pos: PosDetail) => {
   const { t } = useTranslation('sales');
   const me = useMe();
+
+  const queryClient = useQueryClient();
+
+  const payments: SettingsTab<'accounts'> = {
+    value: 'accounts',
+    label: t('payments-card', 'Payments'),
+    icon: IconWallet,
+    content: (
+      <PaymentsCard
+        saved={{ gatewayIds: pos.paymentGatewayIds, ebarimtId: pos.ebarimtId }}
+        scope={`sales-payments:pos:${pos.id}`}
+        canChange={me.can('pos.manage')}
+        save={(choice) => client.pos.setPayments({ id: pos.id, ...choice })}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: orpc.pos.key() })}
+      />
+    ),
+  };
 
   const pricing: SettingsTab<'pricing'> = {
     value: 'pricing',
@@ -101,7 +125,11 @@ const useActionTabs = (pos: PosDetail) => {
     ),
   };
 
-  return [...(me.sees('pricing.view') ? [pricing] : []), ...(me.can('pos.manage') ? [signIn] : [])];
+  return [
+    payments,
+    ...(me.sees('pricing.view') ? [pricing] : []),
+    ...(me.can('pos.manage') ? [signIn] : []),
+  ];
 };
 
 /** The POS page's tabs, in the order a till is set up, then what acts at once. */
@@ -128,7 +156,7 @@ export const usePosTabs = (pos: PosDetail) => {
     },
     {
       value: 'payments',
-      label: t('payments', 'Payments'),
+      label: t('payment-types', 'Payment types'),
       icon: IconCreditCard,
       content: (
         <PaymentTypesEditor
