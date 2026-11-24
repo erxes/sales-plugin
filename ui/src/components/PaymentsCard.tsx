@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Checkbox, Label, Select, toast } from 'erxes-ui';
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
+import { Badge, Button, Checkbox, Label, Select, toast } from 'erxes-ui';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,7 +8,6 @@ import { paths } from '~/layout/paths.ts';
 import type { PaymentOptions } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { SettingsSection } from './SettingsPage.tsx';
-import { SortableList, SortableRow } from './SortableList.tsx';
 import { ErrorState, Loading } from './States.tsx';
 
 /** What a seller (a POS, a pipeline) is paid through: core's gateways in order, its eBarimt config. */
@@ -23,31 +23,88 @@ const DEFAULT = 'default';
 
 const linkClass = 'text-sm text-primary-text underline-offset-4 hover:underline';
 
-/** A gateway's row: ticked or not, its name and the service payers know it as. */
+/** Moves the id at `from` one place up (-1) or down (1) in the saved order. */
+const moved = (ids: string[], from: number, by: -1 | 1) => {
+  const next = [...ids];
+  const [id] = next.splice(from, 1);
+
+  if (id) next.splice(from + by, 0, id);
+
+  return next;
+};
+
+/**
+ * A gateway's row: ticked or not, its name and the service payers know it as; a ticked one shows
+ * its place in the seller's order and moves up or down in it.
+ */
 const GatewayRow = ({
   gateway,
-  checked,
+  place,
+  count,
   disabled,
   onToggle,
+  onMove,
 }: {
   gateway: Gateway;
-  checked: boolean;
+  /** Its index in the saved order; -1 while not ticked. */
+  place: number;
+  count: number;
   disabled: boolean;
   onToggle: () => void;
-}) => (
-  <span className="flex min-w-0 flex-1 items-center gap-2 py-1 text-sm">
-    <Checkbox
-      checked={checked}
-      disabled={disabled}
-      aria-label={gateway.name}
-      onCheckedChange={onToggle}
-    />
-    <span className="min-w-0 truncate">{gateway.name}</span>
-    <span className="text-xs text-muted-foreground">{gateway.integrationName}</span>
-  </span>
-);
+  onMove: (by: -1 | 1) => void;
+}) => {
+  const { t } = useTranslation('sales');
+  const name = gateway.name;
 
-/** The gateways the seller offers, ticked ones first in its order, which a drag changes. */
+  return (
+    <li className="flex min-h-11 items-center gap-2 px-3 py-1.5 text-sm">
+      <Checkbox
+        checked={place >= 0}
+        disabled={disabled}
+        aria-label={name}
+        onCheckedChange={onToggle}
+      />
+      <span className="min-w-0 truncate">{name}</span>
+      <span className="text-xs text-muted-foreground">{gateway.integrationName}</span>
+      {place >= 0 && (
+        <span className="ml-auto flex items-center gap-1">
+          <Badge variant="secondary" size="sm">
+            <span aria-hidden="true">{place + 1}</span>
+            <span className="sr-only">
+              {t('payments-place', 'Shown {{place}} of {{count}}', { place: place + 1, count })}
+            </span>
+          </Badge>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled || place === 0}
+            aria-label={t('move-up', 'Move {{name}} up', { name })}
+            onClick={() => onMove(-1)}
+          >
+            <IconArrowUp />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled || place === count - 1}
+            aria-label={t('move-down', 'Move {{name}} down', { name })}
+            onClick={() => onMove(1)}
+          >
+            <IconArrowDown />
+          </Button>
+        </span>
+      )}
+    </li>
+  );
+};
+
+/**
+ * Core's gateways in core's order, which ticking never changes, so a quick clicker never hits a
+ * row that moved. Ticked ones carry their place in the seller's order (first: shown first); a
+ * newly ticked one goes last, and only the arrows change the order.
+ */
 const Gateways = ({
   gateways,
   picked,
@@ -60,10 +117,8 @@ const Gateways = ({
   onChange: (next: string[]) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const byId = new Map(gateways.map((gateway) => [gateway.id, gateway]));
-  const own = picked.flatMap((id) => byId.get(id) ?? []);
-  const others = gateways.filter((gateway) => !picked.includes(gateway.id));
-  const ids = own.map((gateway) => gateway.id);
+  // Ids core no longer has are dropped from the order.
+  const ids = picked.filter((id) => gateways.some((gateway) => gateway.id === id));
 
   if (!gateways.length) {
     return (
@@ -81,50 +136,27 @@ const Gateways = ({
 
   return (
     <div className="flex flex-col gap-2">
-      {own.length > 0 && (
-        <SortableList
-          ids={ids}
-          nameAt={(index) => own[index]?.name ?? ''}
-          onMove={(from, to) => {
-            const next = [...ids];
-            const [moved] = next.splice(from, 1);
+      <ul
+        aria-label={t('payment-accounts', 'Payment accounts')}
+        className="flex flex-col divide-y rounded-lg border"
+      >
+        {gateways.map((gateway) => {
+          const place = ids.indexOf(gateway.id);
 
-            if (moved) next.splice(to, 0, moved);
-
-            onChange(next);
-          }}
-        >
-          {own.map((gateway) => (
-            <SortableRow
+          return (
+            <GatewayRow
               key={gateway.id}
-              id={gateway.id}
-              label={t('move-named', 'Move {{name}}', { name: gateway.name })}
-            >
-              <GatewayRow
-                gateway={gateway}
-                checked
-                disabled={disabled}
-                onToggle={() => toggle(gateway.id)}
-              />
-            </SortableRow>
-          ))}
-        </SortableList>
-      )}
-      {others.length > 0 && (
-        <div className="flex flex-col divide-y rounded-lg border">
-          {others.map((gateway) => (
-            <div key={gateway.id} className="flex px-3 py-2">
-              <GatewayRow
-                gateway={gateway}
-                checked={false}
-                disabled={disabled}
-                onToggle={() => toggle(gateway.id)}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-      {!own.length && (
+              gateway={gateway}
+              place={place}
+              count={ids.length}
+              disabled={disabled}
+              onToggle={() => toggle(gateway.id)}
+              onMove={(by) => onChange(moved(ids, place, by))}
+            />
+          );
+        })}
+      </ul>
+      {!ids.length && (
         <p className="text-xs text-accent-foreground">
           {t('payments-none-picked', 'None picked: the organisation’s default gateway.')}
         </p>
