@@ -1,3 +1,4 @@
+import { readsByPost } from '@erxes/core-contract/common';
 import { z } from 'zod';
 import { base } from '#/orpc.ts';
 
@@ -6,6 +7,7 @@ import { base } from '#/orpc.ts';
  * every permission; this only hides what they would refuse.
  */
 export const me = base
+  .route({ spec: readsByPost })
   .output(
     z.object({ userId: z.string(), permissions: z.array(z.string()), canChange: z.boolean() }),
   )

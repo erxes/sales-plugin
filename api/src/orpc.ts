@@ -1,4 +1,6 @@
+import { readsByPost } from '@erxes/core-contract/common';
 import type { PluginMember } from '@erxes/plugin-sdk';
+import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { ORPCError, os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -44,42 +46,54 @@ const allow = (member: PluginMember, actions: Permission[], change: boolean) => 
   }
 };
 
+/** The API document names `actions` on each route, so the assistant offers it only to who holds one. */
 const inOrg = (actions: Permission[], change: boolean) =>
-  base.middleware(async ({ context: { member }, next }) => {
-    allow(member, actions, change);
+  checksPermission(
+    base.middleware(async ({ context: { member }, next }) => {
+      allow(member, actions, change);
 
-    return runInOrg(member.orgId, async (tx, afterCommit) =>
-      next({ context: { tx, afterCommit } }),
-    );
-  });
+      return runInOrg(member.orgId, async (tx, afterCommit) =>
+        next({ context: { tx, afterCommit } }),
+      );
+    }),
+    actions,
+  );
 
 /** At least one permission: a procedure no permission guards is open to every member. */
 type Actions = [Permission, ...Permission[]];
 
-/** A read: the member holds one of `actions`; `context.tx` is their organisation's transaction. */
-export const reads = (...actions: Actions) => base.use(inOrg(actions, false));
+/**
+ * A read: the member holds one of `actions`; `context.tx` is their organisation's transaction.
+ * The API document marks it a read (`readsByPost`), so agents and MCP clients run it without asking.
+ */
+export const reads = (...actions: Actions) =>
+  base.route({ spec: readsByPost }).use(inOrg(actions, false));
 
 const withCore = (actions: Permission[], change: boolean) =>
-  base.use(async ({ context: { member }, next }) => {
-    allow(member, actions, change);
+  checksPermission(
+    base.middleware(async ({ context: { member }, next }) => {
+      allow(member, actions, change);
 
-    return next({
-      context: {
-        inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) =>
-          runInOrg(member.orgId, fn),
-      },
-    });
-  });
+      return next({
+        context: {
+          inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) =>
+            runInOrg(member.orgId, fn),
+        },
+      });
+    }),
+    actions,
+  );
 
 /**
  * A change that calls core first: like `writes`, but no transaction is open
  * while core answers. `context.inOrg(fn)` runs the plugin's own writes in one;
  * `afterCommit` work queued there runs once it commits.
  */
-export const callsCore = (...actions: Actions) => withCore(actions, true);
+export const callsCore = (...actions: Actions) => base.use(withCore(actions, true));
 
-/** A read that also asks core: like `callsCore`, and open to read-only organisations. */
-export const readsCore = (...actions: Actions) => withCore(actions, false);
+/** A read that also asks core: like `callsCore`, open to read-only organisations, and a read. */
+export const readsCore = (...actions: Actions) =>
+  base.route({ spec: readsByPost }).use(withCore(actions, false));
 
 /**
  * A change: like `reads`, and refused while the organisation is read-only.
