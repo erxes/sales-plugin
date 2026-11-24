@@ -1,9 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { z } from 'zod';
 
-// A stand-in for PosAPI 3.0, the tax office's program on the shop's machine, on its own port.
-
-export const POS_API_URL = 'http://127.0.0.1:39418';
+// A stand-in for PosAPI 3.0, the tax office's program on the shop's machine. It listens on a port
+// the system picks: a fixed one in the ephemeral range can already be another socket's.
 
 const Bill = z.object({ id: z.string(), date: z.string() });
 
@@ -96,7 +95,27 @@ const server = createServer((request, response) => {
   });
 });
 
-export const startPosApi = () => server.listen(39_418, '127.0.0.1');
+/** Starts the stand-in; its address goes in the config's eBarimt `posApiUrl`. */
+export const startPosApi = () =>
+  new Promise<{ url: string; close: () => void }>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+
+      if (!address || typeof address === 'string') {
+        reject(new Error('The stand-in PosAPI is not on a port'));
+
+        return;
+      }
+
+      resolve({
+        url: `http://127.0.0.1:${address.port}`,
+        close: () => {
+          server.close();
+        },
+      });
+    });
+  });
 
 /** Forgets what PosAPI got and answers again. */
 export const resetPosApi = () => {

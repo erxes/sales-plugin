@@ -114,8 +114,9 @@ export default defineConfig({
           // Its own file each run: libSQL's in-memory database drops data between connections.
           env: {
             DATA_URL: `file:${join(tmpdir(), `sales-pos-test-${process.pid}.db`)}`,
-            // The tests' stand-in for the sales API listens here (src/__tests__/salesApi.ts).
-            SALES_URL: 'http://127.0.0.1:39417',
+            // The tests' stand-in for the sales API listens here (src/__tests__/salesApi.ts):
+            // below every system's ephemeral range, so no outgoing socket holds it already.
+            SALES_URL: 'http://127.0.0.1:29417',
             LOG_LEVEL: 'silent',
           },
         },

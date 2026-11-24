@@ -3,18 +3,18 @@ import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
 import { pushOutbox } from '#/sync/push.ts';
-import { BILL_DATE, POS_API_URL, posApi, resetPosApi, startPosApi } from './posApi.ts';
+import { BILL_DATE, posApi, resetPosApi, startPosApi } from './posApi.ts';
 import { ACME, answer, pushed, startSalesApi } from './salesApi.ts';
 import { till } from './till.ts';
 
 const server = startSalesApi();
-const shop = startPosApi();
+const shop = await startPosApi();
 
 /** Core's eBarimt config the POS issues with: the shop's PosAPI, VAT and city tax. */
 const TAXPAYER = {
   id: 'ebarimt-1',
   name: 'Main shop',
-  posApiUrl: POS_API_URL,
+  posApiUrl: shop.url,
   companyName: 'Cafe LLC',
   merchantTin: '12345678901',
   posNo: '',

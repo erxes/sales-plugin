@@ -308,4 +308,4 @@ invoiceRoute('/pos-client/invoices/cancel', (invoice) =>
 
 offerRoutes(app, BOLD.id);
 
-export const startSalesApi = () => app.listen(39_417, '127.0.0.1');
+export const startSalesApi = () => app.listen(29_417, '127.0.0.1');
