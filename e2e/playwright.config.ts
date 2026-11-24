@@ -16,7 +16,9 @@ export default defineConfig<PluginOptions>({
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: Boolean(CI),
-  workers: CI ? 4 : 2,
+  // One per core of CI's 2-core runners, which run the stack too. Four starved the browser: a
+  // deal's Products tab took 4 s to mount, and its slips missed their 5 s.
+  workers: 2,
   // A flow loads several pages and runs axe on each, which takes seconds on a busy CI runner.
   timeout: 120_000,
   reporter: CI ? [['github'], ['list']] : 'list',
