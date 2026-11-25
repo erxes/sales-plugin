@@ -4,7 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import type { PosDetail } from '~/lib/types.ts';
+import type { LoyaltyWallet, PosDetail } from '~/lib/types.ts';
 import { now } from '~/test/deal.ts';
 import { click, render, tab, typeInto } from '~/test/render.ts';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
@@ -67,6 +67,19 @@ const posOf = (fields: Partial<PosDetail> = {}): PosDetail => ({
 
 let pos = posOf();
 let sent: Record<string, unknown>[] = [];
+let permissions: string[] = [];
+
+/** A customer wallet without tiers whose points pay any part of a sale. */
+const WALLET = {
+  id: 'wallet-1',
+  name: 'Points',
+  ownerType: 'customer',
+  archivedAt: null,
+  pointValue: 100,
+  spendRules: { maxShare: null, minBalance: null, step: null },
+  tiers: [],
+  tierMeasure: null,
+} satisfies Partial<LoyaltyWallet>;
 
 const hrefOf = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
@@ -77,6 +90,7 @@ const hrefOf = (input: RequestInfo | URL) => {
 beforeEach(() => {
   pos = posOf();
   sent = [];
+  permissions = ['sales.pos.view', 'sales.pos.manage'];
   setPluginRuntime({
     session: async () => ({
       token: 't',
@@ -95,16 +109,12 @@ beforeEach(() => {
       if (path === '/core/v1/auth/me') return Response.json({ user: { id: 'user-1' } });
 
       if (path === '/rpc/me') {
-        return Response.json({
-          json: {
-            userId: 'user-1',
-            permissions: ['sales.pos.view', 'sales.pos.manage'],
-            canChange: true,
-          },
-        });
+        return Response.json({ json: { userId: 'user-1', permissions, canChange: true } });
       }
 
       if (path === '/rpc/pos/get') return Response.json({ json: pos });
+
+      if (path === '/rpc/loyaltyWallets/list') return Response.json({ json: [WALLET] });
 
       if (path === '/rpc/payments/options') {
         return Response.json({ json: { gateways: [], ebarimtConfigs: [] } });
@@ -159,6 +169,30 @@ describe('a POS’s settings page', () => {
     await settle();
 
     expect(sent).toMatchObject([{ id: 'pos-1', acceptVouchers: true, acceptCoupons: false }]);
+  });
+
+  it('saves a wallet picked to pay with points, whose row has no code to type', async () => {
+    permissions = [...permissions, 'sales.loyalty.view'];
+    await page();
+    await settle();
+    await click(tab('Payment types'));
+    await click(document.getElementById('pay-with-points'));
+    await click(
+      [...document.querySelectorAll('button')].find((each) =>
+        each.textContent?.startsWith('Wallets: '),
+      ),
+    );
+    await click(
+      [...document.querySelectorAll('[role="option"]')].find(
+        (each) => each.textContent === WALLET.name,
+      ),
+    );
+    await click(button('Save'));
+    await settle();
+
+    expect(sent).toMatchObject([
+      { id: 'pos-1', paymentTypes: [{ walletId: WALLET.id, title: WALLET.name }] },
+    ]);
   });
 
   it('keeps taking vouchers when another setting is saved', async () => {
