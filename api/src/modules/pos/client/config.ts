@@ -167,7 +167,7 @@ const receiptRules = async (tx: Tx) => ({
  * when it doesn't, so the till turns off what needs erxes (buyers, loyalty, online payments).
  */
 export const pingCore = async ({ orgId }: PosRef) => {
-  await core.forOrg(orgId).organizations.current().catch(passCoreError('erxes'));
+  await core.forOrg(orgId).organizations.current().catch(passCoreError('core'));
 
   return { ok: true };
 };

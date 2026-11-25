@@ -157,7 +157,7 @@ describe('pos client', () => {
 
     setOrganizationDown('org-c9', false);
     expect(down.status).toBe(503);
-    expect(Message.parse(down.json).message).toContain('erxes');
+    expect(Message.parse(down.json).message).toContain('erxes core could not be reached');
   });
 
   it('refuses unknown tokens and bad bodies', async () => {
