@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { clientAs, eventsOf, listFilter } from '#/test/client.ts';
 import { startApp } from '#/test/app.ts';
 import { ClientConfig } from '#/modules/pos/client/contract.ts';
-import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { addCategory, addProduct, setOrganizationDown } from '#/test/fake-core.ts';
 import { addEbarimtConfig, editEbarimtConfig } from '#/test/fake-ebarimt.ts';
 import { addGateway } from '#/test/fake-payments.ts';
 
@@ -150,6 +150,14 @@ describe('pos client', () => {
 
     expect(await call(token, '/ping')).toEqual({ status: 200, json: { ok: true } });
     expect((await call('pos_forged', '/ping')).status).toBe(401);
+
+    setOrganizationDown('org-c9', true);
+
+    const down = await call(token, '/ping');
+
+    setOrganizationDown('org-c9', false);
+    expect(down.status).toBe(503);
+    expect(Message.parse(down.json).message).toContain('erxes');
   });
 
   it('refuses unknown tokens and bad bodies', async () => {

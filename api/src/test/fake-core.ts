@@ -31,6 +31,8 @@ interface OrgData {
   contactUpdates: { type: 'customer' | 'company'; id: string; state?: string }[];
   /** While set, every customer and company call fails with it: core down, or refusing. */
   contactsError: ORPCError<string, unknown> | null;
+  /** While set, the organisation's own record fails too: core down for everything. */
+  organizationDown: boolean;
   /** Team members' emails by id. */
   users: Map<string, string | null>;
   /** How often the plugin read the catalog: product lookups and category lists. */
@@ -58,6 +60,7 @@ const dataOf = (orgId: string) => {
       companies: new Map(),
       contactUpdates: [],
       contactsError: null,
+      organizationDown: false,
       users: new Map(),
       catalogReads: { lookups: 0, categoryLists: 0 },
     };
@@ -200,13 +203,11 @@ export const fakeCore = {
         },
       },
       organizations: {
-        current: async () => ({
-          id: orgId,
-          name: orgId,
-          country: 'MN',
-          currency: 'MNT',
-          timezone: 'UTC',
-        }),
+        current: async () => {
+          if (data.organizationDown) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+
+          return { id: orgId, name: orgId, country: 'MN', currency: 'MNT', timezone: 'UTC' };
+        },
       },
     };
   },
@@ -292,6 +293,11 @@ export const contactUpdates = (orgId: string) => dataOf(orgId).contactUpdates;
 /** Core's customers and companies stop answering (true) or answer again (false). */
 export const setContactsDown = (orgId: string, down: boolean) => {
   dataOf(orgId).contactsError = down ? new ORPCError('SERVICE_UNAVAILABLE', { status: 503 }) : null;
+};
+
+/** Core's organisation record stops answering (true) or answers again (false). */
+export const setOrganizationDown = (orgId: string, down: boolean) => {
+  dataOf(orgId).organizationDown = down;
 };
 
 /** Core answers every customer and company call with `error` (a 4xx), or answers again (null). */
