@@ -37,16 +37,43 @@ const setUp = async (orgId: string) => {
     ...fields,
   });
 
+  /** The deal the order became, of either kind. */
+  const dealOf = async (orderId: string | undefined, kind: 'dealId' | 'deliveryDealId') =>
+    client.deals.get({ id: (await client.posOrders.get({ id: orderId ?? '' }))[kind] ?? '' });
+
   const paid = { paidAt: '2026-11-20T02:05:00Z', status: 'complete', cashAmount: 12_000 };
 
-  return { client, pipeline, stages, tea, posId: created.id, push, order, paid };
+  return {
+    client,
+    pipeline,
+    stages,
+    tea,
+    posId: created.id,
+    createdBy: created.createdBy,
+    push,
+    order,
+    dealOf,
+    paid,
+  };
 };
 
 describe('pos order deals', () => {
   it('makes a deal of each paid order once, at its prices, for its buyer', async () => {
-    const { client, stages, tea, posId, push, order, paid } = await setUp('org-pd1');
+    const { client, pipeline, stages, tea, posId, createdBy, push, order, dealOf, paid } =
+      await setUp('org-pd1');
+
     const sold = stages[0]?.id ?? '';
 
+    // The pipeline takes cards by hand and QPay online.
+    await client.pipelines.update({
+      id: pipeline.id,
+      name: pipeline.name,
+      stages: stages.map(({ id, name, probability }) => ({ id, name, probability })),
+      paymentTypes: [
+        { type: 'card', title: 'Card' },
+        { type: 'qpay', title: 'QPay', online: true },
+      ],
+    });
     await client.pos.update({ id: posId, name: 'Till', cardsConfig: { stageId: sold } });
 
     // Unpaid: no deal yet.
@@ -54,22 +81,31 @@ describe('pos order deals', () => {
 
     expect((await client.posOrders.get({ id: open?.id ?? '' })).dealId).toBeNull();
 
-    await push(order('a', paid));
-    await push(order('a', { ...paid, status: 'done' }));
+    const mixed = {
+      ...paid,
+      cashAmount: 9_000,
+      paidAmounts: [
+        { type: 'card', amount: 2_000 },
+        { type: 'qpay', amount: 1_000 },
+      ],
+    };
 
-    const { dealId } = await client.posOrders.get({ id: open?.id ?? '' });
+    await push(order('a', mixed));
+    await push(order('a', { ...mixed, status: 'done' }));
+
+    const deal = await dealOf(open?.id, 'dealId');
     const { items } = await client.deals.list({ stageId: sold });
 
-    expect(items.map((deal) => deal.id)).toEqual([dealId]);
-
-    const deal = await client.deals.get({ id: dealId ?? '' });
-
+    expect(items.map(({ id }) => id)).toEqual([deal.id]);
     expect(deal).toMatchObject({
       name: 'POS order N-a',
       description: 'Ring twice',
       customerId: 'cust-1',
-      payments: { cash: 12_000 },
+      companyId: null,
     });
+    // Cash and what its pipeline takes by hand; QPay was paid online.
+    expect(deal.payments).toEqual({ cash: 9_000, card: 2_000 });
+    expect(deal.watcherIds).toEqual([createdBy]);
     expect(
       deal.lines.map(({ productId, name, quantity, unitPrice, discount }) => ({
         productId,
@@ -82,15 +118,24 @@ describe('pos order deals', () => {
       { productId: tea.id, name: 'Tea', quantity: 2, unitPrice: 5_000, discount: 1_000 },
       { productId: null, name: 'Old cake', quantity: 1, unitPrice: 3_000, discount: 0 },
     ]);
+
+    // A company's order is the company's deal.
+    const [firm] = await push(order('b', { ...paid, buyerType: 'company', buyerId: 'comp-1' }));
+
+    await expect(dealOf(firm?.id, 'dealId')).resolves.toMatchObject({
+      customerId: null,
+      companyId: 'comp-1',
+    });
   });
 
   it('makes a deal of a delivery once done, with where it goes', async () => {
-    const { client, stages, posId, push, order, paid } = await setUp('org-pd2');
-    const onTheWay = stages[1]?.id ?? '';
+    const { client, stages, posId, createdBy, push, order, dealOf, paid } = await setUp('org-pd2');
+    const [sold, onTheWay] = stages.map(({ id }) => id);
 
     await client.pos.update({
       id: posId,
       name: 'Till',
+      cardsConfig: { stageId: sold },
       deliveryConfig: {
         stageId: onTheWay,
         assignedUserIds: ['driver-1'],
@@ -117,26 +162,34 @@ describe('pos order deals', () => {
 
     await push({ ...delivery, status: 'done' });
 
-    const { deliveryDealId, dealId } = await client.posOrders.get({ id });
-    const deal = await client.deals.get({ id: deliveryDealId ?? '' });
+    const deal = await dealOf(id, 'deliveryDealId');
 
-    // No sale stage set: only the delivery deal.
-    expect(dealId).toBeNull();
     expect(deal).toMatchObject({
       name: 'Delivery N-d',
       stageId: onTheWay,
       description: 'Ring twice\n3rd khoroo, 12-4\n99112233',
       assignedUserIds: ['driver-1'],
       customerId: 'cust-1',
-      properties: { 'field-location': '47.92,106.93' },
-      payments: {},
     });
-    expect(deal.watcherIds).toContain('dispatch-1');
+    expect(deal.properties).toEqual({ 'field-location': '47.92,106.93' });
+    expect(deal.watcherIds).toEqual([createdBy, 'dispatch-1']);
+    // Its payment is on the paid order's own deal, which gets none of the delivery's watchers.
+    expect(deal.payments).toEqual({});
+    await expect(dealOf(id, 'dealId')).resolves.toMatchObject({
+      stageId: sold,
+      payments: { cash: 12_000 },
+      watcherIds: [createdBy],
+    });
 
     // Done again after a redo: still the one deal.
     await push({ ...delivery, status: 'reDoing' }, { ...delivery, status: 'done' });
 
     expect((await client.deals.list({ stageId: onTheWay })).items).toHaveLength(1);
+
+    // With no location, the deal's location property stays unset.
+    const [plain] = await push(order('e', { ...paid, type: 'delivery', status: 'done' }));
+
+    expect((await dealOf(plain?.id, 'deliveryDealId')).properties).toEqual({});
   });
 
   it("still saves the order when its deal can't be made", async () => {
