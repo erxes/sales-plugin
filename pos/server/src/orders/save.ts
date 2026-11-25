@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
 import { logOrder } from '#/logs/write.ts';
+import { paysWithPoints } from '#/loyalty/points.ts';
 import { checkStock, stockOf } from '#/remainders/remainders.ts';
 import { type CheckedCoupon, checkCoupon, couponDiscount } from './coupon.ts';
 import { directDiscountPercent } from './discount.ts';
@@ -250,6 +251,26 @@ export const addOrder = async (till: Till, input: OrderInput) => {
 };
 
 /**
+ * The payments an edited order keeps: none once its total changed, as they were for the old one.
+ * Points were checked against the buyer's balance, so another buyer pays that part again too.
+ */
+const keptPayments = (
+  before: OrderDetail,
+  total: number,
+  buyer: Pick<OrderDetail, 'buyerType' | 'buyerId'>,
+) => {
+  if (total !== before.totalAmount) return { cashAmount: 0, mobileAmount: 0, paidAmounts: [] };
+
+  const sameBuyer = buyer.buyerType === before.buyerType && buyer.buyerId === before.buyerId;
+
+  return {
+    cashAmount: before.cashAmount,
+    mobileAmount: before.mobileAmount,
+    paidAmounts: before.paidAmounts.filter((paid) => sameBuyer || !paysWithPoints(paid)),
+  };
+};
+
+/**
  * The order again from the till's cart; a line it had keeps its kitchen status, and so does a
  * free unit pricing plans give again.
  */
@@ -281,11 +302,13 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
 
     const { lines, total } = priced(till, input, { items, bonuses }, online);
     const now = new Date();
+    const fields = fieldsOf(input, till.userId);
 
     await tx
       .update(orders)
       .set({
-        ...fieldsOf(input, till.userId),
+        ...fields,
+        ...keptPayments(before, total, fields),
         totalAmount: total,
         pricingSkipped: online.pricing.skipped,
         updatedAt: now,
@@ -299,10 +322,6 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
           },
           { status: before.status, isPre: before.isPre, paid: false },
         ),
-        // The payments were for the old total; the cashier takes them again.
-        cashAmount: total === before.totalAmount ? before.cashAmount : 0,
-        mobileAmount: total === before.totalAmount ? before.mobileAmount : 0,
-        paidAmounts: total === before.totalAmount ? before.paidAmounts : [],
       })
       .where(eq(orders.id, id));
 

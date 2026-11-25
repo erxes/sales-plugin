@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
-import { z } from 'zod';
-import { withOrg } from '#/db/client.ts';
+import type { z } from 'zod';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { loyaltyWallets } from '#/db/schema/loyalty.ts';
 import { pos } from '#/db/schema/pos.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
@@ -11,15 +11,22 @@ import { pushedOrderId } from '#/modules/pos/pos.service.ts';
 import { found } from '#/modules/shared.ts';
 import { ownerAccount } from '../accounts.service.ts';
 import { withBalances } from '../balances.ts';
-import { Owner } from '../schemas.ts';
+import type { Owner } from '../schemas.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
 import { paymentWallet } from './pointPayments.ts';
 import { posPurchase } from './purchases.ts';
-import type { PosEarnPreview, PosEarnPreviewAnswer } from './schemas.ts';
-import { spendLimit } from './spend.ts';
+import type {
+  PosEarnPreview,
+  PosEarnPreviewAnswer,
+  PosSpendCheck,
+  PosSpendCheckAnswer,
+  PosSpendLimit,
+  SpendLimit,
+} from './schemas.ts';
+import { checkSpend, spendLimit } from './spend.ts';
 
-// What a POS till asks of loyalty while taking an order: the buyer's points, and how much of
-// the order a wallet's payment type may pay.
+// What a POS till asks of loyalty while taking an order: the buyer's points, how much of the
+// order a wallet's payment type may pay, and whether a payment it is about to take may.
 
 /** The buyer's account with its balances, pending points, tiers and what expires soon. */
 export const posOwnerSummary = ({ orgId }: PosRef, owner: Owner) =>
@@ -29,37 +36,53 @@ export const posOwnerSummary = ({ orgId }: PosRef, owner: Owner) =>
     return { account: account ? await withBalances(tx, account) : null };
   });
 
-export const PosSpendLimit = Owner.extend({
-  /** A point payment type of this POS. */
-  paymentType: z.string().trim().min(1).max(50),
-  totalAmount: z.number().min(0).max(1e13),
-  /** The order's id on the till, when it was pushed before: what it paid stays available. */
-  orderClientId: z.string().trim().min(1).max(100).optional(),
-});
+/**
+ * The till's sale as spending reads it: the wallet its POS's points payment type pays from, the
+ * buyer, the total, and the order once pushed. A type that isn't one of the POS's is refused.
+ */
+const posSpending = async (tx: Tx, posId: string, input: z.infer<typeof PosSpendLimit>) => {
+  const { paymentTypes } = found('POS')(
+    await tx.select({ paymentTypes: pos.paymentTypes }).from(pos).where(eq(pos.id, posId)),
+  );
+
+  const walletId = paymentWallet(input.paymentType);
+
+  if (!walletId || !paymentTypes.some((row) => row.walletId === walletId)) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: `${input.paymentType} is not a points payment of this POS`,
+    });
+  }
+
+  const orderId = await pushedOrderId(tx, posId, input.orderClientId);
+
+  return {
+    walletId,
+    owner: { ownerType: input.ownerType, ownerId: input.ownerId },
+    totalAmount: input.totalAmount,
+    target: orderId ? { targetType: 'pos_order' as const, targetId: orderId } : null,
+  };
+};
 
 /** The most the order may pay with the payment type's wallet, and the balance behind it. */
-export const posSpendLimit = ({ orgId, posId }: PosRef, input: z.infer<typeof PosSpendLimit>) =>
+export const posSpendLimit = (
+  { orgId, posId }: PosRef,
+  input: z.infer<typeof PosSpendLimit>,
+): Promise<z.input<typeof SpendLimit>> =>
+  withOrg(orgId, async (tx) => spendLimit(tx, await posSpending(tx, posId, input)));
+
+/**
+ * The points a payment the till is about to take costs, or BAD_REQUEST with the spending rule it
+ * breaks: the check its push runs, so a payment taken here is one the push records. Writes nothing.
+ */
+export const posSpendCheck = (
+  { orgId, posId }: PosRef,
+  input: z.infer<typeof PosSpendCheck>,
+): Promise<z.input<typeof PosSpendCheckAnswer>> =>
   withOrg(orgId, async (tx) => {
-    const { paymentTypes } = found('POS')(
-      await tx.select({ paymentTypes: pos.paymentTypes }).from(pos).where(eq(pos.id, posId)),
-    );
+    const spending = await posSpending(tx, posId, input);
+    const { points } = await checkSpend(tx, { ...spending, pointsPaymentAmount: input.amount });
 
-    const walletId = paymentWallet(input.paymentType);
-
-    if (!walletId || !paymentTypes.some((row) => row.walletId === walletId)) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `${input.paymentType} is not a points payment of this POS`,
-      });
-    }
-
-    const orderId = await pushedOrderId(tx, posId, input.orderClientId);
-
-    return spendLimit(tx, {
-      walletId,
-      owner: { ownerType: input.ownerType, ownerId: input.ownerId },
-      totalAmount: input.totalAmount,
-      target: orderId ? { targetType: 'pos_order', targetId: orderId } : null,
-    });
+    return { points };
   });
 
 /** The POS's earning campaign with its wallet's name, and the till's order once it was pushed. */

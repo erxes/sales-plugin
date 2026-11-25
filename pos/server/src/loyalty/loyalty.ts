@@ -3,12 +3,16 @@ import {
   type PosEarnPreview,
   PosEarnPreviewAnswer,
   PosLoyaltyAccount,
+  PosSpendLimitAnswer,
 } from '@sales/api/pos-client';
 import type { z } from 'zod';
 import { callSales } from '#/configs/cloud.ts';
+import { db } from '#/db/client.ts';
 import { tillProcedure } from '#/orders/orders.ts';
+import { orderDetail } from '#/orders/queries.ts';
 import { previewOrder } from '#/orders/save.ts';
-import { OrderInput } from '#/orders/shapes.ts';
+import { OrderId, OrderInput, PaidAmount } from '#/orders/shapes.ts';
+import { pointsLimit } from './points.ts';
 
 // Loyalty is the sales API's, so these need the internet; offline the till shows none of it. Each
 // is its own call, so a slow connection never holds up pricing the cart.
@@ -50,4 +54,12 @@ const earnPreview = tillProcedure
     return (await callSales(till.token, '/loyalty/earn-preview', PosEarnPreviewAnswer, body)).earn;
   });
 
-export const loyaltyProcedures = { account, earnPreview };
+/** How much more of the open order a points payment type may pay, and the buyer's balance in it. */
+const spendLimit = tillProcedure
+  .input(OrderId.extend({ type: PaidAmount.shape.type }))
+  .output(PosSpendLimitAnswer)
+  .handler(async ({ context: { till }, input }) =>
+    pointsLimit(till, await orderDetail(db, till.posId, input.id), input.type),
+  );
+
+export const loyaltyProcedures = { account, earnPreview, spendLimit };

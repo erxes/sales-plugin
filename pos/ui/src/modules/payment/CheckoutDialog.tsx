@@ -16,6 +16,7 @@ import { Ebarimt } from './Ebarimt';
 import { GatewayEntry } from './GatewayEntry';
 import { GATEWAY_PREFIX, paymentLabel } from './labels';
 import { PaymentEntry } from './PaymentEntry';
+import { PointsEntry } from './PointsEntry';
 import { SelectPaymentType } from './SelectPaymentType';
 
 const PaidType = ({ type, amount }: { type: string; amount: number }) => {
@@ -49,6 +50,21 @@ const OrderDiscount = ({
   );
 };
 
+/** How the chosen type is taken: an online gateway's invoice, the buyer's points, or an amount. */
+const EntryOf = ({ type }: { type: string }) => {
+  const { config } = useConfig();
+
+  if (type.startsWith(GATEWAY_PREFIX)) {
+    return <GatewayEntry gatewayId={type.slice(GATEWAY_PREFIX.length)} />;
+  }
+
+  if (config.pos.paymentTypes.some((one) => one.walletId && one.type === type)) {
+    return <PointsEntry type={type} />;
+  }
+
+  return <PaymentEntry />;
+};
+
 const PaymentSection = () => {
   const type = useAtomValue(currentPaymentTypeAtom);
   const { config } = useConfig();
@@ -59,11 +75,7 @@ const PaymentSection = () => {
         {type ? paymentLabel(config, type) : 'Төлбөрийн хэлбэр сонгох'}
       </h2>
       <ScrollArea className="flex-1">
-        {!type && <SelectPaymentType />}
-        {type?.startsWith(GATEWAY_PREFIX) && (
-          <GatewayEntry key={type} gatewayId={type.slice(GATEWAY_PREFIX.length)} />
-        )}
-        {type && !type.startsWith(GATEWAY_PREFIX) && <PaymentEntry key={type} />}
+        {type ? <EntryOf key={type} type={type} /> : <SelectPaymentType />}
       </ScrollArea>
     </div>
   );

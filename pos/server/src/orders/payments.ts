@@ -5,8 +5,11 @@ import { takeSold } from '#/remainders/remainders.ts';
 import { issuesReceipts, queueReceipt, queueReturns, sendWaiting } from '#/ebarimt/issue.ts';
 import { cancelWaitingInvoices } from '#/invoices/invoices.ts';
 import { db } from '#/db/client.ts';
+import { logger } from '#/logger.ts';
 import { logOrder } from '#/logs/write.ts';
 import { orderItems, orders, SALE_TYPES } from '#/db/schema.ts';
+import { checkPointsPayments, checkPointsReturned, paysWithPoints } from '#/loyalty/points.ts';
+import { pushOutbox } from '#/sync/push.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
 import type { Till } from './save.ts';
@@ -49,6 +52,8 @@ export const addPayment = (till: Till, input: z.infer<typeof AddPayment>) =>
     if (paidSum(order) + adding > order.totalAmount) {
       throw new ORPCError('BAD_REQUEST', { message: 'Төлөх дүн захиалгын дүнгээс их байна' });
     }
+
+    await checkPointsPayments(till, order, input.paidAmounts);
 
     await db
       .update(orders)
@@ -112,6 +117,13 @@ export const settle = async (till: Till, input: z.infer<typeof Settle>) => {
 
   await sendWaiting(till, input.id);
   await cancelWaitingInvoices(till, input.id);
+
+  // Erxes takes the points once the order arrives: sent now, the next sale can't spend them too.
+  if (paid.paidAmounts.some(paysWithPoints)) {
+    await pushOutbox(till.posId).catch((error: unknown) => {
+      logger.warn({ err: error, orderId: paid.id }, 'the points sale waits for the next push');
+    });
+  }
 
   return orderDetail(db, till.posId, paid.id);
 };
@@ -230,6 +242,8 @@ const returnSale = (till: Till, input: z.infer<typeof ReturnInput>) =>
     if (back !== paidSum(order)) {
       throw new ORPCError('BAD_REQUEST', { message: 'Буцаах дүн төлсөн дүнтэй тэнцэх ёстой' });
     }
+
+    checkPointsReturned(order, input.paidAmounts);
 
     await db.transaction(async (tx) => {
       await queueReturns(tx, till, order.id);

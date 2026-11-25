@@ -213,6 +213,32 @@ export const PosEarnPreview = Owner.extend({
   orderClientId: z.string().trim().min(1).max(100).optional(),
 });
 
+/** What a sale may pay with a wallet's points, in the smallest currency unit, and the balance behind it. */
+export const SpendLimit = z.object({
+  walletName: z.string(),
+  balance: z.number(),
+  pointValue: z.number(),
+  maxAmount: z.number(),
+  step: z.number().nullable(),
+  blocked: z.enum(['frozen', 'belowMin', 'empty']).nullable(),
+});
+
+/**
+ * A POS till's sale and one of its POS's points payment types: the buyer, the sale's total, and
+ * `orderClientId`, the order's id on the till once pushed, so what it paid stays available.
+ */
+export const PosSpendLimit = Owner.extend({
+  paymentType: z.string().trim().min(1).max(50),
+  totalAmount: z.number().min(0).max(1e13),
+  orderClientId: z.string().trim().min(1).max(100).optional(),
+});
+
+/** A points payment the till is about to take: `amount` is all the sale pays from the wallet. */
+export const PosSpendCheck = PosSpendLimit.extend({ amount: z.number().min(0).max(1e13) });
+
+/** The points that payment costs. */
+export const PosSpendCheckAnswer = z.object({ points: z.number() });
+
 /** What the sale earns under the POS's earning campaign; null when the POS earns nothing. */
 export const PosEarnPreviewAnswer = z.object({
   earn: z

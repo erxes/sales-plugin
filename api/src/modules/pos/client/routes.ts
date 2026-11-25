@@ -8,10 +8,10 @@ import { Owner } from '#/modules/loyalty/schemas.ts';
 import {
   posEarnPreview,
   posOwnerSummary,
+  posSpendCheck,
   posSpendLimit,
-  PosSpendLimit,
 } from '#/modules/loyalty/scores/posClient.ts';
-import { PosEarnPreview } from '#/modules/loyalty/scores/schemas.ts';
+import { PosEarnPreview, PosSpendCheck, PosSpendLimit } from '#/modules/loyalty/scores/schemas.ts';
 import {
   buyerVouchers,
   checkPosVouchers,
@@ -138,6 +138,9 @@ export const posClientRoutes = () => {
 
   /** How much of the order a points payment type may pay. */
   post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
+
+  /** Whether the order may pay this much with a points payment type: the points it costs, or why not. */
+  post(router, '/loyalty/spend-check', PosSpendCheck, posSpendCheck);
 
   /** What the sale earns its buyer under the POS's earning campaign, before it is pushed. */
   post(router, '/loyalty/earn-preview', PosEarnPreview, posEarnPreview);

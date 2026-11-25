@@ -52,10 +52,13 @@ const AmountField = ({
   control,
   name,
   label,
+  readOnly = false,
 }: {
   control: Control<Values>;
   name: 'cashAmount' | `amounts.${string}`;
   label: string;
+  /** Points go back to their wallet as they were paid. */
+  readOnly?: boolean;
 }) => (
   <FormField
     control={control}
@@ -64,7 +67,7 @@ const AmountField = ({
       <FormItem>
         <FormLabel>{label}</FormLabel>
         <FormControl>
-          <Input {...field} type="number" />
+          <Input {...field} type="number" readOnly={readOnly} />
         </FormControl>
         <FormMessage />
       </FormItem>
@@ -86,6 +89,7 @@ const AmountFields = ({ control }: { control: Control<Values> }) => {
             control={control}
             name={`amounts.${type.type}`}
             label={type.title}
+            readOnly={Boolean(type.walletId)}
           />
         ))}
       </div>
