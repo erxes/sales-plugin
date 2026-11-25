@@ -26,6 +26,9 @@ const coverFilterFields: ListFields = {
 
 /** Newest first, narrowed by the filter bar's conditions; `totalCount` counts every match. */
 const list = reads(view)
+  .route({
+    summary: 'List till covers, newest first, searched by description or note, filtered and paged',
+  })
   .input(
     z.object({
       posId: Id.optional(),
@@ -72,6 +75,7 @@ const list = reads(view)
   });
 
 const get = reads(view)
+  .route({ summary: 'Get one till cover with its POS name' })
   .input(z.object({ id: Id }))
   .output(PosCover.extend({ posName: z.string() }))
   .handler(async ({ input, context: { tx } }) =>
@@ -86,6 +90,7 @@ const get = reads(view)
 
 /** The office's note on a cover; the POS client never overwrites it. */
 const update = writes(manage)
+  .route({ summary: "Set or clear the office's note on a till cover" })
   .input(z.object({ id: Id, note: z.string().trim().max(2000).nullable() }))
   .output(PosCover)
   .handler(async ({ input, context: { tx, member } }) =>
@@ -103,6 +108,9 @@ const update = writes(manage)
  * correct and confirm, which sends it here anew.
  */
 const remove = writes(manage)
+  .route({
+    summary: 'Delete a till cover and reopen it on its till for the cashier to correct and resend',
+  })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {

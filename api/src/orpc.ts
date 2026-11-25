@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { ORPCError, os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -45,13 +46,17 @@ const allow = (member: PluginMember, actions: Permission[], change: boolean) => 
 };
 
 const inOrg = (actions: Permission[], change: boolean) =>
-  base.middleware(async ({ context: { member }, next }) => {
-    allow(member, actions, change);
+  checksPermission(
+    base.middleware(async ({ context: { member }, next }) => {
+      allow(member, actions, change);
 
-    return runInOrg(member.orgId, async (tx, afterCommit) =>
-      next({ context: { tx, afterCommit } }),
-    );
-  });
+      return runInOrg(member.orgId, async (tx, afterCommit) =>
+        next({ context: { tx, afterCommit } }),
+      );
+    }),
+    actions,
+    { reads: !change },
+  );
 
 /** At least one permission: a procedure no permission guards is open to every member. */
 type Actions = [Permission, ...Permission[]];
@@ -60,16 +65,22 @@ type Actions = [Permission, ...Permission[]];
 export const reads = (...actions: Actions) => base.use(inOrg(actions, false));
 
 const withCore = (actions: Permission[], change: boolean) =>
-  base.use(async ({ context: { member }, next }) => {
-    allow(member, actions, change);
+  base.use(
+    checksPermission(
+      base.middleware(async ({ context: { member }, next }) => {
+        allow(member, actions, change);
 
-    return next({
-      context: {
-        inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) =>
-          runInOrg(member.orgId, fn),
-      },
-    });
-  });
+        return next({
+          context: {
+            inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) =>
+              runInOrg(member.orgId, fn),
+          },
+        });
+      }),
+      actions,
+      { reads: !change },
+    ),
+  );
 
 /**
  * A change that calls core first: like `writes`, but no transaction is open

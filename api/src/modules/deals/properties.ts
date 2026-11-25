@@ -27,6 +27,7 @@ const fieldValues = (properties: Record<string, unknown>): z.infer<typeof Values
   );
 
 const values = reads(permission('deal.view'))
+  .route({ summary: "Get a deal's custom field values by field id" })
   .input(z.object({ id: Id }))
   .output(Values)
   .handler(async ({ input, context: { tx, member } }) =>
@@ -39,6 +40,9 @@ const values = reads(permission('deal.view'))
  * accounting or Erkhet wrote meanwhile stays.
  */
 const saveProperties = callsCore(permission('deal.manage'))
+  .route({
+    summary: "Save changes to a deal's custom field values, checked by core; null clears a value",
+  })
   .input(z.object({ id: Id, patch: CustomFieldsPatch }))
   .output(Values)
   .handler(async ({ input, context: { member, inOrg } }) => {

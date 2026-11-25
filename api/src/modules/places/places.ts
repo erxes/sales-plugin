@@ -15,6 +15,9 @@ const columns = columnsOf(stagePlaces);
 
 /** Every stage's product places, with where the stage sits, for deals and their setup. */
 const list = reads(permission('deal.view'), manage)
+  .route({
+    summary: "List every stage's product place and print settings, with its name and pipeline",
+  })
   .output(z.array(StagePlacesRow.extend({ stageName: z.string(), pipelineId: z.string() })))
   .handler(({ context: { tx } }) =>
     tx
@@ -26,6 +29,9 @@ const list = reads(permission('deal.view'), manage)
 
 /** Sets what entering the stage does to a deal's lines; one setting per stage. */
 const save = writes(manage)
+  .route({
+    summary: "Set where a stage sends a deal's lines (branch, department) and the slips it prints",
+  })
   .input(StagePlacesInput)
   .output(StagePlacesRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -61,6 +67,7 @@ const save = writes(manage)
   });
 
 const remove = writes(manage)
+  .route({ summary: "Delete a stage's product place and print settings" })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
@@ -74,6 +81,9 @@ const remove = writes(manage)
 
 /** The slips the deal prints in its stage: none when the stage prints nothing. */
 const slips = reads(permission('deal.view'))
+  .route({
+    summary: 'Get the slips a deal prints per branch and department; amounts in smallest unit',
+  })
   .input(z.object({ dealId: Id }))
   .output(z.array(Slip))
   .handler(async ({ input, context: { tx, member } }) => {

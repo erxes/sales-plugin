@@ -70,6 +70,9 @@ const ranked = (
 
 /** The sums of the entries the filter keeps: per action, per group, per person, branch and owner. */
 export const insights = reads(view)
+  .route({
+    summary: 'Sum the points deals or POS orders moved by action, group, person, branch and owner',
+  })
   .input(Scope)
   .output(
     z.object({

@@ -23,12 +23,16 @@ const ruleFields = (rule: z.infer<typeof ProductRule>) =>
     : { ...rule, taxType: null, taxCode: null };
 
 const listRules = reads(view)
+  .route({ summary: 'List eBarimt product tax rules (VAT and city tax), oldest first' })
   .output(z.array(RuleRow))
   .handler(({ context: { tx } }) =>
     tx.select(ruleColumns).from(ebarimtProductRules).orderBy(asc(ebarimtProductRules.createdAt)),
   );
 
 const createRule = writes(manage)
+  .route({
+    summary: 'Create an eBarimt tax rule: VAT type or city tax percent for products or categories',
+  })
   .input(ProductRule)
   .output(RuleRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -43,6 +47,7 @@ const createRule = writes(manage)
   });
 
 const updateRule = writes(manage)
+  .route({ summary: 'Replace an eBarimt product tax rule with the one given' })
   .input(z.object({ id: Id, rule: ProductRule }))
   .output(RuleRow)
   .handler(async ({ input, context: { tx } }) => {
@@ -58,6 +63,7 @@ const updateRule = writes(manage)
   });
 
 const removeRule = writes(manage)
+  .route({ summary: 'Delete an eBarimt product tax rule' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
@@ -78,12 +84,18 @@ const mainTaken = (error: unknown): never => {
 };
 
 const listGroups = reads(view)
+  .route({
+    summary: 'List eBarimt product groups (a main and a sub product sold as one line), in order',
+  })
   .output(z.array(GroupRow))
   .handler(({ context: { tx } }) =>
     tx.select(groupColumns).from(ebarimtProductGroups).orderBy(asc(ebarimtProductGroups.order)),
   );
 
 const createGroup = writes(manage)
+  .route({
+    summary: 'Create an eBarimt product group: a main and a sub product sold as one receipt line',
+  })
   .input(ProductGroup)
   .output(GroupRow)
   .handler(async ({ input, context: { tx, member } }) =>
@@ -97,6 +109,7 @@ const createGroup = writes(manage)
   );
 
 const updateGroup = writes(manage)
+  .route({ summary: 'Replace an eBarimt product group with the one given' })
   .input(z.object({ id: Id, group: ProductGroup }))
   .output(GroupRow)
   .handler(async ({ input, context: { tx } }) =>
@@ -111,6 +124,7 @@ const updateGroup = writes(manage)
   );
 
 const removeGroup = writes(manage)
+  .route({ summary: 'Delete an eBarimt product group' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) =>

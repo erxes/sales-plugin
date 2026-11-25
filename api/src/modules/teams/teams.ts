@@ -24,6 +24,7 @@ const Team = createSelectSchema(teams)
  * pickers across sales need.
  */
 const list = reads(permission('deal.view'), ...ALL_PERMISSIONS)
+  .route({ summary: 'List departments or branches by name, each with its member ids' })
   .input(z.object({ kind: z.enum(TEAM_KINDS).optional() }))
   .output(z.array(Team))
   .handler(({ input, context: { tx } }) =>

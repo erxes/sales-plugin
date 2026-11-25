@@ -100,6 +100,9 @@ const otherCurrencies = async (tx: Tx, deal: typeof deals.$inferSelect) => {
  * points it earns.
  */
 const refresh = callsCore(permission('deal.change_prices'))
+  .route({
+    summary: "Use today's exchange rates on an open deal for its other currencies; totals follow",
+  })
   .input(z.object({ dealId: Id }))
   .output(z.array(DealRate))
   .handler(async ({ input, context: { member, inOrg } }) => {

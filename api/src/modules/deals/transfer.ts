@@ -20,6 +20,7 @@ import { Deal, DealFilters } from './schemas.ts';
  * show them.
  */
 const exportDeals = reads(permission('deal.export'))
+  .route({ summary: 'Export the deals the filters match for a spreadsheet, up to 1000 per page' })
   .input(
     DealFilters.extend({
       cursor: Id.optional(),
@@ -81,6 +82,9 @@ const customerOf = async (orgId: string, row: ImportRow) => {
  * announced as if made by hand.
  */
 const importDeals = callsCore(permission('deal.import'))
+  .route({
+    summary: 'Import up to 100 rows as deals into a pipeline; returns the rows that failed and why',
+  })
   .input(z.object({ pipelineId: Id, rows: z.array(ImportRow).min(1).max(100) }))
   .output(z.object({ created: z.number(), errors: z.array(ImportError) }))
   .handler(async ({ input, context: { member, inOrg } }) => {

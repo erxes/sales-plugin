@@ -34,6 +34,9 @@ const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 /** In the order members set, newest first within one; archived ones only when asked. */
 const list = reads(view)
+  .route({
+    summary: 'List points campaigns in their set order, newest first within it, by title, paged',
+  })
   .input(
     CampaignFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(50) }),
   )
@@ -75,6 +78,9 @@ const list = reads(view)
   });
 
 const get = reads(view)
+  .route({
+    summary: 'Get one points campaign with its earn table, deal rules and the POS that earn it',
+  })
   .input(z.object({ id: Id }))
   .output(CampaignRow)
   .handler(({ input, context: { tx } }) => campaignOut(tx, input.id));
@@ -106,6 +112,9 @@ const usedCampaign = async (tx: Tx, id: string) => {
 };
 
 const create = writes(manage)
+  .route({
+    summary: 'Create a points campaign on a live wallet, with its earn table and deal rules',
+  })
   .input(CampaignInput)
   .output(CampaignRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -132,6 +141,9 @@ const create = writes(manage)
 
 /** A campaign that has moved points stays with its wallet; an archived wallet's stay editable. */
 const update = writes(manage)
+  .route({
+    summary: 'Change a points campaign and its deal rules; after it moved points its wallet stays',
+  })
   .input(CampaignUpdate)
   .output(CampaignRow)
   .handler(async ({ input: { id, ...input }, context: { tx, member } }) => {
@@ -165,6 +177,7 @@ const update = writes(manage)
 
 /** Campaigns are archived, never deleted: entries keep naming them. */
 const archive = writes(manage)
+  .route({ summary: 'Archive a points campaign; the ledger keeps naming it' })
   .input(z.object({ id: Id }))
   .output(CampaignRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -196,6 +209,9 @@ const TierPreview = z.object({
 
 /** What the table being edited gives a plain purchase of `amount`, per tier of the wallet. */
 const tablePreview = reads(view, manage)
+  .route({
+    summary: 'Preview the points an unsaved earn table gives an amount (smallest unit), per tier',
+  })
   .input(z.object({ walletId: Id, table: EarnTableInput, amount: z.number().min(0).max(1e13) }))
   .output(z.array(TierPreview))
   .handler(async ({ input, context: { tx } }) => {
@@ -212,6 +228,9 @@ const tablePreview = reads(view, manage)
  * can't earn for them (archived, another owner type) says why instead of failing the others.
  */
 const earnPreview = readsCore(...selling)
+  .route({
+    summary: 'Preview the points a purchase would earn an owner per campaign, saving nothing',
+  })
   .input(
     Owner.extend({
       rules: z

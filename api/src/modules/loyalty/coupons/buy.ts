@@ -17,6 +17,7 @@ const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
  * leave and the code is made together, or neither happens.
  */
 export const buy = writes(permission('coupon.manage'))
+  .route({ summary: "Sell an owner a new coupon code for the campaign's price in wallet points" })
   .input(Owner.extend({ campaignId: Id }))
   .output(z.object({ couponId: z.string(), code: z.string(), entryId: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {

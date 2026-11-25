@@ -20,6 +20,9 @@ const manage = permission('pipeline.manage');
 
 /** A pipeline's stages in order, each with its open deals' count and total by currency. */
 const list = reads(permission('deal.view'))
+  .route({
+    summary: "List a pipeline's stages in order, with open deal counts and totals per currency",
+  })
   .input(z.object({ pipelineId: Id, archived: z.boolean().default(false) }))
   .output(
     z.array(
@@ -75,6 +78,7 @@ const list = reads(permission('deal.view'))
   });
 
 const update = writes(manage)
+  .route({ summary: "Change a stage's settings; only the fields sent change" })
   .input(StageChanges)
   .output(Stage)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
@@ -86,12 +90,14 @@ const update = writes(manage)
   });
 
 const reorder = writes(manage)
+  .route({ summary: "Set the order of a pipeline's stages from a list of their ids" })
   .input(Reorder)
   .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, stages, input.ids));
 
 const setArchived = (archived: boolean) =>
   writes(manage)
+    .route({ summary: archived ? 'Archive a stage' : 'Restore an archived stage' })
     .input(z.object({ id: Id }))
     .output(Stage)
     .handler(async ({ input, context: { tx } }) =>
@@ -105,6 +111,7 @@ const setArchived = (archived: boolean) =>
     );
 
 const remove = writes(manage)
+  .route({ summary: 'Delete a stage for good; refused while it has deals' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) => {
@@ -124,6 +131,9 @@ const SORTS = {
 
 /** Rewrites the stage's deal order by one rule, as the column menu's "Sort" does. */
 const sortDeals = writes(permission('deal.manage'))
+  .route({
+    summary: "Re-sort a stage's open deals once by created date, close date, amount or name",
+  })
   .input(
     z.object({
       stageId: Id,

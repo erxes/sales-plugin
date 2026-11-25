@@ -179,6 +179,9 @@ export const applyInvoiceEvent = async (event: DeliveredEvent) => {
  * counting invoices still waiting.
  */
 const create = callsCore(permission('deal.manage'))
+  .route({
+    summary: "Create a payment invoice in core for up to a deal's unpaid amount, in smallest unit",
+  })
   .input(
     z.object({
       dealId: Id,
@@ -276,6 +279,7 @@ const create = callsCore(permission('deal.manage'))
 
 /** The deal's invoices, newest first. */
 const list = reads(view)
+  .route({ summary: "List a deal's payment invoices, newest first" })
   .input(z.object({ dealId: Id }))
   .output(z.array(DealInvoice))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -293,6 +297,9 @@ const list = reads(view)
  * gateway, and what it says is written here as its event would.
  */
 const get = readsCore(view)
+  .route({
+    summary: 'Get one invoice with its QR and payment links, checking its status with core first',
+  })
   .input(z.object({ id: Id }))
   .output(WithPayment)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -337,6 +344,7 @@ const get = readsCore(view)
  * one when it picked none (`own` false: leaving the pick empty uses core's default).
  */
 const gateways = readsCore(view)
+  .route({ summary: "List the payment gateways a deal's invoices may go through, in order" })
   .input(z.object({ dealId: Id }))
   .output(z.object({ gateways: z.array(OfferedGateway), own: z.boolean() }))
   .handler(async ({ input, context: { member } }) => {

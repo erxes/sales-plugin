@@ -120,6 +120,9 @@ const withCounts = async <T extends { id: string }>(tx: Tx, campaigns: T[]) => {
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
 const list = reads(view)
+  .route({
+    summary: 'List voucher campaigns with issued and used counts, newest first, by title, paged',
+  })
   .input(
     CampaignFilters.extend({
       voucherType: z.enum(VOUCHER_TYPES).optional(),
@@ -156,6 +159,9 @@ const list = reads(view)
   });
 
 const get = reads(view)
+  .route({
+    summary: 'Get one voucher campaign with how many vouchers it issued and how many were used',
+  })
   .input(z.object({ id: Id }))
   .output(CountedCampaign)
   .handler(async ({ input, context: { tx } }) =>
@@ -168,6 +174,9 @@ const get = reads(view)
   );
 
 const create = writes(manage)
+  .route({
+    summary: 'Create a voucher campaign: a discount or bonus product, its dates and limits',
+  })
   .input(VoucherCampaignInput)
   .output(VoucherCampaignRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -208,6 +217,9 @@ const hasVouchers = async (tx: Tx, campaignId: string) =>
  * given one. A wallet archived since it was chosen stays until the sale moves to another.
  */
 const update = writes(manage)
+  .route({
+    summary: 'Change the fields sent on a voucher campaign; its type stays once it gave a voucher',
+  })
   .input(VoucherCampaignUpdate)
   .output(VoucherCampaignRow)
   .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
@@ -282,6 +294,9 @@ const campaignsInUse = async (tx: Tx, ids: string[]) => {
  * keeping their vouchers' history.
  */
 const remove = writes(manage)
+  .route({
+    summary: 'Delete voucher campaigns not in use; move those that gave vouchers to the trash',
+  })
   .input(z.object({ ids: Ids.min(1) }))
   .output(z.object({ removed: z.array(z.string()), trashed: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member } }) => {

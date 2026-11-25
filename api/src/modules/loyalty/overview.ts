@@ -98,6 +98,9 @@ const tierSetters = async (tx: Tx) => ({
 
 /** Every live wallet's program, oldest first, and how many coupon and voucher campaigns run. */
 const get = reads(permission('loyalty.view'))
+  .route({
+    summary: "Get live wallets' members, points, campaigns, and active coupon and voucher counts",
+  })
   .output(
     z.object({
       wallets: z.array(WalletOverview),

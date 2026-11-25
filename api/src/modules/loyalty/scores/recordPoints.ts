@@ -27,6 +27,9 @@ const SpendLimit = z.object({
 
 /** The most a deal or POS order may pay with the wallet's points, by its spending rules. */
 const limit = reads(...selling)
+  .route({
+    summary: "Get the most a sale may pay with an owner's points, in the smallest currency unit",
+  })
   .input(
     Owner.extend({
       walletId: Id,

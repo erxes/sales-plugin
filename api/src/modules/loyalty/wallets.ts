@@ -28,6 +28,9 @@ const ListedWallet = Wallet.extend({ accounts: z.number() });
 
 /** Every wallet, archived ones last, with how many accounts hold a balance in it. */
 const list = reads(view, manage)
+  .route({
+    summary: 'List loyalty wallets, archived last, each with how many accounts hold a balance',
+  })
   .input(z.object({ archived: z.boolean().optional() }).default({}))
   .output(z.array(ListedWallet))
   .handler(({ input, context: { tx } }) =>
@@ -50,11 +53,15 @@ const list = reads(view, manage)
   );
 
 const get = reads(view, manage)
+  .route({ summary: 'Get one loyalty wallet with its tiers, earn rate, expiry and spend rules' })
   .input(z.object({ id: Id }))
   .output(Wallet)
   .handler(({ input, context: { tx } }) => walletFor(tx, input.id));
 
 const create = writes(manage)
+  .route({
+    summary: 'Create a points wallet for customers, companies or team members, with its tiers',
+  })
   .input(CreateWallet)
   .output(Wallet)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -86,6 +93,9 @@ const create = writes(manage)
   });
 
 const update = writes(manage)
+  .route({
+    summary: "Change a wallet's settings; tier changes requalify its owners in the background",
+  })
   .input(UpdateWallet)
   .output(Wallet)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
@@ -122,6 +132,11 @@ const update = writes(manage)
 /** Wallets are never deleted: the ledger keeps pointing at them. Archived, they take no writes. */
 const setArchived = (archived: boolean) =>
   writes(manage)
+    .route({
+      summary: archived
+        ? 'Archive a wallet so it takes no more points; its ledger stays'
+        : 'Restore an archived wallet so it takes points again',
+    })
     .input(z.object({ id: Id }))
     .output(Wallet)
     .handler(async ({ input, context: { tx, member } }) => {
@@ -150,23 +165,33 @@ const setArchived = (archived: boolean) =>
 
 /** What a wallet's time settings, saved or not, mean in dates, and what its next reset does. */
 const preview = reads(view, manage)
+  .route({
+    summary: "Preview a wallet's reset, expiry and pending dates under time settings, saved or not",
+  })
   .input(PreviewInput)
   .output(PeriodPreview)
   .handler(({ input, context: { tx, member } }) => periodPreview(tx, member.orgId, input));
 
 /** When the next period run is, what it will do, and how the last ones went. */
 const runs = reads(view, manage)
+  .route({
+    summary: 'Get when the next points release, expiry and reset run is and how the last ones went',
+  })
   .output(RunStatus)
   .handler(({ context: { tx } }) => runStatus(tx));
 
 /** How many owners each tier would hold now under tier settings, saved or not, and the window's dates. */
 const previewTiersOf = reads(view, manage)
+  .route({
+    summary: 'Preview how many owners each tier would hold under tier settings, saved or not',
+  })
   .input(TierPreviewInput)
   .output(TierPreview)
   .handler(({ input, context: { tx } }) => previewTiers(tx, input));
 
 /** Requalifies every owner of the wallet now, in the background, a batch at a time. */
 const recalculateTiers = writes(manage)
+  .route({ summary: "Requalify every owner's tier in a wallet now, in the background" })
   .input(z.object({ id: Id }))
   .output(z.object({ queued: z.literal(true) }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -191,6 +216,9 @@ const recalculateTiers = writes(manage)
 
 /** Where an account stands in each wallet whose tiers follow purchases: its measure and the next tier. */
 const tierProgressOf = reads(view)
+  .route({
+    summary: "Get an account's progress to the next tier in wallets whose tiers follow purchases",
+  })
   .input(z.object({ accountId: Id }))
   .output(TierProgress)
   .handler(({ input, context: { tx } }) => tierProgress(tx, input.accountId));

@@ -14,6 +14,7 @@ import { issueVouchers, refuse } from './lifecycle.ts';
  * leave and the voucher is given together, or neither happens. The campaign's owner limit holds.
  */
 export const buy = writes(permission('voucher.issue'))
+  .route({ summary: "Sell an owner one voucher for the campaign's price in wallet points" })
   .input(Owner.extend({ campaignId: Id }))
   .output(z.object({ voucherId: z.string(), entryId: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
