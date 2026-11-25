@@ -17,7 +17,8 @@
     "migrate:inventory": "node migration/inventory.ts",
     "migrate:checklist": "node migration/checklist.ts && vp fmt MIGRATION.md migration",
     "check:generated": "node tools/check-generated.ts",
-    "dev:pos": "pnpm --filter @sales/pos-server dev",
+    "dev:pos": "pnpm --parallel --filter @sales/pos-server --filter @sales/pos-ui dev",
+    "dev:pos-server": "pnpm --filter @sales/pos-server dev",
     "dev:pos-ui": "pnpm --filter @sales/pos-ui dev",
     "image:pos-context": "pnpm --filter @sales/pos-server build && pnpm --filter @sales/pos-ui build && rm -rf .runtime-pos && pnpm --filter @sales/pos-server deploy --prod .runtime-pos"
   },
