@@ -64,6 +64,9 @@ const assignLineMembers = async (
 
 /** Adds products or typed-in lines to a deal; returns the deal's lines. */
 const add = callsCore(manage)
+  .route({
+    summary: 'Add product or typed-in lines to a deal (prices in smallest unit); returns its lines',
+  })
   .input(z.object({ dealId: Id, lines: z.array(LineInput).min(1).max(200) }))
   .output(z.array(DealLine))
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -131,6 +134,9 @@ const add = callsCore(manage)
  * needs `deal.change_prices`.
  */
 const update = callsCore(manage)
+  .route({
+    summary: 'Replace a deal line and re-read its product from core; free plan lines are refused',
+  })
   .input(z.object({ id: Id, line: LineInput }))
   .output(DealLine)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -184,6 +190,7 @@ const update = callsCore(manage)
 
 /** Takes lines off a deal, one or many at once. */
 const remove = writes(permission('deal.remove_products'))
+  .route({ summary: 'Remove one or more lines from a deal and recount its totals' })
   .input(z.object({ dealId: Id, ids: Ids.min(1) }))
   .output(z.object({ removed: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
@@ -215,6 +222,7 @@ const remove = writes(permission('deal.remove_products'))
   });
 
 const reorder = writes(manage)
+  .route({ summary: "Set the order of a deal's lines from a list of their ids" })
   .input(Reorder)
   .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, dealLines, input.ids));
@@ -224,6 +232,9 @@ const reorder = writes(manage)
  * applied, as `add` applies them.
  */
 const products = readsCore(view)
+  .route({
+    summary: "Search core's products a deal's lines may take under its pipeline's rules, paged",
+  })
   .input(LineProductsQuery)
   .output(LineProducts)
   .handler(async ({ input: { dealId, ...query }, context: { member } }) => {

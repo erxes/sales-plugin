@@ -24,6 +24,7 @@ const view = permission('pos.view');
 const manage = permission('pos.manage');
 
 const list = reads(view)
+  .route({ summary: 'List POS by name, searched by name, optionally only online or offline ones' })
   .input(
     z.object({
       search: z.string().trim().max(200).optional(),
@@ -48,6 +49,7 @@ const list = reads(view)
 
 /** A POS with its menu groups and tables. */
 const get = reads(view)
+  .route({ summary: 'Get one POS with its menu groups and tables' })
   .input(z.object({ id: Id }))
   .output(Pos.extend({ productGroups: z.array(PosProductGroup), slots: z.array(PosSlot) }))
   .handler(async ({ input, context: { tx } }) => {
@@ -87,6 +89,7 @@ const posValues = async (tx: Tx, fields: z.infer<typeof PosFields>) => {
 
 /** Creates a POS and its client token; the token is shown this once. */
 const create = writes(manage)
+  .route({ summary: 'Create a POS and its client token; the token is shown only this once' })
   .input(PosFields)
   .output(Pos.extend({ token: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -113,6 +116,7 @@ const create = writes(manage)
 
 /** Replaces the POS's settings with the form's. */
 const update = writes(manage)
+  .route({ summary: "Replace a POS's settings with the ones given" })
   .input(PosFields.extend({ id: Id }))
   .output(Pos)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
@@ -138,6 +142,9 @@ const update = writes(manage)
 
 /** A new client token; the POS client signed in with the old one must be set up again. */
 const issueClientToken = writes(manage)
+  .route({
+    summary: 'Issue a new client token for a POS; its till must then be set up again with it',
+  })
   .input(z.object({ id: Id }))
   .output(z.object({ token: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -148,6 +155,9 @@ const issueClientToken = writes(manage)
 
 /** Removes a POS that has taken no orders, with its menu, tables, covers and token. */
 const remove = writes(manage)
+  .route({
+    summary: "Delete a POS with no orders, and its menu, tables, covers and token; can't be undone",
+  })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -176,6 +186,7 @@ const remove = writes(manage)
 
 /** Replaces the POS's menu groups with `groups`, in that order. */
 const setProductGroups = writes(manage)
+  .route({ summary: "Replace a POS's menu groups with the ones given, in that order" })
   .input(z.object({ posId: Id, groups: z.array(GroupInput).max(200) }))
   .output(z.array(PosProductGroup))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -186,6 +197,7 @@ const setProductGroups = writes(manage)
 
 /** Replaces the POS's tables with `slots`. */
 const setSlots = writes(manage)
+  .route({ summary: "Replace a POS's tables with the ones given" })
   .input(z.object({ posId: Id, slots: z.array(SlotInput).max(1000) }))
   .output(z.array(PosSlot))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -199,6 +211,9 @@ const setSlots = writes(manage)
  * from; checked against core's, then saved at once (the payments card).
  */
 const setPayments = callsCore(manage)
+  .route({
+    summary: "Set a POS's payment gateways, in order, and eBarimt config, checked against core",
+  })
   .input(PaymentChoice)
   .output(SavedChoice)
   .handler(async ({ input: { id, gatewayIds, ebarimtId }, context: { member, inOrg } }) => {

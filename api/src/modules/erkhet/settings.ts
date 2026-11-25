@@ -34,6 +34,9 @@ const withSecret = <T>(row: T) => ({ ...row, hasSecret: true });
 
 /** The organisation's Erkhet connection; null until saved, and nothing goes to Erkhet till then. */
 const get = reads(view)
+  .route({
+    summary: 'Get the Erkhet connection, secrets hidden; null until saved, when nothing syncs',
+  })
   .output(SettingsRow.nullable())
   .handler(async ({ context: { tx } }) => {
     const [row] = await tx.select(settingsColumns).from(erkhetSettings);
@@ -42,6 +45,9 @@ const get = reads(view)
   });
 
 const save = writes(manage)
+  .route({
+    summary: 'Save the Erkhet connection and defaults; the first save needs API secret and token',
+  })
   .input(Settings)
   .output(SettingsRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -89,6 +95,9 @@ const save = writes(manage)
 
 /** The stages that send deals to Erkhet, with where they sit. */
 const stageConfigs = reads(view)
+  .route({
+    summary: 'List the deal stages that send deals to Erkhet, with their pipeline, oldest first',
+  })
   .output(z.array(StageConfigRow.extend({ stageName: z.string(), pipelineId: z.string() })))
   .handler(({ context: { tx } }) =>
     tx
@@ -100,6 +109,7 @@ const stageConfigs = reads(view)
 
 /** Sets what entering the stage sends to Erkhet; one setting per stage. */
 const saveStageConfig = writes(manage)
+  .route({ summary: 'Set what a deal entering a stage sends to Erkhet; one setting per stage' })
   .input(StageConfig)
   .output(StageConfigRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -146,6 +156,7 @@ const saveStageConfig = writes(manage)
   });
 
 const removeStageConfig = writes(manage)
+  .route({ summary: "Remove a stage's Erkhet setting so entering it no longer sends deals" })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -168,6 +179,7 @@ const removeStageConfig = writes(manage)
 
 /** The POS whose orders go to Erkhet, with their names. */
 const posConfigs = reads(view)
+  .route({ summary: 'List the POS whose orders go to Erkhet, with their names, oldest first' })
   .output(z.array(PosConfigRow.extend({ posName: z.string() })))
   .handler(({ context: { tx } }) =>
     tx
@@ -179,6 +191,7 @@ const posConfigs = reads(view)
 
 /** Sets how the POS's paid and returned orders go to Erkhet; one setting per POS. */
 const savePosConfig = writes(manage)
+  .route({ summary: "Set how a POS's paid and returned orders go to Erkhet; one setting per POS" })
   .input(PosConfig)
   .output(PosConfigRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -214,6 +227,7 @@ const savePosConfig = writes(manage)
   });
 
 const removePosConfig = writes(manage)
+  .route({ summary: "Remove a POS's Erkhet setting so its orders no longer go to Erkhet" })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {

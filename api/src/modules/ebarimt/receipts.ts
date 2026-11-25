@@ -67,6 +67,9 @@ const notTills = (receipt: { issuer: string }, action: string) => {
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
 const list = reads(view)
+  .route({
+    summary: 'List eBarimt receipts, newest first, searched by number, tax number or buyer, paged',
+  })
   .input(
     ReceiptFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
@@ -90,6 +93,9 @@ const list = reads(view)
 
 /** Count and amounts of the receipts the filters match, by kind and status. */
 const totals = reads(view)
+  .route({
+    summary: 'Total matching eBarimt receipts by kind and status: count, amount, VAT and city tax',
+  })
   .input(ReceiptFilters)
   .output(
     z.array(
@@ -118,6 +124,7 @@ const totals = reads(view)
 
 /** A receipt with its returns. */
 const get = reads(view)
+  .route({ summary: 'Get one eBarimt receipt with its returns, newest first' })
   .input(z.object({ id: Id }))
   .output(ReceiptRow.extend({ returns: z.array(ReceiptRow) }))
   .handler(async ({ input, context: { tx } }) => {
@@ -136,6 +143,9 @@ const get = reads(view)
 
 /** Sends a failed receipt again, rebuilt from the deal or POS order as it is now. */
 const resend = callsCore(manage)
+  .route({
+    summary: 'Resend a failed eBarimt receipt, rebuilt from its deal or POS order as it is now',
+  })
   .input(z.object({ id: Id }))
   .output(ReceiptRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -158,6 +168,7 @@ const resend = callsCore(manage)
 
 /** Returns (cancels) an issued receipt at PosAPI; a failed return is tried again. */
 const returnOne = callsCore(manage)
+  .route({ summary: 'Return (cancel) an issued eBarimt receipt at PosAPI; cannot be undone' })
   .input(z.object({ id: Id }))
   .output(ReceiptRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -192,6 +203,9 @@ const returnOne = callsCore(manage)
 
 /** A company's tax number and name from its registration or tax number. */
 const lookupCompany = callsCore(view)
+  .route({
+    summary: 'Look up a company at the tax office by registration or tax number, with its name',
+  })
   .input(CompanyLookup)
   .output(TaxpayerCompany)
   .handler(async ({ input, context: { inOrg } }) =>

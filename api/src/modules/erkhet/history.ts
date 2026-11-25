@@ -54,6 +54,9 @@ const conditions = (filters: SyncLogFilters, userId: string) => {
  * `totalCount` counts every match.
  */
 const list = reads(view)
+  .route({
+    summary: 'List what went to Erkhet, newest first, searched by error, action or payload, paged',
+  })
   .input(
     SyncLogFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
@@ -83,6 +86,7 @@ const list = reads(view)
   });
 
 const get = reads(view)
+  .route({ summary: 'Get one Erkhet sync log with its request and response' })
   .input(z.object({ id: Id }))
   .output(SyncLogRow)
   .handler(async ({ input, context: { tx } }) =>
@@ -93,6 +97,9 @@ const get = reads(view)
 
 /** Sends a failed document again, built from the deal or POS order as it is now. */
 const retry = callsCore(manage)
+  .route({
+    summary: 'Resend a failed Erkhet document, rebuilt from its deal or POS order as it is now',
+  })
   .input(z.object({ id: Id }))
   .output(SyncLogRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -148,6 +155,9 @@ const manualKey = (contentType: string, id: string) =>
  * that of the stage each deal is in. A deal without a setting is skipped.
  */
 const syncDeals = callsCore(manage)
+  .route({
+    summary: 'Send up to 100 deals to Erkhet by their stage setting; others are skipped',
+  })
   .input(z.object({ dealIds: DealIds, stageId: Id.optional() }))
   .output(Outcome)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -192,6 +202,9 @@ const syncDeals = callsCore(manage)
 
 /** Sends paid POS orders to Erkhet again: their sale, or their return once returned. */
 const syncOrders = callsCore(manage)
+  .route({
+    summary: 'Send up to 100 paid or returned POS orders to Erkhet again as a sale or a return',
+  })
   .input(z.object({ orderIds: DealIds }))
   .output(Outcome)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -227,6 +240,9 @@ export const erkhetSyncProcedures = {
   syncDeals,
   syncOrders,
   checkSynced: readsCore(view)
+    .route({
+      summary: 'Ask Erkhet whether it has the documents of up to 100 deals or POS orders, by id',
+    })
     .input(z.object({ ids: DealIds }))
     .output(
       z.array(
@@ -241,6 +257,9 @@ export const erkhetSyncProcedures = {
     )
     .handler(({ input, context: { member } }) => checkSynced(member.orgId, input.ids)),
   remainders: readsCore(view, permission('deal.view'), permission('pos.view'))
+    .route({
+      summary: "Get products' Erkhet stock, total and per account and location (a POS's or given)",
+    })
     .input(RemaindersInput)
     .output(
       z.array(

@@ -47,6 +47,7 @@ const StageChange = createSelectSchema(dealStageChanges).omit({ orgId: true }).e
 
 /** Each stage the deal entered and who moved it there, oldest first. */
 const stageHistory = reads(permission('deal.view'))
+  .route({ summary: 'List each stage a deal entered, from where and who moved it, oldest first' })
   .input(z.object({ id: Id }))
   .output(z.array(StageChange))
   .handler(async ({ input, context: { tx, member } }) => {

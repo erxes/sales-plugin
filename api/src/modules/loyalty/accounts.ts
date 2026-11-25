@@ -31,6 +31,9 @@ const Limit = z.int().min(1).max(100).default(30);
 
 /** Newest first, by cursor; core matches a search against owners first. */
 const list = readsCore(view)
+  .route({
+    summary: 'List loyalty accounts, newest first, searched by number or owner, filtered and paged',
+  })
   .input(AccountFilters.extend({ cursor: Id.optional(), limit: Limit }))
   .output(CountedCursorPage(AccountRow))
   .handler(async ({ input: { cursor, limit, ...filters }, context: { member, inOrg } }) => {
@@ -71,6 +74,7 @@ const list = readsCore(view)
   });
 
 const get = reads(view)
+  .route({ summary: 'Get one loyalty account by its id, with its balance in each wallet' })
   .input(z.object({ id: Id }))
   .output(AccountDetail)
   .handler(async ({ input, context: { tx } }) => withBalances(tx, await accountFor(tx, input.id)));
@@ -80,6 +84,9 @@ const get = reads(view)
  * screens show it to whoever takes the payment.
  */
 const ofOwner = reads(view, permission('deal.manage'), permission('pos_order.change_payments'))
+  .route({
+    summary: "Get a customer's, company's or team member's account with balances, or null if none",
+  })
   .input(Owner)
   .output(AccountDetail.nullable())
   .handler(async ({ input, context: { tx } }) => {
@@ -90,6 +97,9 @@ const ofOwner = reads(view, permission('deal.manage'), permission('pos_order.cha
 
 /** The account's ledger, newest first; one wallet's when given. */
 const entries = reads(view)
+  .route({
+    summary: "List an account's points ledger, newest first, paged, optionally for one wallet",
+  })
   .input(z.object({ accountId: Id, walletId: Id.optional(), cursor: Id.optional(), limit: Limit }))
   .output(CursorPage(Entry))
   .handler(async ({ input, context: { tx } }) => {
@@ -117,6 +127,9 @@ const entries = reads(view)
 
 /** What one record (a deal, a POS order) moved, across owners, oldest first. */
 const ofTarget = reads(view)
+  .route({
+    summary: 'List the points one deal or POS order moved, across owners, oldest first, up to 500',
+  })
   .input(z.object({ targetType: z.string().trim().min(1).max(64), targetId: Id }))
   .output(z.array(Entry))
   .handler(({ input, context: { tx } }) =>
@@ -135,6 +148,9 @@ const ofTarget = reads(view)
 
 /** One account's tier changes, or those one record made, newest first. */
 const tierLogs = reads(view)
+  .route({
+    summary: "List an account's tier changes, or those one record made, newest first, per wallet",
+  })
   .input(
     z
       .object({
@@ -168,6 +184,7 @@ const freezeAccount = permission('loyalty_account.freeze');
 
 /** A frozen account keeps its balances; its wallets decide whether it may still earn. */
 const freeze = writes(freezeAccount)
+  .route({ summary: 'Freeze a loyalty account with a reason; its balances stay' })
   .input(
     z.object({
       id: Id,
@@ -180,6 +197,7 @@ const freeze = writes(freezeAccount)
   );
 
 const unfreeze = writes(freezeAccount)
+  .route({ summary: 'Unfreeze a frozen loyalty account so it is active again' })
   .input(z.object({ id: Id }))
   .output(AccountDetail)
   .handler(({ input, context: { tx, member } }) => setFrozen(tx, member.userId, input.id, null));
@@ -229,6 +247,7 @@ const setFrozen = async (
 
 /** A member sets a tier by hand; last write wins. */
 const setTier = writes(permission('loyalty_account.set_tier'))
+  .route({ summary: "Set an account's tier in one wallet by hand, or clear it with null" })
   .input(z.object({ id: Id, walletId: Id, tier: z.string().max(64).nullable() }))
   .output(AccountDetail)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -253,6 +272,9 @@ const setTier = writes(permission('loyalty_account.set_tier'))
 
 /** Points in or out by hand, with why; taking more than the balance holds is refused. */
 const adjust = writes(permission('loyalty_account.adjust'))
+  .route({
+    summary: "Add or take points on an owner's wallet by hand, with a reason; can't go below zero",
+  })
   .input(Adjust)
   .output(AccountDetail)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {

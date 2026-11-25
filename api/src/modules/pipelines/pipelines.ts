@@ -18,6 +18,7 @@ const one = found('pipeline');
 const manage = permission('pipeline.manage');
 
 const list = reads(permission('deal.view'))
+  .route({ summary: "List a board's pipelines you can see, in order, active or archived" })
   .input(z.object({ boardId: Id, archived: z.boolean().default(false) }))
   .output(z.array(Pipeline))
   .handler(({ input, context: { tx, member } }) =>
@@ -36,6 +37,7 @@ const list = reads(permission('deal.view'))
 
 /** A pipeline with its stages and labels. */
 const get = reads(permission('deal.view'))
+  .route({ summary: 'Get one pipeline with its stages in order and its labels' })
   .input(z.object({ id: Id }))
   .output(Pipeline.extend({ stages: z.array(Stage), labels: z.array(Label) }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -53,6 +55,9 @@ const get = reads(permission('deal.view'))
   });
 
 const create = writes(manage)
+  .route({
+    summary: 'Create a pipeline on a board, placed last, with its stages in the order given',
+  })
   .input(PipelineInput.extend({ boardId: Id }))
   .output(Pipeline)
   .handler(async ({ input: { stages: wanted, ...fields }, context: { tx, member } }) => {
@@ -94,6 +99,9 @@ const create = writes(manage)
 
 /** Changes the pipeline and makes its stages match `stages`. */
 const update = writes(manage)
+  .route({
+    summary: "Replace a pipeline's settings and stages; dropped stages must have no deals",
+  })
   .input(PipelineInput.extend({ id: Id }))
   .output(Pipeline)
   .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
@@ -120,12 +128,14 @@ const update = writes(manage)
   });
 
 const reorder = writes(manage)
+  .route({ summary: "Set the order of a board's pipelines from a list of their ids" })
   .input(Reorder)
   .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, pipelines, input.ids));
 
 /** Watchers hear when deals in the pipeline move. */
 const watch = writes(permission('deal.view'))
+  .route({ summary: 'Start or stop watching a pipeline, to hear when its deals move' })
   .input(z.object({ id: Id, watching: z.boolean() }))
   .output(Pipeline.pick({ id: true, watcherIds: true }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -146,6 +156,7 @@ const watch = writes(permission('deal.view'))
 
 const setArchived = (archived: boolean) =>
   writes(manage)
+    .route({ summary: archived ? 'Archive a pipeline' : 'Restore an archived pipeline' })
     .input(z.object({ id: Id }))
     .output(Pipeline)
     .handler(async ({ input, context: { tx, member } }) => {
@@ -169,6 +180,9 @@ const setArchived = (archived: boolean) =>
 
 /** Deletes a pipeline with its stages and labels; one with deals is archived instead. */
 const remove = writes(manage)
+  .route({
+    summary: 'Delete a pipeline with its stages and labels for good; refused while it has deals',
+  })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -201,6 +215,7 @@ const remove = writes(manage)
   });
 
 const copy = writes(manage)
+  .route({ summary: 'Copy a pipeline with its stages and labels to a board, without its deals' })
   .input(z.object({ id: Id, boardId: Id }))
   .output(Pipeline)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -218,6 +233,9 @@ const copy = writes(manage)
  * config its deals' receipts come from; checked against core's, then saved at once.
  */
 const setPayments = callsCore(manage)
+  .route({
+    summary: "Set a pipeline's payment gateways in order and its eBarimt config, checked with core",
+  })
   .input(PaymentChoice)
   .output(SavedChoice)
   .handler(async ({ input: { id, gatewayIds, ebarimtId }, context: { member, inOrg } }) => {

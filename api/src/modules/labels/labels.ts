@@ -27,6 +27,7 @@ const taken =
   };
 
 const list = reads(permission('deal.view'))
+  .route({ summary: "List a pipeline's deal labels by name" })
   .input(z.object({ pipelineId: Id }))
   .output(z.array(Label))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -41,6 +42,9 @@ const list = reads(permission('deal.view'))
 
 /** Deal editors may add labels to the pipelines they see, as the old card editor allowed. */
 const create = writes(permission('deal.manage'), manage)
+  .route({
+    summary: 'Add a named, colored deal label to a pipeline; names are unique per pipeline',
+  })
   .errors(labelErrors)
   .input(z.object({ pipelineId: Id, name: Name, color: Color }))
   .output(Label)
@@ -57,6 +61,7 @@ const create = writes(permission('deal.manage'), manage)
   });
 
 const update = writes(manage)
+  .route({ summary: "Change a label's name and color" })
   .errors(labelErrors)
   .input(z.object({ id: Id, name: Name, color: Color }))
   .output(Label)
@@ -73,6 +78,7 @@ const update = writes(manage)
 
 /** Deletes the label and takes it off every deal. */
 const remove = writes(manage)
+  .route({ summary: 'Delete a label for good and take it off every deal' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) => {

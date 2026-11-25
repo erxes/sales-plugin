@@ -89,6 +89,9 @@ const changeLines = async (
  * percent of each or as one amount spread by their gross, and their tax percent.
  */
 const adjust = callsCore(permission('deal.manage'))
+  .route({
+    summary: "Set a discount (percent or amount) and tax percent on a deal's lines in one currency",
+  })
   .input(
     z
       .object({
@@ -161,6 +164,9 @@ const adjust = callsCore(permission('deal.manage'))
  * prices included VAT and the deal shows it as tax.
  */
 const applyVat = callsCore(permission('deal.change_prices'))
+  .route({
+    summary: 'Take a VAT percent out of the unit price of each deal line that still includes it',
+  })
   .input(z.object({ dealId: Id, percent: z.number().gt(0).max(100) }))
   .output(z.array(DealLine))
   .handler(({ input, context: { member, inOrg } }) =>

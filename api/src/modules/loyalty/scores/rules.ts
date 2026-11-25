@@ -15,11 +15,15 @@ const tierRules = isNotNull(loyaltyDealRules.walletId);
 
 /** Every rule, oldest first, with the names of where it reaches. */
 const list = reads(permission('loyalty.view'), permission('pipeline.manage'))
+  .route({
+    summary: 'List every deal loyalty rule, oldest first, with the names of where it applies',
+  })
   .output(z.array(DealRuleRow))
   .handler(({ context: { tx } }) => rulesWhere(tx));
 
 /** Replaces the tier rules with these: rules left out go, rules with a saved id keep it. */
 const saveTiers = writes(permission('loyalty_campaign.manage'))
+  .route({ summary: 'Replace all deal tier rules with these; rules left out are deleted' })
   .input(z.object({ rules: z.array(TierRuleInput).max(100) }))
   .output(z.array(DealRuleRow))
   .handler(async ({ input, context: { tx, member } }) => {

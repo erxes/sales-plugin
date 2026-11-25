@@ -215,6 +215,9 @@ const vouchersOfDeal = async (member: PluginMember, dealId: string) => {
 
 /** The deal's discount voucher, its bonus vouchers, and the vouchers it could pick instead. */
 const ofDeal = readsCore(permission('deal.view'))
+  .route({
+    summary: "Get a deal's discount voucher, bonus vouchers and the vouchers it could pick instead",
+  })
   .input(z.object({ dealId: Id }))
   .output(DealVouchers)
   .handler(({ input, context: { member } }) => vouchersOfDeal(member, input.dealId));
@@ -266,6 +269,9 @@ const setDealVoucher = async (
  * lines the voucher covers.
  */
 const setOnDeal = callsCore(permission('deal.manage'))
+  .route({
+    summary: "Pick a deal's discount voucher, discounting the lines it covers; null takes it off",
+  })
   .input(z.object({ dealId: Id, voucherId: Id.nullable() }))
   .output(DealVouchers)
   .handler(({ input, context: { member } }) => setDealVoucher(member, input));

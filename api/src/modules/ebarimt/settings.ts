@@ -26,6 +26,9 @@ const stageColumns = columnsOf(ebarimtStageConfigs);
 
 /** How the organisation's receipts are built; null until saved, when the defaults apply. */
 const get = reads(view)
+  .route({
+    summary: 'Get how eBarimt receipts are built; null until saved, when the defaults apply',
+  })
   .output(SettingsRow.nullable())
   .handler(async ({ context: { tx } }) => {
     const [row] = await tx.select(settingsColumns).from(ebarimtSettings);
@@ -34,6 +37,9 @@ const get = reads(view)
   });
 
 const save = writes(manage)
+  .route({
+    summary: 'Save eBarimt settings: taxpayer check URL, skip, e-receipt emails and buyer rules',
+  })
   .input(Settings)
   .output(SettingsRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -61,6 +67,9 @@ const save = writes(manage)
 
 /** The stages that issue or return receipts, with where they sit. */
 const stageConfigs = reads(view)
+  .route({
+    summary: 'List the deal stages that issue or return eBarimt receipts, with their pipeline',
+  })
   .output(z.array(StageConfigRow.extend({ stageName: z.string(), pipelineId: z.string() })))
   .handler(({ context: { tx } }) =>
     tx
@@ -75,6 +84,9 @@ const stageConfigs = reads(view)
  * of its pipeline's is checked against core's first.
  */
 const saveStageConfig = callsCore(manage)
+  .route({
+    summary: 'Set whether a deal entering a stage issues or returns its eBarimt receipt',
+  })
   .input(StageConfig)
   .output(StageConfigRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -105,6 +117,9 @@ const saveStageConfig = callsCore(manage)
   });
 
 const removeStageConfig = writes(manage)
+  .route({
+    summary: "Remove a stage's eBarimt setting so entering it no longer issues or returns receipts",
+  })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) =>

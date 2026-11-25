@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, sql, sum } from 'drizzle-orm';
+import { and, count, eq, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
@@ -8,14 +8,14 @@ import { PROBABILITIES, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
-import { assertStageAllows, stageFor, visibleDeals } from '#/modules/pipelines/visibility.ts';
-import { CursorPage, found, Id, inSequence, Removed } from '#/modules/shared.ts';
+import { assertStageAllows, visibleDeals } from '#/modules/pipelines/visibility.ts';
+import { CursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { refundRemovedDeal, syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
-import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
-import { archiveDealVouchers, removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
+import { removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
+import { archiveProcedures } from './archive.ts';
 import { assertContacts } from './catalog.ts';
 import { createDeal } from './create.ts';
-import { publishArchived, publishChanges } from './activity.ts';
+import { publishChanges } from './activity.ts';
 import { assertLineAssignees, dealColumns, dealFor } from './deals.service.ts';
 import { followLines } from './follow-lines.ts';
 import { linesOf, lockDeal, refreshTotals } from './lines.service.ts';
@@ -35,6 +35,9 @@ const view = permission('deal.view');
 const manage = permission('deal.manage');
 
 const list = reads(view)
+  .route({
+    summary: 'List deals, filtered and paged: board order within a stage, else newest first',
+  })
   .input(
     DealFilters.extend({
       cursor: Id.optional(),
@@ -53,6 +56,9 @@ const list = reads(view)
 
 /** Count and amount by currency of the deals the filters match. */
 const totals = reads(view)
+  .route({
+    summary: 'Count and total the deals the filters match, per currency, in its smallest unit',
+  })
   .input(DealFilters)
   .output(
     z.array(
@@ -81,6 +87,9 @@ const totals = reads(view)
 
 /** A deal with its lines, the rates it holds for their other currencies, and where it sits. */
 const get = reads(view)
+  .route({
+    summary: 'Get one deal with its product lines, exchange rates, stage, pipeline and board',
+  })
   .input(z.object({ id: Id }))
   .output(
     Deal.extend({
@@ -116,11 +125,15 @@ const get = reads(view)
   });
 
 const create = callsCore(manage)
+  .route({ summary: 'Create a deal in a stage with its lines; may issue an eBarimt receipt' })
   .input(CreateDeal)
   .output(Deal)
   .handler(({ input, context: { member, inOrg } }) => createDeal(member, inOrg, input));
 
 const update = callsCore(manage)
+  .route({
+    summary: "Change a deal's fields and payments, only those sent; notifies new assignees",
+  })
   .input(UpdateDeal)
   .output(Deal)
   .handler(async ({ input: { id, customerCode, ...fields }, context: { member, inOrg } }) => {
@@ -186,6 +199,9 @@ const update = callsCore(manage)
   });
 
 const move = writes(manage)
+  .route({
+    summary: 'Move a deal to a stage, before a deal or last; may issue or return eBarimt receipts',
+  })
   .input(MoveDeal)
   .output(Deal)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
@@ -205,6 +221,9 @@ const move = writes(manage)
   });
 
 const copy = writes(manage)
+  .route({
+    summary: 'Copy a deal with its lines and checklists into the same stage, with a new number',
+  })
   .input(z.object({ id: Id }))
   .output(Deal)
   .handler(({ input, context: { tx, member, afterCommit } }) =>
@@ -212,6 +231,7 @@ const copy = writes(manage)
   );
 
 const watch = writes(view)
+  .route({ summary: 'Start or stop watching a deal, to hear about its changes' })
   .input(z.object({ id: Id, watching: z.boolean() }))
   .output(Deal.pick({ id: true, watcherIds: true }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -230,55 +250,10 @@ const watch = writes(view)
     );
   });
 
-/**
- * Archives or restores the deal. Archived while open, it lets go of its vouchers; restored, its
- * holders' free units come back once it commits.
- */
-const setArchived = (archived: boolean) =>
-  writes(permission('deal.archive'))
-    .input(z.object({ id: Id }))
-    .output(Deal)
-    .handler(async ({ input, context: { tx, member, afterCommit } }) => {
-      const { deal, stage } = await dealFor(tx, member, input.id);
-
-      const updated = one(
-        await tx
-          .update(deals)
-          .set({ archivedAt: archived ? new Date() : null, updatedBy: member.userId })
-          .where(eq(deals.id, input.id))
-          .returning(dealColumns),
-      );
-
-      if (Boolean(deal.archivedAt) !== archived) {
-        await publishArchived(tx, member, [updated], archived);
-
-        if (archived) await archiveDealVouchers(tx, deal.id, stage, member.userId);
-        else afterCommit(() => restateDealVouchersQuietly(member.orgId, deal.id, member.userId));
-      }
-
-      return updated;
-    });
-
-/** Archives every deal in the stage not archived yet; open ones let go of their vouchers. */
-const archiveStage = writes(permission('deal.archive'))
-  .input(z.object({ stageId: Id }))
-  .output(z.object({ archived: z.number() }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const { stage } = await stageFor(tx, member, input.stageId);
-
-    const archived = await tx
-      .update(deals)
-      .set({ archivedAt: new Date(), updatedBy: member.userId })
-      .where(and(eq(deals.stageId, input.stageId), isNull(deals.archivedAt)))
-      .returning({ id: deals.id, name: deals.name });
-
-    await publishArchived(tx, member, archived, true);
-    await inSequence(archived, (deal) => archiveDealVouchers(tx, deal.id, stage, member.userId));
-
-    return { archived: archived.length };
-  });
-
 const remove = writes(permission('deal.remove'))
+  .route({
+    summary: 'Delete a deal for good, refunding its loyalty points and releasing its vouchers',
+  })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
@@ -312,9 +287,7 @@ export const dealProcedures = {
   move,
   copy,
   watch,
-  archive: setArchived(true),
-  restore: setArchived(false),
-  archiveStage,
+  ...archiveProcedures,
   remove,
   ...stageHistoryProcedures,
   ...propertyProcedures,

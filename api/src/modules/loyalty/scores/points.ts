@@ -48,6 +48,9 @@ const PointRow = z.object({
 
 /** The entries, newest first; a kind or a period narrows them to one sum. */
 const list = reads(view)
+  .route({
+    summary: 'List points deals or POS orders moved, newest first, by kind, period, filter, paged',
+  })
   .input(
     Scope.extend({
       kind: z.enum(POINT_KINDS).optional(),
@@ -115,6 +118,9 @@ const list = reads(view)
  * starts from everything moved before the first period: the records' net, not a balance.
  */
 const timeline = reads(view)
+  .route({
+    summary: 'Chart points deals or POS orders moved per day, week or month in an IANA time zone',
+  })
   .input(Scope.extend({ interval: z.enum(TIMELINE_INTERVALS), timezone: TimeZone }))
   .output(
     z.object({

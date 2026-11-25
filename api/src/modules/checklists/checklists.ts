@@ -44,6 +44,9 @@ const itemFor = async (tx: Tx, member: PluginMember, id: string) => {
 
 /** A deal's checklists with their items and how many are checked. */
 const list = reads(permission('deal.view'))
+  .route({
+    summary: "List a deal's checklists in order, with their items and how many are checked",
+  })
   .input(z.object({ dealId: Id }))
   .output(z.array(Checklist.extend({ items: z.array(ChecklistItem), checked: z.number() })))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -80,6 +83,7 @@ const list = reads(permission('deal.view'))
   });
 
 const create = writes(manage)
+  .route({ summary: 'Add an empty checklist to a deal, placed last' })
   .input(z.object({ dealId: Id, title: Title }))
   .output(Checklist)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -89,6 +93,7 @@ const create = writes(manage)
   });
 
 const rename = writes(manage)
+  .route({ summary: 'Rename a checklist' })
   .input(z.object({ id: Id, title: Title }))
   .output(Checklist)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -104,6 +109,7 @@ const rename = writes(manage)
   });
 
 const remove = writes(manage)
+  .route({ summary: 'Delete a checklist and all its items for good' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -115,6 +121,7 @@ const remove = writes(manage)
 
 /** Adds one item per line of `content`, as pasting a list does. */
 const addItems = writes(manage)
+  .route({ summary: 'Add items to the end of a checklist, one per non-empty line of the text' })
   .input(z.object({ checklistId: Id, content: z.string().trim().min(1).max(10_000) }))
   .output(z.array(ChecklistItem))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -124,6 +131,9 @@ const addItems = writes(manage)
   });
 
 const updateItem = writes(manage)
+  .route({
+    summary: "Edit a checklist item's text or check it off; checking posts to the deal's activity",
+  })
   .input(
     z
       .object({
@@ -154,6 +164,7 @@ const updateItem = writes(manage)
   });
 
 const removeItem = writes(manage)
+  .route({ summary: 'Delete a checklist item for good' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -164,6 +175,7 @@ const removeItem = writes(manage)
   });
 
 const reorderItems = writes(manage)
+  .route({ summary: 'Set the order of checklist items from a list of their ids' })
   .input(Reorder)
   .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, checklistItems, input.ids));

@@ -1,6 +1,5 @@
 import { bearerOf, verifyCoreCall, verifyPluginCall, verifyPluginSession } from '@erxes/plugin-sdk';
-import { pluginOpenApi } from '@erxes/plugin-sdk/openapi';
-import { OpenAPIHandler } from '@orpc/openapi/node';
+import { pluginOpenApi, pluginRestHandler } from '@erxes/plugin-sdk/openapi';
 import { onError, ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
@@ -8,7 +7,7 @@ import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { z, ZodError } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
-import { manifest } from '#/core.ts';
+import { manifest } from '#/manifest.ts';
 import { deliveryRouter } from '#/delivery.ts';
 import { logger } from '#/logger.ts';
 import { isAction, runAction } from '#/modules/automations/actions.ts';
@@ -22,7 +21,7 @@ const logFailure = (error: unknown) => {
 
 // The same procedures twice: RPC for the plugin UI, REST (documented below) for scripts.
 const rpc = new RPCHandler(router, { interceptors: [onError(logFailure)] });
-const rest = new OpenAPIHandler(router, { interceptors: [onError(logFailure)] });
+const rest = pluginRestHandler(router, { interceptors: [onError(logFailure)] });
 
 /** Settings › Developer › API reference in core shows it (the manifest's `api.docs`). */
 const memberDoc = pluginOpenApi(router, {

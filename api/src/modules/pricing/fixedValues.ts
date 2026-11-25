@@ -36,6 +36,9 @@ const FixedPriceLine = z.object({
 
 /** The plan's products with their fixed prices, then the priced products no longer on it. */
 const page = readsCore(view)
+  .route({
+    summary: "List a fixed plan's products and fixed prices, then priced ones now off it, paged",
+  })
   .input(
     z.object({
       planId: Id,
@@ -130,6 +133,9 @@ const upsert = (
 
 /** Sets products' fixed prices on the plan, each replacing the one it had. */
 const save = callsCore(manage)
+  .route({
+    summary: "Set up to 500 products' fixed prices on a pricing plan, in smallest currency units",
+  })
   .input(z.object({ planId: Id, values: z.array(FixedValueInput).min(1).max(500) }))
   .output(z.array(FixedValueRow))
   .handler(async ({ input, context: { member, inOrg } }) => {
@@ -156,6 +162,7 @@ const save = callsCore(manage)
   });
 
 const remove = writes(manage)
+  .route({ summary: "Remove a product's fixed price from a pricing plan" })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
@@ -188,6 +195,9 @@ const inBatches = async <T, R>(items: T[], work: (item: T) => Promise<R>): Promi
 
 /** Fixed prices from a sheet of product codes; the codes core has no product for come back. */
 const importValues = callsCore(manage)
+  .route({
+    summary: 'Import fixed prices by product code into a plan; returns the codes with no product',
+  })
   .input(
     z.object({
       planId: Id,

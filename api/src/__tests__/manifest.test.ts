@@ -1,6 +1,6 @@
 import { PluginManifest } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
+import { manifest } from '#/manifest.ts';
 
 describe('the manifest', () => {
   it('gives Mongolian for every word core shows from it', () => {

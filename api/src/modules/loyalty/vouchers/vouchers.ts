@@ -35,6 +35,9 @@ const Note = z.string().trim().min(1).max(500);
 
 /** Newest first, by cursor, with the count of every match; core matches a search against owners first. */
 const list = readsCore(view)
+  .route({
+    summary: "List vouchers, or one owner's, newest first, searched by owner or campaign, paged",
+  })
   .input(
     VoucherFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
@@ -56,6 +59,7 @@ const VoucherDetail = VoucherRow.extend({
 
 /** The voucher with the sales it is on and what happened to it, oldest first. */
 const get = reads(view)
+  .route({ summary: 'Get one voucher with the sales it is on and its history, oldest first' })
   .input(z.object({ id: Id }))
   .output(VoucherDetail)
   .handler(({ input, context: { tx } }) => detailOf(tx, input.id));
@@ -71,6 +75,9 @@ const Refused = z.object({
  * for one owner, that owner at the limit refuses the request.
  */
 const issue = writes(give)
+  .route({
+    summary: 'Give up to 500 owners a voucher of a campaign each; those at its limit are skipped',
+  })
   .input(
     z.object({
       campaignId: Id,
@@ -120,6 +127,7 @@ const issue = writes(give)
 
 /** Takes back an unused voucher, saying why. */
 const cancel = writes(give)
+  .route({ summary: 'Cancel an unused voucher with a reason' })
   .input(z.object({ id: Id, reason: Note }))
   .output(VoucherRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -140,6 +148,7 @@ const cancel = writes(give)
 
 /** Records an unused voucher as used outside sales, saying where. */
 const markUsed = writes(give)
+  .route({ summary: 'Mark an unused voucher as used outside sales, with a note on where' })
   .input(z.object({ id: Id, note: Note }))
   .output(VoucherRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -160,6 +169,7 @@ const markUsed = writes(give)
 
 /** Moves an unused or held voucher's end later, never past its campaign's finish date of use. */
 const extend = writes(give)
+  .route({ summary: "Move a voucher's end date later, never past its campaign's last day of use" })
   .input(z.object({ id: Id, endsAt: z.coerce.date() }))
   .output(VoucherRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -182,6 +192,7 @@ const extend = writes(give)
 
 /** Deletes the vouchers nothing ever used, with their history; names the ones it kept. */
 const remove = writes(give)
+  .route({ summary: 'Delete vouchers never used, with their history; returns the ones it kept' })
   .input(z.object({ ids: Ids.min(1) }))
   .output(z.object({ removed: z.array(z.string()), kept: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -202,6 +213,9 @@ const remove = writes(give)
 
 /** The vouchers the filters and search match, a page at a time, for the UI to write a spreadsheet. */
 const exportVouchers = readsCore(permission('voucher.export'))
+  .route({
+    summary: 'Export the vouchers the filters and search match, newest first, up to 1000 a page',
+  })
   .input(
     VoucherFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(1000).default(500) }),
   )

@@ -66,6 +66,7 @@ const assertBuyWallet = async (tx: Tx, campaign: { buyWalletId: string | null })
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
 const list = reads(view)
+  .route({ summary: 'List coupon campaigns, newest first, searched by title, by status, paged' })
   .input(
     CampaignFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
@@ -94,6 +95,7 @@ const list = reads(view)
   });
 
 const get = reads(view)
+  .route({ summary: 'Get one coupon campaign by its id' })
   .input(z.object({ id: Id }))
   .output(CampaignRow)
   .handler(async ({ input, context: { tx } }) =>
@@ -101,6 +103,9 @@ const get = reads(view)
   );
 
 const create = writes(manage)
+  .route({
+    summary: 'Create a coupon campaign: percent or amount (smallest unit) off, dates, code rule',
+  })
   .input(CampaignFields)
   .output(CampaignRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -126,6 +131,7 @@ const create = writes(manage)
 
 /** Changes the fields sent; the campaign as it ends up must still run. */
 const update = writes(manage)
+  .route({ summary: 'Change only the fields sent on a coupon campaign' })
   .input(CampaignUpdate)
   .output(CampaignRow)
   .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
@@ -161,6 +167,7 @@ const update = writes(manage)
 
 /** Deletes campaigns that made no codes; one with codes goes to the trash, keeping its codes' history. */
 const remove = writes(manage)
+  .route({ summary: 'Delete coupon campaigns with no codes; move those with codes to the trash' })
   .input(z.object({ ids: Ids.min(1) }))
   .output(z.object({ removed: z.array(z.string()), trashed: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member } }) => {

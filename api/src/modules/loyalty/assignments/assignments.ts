@@ -71,17 +71,24 @@ const setStatus = async (tx: Tx, userId: string, id: string, status: LoyaltyAssi
 
 /** Newest first, by cursor; `filter` holds the filter bar's conditions. */
 const list = reads(view)
+  .route({
+    summary: 'List assignments with their award totals, newest first, searched by title, paged',
+  })
   .input(AssignmentFilters.extend({ cursor: Id.optional(), limit: Limit }))
   .output(CountedCursorPage(AssignmentRow))
   .handler(({ input, context: { tx, member } }) => assignmentPage(tx, member.userId, input));
 
 const get = reads(view)
+  .route({ summary: 'Get one assignment with how many owners it awarded, skipped and failed' })
   .input(ById)
   .output(AssignmentRow)
   .handler(async ({ input, context: { tx } }) => rowOf(tx, await assignmentFor(tx, input.id)));
 
 /** A new assignment is a draft: nothing runs until it is activated. */
 const create = writes(manage)
+  .route({
+    summary: 'Create a draft assignment giving an audience points, a coupon, a voucher or a tier',
+  })
   .input(AssignmentFields)
   .output(AssignmentRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -101,6 +108,7 @@ const create = writes(manage)
 
 /** Every field changes while it is a draft; once it has reached owners, its reward stays. */
 const update = writes(manage)
+  .route({ summary: 'Change an assignment; once it has reached owners its reward stays fixed' })
   .input(UpdateAssignment)
   .output(AssignmentRow)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
@@ -127,6 +135,9 @@ const update = writes(manage)
  * where it stopped. A finished one-off runs again only by Run now.
  */
 const activate = writes(manage)
+  .route({
+    summary: 'Activate an assignment to run on its schedule, now if due; a paused run resumes',
+  })
   .input(ById)
   .output(AssignmentRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -161,6 +172,7 @@ const activate = writes(manage)
 
 /** Back to a draft: nothing new starts, and a run going waits where it is until it is active again. */
 const pause = writes(manage)
+  .route({ summary: 'Pause an active assignment back to a draft; a run going waits where it is' })
   .input(ById)
   .output(AssignmentRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -177,6 +189,7 @@ const pause = writes(manage)
 
 /** For good: it never runs again and a run going stops; its awards and runs stay. */
 const archive = writes(manage)
+  .route({ summary: 'Archive an assignment for good and stop its run; its awards and runs stay' })
   .input(ById)
   .output(AssignmentRow)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -200,6 +213,9 @@ const archive = writes(manage)
  * before; owners awarded already are left alone.
  */
 const runNow = writes(manage)
+  .route({
+    summary: 'Run an assignment now, off schedule, for new owners and those skipped or failed',
+  })
   .input(ById)
   .output(AssignmentRun)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -222,23 +238,31 @@ const runNow = writes(manage)
 
 /** How many owners an audience reaches now, saved or not, and the first few. */
 const preview = readsCore(view)
+  .route({
+    summary: 'Count how many owners an audience reaches now, saved or not, with the first few',
+  })
   .input(Audience)
   .output(Reach)
   .handler(({ input, context: { member } }) => reachOf(member.orgId, audienceValues(input)));
 
 const runs = reads(view)
+  .route({ summary: "List an assignment's runs, newest first, paged" })
   .input(z.object({ assignmentId: Id, cursor: Id.optional(), limit: Limit }))
   .output(CursorPage(AssignmentRun))
   .handler(({ input, context: { tx } }) => runPage(tx, input));
 
 /** What each owner got, or why not; one run's or one status's when given. */
 const awards = reads(view)
+  .route({
+    summary: 'List what each owner got from an assignment, or why not, newest first, paged, by run',
+  })
   .input(AwardFilters.extend({ cursor: Id.optional(), limit: Limit }))
   .output(CountedCursorPage(AssignmentAward))
   .handler(({ input, context: { tx } }) => awardPage(tx, input));
 
 /** What one owner got from assignments, newest first, for their loyalty account. */
 const ofOwner = reads(view)
+  .route({ summary: 'List what one owner got from assignments, newest first' })
   .input(Owner.extend({ limit: z.int().min(1).max(200).default(100) }))
   .output(z.array(OwnerAward))
   .handler(({ input: { limit, ...owner }, context: { tx } }) => ownerAwards(tx, owner, limit));

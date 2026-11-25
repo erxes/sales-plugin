@@ -116,6 +116,9 @@ const Filters = z.object({
 
 /** Recently changed first; `nextCursor` is the id to pass for the next page. */
 const list = readsCore(view)
+  .route({
+    summary: 'List pricing plans, recently changed first, searched by name, filtered and paged',
+  })
   .input(Filters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }))
   .output(CountedCursorPage(PlanRow))
   .handler(async ({ input: { cursor, limit, search, filter }, context: { member, inOrg } }) => {
@@ -154,6 +157,7 @@ const list = readsCore(view)
   });
 
 const get = readsCore(view)
+  .route({ summary: 'Get one pricing plan' })
   .input(z.object({ id: Id }))
   .output(PlanRow)
   .handler(({ input, context: { inOrg } }) =>
@@ -163,6 +167,9 @@ const get = readsCore(view)
   );
 
 const create = writes(manage)
+  .route({
+    summary: 'Create a pricing plan: its price or discount, products, and where and when it holds',
+  })
   .input(PlanInput)
   .output(PlanRow)
   .handler(async ({ input, context: { tx, member } }) =>
@@ -176,6 +183,9 @@ const create = writes(manage)
 
 /** Replaces the plan with `plan`: a date or list left out is cleared. */
 const update = writes(manage)
+  .route({
+    summary: 'Replace a pricing plan with the one given; a date or list left out is cleared',
+  })
   .input(z.object({ id: Id, plan: PlanInput }))
   .output(PlanRow)
   .handler(async ({ input, context: { tx, member } }) =>
@@ -190,6 +200,7 @@ const update = writes(manage)
 
 /** Removes the plan with its fixed prices. */
 const remove = writes(manage)
+  .route({ summary: 'Delete a pricing plan with its fixed prices; cannot be undone' })
   .input(z.object({ id: Id }))
   .output(Removed)
   .handler(async ({ input, context: { tx } }) =>
@@ -203,6 +214,9 @@ const remove = writes(manage)
 
 /** What the plans give a purchase, line by line, and why. */
 const check = readsCore(view)
+  .route({
+    summary: 'Price a purchase with the active pricing plans, line by line, and say why',
+  })
   .input(CheckInput)
   .output(z.array(LinePricingRow))
   .handler(async ({ input, context: { member } }) =>
@@ -211,12 +225,18 @@ const check = readsCore(view)
 
 /** A sale priced with the plan as it is being edited, as if saved and active; nothing is kept. */
 const preview = readsCore(view)
+  .route({
+    summary: 'Price a sample sale with a draft pricing plan as if it were saved; nothing is kept',
+  })
   .input(PreviewInput)
   .output(PreviewRow)
   .handler(({ input, context: { member } }) => previewSale(member, input));
 
 /** The POS a plan being edited prices at; null for a member who may not see POS. */
 const reach = reads(view)
+  .route({
+    summary: "List the POS a pricing plan's places would price at; null if you can't see POS",
+  })
   .input(ReachInput)
   .output(z.object({ pos: z.array(z.object({ id: z.string(), name: z.string() })).nullable() }))
   .handler(async ({ input, context: { tx, member } }) => ({
@@ -225,6 +245,7 @@ const reach = reads(view)
 
 /** The plans that price at a POS: its branch and department, never a deal's pipeline. */
 const atPos = reads(view)
+  .route({ summary: 'List the pricing plans that price at a POS, active ones first, then by name' })
   .input(z.object({ posId: Id }))
   .output(z.array(PlanRow))
   .handler(async ({ input, context: { tx } }) => {
@@ -251,6 +272,9 @@ const atPos = reads(view)
  * their branch, department or pipeline is. Core keeps no discounts, so sales works them out.
  */
 const discounts = readsCore(view)
+  .route({
+    summary: 'List plan discounts and prices for up to 100 products, with where each one applies',
+  })
   .input(z.object({ productIds: Ids.min(1).max(100) }))
   .output(
     z.array(

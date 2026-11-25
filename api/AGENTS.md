@@ -5,8 +5,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - `src/main.ts` starts in this order: migrations, `core.registerManifest(manifest)`,
   then the server. Core installs the plugin itself in development
   (`PLUGINS_AUTO_INSTALL`).
-- `src/core.ts` holds the core client and the manifest. Every permission, event
-  and kind in the manifest starts with `sales.`. A new scope waits for the
+- `src/core.ts` holds the core client, the permissions and the event names;
+  `src/manifest.ts` the manifest. Every permission, event and kind in the
+  manifest starts with `sales.`. A new scope waits for the
   owner's approval, so ask for one only when a procedure needs it.
 - `src/server.ts` verifies the session token, or another plugin's call token
   (`verifyPluginCall`, from `core.fetchPlugin`), on `/api/rpc/*` and `/api/v1/*` and hands

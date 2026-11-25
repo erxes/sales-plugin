@@ -19,6 +19,9 @@ const TIMELINE_MAX = 1000;
 
 /** The deals on a pipeline's timeline (Gantt view): dated ones first, by start. */
 const timeline = reads(view)
+  .route({
+    summary: 'List up to 1000 filtered deals for the timeline view, dated ones first by start date',
+  })
   .input(DealFilters)
   .output(
     z.object({
@@ -77,6 +80,9 @@ const TimelineItem = z
 
 /** Saves what the timeline changed: dates dragged, and which deals wait for which. */
 const saveTimeline = writes(permission('deal.manage'))
+  .route({
+    summary: "Save up to 200 deals' start and close dates and which deals each one waits for",
+  })
   .input(z.object({ items: z.array(TimelineItem).min(1).max(200) }))
   .output(z.object({ updated: z.number() }))
   .handler(async ({ input: { items }, context: { tx, member } }) => {
@@ -175,6 +181,9 @@ const Now = z.object({ now: z.coerce.date() });
  * counts, so two browsers can't disagree.
  */
 const trackTime = writes(permission('deal.track_time'))
+  .route({
+    summary: "Start, pause, stop or complete a deal's time tracker, or set its total in seconds",
+  })
   .input(
     z
       .object({

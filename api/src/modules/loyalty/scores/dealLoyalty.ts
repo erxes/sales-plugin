@@ -261,6 +261,9 @@ const pointsAhead = (
 
 /** The deal's loyalty: what it moved, and what its stages would earn, give back or set. */
 const ofDeal = readsCore(permission('loyalty.view'), permission('deal.manage'))
+  .route({
+    summary: "Get a deal's loyalty: points and tiers it moved, and what its stages earn or refund",
+  })
   .input(z.object({ dealId: Id }))
   .output(DealLoyalty)
   .handler(async ({ input, context: { member, inOrg } }) => {

@@ -29,6 +29,9 @@ const boardErrors = {
 
 /** Boards in their order, each with the pipelines the member can see. */
 const list = reads(permission('deal.view'))
+  .route({
+    summary: 'List boards in order, active or archived, each with the pipelines you can see',
+  })
   .input(z.object({ archived: z.boolean().default(false) }))
   .output(
     z.array(
@@ -56,6 +59,7 @@ const list = reads(permission('deal.view'))
 
 /** Open deals per board, for the board switcher. */
 const counts = reads(permission('deal.view'))
+  .route({ summary: 'Count open deals per board in the pipelines you can see' })
   .output(z.array(z.object({ boardId: z.string(), deals: z.number() })))
   .handler(async ({ context: { tx, member } }) =>
     tx
@@ -68,6 +72,7 @@ const counts = reads(permission('deal.view'))
   );
 
 const create = writes(permission('board.manage'))
+  .route({ summary: 'Create a board, placed last' })
   .input(z.object({ name: Name }))
   .output(Board)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -98,6 +103,7 @@ const create = writes(permission('board.manage'))
   });
 
 const update = writes(permission('board.manage'))
+  .route({ summary: 'Rename a board' })
   .input(z.object({ id: Id, name: Name }))
   .output(Board)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) =>
@@ -106,6 +112,7 @@ const update = writes(permission('board.manage'))
 
 const setArchived = (archived: boolean) =>
   writes(permission('board.manage'))
+    .route({ summary: archived ? 'Archive a board' : 'Restore an archived board' })
     .input(z.object({ id: Id }))
     .output(Board)
     .handler(async ({ input, context: { tx, member } }) => {
@@ -129,6 +136,9 @@ const setArchived = (archived: boolean) =>
 
 /** Deletes a board with its pipelines and stages; one with deals is archived instead. */
 const remove = writes(permission('board.manage'))
+  .route({
+    summary: 'Delete a board with its pipelines and stages for good; refused while it has deals',
+  })
   .errors(boardErrors)
   .input(z.object({ id: Id }))
   .output(Removed)
@@ -161,6 +171,7 @@ const remove = writes(permission('board.manage'))
   });
 
 const reorder = writes(permission('board.manage'))
+  .route({ summary: 'Set the order of boards from a list of their ids' })
   .input(Reorder)
   .output(Reordered)
   .handler(({ input, context: { tx } }) => applyOrder(tx, boards, input.ids));

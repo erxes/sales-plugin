@@ -42,6 +42,9 @@ const manage = permission('pos.manage');
 
 /** Which of these members have a till password. */
 const list = reads(view)
+  .route({
+    summary: 'List which of the given team members have a till password, and when it was set',
+  })
   .input(z.object({ userIds: z.array(Id).max(500) }))
   .output(z.array(z.object({ userId: z.string(), updatedAt: z.date() })))
   .handler(({ input, context: { tx } }) =>
@@ -55,6 +58,9 @@ const list = reads(view)
 
 /** Sets a member's till password; tills take it on their next config pull. */
 const set = writes(manage)
+  .route({
+    summary: "Set a team member's till password; tills pick it up on their next config pull",
+  })
   .input(z.object({ userId: Id, password: z.string().min(8).max(200) }))
   .output(z.object({ userId: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -73,6 +79,7 @@ const set = writes(manage)
 
 /** Removes a member's till password: they can't sign in to a till until one is set again. */
 const remove = writes(manage)
+  .route({ summary: "Remove a team member's till password so they can't sign in to a till" })
   .input(z.object({ userId: Id }))
   .output(z.object({ userId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {

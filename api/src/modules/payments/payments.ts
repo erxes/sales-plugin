@@ -9,6 +9,9 @@ const options = readsCore(
   permission('pipeline.manage'),
   permission('ebarimt.manage'),
 )
+  .route({
+    summary: "List core's active payment gateways and eBarimt configs a POS or pipeline may pick",
+  })
   .output(PaymentOptions)
   .handler(async ({ context: { member } }) => {
     const [gateways, ebarimtConfigs] = await Promise.all([

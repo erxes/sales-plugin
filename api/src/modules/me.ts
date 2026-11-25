@@ -6,6 +6,7 @@ import { base } from '#/orpc.ts';
  * every permission; this only hides what they would refuse.
  */
 export const me = base
+  .route({ summary: 'Get your user id, your sales permissions and whether you may make changes' })
   .output(
     z.object({ userId: z.string(), permissions: z.array(z.string()), canChange: z.boolean() }),
   )

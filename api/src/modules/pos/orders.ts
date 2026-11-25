@@ -25,6 +25,9 @@ const Page = z.object({
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
 const list = reads(view)
+  .route({
+    summary: 'List POS orders, newest first, filtered by till, dates, cashier and status, paged',
+  })
   .input(OrderFilters.extend({ cursor: Id.optional(), limit: Page.shape.limit }))
   .output(CursorPage(ShownOrder))
   .handler(async ({ input: { cursor, limit, ...filters }, context: { tx, member } }) => {
@@ -47,6 +50,9 @@ const list = reads(view)
 
 /** Count, amounts and each payment type's total of the matching orders. */
 const summary = reads(view)
+  .route({
+    summary: 'Total the matching POS orders: count, amounts and each payment type, in minor units',
+  })
   .input(OrderFilters)
   .output(OrderSummary)
   .handler(({ input, context: { tx, member } }) =>
@@ -54,6 +60,9 @@ const summary = reads(view)
   );
 
 const summaryByPeriodProcedure = reads(view)
+  .route({
+    summary: "Total paid POS orders per day or hour of payment, in the server's time zone",
+  })
   .input(OrderFilters.extend({ period: z.enum(PERIODS) }))
   .output(PeriodSummary)
   .handler(({ input: { period, ...filters }, context: { tx, member } }) =>
@@ -62,6 +71,7 @@ const summaryByPeriodProcedure = reads(view)
 
 /** An order with its lines. */
 const get = reads(view)
+  .route({ summary: 'Get one POS order with its lines in order' })
   .input(z.object({ id: Id }))
   .output(ShownOrder.extend({ lines: z.array(PosOrderLine) }))
   .handler(async ({ input, context: { tx } }) => {
@@ -85,6 +95,9 @@ const get = reads(view)
 
 /** Orders per buyer: how many and for how much, latest buyers first. */
 const byBuyer = reads(view)
+  .route({
+    summary: 'List POS buyers with their order count and total spent, latest buyer first, paged',
+  })
   .input(OrderFilters.extend(Page.shape))
   .output(
     CountedPage(
@@ -125,6 +138,9 @@ const byBuyer = reads(view)
 
 /** Every line of the matching orders with its order's facts, newest first. */
 const lines = reads(view)
+  .route({
+    summary: "List the matching POS orders' lines with their order's details, newest first, paged",
+  })
   .input(OrderFilters.extend(Page.shape))
   .output(
     CountedPage(
@@ -182,6 +198,9 @@ const lines = reads(view)
 
 /** Quantity and amount sold per product, with hours of the day. */
 const products = readsCore(view)
+  .route({
+    summary: 'List sales per product in the matching POS orders: quantity, amount, by hour, paged',
+  })
   .input(
     OrderFilters.extend({
       categoryId: Id.optional(),
@@ -194,6 +213,9 @@ const products = readsCore(view)
 
 /** Records how a paid order was really paid; the parts must add up to its total. */
 const changePayments = writes(permission('pos_order.change_payments'))
+  .route({
+    summary: 'Change how a paid POS order was paid; the parts must add up to its total',
+  })
   .input(Payments.extend({ id: Id }))
   .output(PosOrder)
   .handler(async ({ input: { id, ...payments }, context: { tx, member, afterCommit } }) => {

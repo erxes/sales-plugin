@@ -62,6 +62,9 @@ const pageOf = async (
 };
 
 const list = reads(view)
+  .route({
+    summary: 'List coupon codes, newest first, searched by code, by campaign, filtered and paged',
+  })
   .input(
     CouponFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(30) }),
   )
@@ -79,6 +82,7 @@ const list = reads(view)
 
 /** The coupons the filters match, a page at a time, for the UI to write a spreadsheet. */
 const exportCoupons = reads(permission('coupon.export'))
+  .route({ summary: 'Export the coupon codes the filters match, newest first, up to 1000 a page' })
   .input(
     CouponFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(1000).default(500) }),
   )
@@ -94,6 +98,7 @@ const exportCoupons = reads(permission('coupon.export'))
  * its one static code. Codes never repeat within the organisation.
  */
 const generate = writes(permission('coupon.manage'))
+  .route({ summary: "Generate a coupon campaign's codes by its code rule; codes never repeat" })
   .input(z.object({ campaignId: Id }))
   .output(z.object({ created: z.number() }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -118,6 +123,7 @@ const DealCoupon = CheckedCoupon.extend({ redeemed: z.boolean() }).nullable();
 
 /** The coupon on the deal, and whether the deal redeemed it when won. */
 const ofDeal = reads(permission('deal.view'))
+  .route({ summary: 'Get the coupon on a deal and whether the deal redeemed it, or null if none' })
   .input(z.object({ dealId: Id }))
   .output(DealCoupon)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -143,6 +149,9 @@ const ofDeal = reads(permission('deal.view'))
  * it off with null. Its discount comes off the deal's lines.
  */
 const setOnDeal = callsCore(permission('deal.manage'))
+  .route({
+    summary: 'Check and put a coupon code on a deal, discounting its lines; null takes it off',
+  })
   .input(z.object({ dealId: Id, code: Code.nullable() }))
   .output(CheckedCoupon.nullable())
   .handler(({ input, context: { member } }) => setDealCoupon(member, input.dealId, input.code));
