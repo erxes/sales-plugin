@@ -12,7 +12,7 @@
   },
   "exports": "./src/router.ts",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env --watch-path=src src/main.ts",
+    "dev": "node --watch-path=src src/main.ts",
     "build": "vp pack src/main.ts --format esm --sourcemap --no-dts",
     "start": "node --enable-source-maps dist/main.mjs",
     "db:generate": "drizzle-kit generate"

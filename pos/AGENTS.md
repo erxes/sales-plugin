@@ -30,8 +30,11 @@ ported.
   `ui/`, but not the ones that keep a plugin page on erxes-ui (`vite.config.ts`).
 - Schema: edit `server/src/db/schema.ts`, then run `pnpm db:generate` in `pos/server`. The hub
   applies migrations on start; `pnpm check:generated` fails on drift.
-- Development: `SALES_URL=http://localhost:3399 pnpm dev:pos` runs the hub on 3499 and
-  `pnpm dev:pos-ui` the till on 3498, proxying `/rpc` to the hub.
+- Development: `SALES_URL=http://localhost:3399 pnpm dev:pos` runs the hub on 3499 and the till
+  on 3498, which proxies `/rpc` to the hub; Ctrl+C stops both. `pnpm dev:pos-server` and
+  `pnpm dev:pos-ui` run one each. `SALES_URL` can go in `pos/server/.env`, which `config.ts`
+  reads. The hub's dev script watches only `src`: an `--env-file` flag would make watch mode
+  restart it on every `pos.db` write.
 - Image: `pnpm image:pos-context`, then `docker build -f pos/Dockerfile .` from the repo root.
   The sales API is bundled into the hub's `dist`; libSQL's native module installs in the image.
   CI pushes it to Docker Hub as `erxes/sales-pos-hub`; `deploy/compose.yaml` runs it in a shop.

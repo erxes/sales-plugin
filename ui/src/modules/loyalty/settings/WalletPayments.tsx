@@ -16,18 +16,23 @@ import { useOrgCurrency } from '~/lib/people.ts';
 import type { LoyaltyWallet } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 
-/** A wallet's spending rules in one line: what a point pays, the share, the least balance, the step. */
+/**
+ * A wallet's spending rules in one line: what a point pays (once the organisation's currency is
+ * known), the share, the least balance, the step.
+ */
 const useSpendLine = () => {
   const { t } = useTranslation('sales');
   const { number } = useFormat();
   const money = useMoney();
-  const currency = useOrgCurrency() ?? '';
+  const currency = useOrgCurrency();
 
   return (wallet: LoyaltyWallet) => {
     const { maxShare, minBalance, step } = wallet.spendRules;
 
     return [
-      t('point-pays', 'A point pays {{value}}', { value: money(wallet.pointValue, currency) }),
+      currency
+        ? t('point-pays', 'A point pays {{value}}', { value: money(wallet.pointValue, currency) })
+        : null,
       maxShare === null
         ? t('any-share', 'any part of a sale')
         : t('up-to-share', 'up to {{share}}% of a sale', { share: number(maxShare) }),

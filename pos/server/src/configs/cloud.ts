@@ -61,5 +61,15 @@ export const callSales = async <T extends z.ZodType>(
   return parsed.data;
 };
 
+/** A call the till can't make offline: out of reach, it says so in the cashier's words. */
+export const needsInternet = <T>(call: Promise<T>, message: string) =>
+  call.catch((error: unknown) => {
+    if (error instanceof ORPCError && error.code === 'SERVICE_UNAVAILABLE') {
+      throw new ORPCError('SERVICE_UNAVAILABLE', { message, cause: error });
+    }
+
+    throw error;
+  });
+
 /** Pulls the POS's config from the sales API. */
 export const pullConfig = (token: string) => callSales(token, '/config', ClientConfig);

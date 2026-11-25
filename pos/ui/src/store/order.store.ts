@@ -49,6 +49,22 @@ export const setInitialAtom = atom(null, (_get, set, firstType?: OrderType) => {
   set(selectedTabAtom, 'slots');
 });
 
+/**
+ * Lets go of an open order the hub doesn't have (its data was reset, or the till moved to another
+ * POS): the cart stays and saves as a new order. Gives each dropped line id's cart key.
+ */
+export const forgetOrderAtom = atom(null, (get, set) => {
+  const cart = get(cartAtom);
+
+  set(activeOrderIdAtom, null);
+  set(
+    cartAtom,
+    cart.map(({ id: _id, ...item }) => item),
+  );
+
+  return new Map(cart.flatMap((item) => (item.id ? [[item.id, item.key]] : [])));
+});
+
 /** Opens a saved order in the till: its lines become the cart, keeping the keys of lines it had. */
 export const openOrderAtom = atom(null, (get, set, order: Order) => {
   const known = new Map(get(cartAtom).flatMap((item) => (item.id ? [[item.id, item.key]] : [])));

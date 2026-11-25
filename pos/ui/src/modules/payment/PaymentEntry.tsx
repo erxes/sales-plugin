@@ -68,16 +68,18 @@ const AmountCard = ({
 
 /**
  * Takes an amount of the chosen payment type. Cash may be more than what is left (the change is
- * the cashier's to give); every other type pays at most what is left.
+ * the cashier's to give); every other type pays at most what is left, and at most `max` when it
+ * has one (the buyer's points). `note` says what stands behind the limit.
  */
-export const PaymentEntry = () => {
+export const PaymentEntry = ({ max, note }: { max?: number; note?: string }) => {
   const queryClient = useQueryClient();
   const [type, setType] = useAtom(currentPaymentTypeAtom);
   const { order, unpaid } = useActiveOrder();
   const { currency } = useConfig();
-  const [text, setText] = useState(String(toMajor(unpaid, currency)));
+  const cap = Math.min(unpaid, max ?? unpaid);
+  const [text, setText] = useState(String(toMajor(cap, currency)));
   const entered = toMinor(Number(text.replace(/[^0-9.]/g, '')) || 0, currency);
-  const amount = Math.min(entered, unpaid);
+  const amount = Math.min(entered, cap);
   const change = type === 'cash' ? Math.max(entered - unpaid, 0) : 0;
 
   const pay = useMutation(
@@ -114,6 +116,7 @@ export const PaymentEntry = () => {
         change={change}
         onBack={() => setType(null)}
       />
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
       {quick.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {quick.map((value) => (

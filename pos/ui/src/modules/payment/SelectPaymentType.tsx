@@ -1,9 +1,10 @@
 import { useSetAtom } from 'jotai';
-import { CoinsIcon, type LucideIcon, QrCodeIcon, Wallet } from 'lucide-react';
+import { CoinsIcon, GiftIcon, type LucideIcon, QrCodeIcon, Wallet } from 'lucide-react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
 import { currentPaymentTypeAtom } from '@/store/ui.store';
 import { GATEWAY_PREFIX } from './labels';
+import { usePointsLimit } from './usePointsLimit';
 
 const Term = ({
   Icon,
@@ -38,14 +39,22 @@ const Term = ({
   );
 };
 
+/** A points payment type: what the buyer's points may still pay, or why they can't. */
+const PointsTerm = ({ title, type }: { title: string; type: string }) => {
+  const { maxAmount, hint } = usePointsLimit(type);
+
+  return <Term Icon={GiftIcon} title={title} hint={hint} type={type} disabled={maxAmount <= 0} />;
+};
+
 /**
- * Cash, the POS's payment types and its online gateways (QPay and others), which need the
- * internet; loyalty wallets need it too and are paid in erxes.
+ * Cash, the POS's payment types, the buyer's points and its online gateways (QPay and others);
+ * points and gateways need the internet.
  */
 export const SelectPaymentType = () => {
   const { config } = useConfig();
   const { unpaid } = useActiveOrder();
   const types = config.pos.paymentTypes.filter((one) => one.type && !one.walletId);
+  const wallets = config.pos.paymentTypes.filter((one) => one.walletId);
 
   return (
     <>
@@ -68,6 +77,18 @@ export const SelectPaymentType = () => {
           />
         ))}
       </div>
+      {wallets.length > 0 && (
+        <>
+          <p className="pb-2 pt-6 text-sm font-semibold text-muted-foreground">
+            Оноогоор · интернэт шаардлагатай
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            {wallets.map((one) => (
+              <PointsTerm key={one.type} title={one.title || one.type} type={one.type} />
+            ))}
+          </div>
+        </>
+      )}
       {config.paymentGateways.length > 0 && (
         <>
           <p className="pb-2 pt-6 text-sm font-semibold text-muted-foreground">

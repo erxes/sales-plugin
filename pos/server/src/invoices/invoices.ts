@@ -3,7 +3,7 @@ import { TillInvoice } from '@sales/api/pos-client';
 import { and, desc, eq } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { callSales } from '#/configs/cloud.ts';
+import { callSales, needsInternet } from '#/configs/cloud.ts';
 import { db } from '#/db/client.ts';
 import { invoices, orders } from '#/db/schema.ts';
 import { logger } from '#/logger.ts';
@@ -22,16 +22,7 @@ export const InvoiceRow = createSelectSchema(invoices, { payment: TillInvoice.sh
 
 /** Out of reach: the till says an online payment needs the internet. */
 const online = <T>(call: Promise<T>) =>
-  call.catch((error: unknown) => {
-    if (error instanceof ORPCError && error.code === 'SERVICE_UNAVAILABLE') {
-      throw new ORPCError('SERVICE_UNAVAILABLE', {
-        message: 'Онлайн төлбөрт интернэт хэрэгтэй: холболтоо шалгаад дахин оролдоно уу',
-        cause: error,
-      });
-    }
-
-    throw error;
-  });
+  needsInternet(call, 'Онлайн төлбөрт интернэт хэрэгтэй: холболтоо шалгаад дахин оролдоно уу');
 
 const invoiceOf = async (till: Till, id: string) => {
   const [found] = await db

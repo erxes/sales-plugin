@@ -90,8 +90,11 @@ const spendable = async (tx: Tx, request: Spendable) => {
   return { wallet, account, available: Math.max(0, balance + alreadySpent - earnedHere) };
 };
 
+/** A payment to check: on a saved record, or on one not saved yet (a till's open order). */
+type SpendCheck = Spendable & Pick<SpendRequest, 'pointsPaymentAmount'>;
+
 /** The points the payment costs, or BAD_REQUEST with the rule it breaks. Writes nothing. */
-const checkSpend = async (tx: Tx, request: SpendRequest) => {
+export const checkSpend = async (tx: Tx, request: SpendCheck) => {
   const found = await spendable(tx, request);
 
   const points = checkSpendRules({

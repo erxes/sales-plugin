@@ -152,7 +152,17 @@ export { CompanyLookup, TaxpayerCompany } from '#/modules/ebarimt/schemas.ts';
 
 export { PosCouponCheck, PosCouponChecked } from '#/modules/loyalty/coupons/schemas.ts';
 
-export { PosEarnPreview, PosEarnPreviewAnswer } from '#/modules/loyalty/scores/schemas.ts';
+export {
+  PosEarnPreview,
+  PosEarnPreviewAnswer,
+  PosSpendCheck,
+  PosSpendCheckAnswer,
+  PosSpendLimit,
+  SpendLimit as PosSpendLimitAnswer,
+} from '#/modules/loyalty/scores/schemas.ts';
+
+/** The wallet a payment type pays from (`loyalty_<walletId>`); null: it pays with money. */
+export { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
 
 export { Owner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
 

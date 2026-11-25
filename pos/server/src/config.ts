@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
+
+// Development reads pos/server/.env when there is one, the shell's values winning. Read here, not
+// with --env-file: watch mode would then watch this folder and restart on every pos.db write.
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 /** Every setting the hub reads. Nothing else touches `process.env`. */
 const Env = z.object({
