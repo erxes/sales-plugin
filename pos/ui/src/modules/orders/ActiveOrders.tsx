@@ -19,28 +19,27 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { onError } from '@/components/ui/use-toast';
 import { ORDER_STATUS_LABELS } from '@/lib/constants';
 import { orpc } from '@/lib/orpc';
+import { cn } from '@/lib/utils';
 import type { OrderRow } from '@/lib/types';
 import { configAtom } from '@/store/config.store';
 import { cartAtom, cartChangedAtom, activeOrderIdAtom } from '@/store/cart.store';
 import { openOrderAtom, setInitialAtom } from '@/store/order.store';
 
-const statusVariants = cva(
-  'font-extrabold relative overflow-visible my-2 mx-1 py-2 h-auto text-sm whitespace-nowrap',
-  {
-    variants: {
-      status: {
-        pending: 'bg-amber-400 hover:bg-amber-400/90',
-        reDoing: 'bg-amber-400 hover:bg-amber-400/90',
-        doing: 'bg-amber-400 hover:bg-amber-400/90',
-        done: 'bg-green-400 hover:bg-green-400/90',
-        complete: 'bg-green-300 hover:bg-green-300/90',
-        new: 'bg-zinc-500 hover:bg-zinc-500/90',
-        return: 'bg-zinc-500 hover:bg-zinc-500/90',
-      },
+/** The kitchen's progress as a dot: waiting or cooking amber, ready green, new or returned grey. */
+const statusDot = cva('size-2 flex-none rounded-full', {
+  variants: {
+    status: {
+      pending: 'bg-amber-500',
+      reDoing: 'bg-amber-500',
+      doing: 'bg-amber-500',
+      done: 'bg-success',
+      complete: 'bg-success',
+      new: 'bg-zinc-400',
+      return: 'bg-zinc-400',
     },
-    defaultVariants: { status: 'new' },
   },
-);
+  defaultVariants: { status: 'new' },
+});
 
 const ChooseOrder = ({
   order,
@@ -54,20 +53,36 @@ const ChooseOrder = ({
   <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button className={statusVariants({ status: order.status })} onClick={onChoose}>
-          {order.isPre && <AlarmClockIcon className="h-5 w-5 mr-1 -ml-1" strokeWidth={2.2} />}
+        <button
+          type="button"
+          aria-pressed={active}
+          onClick={onChoose}
+          className={cn(
+            'flex h-10 flex-none items-center gap-2 rounded-lg border px-3 text-sm font-bold tabular-nums whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1',
+            active
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'bg-background text-foreground hover:bg-muted',
+          )}
+        >
+          {active ? (
+            <CheckIcon className="size-3.5" strokeWidth={3} aria-hidden />
+          ) : (
+            <span className={statusDot({ status: order.status })} aria-hidden />
+          )}
+          {order.isPre && (
+            <AlarmClockIcon className="size-4" strokeWidth={2.2} aria-label="Урьдчилсан" />
+          )}
           {order.number.split('_')[1]}
-          {order.slotCode && ` (${order.slotCode})`}
-          {active && (
-            <span className="absolute -right-2 -top-2 rounded-full border-2 border-white bg-inherit p-1 text-white">
-              <CheckIcon className="h-3 w-3" strokeWidth={4} />
+          {order.slotCode && (
+            <span className={cn('font-medium', active ? 'opacity-80' : 'text-muted-foreground')}>
+              {order.slotCode}
             </span>
           )}
-        </Button>
+        </button>
       </TooltipTrigger>
       <TooltipContent>
         <p>
-          {order.number.split('_')[0]} {ORDER_STATUS_LABELS[order.status]}
+          {order.number.split('_')[0]} · {ORDER_STATUS_LABELS[order.status]}
         </p>
       </TooltipContent>
     </Tooltip>
@@ -139,18 +154,18 @@ export const ActiveOrders = () => {
   );
 
   return (
-    <div className="flex flex-auto items-center overflow-hidden h-[52px]">
+    <div className="flex h-14 min-w-0 flex-auto items-center gap-2 overflow-hidden">
       <Button
         variant="outline"
-        className="my-2 mx-1 h-auto flex-none py-2 text-sm font-extrabold whitespace-nowrap"
+        className="h-10 flex-none gap-1 border-dashed px-3 font-bold whitespace-nowrap"
         disabled={!activeId && !cart.length}
         onClick={() => choose(null)}
       >
-        <PlusIcon className="h-4 w-4 mr-1 -ml-1" strokeWidth={3} />
+        <PlusIcon className="size-4" strokeWidth={3} aria-hidden />
         Шинэ захиалга
       </Button>
-      <ScrollArea orientation="horizontal" className="h-full flex-auto">
-        <div className="flex items-center">
+      <ScrollArea orientation="horizontal" className="h-full min-w-0 flex-auto">
+        <div className="flex h-14 items-center gap-2 pr-2">
           {(data?.orders ?? []).map((order) => (
             <ChooseOrder
               key={order.id}

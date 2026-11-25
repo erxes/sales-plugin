@@ -6,15 +6,28 @@ export interface Kept {
   places: { account: string; location: string; remainder: number }[];
 }
 
-/** A product's stock after its price, `/ 5/`; by location on hover when it is in several. */
+const stockClass = (remainder: number) =>
+  remainder > 0
+    ? 'rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums'
+    : 'rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-semibold text-destructive tabular-nums';
+
+/** A product's stock beside its price, `18 ш`; by location on hover when it is in several. */
 export const Remainder = ({ kept }: { kept: Kept | undefined }) => {
   if (!kept) return null;
 
-  if (kept.places.length < 2) return <span>{`/ ${kept.remainder}/`}</span>;
+  const text = `${kept.remainder} ш`;
+
+  if (kept.places.length < 2) {
+    return (
+      <span className={stockClass(kept.remainder)} title="Үлдэгдэл">
+        {text}
+      </span>
+    );
+  }
 
   return (
     <HoverCard>
-      <HoverCardTrigger>{`/${kept.remainder}/`}</HoverCardTrigger>
+      <HoverCardTrigger className={stockClass(kept.remainder)}>{text}</HoverCardTrigger>
       <HoverCardContent className="w-48">
         <div className="flex flex-col border border-b-0">
           {kept.places.map(({ location, remainder }) => (

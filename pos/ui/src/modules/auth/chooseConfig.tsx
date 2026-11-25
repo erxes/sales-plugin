@@ -28,7 +28,7 @@ export const ChooseConfig = () => {
 
   return (
     <div className="mb-3 space-y-1">
-      <Label className="block">Choose pos</Label>
+      <Label className="block">POS сонгох</Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 import { useConfig } from '@/hooks/useConfig';
 import { activeCategoryAtom, searchAtom } from '@/store/ui.store';
 import { categoryTree, filterProducts } from './catalog';
@@ -73,22 +74,23 @@ const CategoryTree = ({ onChosen }: { onChosen: () => void }) => {
   );
 };
 
-/** The category button: opens the tree, and says how many products the filter shows. */
+/** The category button: opens the whole tree; names the chosen category when it has no chip. */
 export const ProductCategories = () => {
   const { config } = useConfig();
   const active = useAtomValue(activeCategoryAtom);
-  const search = useAtomValue(searchAtom);
   const [open, setOpen] = useState(false);
   const name = config.categories.find((category) => category.id === active)?.name;
-  const count = filterProducts(config, active, search).length;
+  const chipped = quickCategories(config).some((category) => category.id === active);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button className="my-2 mr-2 font-bold whitespace-nowrap" size="sm">
-          <MenuIcon className="h-4 w-4 mr-1" strokeWidth={3} />
-          {name ?? 'Ангилал'}
-          {Boolean(count) && <span className="pl-1">({count})</span>}
+        <Button
+          variant="outline"
+          className="h-10 flex-none gap-1.5 rounded-lg px-3 font-semibold whitespace-nowrap"
+        >
+          <MenuIcon className="size-4" strokeWidth={2.5} aria-hidden />
+          {name && !chipped ? name : 'Ангилал'}
         </Button>
       </SheetTrigger>
       <SheetContent
@@ -102,33 +104,67 @@ export const ProductCategories = () => {
   );
 };
 
-/** The POS's first categories as quick buttons. */
-export const InitialCategories = () => {
-  const { config } = useConfig();
-  const [active, setActive] = useAtom(activeCategoryAtom);
+/** The chips' categories: the POS's first categories when it names some, else the top ones. */
+const quickCategories = (config: ReturnType<typeof useConfig>['config']) => {
+  const ids = new Set(config.categories.map((category) => category.id));
 
   const initial = config.categories.filter((category) =>
     config.pos.initialCategoryIds.includes(category.id),
   );
 
-  if (!initial.length) return null;
+  return initial.length
+    ? initial
+    : config.categories.filter((category) => !category.parentId || !ids.has(category.parentId));
+};
+
+const chipClass = (on: boolean) =>
+  on
+    ? 'h-10 flex-none rounded-lg bg-foreground px-4 text-sm font-semibold whitespace-nowrap text-background'
+    : 'h-10 flex-none rounded-lg border bg-background px-4 text-sm font-semibold whitespace-nowrap text-foreground hover:bg-muted';
+
+/** All products, then the quick categories as chips, each with how many products it shows. */
+export const InitialCategories = () => {
+  const { config } = useConfig();
+  const search = useAtomValue(searchAtom);
+  const [active, setActive] = useAtom(activeCategoryAtom);
+  const chips = quickCategories(config);
 
   return (
-    <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-      {initial.map((category) => (
-        <Button
+    <div
+      className="flex min-w-0 gap-2 overflow-x-auto scrollbar-hide"
+      role="group"
+      aria-label="Ангилал"
+    >
+      <button
+        type="button"
+        aria-pressed={active === null}
+        className={cn(
+          chipClass(active === null),
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        )}
+        onClick={() => setActive(null)}
+      >
+        Бүгд
+        <span className="pl-1.5 font-normal opacity-70 tabular-nums">
+          {filterProducts(config, null, search).length}
+        </span>
+      </button>
+      {chips.map((category) => (
+        <button
+          type="button"
           key={category.id}
-          variant={active === category.id ? 'default' : 'outline'}
-          size="sm"
-          className={
-            active === category.id
-              ? 'my-2 whitespace-nowrap font-bold'
-              : 'my-2 whitespace-nowrap font-bold text-black/75'
-          }
+          aria-pressed={active === category.id}
+          className={cn(
+            chipClass(active === category.id),
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          )}
           onClick={() => setActive(active === category.id ? null : category.id)}
         >
           {category.name}
-        </Button>
+          <span className="pl-1.5 font-normal opacity-70 tabular-nums">
+            {filterProducts(config, category.id, search).length}
+          </span>
+        </button>
       ))}
     </div>
   );

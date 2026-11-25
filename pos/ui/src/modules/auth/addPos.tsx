@@ -16,19 +16,25 @@ export const AddPos = () => {
 
   return (
     <>
-      <Button type="button" variant="link" onClick={() => setOpen(true)}>
-        Add POS
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground"
+        onClick={() => setOpen(true)}
+      >
+        POS нэмэх
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Add POS</DialogTitle>
+            <DialogTitle>POS нэмэх</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-muted-foreground">
             erxes-ийн POS тохиргооны «Нэвтрэлт» хэсэгт гаргасан token-ыг оруулна уу.
           </p>
           <TokenForm
-            submit="Add"
+            submit="Нэмэх"
             onAdded={(pos) => {
               setPosId(pos.id);
               setOpen(false);

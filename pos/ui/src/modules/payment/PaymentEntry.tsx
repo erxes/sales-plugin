@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
-import { XIcon } from 'lucide-react';
+import { ArrowLeftIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,60 @@ import { formatMoney, toMajor, toMinor } from '@/lib/money';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import { currentPaymentTypeAtom } from '@/store/ui.store';
 import { Keys } from './Keys';
+
+/** The amount being taken, what stays unpaid, and for cash the change to hand back. */
+const AmountCard = ({
+  cash,
+  text,
+  onText,
+  left,
+  change,
+  onBack,
+}: {
+  cash: boolean;
+  text: string;
+  onText: (text: string) => void;
+  left: number;
+  change: number;
+  onBack: () => void;
+}) => {
+  const { currency } = useConfig();
+
+  return (
+    <div className="rounded-xl border bg-background p-4">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="payment-amount" className="text-xs font-semibold text-muted-foreground">
+          {cash ? 'Авсан мөнгө' : 'Төлөх дүн'}
+        </label>
+        <Button size="sm" variant="ghost" className="h-8 gap-1 px-2 text-xs" onClick={onBack}>
+          <ArrowLeftIcon className="size-4" aria-hidden />
+          Өөр хэлбэр
+        </Button>
+      </div>
+      <div className="flex items-baseline gap-1 text-4xl font-black tabular-nums">
+        <span className="text-muted-foreground">{currency === 'MNT' ? '₮' : currency}</span>
+        <Input
+          id="payment-amount"
+          className="h-auto border-none p-0 text-4xl font-black shadow-none focus-visible:ring-0"
+          focus={false}
+          inputMode="decimal"
+          value={text}
+          onChange={(event) => onText(event.target.value.replace(/[^0-9.]/g, ''))}
+        />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span className="text-muted-foreground">
+          Үлдэх: <b className="text-foreground tabular-nums">{formatMoney(left, currency)}</b>
+        </span>
+        {change > 0 && (
+          <span className="rounded-md bg-success px-2 py-0.5 font-bold text-success-foreground tabular-nums">
+            Хариулт {formatMoney(change, currency)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};
 
 /**
  * Takes an amount of the chosen payment type. Cash may be more than what is left (the change is
@@ -48,47 +102,56 @@ export const PaymentEntry = () => {
           : { id: order.id, paidAmounts: [{ type, amount }] },
     );
 
+  const quick = type === 'cash' ? cashSuggestions(unpaid, currency) : [];
+
   return (
-    <>
-      <div className="flex justify-between items-center p-1 pb-2 mb-4 border-b border-white/20">
-        <div className="flex-auto">
-          <div className="flex items-center text-3xl font-black mb-2">
-            <span className="min-w-11 flex-none px-2">{currency === 'MNT' ? '₮' : currency}</span>
-            <Input
-              className="border-none px-2"
-              focus={false}
-              aria-label="Төлөх дүн"
-              inputMode="decimal"
-              value={text}
-              onChange={(event) => setText(event.target.value.replace(/[^0-9.]/g, ''))}
-            />
-          </div>
-          <span className="text-neutral-300">
-            Үлдэгдэл: {formatMoney(unpaid - amount, currency)}
-            {change > 0 && ` · Хариулт: ${formatMoney(change, currency)}`}
-          </span>
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+      <AmountCard
+        cash={type === 'cash'}
+        text={text}
+        onText={setText}
+        left={unpaid - amount}
+        change={change}
+        onBack={() => setType(null)}
+      />
+      {quick.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {quick.map((value) => (
+            <Button
+              key={value}
+              variant="outline"
+              className="h-10 flex-1 bg-background font-semibold tabular-nums"
+              onClick={() => setText(String(toMajor(value, currency)))}
+            >
+              {formatMoney(value, currency)}
+            </Button>
+          ))}
         </div>
-        <div className="flex flex-auto items-center justify-end space-x-2">
-          <Button
-            className="font-bold whitespace-nowrap bg-green-500 hover:bg-green-500/90"
-            loading={pay.isPending}
-            onClick={submit}
-            disabled={amount <= 0}
-          >
-            Гүйлгээ хийх
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Буцах"
-            className="px-2 h-8 hover:bg-slate-900 hover:text-white"
-            onClick={() => setType(null)}
-          >
-            <XIcon className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
+      )}
       <Keys value={text} onChange={setText} />
-    </>
+      <Button
+        size="lg"
+        className="h-14 w-full rounded-lg text-base"
+        loading={pay.isPending}
+        onClick={submit}
+        disabled={amount <= 0}
+      >
+        {amount > 0 ? `${formatMoney(amount, currency)} авах` : 'Дүн оруулна уу'}
+      </Button>
+    </div>
   );
+};
+
+/** What a cashier is likely handed for the rest: the exact sum, then it rounded up to the next notes. */
+const cashSuggestions = (unpaid: number, currency: string) => {
+  const major = toMajor(unpaid, currency);
+
+  const rounded = [1000, 5000, 10_000, 20_000, 50_000, 100_000].map(
+    (step) => Math.ceil(major / step) * step,
+  );
+
+  return [...new Set([major, ...rounded])]
+    .filter((value) => value >= major)
+    .slice(0, 4)
+    .map((value) => toMinor(value, currency));
 };

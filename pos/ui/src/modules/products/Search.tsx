@@ -9,11 +9,11 @@ export const Search = () => {
   const [search, setSearch] = useAtom(searchAtom);
 
   return (
-    <div className="relative mr-2 flex w-60 flex-none items-center">
-      <SearchIcon className="absolute left-2 h-4 w-4 text-black/50" />
+    <div className="relative flex w-full max-w-sm flex-none items-center">
+      <SearchIcon className="absolute left-3 size-4 text-muted-foreground" aria-hidden />
       <Input
-        className="pl-8 pr-8"
-        placeholder="Бараа хайх"
+        className="h-11 rounded-lg bg-background pl-9 pr-9 text-base"
+        placeholder="Нэр, код эсвэл баркодоор хайх"
         aria-label="Бараа хайх"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
@@ -23,7 +23,7 @@ export const Search = () => {
           variant="ghost"
           size="icon"
           aria-label="Цэвэрлэх"
-          className="absolute right-0 h-8 w-8"
+          className="absolute right-1 size-9"
           onClick={() => setSearch('')}
         >
           <XIcon className="h-4 w-4" />

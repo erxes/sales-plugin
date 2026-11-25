@@ -137,7 +137,7 @@ export const Ebarimt = () => {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="font-bold bg-green-500 hover:bg-green-400" size="lg" disabled={!ready}>
+        <Button className="h-12 w-full rounded-lg text-base font-bold" size="lg" disabled={!ready}>
           Баримт хэвлэх
         </Button>
       </DialogTrigger>

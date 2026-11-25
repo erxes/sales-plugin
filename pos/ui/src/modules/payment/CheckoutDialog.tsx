@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { onError } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
+import { cn } from '@/lib/utils';
 import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom } from '@/store/ui.store';
@@ -21,9 +22,9 @@ const PaidType = ({ type, amount }: { type: string; amount: number }) => {
   const { currency } = useConfig();
 
   return (
-    <div className="mb-2 flex items-center justify-between w-full max-w-[250px] text-sm">
-      <div className="text-slate-500">{type}</div>
-      <div className="font-bold">{formatMoney(amount, currency)}</div>
+    <div className="flex w-full items-center justify-between py-1.5 text-sm">
+      <div className="text-muted-foreground">{type}</div>
+      <div className="font-semibold tabular-nums">{formatMoney(amount, currency)}</div>
     </div>
   );
 };
@@ -53,9 +54,9 @@ const PaymentSection = () => {
   const { config } = useConfig();
 
   return (
-    <div className="flex overflow-hidden flex-col mr-4 w-7/12">
-      <h2 className="mb-3 text-base font-bold">
-        {type ? `${paymentLabel(config, type)}:` : 'Төлбөрийн нөхцөлөө сонгоно уу.'}
+    <div className="flex min-w-0 flex-auto flex-col overflow-hidden bg-surface p-6">
+      <h2 className="mb-4 text-lg font-bold">
+        {type ? paymentLabel(config, type) : 'Төлбөрийн хэлбэр сонгох'}
       </h2>
       <ScrollArea className="flex-1">
         {!type && <SelectPaymentType />}
@@ -88,42 +89,54 @@ const DetailSection = () => {
   for (const one of order.paidAmounts)
     others.set(one.type, (others.get(one.type) ?? 0) + one.amount);
 
+  const done = unpaid === 0;
+
   return (
-    <div className="flex flex-col flex-auto gap-3 items-center pt-4">
-      <h2 className="pb-5 text-base font-black text-center text-slate-600">
-        Захиалын дугаар: {order.number.split('_')[1]}
-      </h2>
-      <div className="flex justify-center items-center h-20">
-        {unpaid === 0 ? (
-          <CheckCircle2Icon className="w-20 h-20 text-emerald-600 animate-bounce" />
-        ) : (
-          <CircleIcon className="w-20 h-20 text-slate-400" />
-        )}
+    <div className="flex flex-auto flex-col">
+      <p className="text-sm font-semibold text-muted-foreground">
+        Захиалга <span className="tabular-nums text-foreground">#{order.number.split('_')[1]}</span>
+      </p>
+      <div className="mt-4 rounded-xl border bg-surface p-4">
+        <p className="text-xs font-semibold text-muted-foreground">Нийт төлөх</p>
+        <p className="text-4xl font-black leading-tight tracking-tight tabular-nums">
+          {formatMoney(order.totalAmount, config.currency)}
+        </p>
+        <div
+          className={cn(
+            'mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-bold',
+            done ? 'bg-success text-success-foreground' : 'bg-background',
+          )}
+        >
+          <span className="flex items-center gap-2">
+            {done ? (
+              <CheckCircle2Icon className="size-5" aria-hidden />
+            ) : (
+              <CircleIcon className="size-5 text-muted-foreground" aria-hidden />
+            )}
+            {done ? 'Бүрэн төлөгдсөн' : 'Үлдэгдэл'}
+          </span>
+          {!done && <span className="tabular-nums">{formatMoney(unpaid, config.currency)}</span>}
+        </div>
       </div>
-      <div className="text-center">
-        <h1 className="text-xl font-black">{formatMoney(order.totalAmount, config.currency)}</h1>
-        <p className="text-semibold text-slate-600">Нийт төлөх</p>
-      </div>
-      <div className="flex flex-col items-center w-full">
-        {paid > 0 && <p className="block pb-2 text-sm font-medium">Төлбөрийн төрөл:</p>}
+      <div className="mt-4 divide-y">
         {order.cashAmount > 0 && <PaidType type="Бэлнээр" amount={order.cashAmount} />}
         {order.mobileAmount > 0 && <PaidType type="Цахимаар" amount={order.mobileAmount} />}
         {[...others].map(([type, amount]) => (
           <PaidType key={type} type={paymentLabel(config, type)} amount={amount} />
         ))}
         <OrderDiscount items={order.items} />
-        <PaidType type="Үлдэгдэл дүн" amount={unpaid} />
-        {paid > 0 && (
-          <Button
-            variant="link"
-            size="sm"
-            loading={clear.isPending}
-            onClick={() => clear.mutate({ id: order.id })}
-          >
-            Төлбөр цуцлах
-          </Button>
-        )}
       </div>
+      {paid > 0 && (
+        <Button
+          variant="link"
+          size="sm"
+          className="self-start px-0 text-destructive"
+          loading={clear.isPending}
+          onClick={() => clear.mutate({ id: order.id })}
+        >
+          Төлбөр цуцлах
+        </Button>
+      )}
     </div>
   );
 };
@@ -134,21 +147,21 @@ export const CheckoutDialog = () => {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-[75vw] h-[680px] p-0 bg-black text-white border-slate-800 [&>button]:hidden">
+      <DialogContent className="h-[min(720px,92vh)] w-[94vw] max-w-[1080px] md:w-[94vw] overflow-hidden rounded-2xl p-0 [&>button]:hidden">
         <DialogTitle className="sr-only">Төлбөр</DialogTitle>
         <DialogPrimitive.Close asChild>
           <Button
             variant="ghost"
             size="icon"
             aria-label="Хаах"
-            className="absolute top-4 right-4 z-50 text-white rounded-full bg-white/10 hover:bg-white/20 hover:text-white"
+            className="absolute top-4 right-4 z-50 rounded-full"
           >
-            <XIcon className="w-5 h-5" />
+            <XIcon className="size-5" />
           </Button>
         </DialogPrimitive.Close>
-        <div className="flex h-full w-auto min-w-[880px] items-stretch p-4 overflow-hidden">
+        <div className="flex h-full items-stretch overflow-hidden">
           <PaymentSection />
-          <div className="flex flex-col p-5 w-5/12 text-black bg-white rounded-3xl">
+          <div className="flex w-[380px] flex-none flex-col border-l bg-background p-6 pt-14">
             <DetailSection />
             <Ebarimt />
           </div>
