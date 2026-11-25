@@ -1,4 +1,4 @@
-import { PosCouponChecked, PosPricing } from '@sales/api/pos-client';
+import { DeliveryInfo, PosCouponChecked, PosPricing } from '@sales/api/pos-client';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
@@ -57,7 +57,7 @@ export type ReturnInfo = z.infer<typeof ReturnInfo>;
 /** An order as the hub keeps it. */
 export const OrderRow = createSelectSchema(orders, {
   paidAmounts: z.array(PaidAmount),
-  deliveryInfo: z.record(z.string(), z.unknown()).nullable(),
+  deliveryInfo: DeliveryInfo.nullable(),
   returnInfo: ReturnInfo.nullable(),
 });
 
@@ -109,7 +109,7 @@ export const OrderInput = z.object({
   buyerType: z.enum(BUYER_TYPES).nullish(),
   buyerId: Id.nullish(),
   buyerName: z.string().trim().max(200).nullish(),
-  deliveryInfo: z.record(z.string(), z.unknown()).nullish(),
+  deliveryInfo: DeliveryInfo.nullish(),
   /** The cashier's discount on the order, within their limit in the POS's permission settings. */
   directDiscount: z.number().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   directIsAmount: z.boolean().default(false),

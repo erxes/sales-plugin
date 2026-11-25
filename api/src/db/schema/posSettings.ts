@@ -1,4 +1,8 @@
-// The POS settings only the till reads, kept as JSON on `sales_pos` (pos.ts).
+import { z } from 'zod';
+import { Id, Ids } from '#/modules/shared.ts';
+
+// The POS settings kept as JSON on `sales_pos` (pos.ts): most only the till reads; sales reads
+// the deal ones.
 
 /** The kitchen screen: whether the till has one, when an order reaches it, and a ticket per order. */
 export interface KitchenScreen {
@@ -35,3 +39,28 @@ export interface PermissionConfig {
   admins?: StaffPermissions;
   cashiers?: StaffPermissions & { seeReport?: boolean };
 }
+
+/** Each paid order becomes a deal in `stageId`; none: orders make no deal. */
+export const CardsConfig = z.object({
+  /** The pipeline the settings page picks the stage from; the stage alone decides. */
+  pipelineId: Id.nullish(),
+  stageId: Id.nullish(),
+  assignedUserIds: Ids.optional(),
+});
+
+export type CardsConfig = z.infer<typeof CardsConfig>;
+
+/**
+ * Delivery orders: the till adds `productId` to each, and once done one becomes a deal in
+ * `stageId`, with the delivery's location as `lat,lng` in the deal's `locationFieldId` field.
+ */
+export const DeliveryConfig = z.object({
+  productId: Id.nullish(),
+  pipelineId: Id.nullish(),
+  stageId: Id.nullish(),
+  assignedUserIds: Ids.optional(),
+  watcherIds: Ids.optional(),
+  locationFieldId: Id.nullish(),
+});
+
+export type DeliveryConfig = z.infer<typeof DeliveryConfig>;

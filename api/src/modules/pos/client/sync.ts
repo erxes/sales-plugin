@@ -18,6 +18,7 @@ import { coverEntity } from '../activity.ts';
 import { orderEffects, subjectOf } from './effects.ts';
 import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
+import { makeOrderDealsQuietly } from './deals.ts';
 import { saveTillReceipts } from './receipts.ts';
 import type { CancelOrder, ClientOrder, PushCover, ReopenedAck } from './schemas.ts';
 import { pickedCoverage, releaseOrderVouchers, syncOrderVouchers } from './vouchers.ts';
@@ -187,7 +188,7 @@ const upsertOrder = async (
 
 /**
  * One order: saved in its own transaction, then its till's receipts recorded in core's register,
- * and Erkhet and leads sent.
+ * Erkhet and leads sent, and the deals it is due made (`deals.ts`).
  */
 const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
   const prices = priced(order);
@@ -210,6 +211,8 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
     if (saved.converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id: saved.id });
 
     await syncOrderPoints(ref.orgId, saved.id);
+
+    await makeOrderDealsQuietly(ref, saved.id);
 
     return { clientId: order.id, id: saved.id };
   } catch (error) {

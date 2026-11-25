@@ -149,7 +149,7 @@ export const PosRemainders = z.object({
   ),
 });
 
-export { CoverDetail, TerminalResult } from '#/db/schema/posPayments.ts';
+export { CoverDetail, DeliveryInfo, TerminalResult } from '#/db/schema/posPayments.ts';
 
 export { CompanyLookup, TaxpayerCompany } from '#/modules/ebarimt/schemas.ts';
 

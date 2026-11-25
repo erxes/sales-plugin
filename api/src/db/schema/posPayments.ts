@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { Id } from '#/modules/shared.ts';
 
-// How a POS order was paid and given back, and a cash-up's parts, kept as JSON on `sales_pos_orders`
-// and `sales_pos_covers` (pos.ts).
+// How a POS order was paid, given back and delivered, and a cash-up's parts, kept as JSON on
+// `sales_pos_orders` and `sales_pos_covers` (pos.ts).
 
 /** Money in the smallest unit. */
 export const Amount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -15,6 +15,18 @@ export const PaidAmount = z.object({
 });
 
 export type PaidAmount = z.infer<typeof PaidAmount>;
+
+/** Where a delivery order goes, as the till took it. */
+export const DeliveryInfo = z.object({
+  address: z.string().trim().max(500).optional(),
+  description: z.string().trim().max(2000).optional(),
+  phone: z.string().trim().max(50).optional(),
+  location: z
+    .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+    .optional(),
+});
+
+export type DeliveryInfo = z.infer<typeof DeliveryInfo>;
 
 export const ReturnInfo = z.object({
   cashAmount: Amount.default(0),

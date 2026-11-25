@@ -8,7 +8,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import type { LineDiscount, PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
-import type { CoverDetail, TillInvoice } from '@sales/api/pos-client';
+import type { CoverDetail, DeliveryInfo, TillInvoice } from '@sales/api/pos-client';
 import type { LogChange } from '#/logs/shapes.ts';
 
 /** A POS this hub sells for: the token erxes showed once, and the config it last pulled. */
@@ -118,7 +118,7 @@ export const orders = sqliteTable(
     cashAmount: integer().notNull().default(0),
     mobileAmount: integer().notNull().default(0),
     paidAmounts: text({ mode: 'json' }).$type<PaidAmount[]>().notNull().default([]),
-    deliveryInfo: text({ mode: 'json' }).$type<Record<string, unknown>>(),
+    deliveryInfo: text({ mode: 'json' }).$type<DeliveryInfo>(),
     returnInfo: text({ mode: 'json' }).$type<ReturnInfo>(),
     couponCode: text(),
     createdAt: integer({ mode: 'timestamp_ms' }).notNull(),

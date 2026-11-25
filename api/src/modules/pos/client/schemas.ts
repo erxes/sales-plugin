@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
 import { BUYER_TYPES, ORDER_STATUSES, ORDER_TYPES } from '#/db/schema/pos.ts';
 import { COVER_STATUSES } from '#/db/schema/posCovers.ts';
-import { Amount, CoverDetail, ReturnInfo } from '#/db/schema/posPayments.ts';
+import { Amount, CoverDetail, DeliveryInfo, ReturnInfo } from '#/db/schema/posPayments.ts';
 import { Payments } from '#/modules/pos/schemas.ts';
 import { Id, Name, Quantity } from '#/modules/shared.ts';
 
@@ -73,7 +73,7 @@ export const ClientOrder = Payments.extend({
   paidAt: When.nullish(),
   dueAt: When.nullish(),
   returnInfo: ReturnInfo.nullish(),
-  deliveryInfo: z.record(z.string(), z.unknown()).nullish(),
+  deliveryInfo: DeliveryInfo.nullish(),
   /** The eBarimt receipt the buyer asked for; none: decided from the buyer. */
   billTo: z
     .discriminatedUnion('type', [
