@@ -2,6 +2,7 @@ import type { Outputs } from '@sales/pos-server';
 import { useQuery } from '@tanstack/react-query';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
+import { OFFLINE_HINT, useOnline } from '@/hooks/useSyncStatus';
 import { formatMoney, formatNum } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 
@@ -27,27 +28,30 @@ const hintOf = (limit: Limit, currency: string) => {
 export const usePointsLimit = (type: string) => {
   const { order } = useActiveOrder();
   const { currency } = useConfig();
+  const online = useOnline();
   const hasBuyer = Boolean(order?.buyerId);
 
   const { data, error, isLoading } = useQuery({
     ...orpc.loyalty.spendLimit.queryOptions({ input: { id: order?.id ?? '', type } }),
-    enabled: Boolean(order) && hasBuyer,
+    enabled: Boolean(order) && hasBuyer && online,
     // Offline it fails at once, so the cashier picks another way to pay without waiting.
     retry: false,
   });
 
-  const hint = !hasBuyer
-    ? 'Харилцагч сонгоогүй'
-    : error
-      ? error.message
-      : data
-        ? hintOf(data, currency)
-        : 'Оноог шалгаж байна…';
+  const hint = !online
+    ? OFFLINE_HINT
+    : !hasBuyer
+      ? 'Харилцагч сонгоогүй'
+      : error
+        ? error.message
+        : data
+          ? hintOf(data, currency)
+          : 'Оноог шалгаж байна…';
 
   return {
-    limit: data ?? null,
-    maxAmount: data?.maxAmount ?? 0,
-    loading: hasBuyer && isLoading,
+    limit: online ? (data ?? null) : null,
+    maxAmount: online ? (data?.maxAmount ?? 0) : 0,
+    loading: online && hasBuyer && isLoading,
     hint,
   };
 };

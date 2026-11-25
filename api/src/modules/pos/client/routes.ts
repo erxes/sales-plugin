@@ -23,8 +23,8 @@ import { posCheck, posScheduleStatus } from '#/modules/pricing/pos.ts';
 import { PosCheck, PosScheduleQuery } from '#/modules/pricing/posSchemas.ts';
 import { posOfToken } from '../tokens.ts';
 import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
-import { clientConfig, type PosRef } from './config.ts';
-import type { ClientConfig, PosRemainders, ReopenedCovers } from './contract.ts';
+import { clientConfig, pingCore, type PosRef } from './config.ts';
+import type { ClientConfig, PosPing, PosRemainders, ReopenedCovers } from './contract.ts';
 import {
   CancelOrder,
   PosBuyerCreate,
@@ -103,6 +103,16 @@ export const posClientRoutes = () => {
       const config: z.input<typeof ClientConfig> = await clientConfig(pos);
 
       res.json(config);
+    }),
+  );
+
+  /** Whether erxes can serve the till now; a 503 while core doesn't answer. */
+  router.get(
+    '/ping',
+    signedIn(async (_req, res, pos) => {
+      const answer: z.input<typeof PosPing> = await pingCore(pos);
+
+      res.json(answer);
     }),
   );
 

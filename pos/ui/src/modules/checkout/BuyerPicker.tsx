@@ -7,6 +7,7 @@ import { useDebounce } from 'use-debounce';
 import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { useHotkey } from '@/hooks/useHotkey';
+import { OFFLINE_HINT, useOnline } from '@/hooks/useSyncStatus';
 import { orpc } from '@/lib/orpc';
 import { cn } from '@/lib/utils';
 import { cartChangedAtom } from '@/store/cart.store';
@@ -153,9 +154,11 @@ const FieldEnd = ({
 
 /**
  * The order's buyer above the cart: the field searches erxes' customers or companies as the cashier
- * types, and shows who is picked; adding a customer opens a form.
+ * types, and shows who is picked; adding a customer opens a form. Both need erxes, so the field is
+ * off while it doesn't answer; a buyer picked before stays.
  */
 export const BuyerPicker = () => {
+  const online = useOnline();
   const [buyer, setBuyer] = useAtom(buyerAtom);
   const setChanged = useSetAtom(cartChangedAtom);
   const [searchKind, setSearchKind] = useState<Kind>('customer');
@@ -207,9 +210,12 @@ export const BuyerPicker = () => {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onKeyDown={(event) => event.key === 'Escape' && input.current?.blur()}
-            placeholder={buyer?.name || `${label} хайх`}
+            placeholder={
+              buyer?.name || (online ? `${label} хайх` : `${label} хайх боломжгүй: ${OFFLINE_HINT}`)
+            }
+            disabled={!online}
             className={cn(
-              'flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 pr-10 outline-hidden placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 pr-10 outline-hidden placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
               buyer && !focused && 'font-semibold',
             )}
           />

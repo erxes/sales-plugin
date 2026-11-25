@@ -248,6 +248,14 @@ app.post('/pos-client/covers/reopened', (req, res) => {
   res.json({ ok: true });
 });
 
+/** How the stand-in erxes answers `/pos-client/ping`: up, down (503), or an API without it (404). */
+export const erxes: { ping: 200 | 404 | 503 } = { ping: 200 };
+
+app.get('/pos-client/ping', (_req, res) => {
+  if (erxes.ping === 200) res.json({ ok: true });
+  else res.status(erxes.ping).json({ message: `The stand-in answers ${String(erxes.ping)}` });
+});
+
 app.get('/pos-client/config', (req, res) => {
   if (req.headers.authorization !== `Bearer ${TOKEN}`) {
     res.status(401).json({ message: 'Unknown POS token: set the POS up again in erxes' });

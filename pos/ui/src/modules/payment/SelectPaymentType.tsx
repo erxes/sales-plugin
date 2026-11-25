@@ -2,6 +2,7 @@ import { useSetAtom } from 'jotai';
 import { CoinsIcon, GiftIcon, type LucideIcon, QrCodeIcon, Wallet } from 'lucide-react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
+import { OFFLINE_HINT, useOnline } from '@/hooks/useSyncStatus';
 import { currentPaymentTypeAtom } from '@/store/ui.store';
 import { GATEWAY_PREFIX } from './labels';
 import { usePointsLimit } from './usePointsLimit';
@@ -53,6 +54,7 @@ const PointsTerm = ({ title, type }: { title: string; type: string }) => {
 export const SelectPaymentType = () => {
   const { config } = useConfig();
   const { unpaid } = useActiveOrder();
+  const online = useOnline();
   const types = config.pos.paymentTypes.filter((one) => one.type && !one.walletId);
   const wallets = config.pos.paymentTypes.filter((one) => one.walletId);
 
@@ -99,10 +101,10 @@ export const SelectPaymentType = () => {
               <Term
                 Icon={QrCodeIcon}
                 title={gateway.name}
-                hint="QR код уншуулна"
+                hint={online ? 'QR код уншуулна' : OFFLINE_HINT}
                 type={`${GATEWAY_PREFIX}${gateway.id}`}
                 key={gateway.id}
-                disabled={unpaid <= 0}
+                disabled={unpaid <= 0 || !online}
               />
             ))}
           </div>

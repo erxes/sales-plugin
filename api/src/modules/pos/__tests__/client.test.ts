@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { clientAs, eventsOf, listFilter } from '#/test/client.ts';
 import { startApp } from '#/test/app.ts';
 import { ClientConfig } from '#/modules/pos/client/contract.ts';
-import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { addCategory, addProduct, setOrganizationDown } from '#/test/fake-core.ts';
 import { addEbarimtConfig, editEbarimtConfig } from '#/test/fake-ebarimt.ts';
 import { addGateway } from '#/test/fake-payments.ts';
 
@@ -143,6 +143,21 @@ describe('pos client', () => {
     // A config turned off in core issues nothing: the hub gets none.
     editEbarimtConfig(orgId, branch.id, { status: 'disabled' });
     expect((await pulled()).ebarimt).toBeNull();
+  });
+
+  it('answers a ping while core does, and only its own tills', async () => {
+    const { token } = await clientAs('org-c9').pos.create({ name: 'Till' });
+
+    expect(await call(token, '/ping')).toEqual({ status: 200, json: { ok: true } });
+    expect((await call('pos_forged', '/ping')).status).toBe(401);
+
+    setOrganizationDown('org-c9', true);
+
+    const down = await call(token, '/ping');
+
+    setOrganizationDown('org-c9', false);
+    expect(down.status).toBe(503);
+    expect(Message.parse(down.json).message).toContain('erxes core could not be reached');
   });
 
   it('refuses unknown tokens and bad bodies', async () => {
