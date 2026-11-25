@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import { and, count, eq, inArray, isNotNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
+import { erxesAnswers } from '#/configs/cloud.ts';
 import { savePos } from '#/configs/stored.ts';
 import { reopenSentBack, reopenSentBackQuietly } from '#/covers/reopen.ts';
 import { db } from '#/db/client.ts';
@@ -20,9 +21,11 @@ const SyncStatus = z.object({
     OrderRow.pick({ id: true, number: true }).extend({ error: OrderRow.shape.syncError }),
   ),
   coversWaiting: z.int().min(0),
+  /** Whether erxes answers now: offline, the till turns off what needs it. */
+  online: z.boolean(),
 });
 
-/** What the hub still has to send, and what sales refused. */
+/** What the hub still has to send, what sales refused, and whether erxes answers now. */
 const status = tillProcedure.output(SyncStatus).handler(async ({ context: { till } }) => {
   const states = await db
     .select({ state: orders.syncState, value: count() })
@@ -46,6 +49,7 @@ const status = tillProcedure.output(SyncStatus).handler(async ({ context: { till
     synced: states.find((one) => one.state === 'synced')?.value ?? 0,
     refused,
     coversWaiting: coversWaiting?.value ?? 0,
+    online: await erxesAnswers(till.token),
   };
 });
 

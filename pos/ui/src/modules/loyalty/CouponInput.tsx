@@ -4,11 +4,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCartPrices } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
+import { OFFLINE_HINT, useOnline } from '@/hooks/useSyncStatus';
 import { useCoupon } from './useCoupon';
 
-/** The coupon on the order with its campaign, or a field for a code when the POS takes coupons. */
+/**
+ * The coupon on the order with its campaign, or a field for a code when the POS takes coupons;
+ * erxes checks a code, so the field is off while it doesn't answer.
+ */
 export const CouponInput = () => {
   const { config } = useConfig();
+  const online = useOnline();
   const { couponCode, checking, applyCoupon, clearCoupon } = useCoupon();
   const { couponTitle } = useCartPrices();
   const [value, setValue] = useState('');
@@ -48,8 +53,9 @@ export const CouponInput = () => {
     <div className="mt-2 flex gap-2">
       <Input
         value={value}
-        placeholder="Coupon код"
+        placeholder={online ? 'Coupon код' : OFFLINE_HINT}
         aria-label="Coupon код"
+        disabled={!online}
         className="h-8"
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => event.key === 'Enter' && void submit()}
@@ -59,7 +65,7 @@ export const CouponInput = () => {
         variant="outline"
         className="h-8"
         loading={checking}
-        disabled={checking || !value.trim()}
+        disabled={checking || !online || !value.trim()}
         onClick={() => void submit()}
       >
         Хэрэглэх

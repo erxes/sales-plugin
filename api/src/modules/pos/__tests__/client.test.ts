@@ -145,6 +145,13 @@ describe('pos client', () => {
     expect((await pulled()).ebarimt).toBeNull();
   });
 
+  it('answers a ping while core does, and only its own tills', async () => {
+    const { token } = await clientAs('org-c9').pos.create({ name: 'Till' });
+
+    expect(await call(token, '/ping')).toEqual({ status: 200, json: { ok: true } });
+    expect((await call('pos_forged', '/ping')).status).toBe(401);
+  });
+
   it('refuses unknown tokens and bad bodies', async () => {
     expect((await call('pos_forged', '/config')).status).toBe(401);
     expect((await fetch(`${app.url}/pos-client/config`)).status).toBe(401);

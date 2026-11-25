@@ -1,7 +1,9 @@
 import type { Product } from '@erxes/core-contract';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { asc, eq } from 'drizzle-orm';
 import { config } from '#/config.ts';
+import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
 import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
@@ -159,6 +161,16 @@ const receiptRules = async (tx: Tx) => ({
     .where(eq(ebarimtProductGroups.active, true))
     .orderBy(asc(ebarimtProductGroups.order)),
 });
+
+/**
+ * Whether erxes can serve the till now: core answers for the POS's organisation, uncached. A 503
+ * when it doesn't, so the till turns off what needs erxes (buyers, loyalty, online payments).
+ */
+export const pingCore = async ({ orgId }: PosRef) => {
+  await core.forOrg(orgId).organizations.current().catch(passCoreError('erxes'));
+
+  return { ok: true };
+};
 
 /**
  * Everything a POS client needs to sell: its settings, its menu with core's

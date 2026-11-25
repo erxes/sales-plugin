@@ -19,9 +19,11 @@ components, theme and classes, upgraded to Tailwind v4 by `@tailwindcss/upgrade`
 - It pulls `GET /pos-client/config` and pushes orders and covers to `/pos-client/orders` and
   `/pos-client/covers` through an outbox. The client id keeps a resent order from becoming a
   second one.
-- Coupons, pricing plans and loyalty need the internet (`/pos-client/coupons/check`,
-  `/pricing`, `/loyalty/*`). Offline, the till sells at the config's prices and says these are
-  unavailable.
+- Coupons, pricing plans, loyalty, buyers and online payments need the internet
+  (`/pos-client/coupons/check`, `/pricing`, `/loyalty/*`, `/buyers/*`, `/invoices`). The hub asks
+  `/pos-client/ping` (core answering) at most every 15 s and reports it in `sync.status`. Offline,
+  the header says so, the till sells at the config's prices and turns off buyer search, coupons,
+  points and online payments, each saying why.
 - Bank terminals (Khan, Golomt, TDB, Capitron) are apps on the cashier's machine; the browser
   calls them on localhost, as before.
 

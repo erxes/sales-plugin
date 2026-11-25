@@ -1,17 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { orpc } from '@/lib/orpc';
+import { OFFLINE_HINT, useSyncStatus } from '@/hooks/useSyncStatus';
 import { cn } from '@/lib/utils';
 
 /**
- * Whether the hub's orders reached erxes: all sent, some waiting (the internet is down or erxes
- * is busy), or refused. It opens Settings, where the hub sends them again and shows why.
+ * Whether the hub's orders reached erxes: all sent, some waiting, or refused; and whether erxes
+ * answers at all, so the cashier knows why buyers, loyalty and online payments are off. It opens
+ * Settings, where the hub sends them again and shows why.
  */
 export const SyncPill = () => {
-  const { data, isError } = useQuery({
-    ...orpc.sync.status.queryOptions(),
-    refetchInterval: 10_000,
-  });
+  const { data, isError } = useSyncStatus();
 
   if (!data && !isError) return null;
 
@@ -20,11 +17,16 @@ export const SyncPill = () => {
 
   const state = isError
     ? { tone: 'bg-destructive', text: 'Хаб хариулахгүй байна' }
-    : refused
-      ? { tone: 'bg-destructive', text: `${refused} захиалга буцаагдсан` }
-      : pending
-        ? { tone: 'bg-amber-500', text: `${pending} захиалга илгээгдээгүй` }
-        : { tone: 'bg-success', text: 'Бүгд илгээгдсэн' };
+    : data && !data.online
+      ? {
+          tone: 'bg-amber-500',
+          text: pending ? `${OFFLINE_HINT} · ${pending} захиалга хүлээгдэж байна` : OFFLINE_HINT,
+        }
+      : refused
+        ? { tone: 'bg-destructive', text: `${refused} захиалга буцаагдсан` }
+        : pending
+          ? { tone: 'bg-amber-500', text: `${pending} захиалга илгээгдээгүй` }
+          : { tone: 'bg-success', text: 'Бүгд илгээгдсэн' };
 
   return (
     <Link

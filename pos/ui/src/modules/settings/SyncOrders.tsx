@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { onError, toast } from '@/components/ui/use-toast';
+import { useSyncStatus } from '@/hooks/useSyncStatus';
 import { dayInput, startOfDay } from '@/lib/dates';
 import { orpc } from '@/lib/orpc';
 import { SettingsButton } from './components/Button';
@@ -31,7 +32,7 @@ export const SyncOrders = () => {
 
 /** What the hub still has to send to erxes, and what erxes refused and why. */
 export const SyncState = () => {
-  const { data } = useQuery({ ...orpc.sync.status.queryOptions(), refetchInterval: 10_000 });
+  const { data } = useSyncStatus();
 
   return (
     <div className="w-full space-y-1 pb-5 text-sm">

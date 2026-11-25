@@ -99,6 +99,9 @@ export const ReopenedCovers = z.object({ ids: z.array(z.string()) });
 /** `POST /pos-client/covers/reopened`: the hub has opened them again. */
 export const ReopenedAnswer = z.object({ ok: z.boolean() });
 
+/** `GET /pos-client/ping`: erxes can serve the till now; a 503 while core doesn't answer. */
+export const PosPing = z.object({ ok: z.boolean() });
+
 const WireBalance = AccountDetail.shape.balances.element
   .pick({
     walletId: true,

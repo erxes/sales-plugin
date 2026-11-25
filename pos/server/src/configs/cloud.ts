@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server';
-import { ClientConfig } from '@sales/api/pos-client';
+import { ClientConfig, PosPing } from '@sales/api/pos-client';
 import { z } from 'zod';
 import { config } from '#/config.ts';
 
@@ -70,6 +70,36 @@ export const needsInternet = <T>(call: Promise<T>, message: string) =>
 
     throw error;
   });
+
+/** Whether erxes answered each POS's last ping, and when, so devices polling at once ask once. */
+const pinged = new Map<string, { online: boolean; at: number }>();
+
+const PING_EVERY = 15_000;
+
+/**
+ * Whether erxes can serve the till now: the sales API and core both answer. Asked at most every
+ * 15 s per POS. A failed ping is the answer, not an error to pass on: offline when nothing or a
+ * failure answers; any other refusal (an older sales API without the ping) still answered.
+ */
+export const erxesAnswers = async (token: string) => {
+  const last = pinged.get(token);
+
+  if (last && Date.now() - last.at < PING_EVERY) return last.online;
+
+  const online = await callSales(token, '/ping', PosPing, undefined, { timeoutMs: 5000 }).then(
+    () => true,
+    // callSales's codes for no answer, and for the sales API or core failing.
+    (error: unknown) =>
+      !(
+        error instanceof ORPCError &&
+        (error.code === 'SERVICE_UNAVAILABLE' || error.code === 'BAD_GATEWAY')
+      ),
+  );
+
+  pinged.set(token, { online, at: Date.now() });
+
+  return online;
+};
 
 /** Pulls the POS's config from the sales API. */
 export const pullConfig = (token: string) => callSales(token, '/config', ClientConfig);
