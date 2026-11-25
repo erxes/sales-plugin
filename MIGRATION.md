@@ -373,10 +373,10 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] loyalty `voucher.returnTarget` `sales_api/src/modules/pos/utils.ts:303` → in sales: a returned order gives its vouchers back (`syncOrderVouchers`, `returnTarget`)
 - [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/pos/utils.ts:330` → in sales: a paid push redeems the order's coupon (`redeemPosCoupon`) and its vouchers (`syncOrderVouchers`, `redeemTarget`)
 - [ ] core `<moduleTxt>.updateOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:404`
-- [ ] sales `deal.updateOne` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:482`
-- [ ] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:495`
-- [ ] sales `deal.create` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:508`
-- [ ] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:535`
+- [x] sales `deal.updateOne` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:482` → not needed: a paid order's lines can't change, so its deal is made once
+- [x] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:495` → `insertDeal` publishes `sales.deal.created`
+- [x] sales `deal.create` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:508` → in sales: a delivery order once done becomes a deal in the POS's `deliveryConfig` stage, once (`deliveryDealId`, `api/src/modules/pos/client/deals.ts`); a paid order becomes one in its `cardsConfig` stage (`dealId`), with its lines at its prices, buyer and payments
+- [x] sales `deal.subscriptionWrapper` → plugin-owned `a direct function call` `sales_api/src/modules/pos/utils.ts:535` → `insertDeal` publishes `sales.deal.created`
 - [x] mongolian `putResponses.syncPutResponses` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:778`
 - [x] mongolian `putResponses.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:890`
 - [x] mongolian `productRules.find` → plugin-owned `modules/ebarimt` (see `## ebarimt`) `sales_api/src/modules/pos/utils.ts:998`

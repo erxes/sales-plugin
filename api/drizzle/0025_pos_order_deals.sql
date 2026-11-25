@@ -1,0 +1,1 @@
+ALTER TABLE "sales_pos_orders" ADD COLUMN "delivery_deal_id" text;

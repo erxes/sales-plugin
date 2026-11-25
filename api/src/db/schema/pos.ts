@@ -22,9 +22,16 @@ import {
   updatedAt,
 } from '../columns.ts';
 import { table } from '../table.ts';
-import type { KitchenScreen, PermissionConfig, UiOptions, WaitingScreen } from './posSettings.ts';
+import type {
+  CardsConfig,
+  DeliveryConfig,
+  KitchenScreen,
+  PermissionConfig,
+  UiOptions,
+  WaitingScreen,
+} from './posSettings.ts';
 import type { PaymentType } from './pipelines.ts';
-import type { PaidAmount, ReturnInfo } from './posPayments.ts';
+import type { DeliveryInfo, PaidAmount, ReturnInfo } from './posPayments.ts';
 
 // Point of sale. A POS is a till (or a kiosk, a waiter's tablet) running the
 // POS client app; it pulls its settings and catalog and pushes its orders and
@@ -132,8 +139,8 @@ export const pos = table(
     kioskMachine: jsonb().$type<Settings>().notNull().default({}),
     kitchenScreen: jsonb().$type<KitchenScreen>().notNull().default({}),
     uiOptions: jsonb().$type<UiOptions>().notNull().default({}),
-    deliveryConfig: jsonb().$type<Settings>().notNull().default({}),
-    cardsConfig: jsonb().$type<Settings>().notNull().default({}),
+    deliveryConfig: jsonb().$type<DeliveryConfig>().notNull().default({}),
+    cardsConfig: jsonb().$type<CardsConfig>().notNull().default({}),
     permissionConfig: jsonb().$type<PermissionConfig>().notNull().default({}),
     customerCreateConfig: jsonb().$type<Settings>().notNull().default({}),
     /** The gateways the till offers and the eBarimt config its receipts come from. */
@@ -278,11 +285,13 @@ export const posOrders = table(
     paidAt: timestamp({ withTimezone: true }),
     dueAt: timestamp({ withTimezone: true }),
     returnInfo: jsonb().$type<z.infer<typeof ReturnInfo>>(),
-    deliveryInfo: jsonb().$type<Settings>(),
+    deliveryInfo: jsonb().$type<DeliveryInfo>(),
     /** Who the buyer asked the eBarimt receipt for; none: decided from the buyer. */
     billTo: jsonb().$type<BillTo>(),
-    /** The deal made from it, if any. */
+    /** The deal the paid order became (the POS's `cardsConfig`), if any. */
     dealId: text(),
+    /** The deal its delivery became once done (the POS's `deliveryConfig`), if any. */
+    deliveryDealId: text(),
     /** What accounting answered when it last posted the order: `success` or why it could not. */
     accountingResponse: text(),
     /** When the POS took it. */

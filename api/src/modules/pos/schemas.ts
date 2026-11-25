@@ -12,12 +12,17 @@ import {
   productGroups,
 } from '#/db/schema/pos.ts';
 import { posCovers } from '#/db/schema/posCovers.ts';
+import { CardsConfig, DeliveryConfig } from '#/db/schema/posSettings.ts';
 import { Amount, CoverDetail, PaidAmount } from '#/db/schema/posPayments.ts';
 import { PaymentTypeInput } from '#/modules/pipelines/schemas.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 
-export const Pos = createSelectSchema(pos).omit({ orgId: true });
+export const Pos = createSelectSchema(pos, {
+  deliveryConfig: DeliveryConfig,
+  cardsConfig: CardsConfig,
+}).omit({ orgId: true });
+
 export const PosProductGroup = createSelectSchema(productGroups).omit({ orgId: true });
 export const PosSlot = createSelectSchema(posSlots).omit({ orgId: true });
 export const PosOrder = createSelectSchema(posOrders).omit({ orgId: true });
@@ -109,8 +114,8 @@ export const PosFields = z.object({
   kioskMachine: Settings.default({}),
   kitchenScreen: KitchenScreen.default({}),
   uiOptions: UiOptions.default({}),
-  deliveryConfig: Settings.default({}),
-  cardsConfig: Settings.default({}),
+  deliveryConfig: DeliveryConfig.default({}),
+  cardsConfig: CardsConfig.default({}),
   permissionConfig: PermissionConfig.default({}),
   customerCreateConfig: Settings.default({}),
 });

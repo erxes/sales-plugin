@@ -208,4 +208,5 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] Product search and categories (`poscProducts`, `poscProductCategories`)
 - [ ] Product images (core's file ids need a URL the hub can serve) and similar products
       (`poscProductSimilarities`, `poscProductBulkSimilarity`)
-- [ ] `ordersConvertToDeal`: the old front never called it; tick with no port unless a page needs it
+- [x] `ordersConvertToDeal`: the old front never called it; sales makes the deal itself from the POS's
+      `cardsConfig` once the order is paid, and from its `deliveryConfig` once a delivery is done

@@ -1,13 +1,13 @@
-import type { CoreCall, PluginMember } from '@erxes/plugin-sdk';
+import type { CoreCall } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { ACTIONS } from '#/automation-actions.ts';
-import { ALL_PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { type ActionOutput, actionRuns } from '#/db/schema/automations.ts';
 import { PRIORITIES } from '#/db/schema/deals.ts';
 import { insertChecklist, insertItems } from '#/modules/checklists/checklists.service.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
+import { actingMember } from '#/modules/deals/acting.ts';
 import { insertDeal } from '#/modules/deals/create.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
 import { CreateDeal } from '#/modules/deals/schemas.ts';
@@ -61,18 +61,8 @@ const contactOf = (subject: Subject) =>
       : {};
 
 /** The automation acts as the member who owns it, with every sales permission. */
-const actingMember = ({ orgId, userId }: Caller): PluginMember => ({
-  orgId,
-  userId,
-  role: 'automation',
-  permissions: ALL_PERMISSIONS,
-  can: () => true,
-  tier: null,
-  access: 'full',
-  canChange: () => true,
-  saas: false,
-  bundles: [],
-});
+const automationMember = ({ orgId, userId }: Caller) =>
+  actingMember({ orgId, userId, role: 'automation' });
 
 /** The run's writes and its record commit together; follow-ups run after. */
 type Once = (
@@ -84,7 +74,7 @@ const HANDLERS: Record<
   (caller: Caller, once: Once, input: unknown, subject: Subject) => Promise<ActionOutput>
 > = {
   [ACTIONS.dealCreate]: async (caller, once, input, subject) => {
-    const member = actingMember(caller);
+    const member = automationMember(caller);
 
     const fields = CreateDeal.omit({ lines: true }).parse({
       ...DealAction.parse(input),
@@ -114,7 +104,7 @@ const HANDLERS: Record<
     const { dealId, title, items } = ChecklistAction.parse(input);
 
     return once(async (tx) => {
-      await dealFor(tx, actingMember(caller), dealId);
+      await dealFor(tx, automationMember(caller), dealId);
 
       const checklist = await insertChecklist(tx, caller, { dealId, title });
       const added = await insertItems(tx, caller, checklist.id, items ?? '');

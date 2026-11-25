@@ -2,6 +2,7 @@ import {
   IconAdjustmentsHorizontal,
   IconArmchair,
   IconAward,
+  IconBriefcase,
   IconCashRegister,
   IconCategory,
   IconCreditCard,
@@ -20,6 +21,7 @@ import { useMe } from '~/lib/me.ts';
 import type { PosDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
 import { ClientToken } from './ClientToken.tsx';
+import { PosDealFields } from './PosDealFields.tsx';
 import { GeneralFields, RuleFields, TillFields } from './PosFields.tsx';
 import { PosLoyaltyFields } from './PosLoyaltyFields.tsx';
 import { PosPricing } from './PosPricing.tsx';
@@ -30,7 +32,16 @@ import { ProductGroupsEditor } from './ProductGroupsEditor.tsx';
 import { SlotsEditor } from './SlotsEditor.tsx';
 import { TillPasswords } from './TillPasswords.tsx';
 
-type PosTab = 'general' | 'till' | 'payments' | 'loyalty' | 'rules' | 'screens' | 'menu' | 'tables';
+type PosTab =
+  | 'general'
+  | 'till'
+  | 'payments'
+  | 'loyalty'
+  | 'deals'
+  | 'rules'
+  | 'screens'
+  | 'menu'
+  | 'tables';
 
 /**
  * The tab each field of the POS's form is on. The fields no card shows, kept as the old POS
@@ -48,8 +59,8 @@ export const POS_FIELD_TABS: Record<keyof PosValues, PosTab> = {
   departmentId: 'general',
   allowBranchIds: 'general',
   customerCreateConfig: 'general',
-  deliveryConfig: 'general',
-  cardsConfig: 'general',
+  deliveryConfig: 'deals',
+  cardsConfig: 'deals',
   beginNumber: 'till',
   maxSkipNumber: 'till',
   allowTypes: 'till',
@@ -173,6 +184,12 @@ export const usePosTabs = (pos: PosDetail) => {
       label: t('loyalty', 'Loyalty'),
       icon: IconAward,
       content: <PosLoyaltyFields />,
+    },
+    {
+      value: 'deals',
+      label: t('deals', 'Deals'),
+      icon: IconBriefcase,
+      content: <PosDealFields />,
     },
     {
       value: 'rules',
