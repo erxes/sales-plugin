@@ -1,22 +1,12 @@
 import { useAtom, useSetAtom } from 'jotai';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { useConfig } from '@/hooks/useConfig';
 import { ORDER_TYPE_LABELS } from '@/lib/constants';
 import type { OrderType } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { useConfig } from '@/hooks/useConfig';
 import { cartChangedAtom } from '@/store/cart.store';
 import { orderTypeAtom } from '@/store/order.store';
 
-const isType = (value: string, types: OrderType[]): value is OrderType =>
-  types.some((type) => type === value);
-
-/** Eat in, take away, delivery or a stock-out type, as the POS allows. */
+/** Eat in, take away, delivery or a stock-out type, as the POS allows: one tap each. */
 export const ChooseType = () => {
   const { config } = useConfig();
   const [type, setType] = useAtom(orderTypeAtom);
@@ -27,30 +17,31 @@ export const ChooseType = () => {
     : (['eat', 'take'] satisfies OrderType[]);
 
   return (
-    <Select
-      value={type}
-      onValueChange={(value) => {
-        if (isType(value, types)) {
-          setType(value);
-          setChanged(true);
-        }
-      }}
+    <div
+      role="radiogroup"
+      aria-label="Захиалгын төрөл"
+      className="col-span-2 flex gap-1 overflow-x-auto rounded-lg bg-muted p-1 scrollbar-hide"
     >
-      <SelectTrigger
-        className="h-11 bg-black text-center text-sm font-bold text-white"
-        aria-label="Захиалгын төрөл"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {types.map((one) => (
-            <SelectItem value={one} key={one}>
-              {ORDER_TYPE_LABELS[one]}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+      {types.map((one) => (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={one === type}
+          key={one}
+          className={cn(
+            'h-10 min-w-20 flex-1 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            one === type
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+          onClick={() => {
+            setType(one);
+            setChanged(true);
+          }}
+        >
+          {ORDER_TYPE_LABELS[one]}
+        </button>
+      ))}
+    </div>
   );
 };

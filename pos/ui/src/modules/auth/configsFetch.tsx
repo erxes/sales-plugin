@@ -57,7 +57,7 @@ export const TokenForm = ({
           name="token"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Token</FormLabel>
+              <FormLabel>POS токен</FormLabel>
               <FormControl>
                 <Input placeholder="token" {...field} value={field.value ?? ''} />
               </FormControl>
@@ -78,4 +78,4 @@ export const TokenForm = ({
 };
 
 /** The hub's first run: the POS token erxes showed. */
-export const ConfigsFetch = () => <TokenForm submit="Init" className="w-80" />;
+export const ConfigsFetch = () => <TokenForm submit="Холбох" className="w-80" />;

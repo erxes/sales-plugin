@@ -25,7 +25,7 @@ export const SplitButton = ({
 }: ButtonProps & { options?: ReactNode }) => (
   <div
     className={cn(
-      'inline-flex divide-x divide-primary-foreground/30 rounded-lg shadow-xs shadow-black/5',
+      'inline-flex divide-x divide-current/15 rounded-lg shadow-xs shadow-black/5',
       className,
     )}
   >
@@ -43,7 +43,7 @@ export const SplitButton = ({
         <Button
           className={optionVariants({ size })}
           size="icon"
-          aria-label="Options"
+          aria-label="Бусад үйлдэл"
           disabled={loading}
           {...props}
         >

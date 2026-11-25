@@ -16,7 +16,7 @@ export const CheckAuth = ({ children }: { children: ReactNode }) => {
     return (
       <div className="flex h-screen flex-col items-center justify-center">
         <ServerOffIcon className={cn('m-4 h-12 w-12')} strokeWidth={0.8} />
-        <h5>Network Error</h5>
+        <h5>Хабтай холбогдсонгүй</h5>
         <br />
         <p>Сервертэй холбогдоход алдаа гарлаа</p>
       </div>

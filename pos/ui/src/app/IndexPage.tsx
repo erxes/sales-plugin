@@ -20,7 +20,7 @@ export const IndexPage = () => {
     <BarcodeListener>
       <Header />
       <section className="flex overflow-hidden flex-auto items-stretch">
-        <div className="relative flex flex-col p-4 pr-0 w-2/3 h-full">
+        <div className="relative flex h-full min-w-0 flex-auto flex-col bg-surface p-4 pr-1">
           {mode === 'restaurant' ? (
             <>
               <Slots />
@@ -31,7 +31,7 @@ export const IndexPage = () => {
             <ProductsContainer />
           )}
         </div>
-        <div className="flex flex-col w-1/3 border-l">
+        <div className="flex w-[34%] min-w-[340px] max-w-[460px] flex-none flex-col border-l bg-background">
           <CheckoutMain />
         </div>
       </section>

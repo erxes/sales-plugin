@@ -1,6 +1,5 @@
 import { useSetAtom } from 'jotai';
-import { ChevronRight, CoinsIcon, type LucideIcon, QrCodeIcon, Wallet } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { CoinsIcon, type LucideIcon, QrCodeIcon, Wallet } from 'lucide-react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
 import { currentPaymentTypeAtom } from '@/store/ui.store';
@@ -9,28 +8,33 @@ import { GATEWAY_PREFIX } from './labels';
 const Term = ({
   Icon,
   title,
+  hint,
   type,
   disabled,
 }: {
   Icon: LucideIcon;
   title: string;
+  hint: string;
   type: string;
   disabled: boolean;
 }) => {
   const setType = useSetAtom(currentPaymentTypeAtom);
 
   return (
-    <Button
-      variant="secondary"
-      className="flex items-center bg-transparent text-white p-4 font-semibold text-sm rounded-lg border border-slate-500 h-auto hover:bg-secondary/10 justify-between"
+    <button
+      type="button"
+      className="flex h-20 items-center gap-3 rounded-xl border bg-background px-4 text-left transition-[border-color,transform] hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
       onClick={() => setType(type)}
       disabled={disabled}
     >
-      <span className="flex items-center">
-        <Icon className="mr-2" /> {title}
+      <span className="flex size-11 flex-none items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Icon className="size-5" aria-hidden />
       </span>
-      <ChevronRight className="h-5 w-5" />
-    </Button>
+      <span className="min-w-0">
+        <span className="block truncate font-semibold">{title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </button>
   );
 };
 
@@ -45,12 +49,19 @@ export const SelectPaymentType = () => {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2">
-        <Term Icon={Wallet} title="Бэлнээр" type="cash" disabled={unpaid <= 0} />
+      <div className="grid grid-cols-2 gap-3">
+        <Term
+          Icon={Wallet}
+          title="Бэлнээр"
+          hint="Хариулт тооцно"
+          type="cash"
+          disabled={unpaid <= 0}
+        />
         {types.map((one) => (
           <Term
             Icon={CoinsIcon}
             title={one.title || one.type}
+            hint="Карт, терминал"
             type={one.type}
             key={one.type}
             disabled={unpaid <= 0}
@@ -59,14 +70,15 @@ export const SelectPaymentType = () => {
       </div>
       {config.paymentGateways.length > 0 && (
         <>
-          <p className="pb-2 pt-5 text-sm text-neutral-300">
+          <p className="pb-2 pt-6 text-sm font-semibold text-muted-foreground">
             Онлайн төлбөр · интернэт шаардлагатай
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             {config.paymentGateways.map((gateway) => (
               <Term
                 Icon={QrCodeIcon}
                 title={gateway.name}
+                hint="QR код уншуулна"
                 type={`${GATEWAY_PREFIX}${gateway.id}`}
                 key={gateway.id}
                 disabled={unpaid <= 0}

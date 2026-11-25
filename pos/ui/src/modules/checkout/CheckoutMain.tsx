@@ -13,7 +13,7 @@ export const CheckoutMain = () => (
     <LoyaltySummary />
     <PricingScheduleBanner />
     <Cart />
-    <div className="grid flex-none grid-cols-2 gap-2 pt-4 md:p-4">
+    <div className="grid flex-none grid-cols-2 gap-3 border-t bg-background p-4">
       <TotalAmount />
       <ChooseType />
       <BuyAction />

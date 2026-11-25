@@ -35,7 +35,7 @@ const Answer = ({ check: { asked, isFetching, error, company } }: { check: Check
 
   if (company)
     return (
-      <p className="mt-[6px] font-bold text-green-500">{company.name ?? company.registerNumber}</p>
+      <p className="mt-[6px] font-bold text-success">{company.name ?? company.registerNumber}</p>
     );
 
   return error ? (

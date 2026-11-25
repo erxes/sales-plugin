@@ -16,10 +16,11 @@ export const HeaderLogo = () => {
   const logo = config?.pos.uiOptions.logo;
 
   return (
-    <div className="rounded-md bg-gray-100 p-1 mx-1 block">
+    <div className="block">
       <button
         type="button"
-        className="rounded-sm bg-white px-3 text-black"
+        aria-label={pathname === '/' ? 'Шинэ захиалга' : 'Касс руу буцах'}
+        className="flex h-10 items-center rounded-md px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         onClick={() => (pathname === '/' ? choose(null) : void navigate('/'))}
       >
         <Image

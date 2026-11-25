@@ -7,7 +7,9 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { SplitButton } from '@/components/ui/split-button';
 import { onError, toast } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
+import { useCartPrices } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
+import { formatMoney } from '@/lib/money';
 import { useSaveOrder } from '@/hooks/useSaveOrder';
 import { OUT_TYPES, SALE_TYPES } from '@/lib/constants';
 import { orpc, refreshOrders } from '@/lib/orpc';
@@ -39,12 +41,12 @@ const OrderFinish = ({ disabled }: { disabled: boolean }) => {
   return (
     <Button
       size="lg"
-      className="flex-auto bg-green-500 hover:bg-green-500/90"
+      className="col-span-2 h-14 w-full rounded-lg text-base"
       loading={loading || finish.isPending}
       disabled={disabled}
       onClick={() => save('finish')}
     >
-      Төлбөр төлөх
+      Бүртгэж хаах
     </Button>
   );
 };
@@ -66,7 +68,8 @@ export const BuyAction = () => {
 
   const kitchen = useKitchenTicket();
   const setInitial = useSetAtom(setInitialAtom);
-  const { config } = useConfig();
+  const { config, currency } = useConfig();
+  const { total } = useCartPrices();
 
   const { save, loading, button } = useSaveOrder((saved, pressed) => {
     if (pressed === 'pay') openPayment();
@@ -86,42 +89,45 @@ export const BuyAction = () => {
 
   return (
     <>
-      <SplitButton
-        size="lg"
-        onClick={() => save('order')}
-        loading={loading && button !== 'pay'}
-        disabled={disabled || OUT_TYPES.includes(type)}
-        options={
-          <>
-            <DropdownMenuItem onClick={() => save('order')}>
-              <CheckCircleIcon size={16} className="mr-2" />
-              Захиалах
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => save('customer')}>
-              <PrinterIcon size={16} className="mr-2" />
-              Түр баримт хэвлэх
-            </DropdownMenuItem>
-          </>
-        }
-      >
-        Захиалах
-      </SplitButton>
-      <div className="flex col-span-2 gap-2 items-center">
+      <div className="col-span-2 flex gap-2">
         <OrderSettings />
-        {SALE_TYPES.includes(type) ? (
-          <Button
-            size="lg"
-            className="flex-auto bg-green-500 hover:bg-green-500/90"
-            loading={loading && button === 'pay'}
-            disabled={disabled}
-            onClick={() => (order && !changed ? openPayment() : save('pay'))}
-          >
-            Төлбөр төлөх
-          </Button>
-        ) : (
-          <OrderFinish disabled={disabled} />
-        )}
+        <SplitButton
+          size="lg"
+          variant="outline"
+          className="flex-auto"
+          onClick={() => save('order')}
+          loading={loading && button !== 'pay'}
+          disabled={disabled || OUT_TYPES.includes(type)}
+          options={
+            <>
+              <DropdownMenuItem onClick={() => save('order')}>
+                <CheckCircleIcon size={16} className="mr-2" />
+                Захиалах
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => save('customer')}>
+                <PrinterIcon size={16} className="mr-2" />
+                Түр баримт хэвлэх
+              </DropdownMenuItem>
+            </>
+          }
+        >
+          Захиалах
+        </SplitButton>
       </div>
+      {SALE_TYPES.includes(type) ? (
+        <Button
+          size="lg"
+          className="col-span-2 h-14 w-full justify-between rounded-lg px-5 text-base"
+          loading={loading && button === 'pay'}
+          disabled={disabled}
+          onClick={() => (order && !changed ? openPayment() : save('pay'))}
+        >
+          <span>Төлбөр авах</span>
+          <span className="tabular-nums">{formatMoney(total, currency)}</span>
+        </Button>
+      ) : (
+        <OrderFinish disabled={disabled} />
+      )}
       {printing && (
         <PrintReceipt orderId={printing} kind="customer" onDone={() => setPrinting(null)} />
       )}

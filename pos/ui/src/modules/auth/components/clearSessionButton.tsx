@@ -25,13 +25,13 @@ export const ClearSessionButton = () => {
             loading={logout.isPending}
             iconOnly
             onClick={() => logout.mutate({})}
-            aria-label="Clear session & refresh"
+            aria-label="Сессийг цэвэрлээд дахин ачаалах"
             className="absolute bg-transparent border-none shadow-none right-4 top-4 text-muted-foreground hover:bg-gray-100 hover:text-foreground"
           >
             <Paintbrush className="w-4 h-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Clear session & refresh</TooltipContent>
+        <TooltipContent side="bottom">Сессийг цэвэрлээд дахин ачаалах</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

@@ -14,11 +14,14 @@ export const ToggleRemainder = () => {
   return (
     <Button
       variant={toggleRemainder ? undefined : 'outline'}
-      size="sm"
-      className={cn('my-2 whitespace-nowrap font-bold', !toggleRemainder && ' text-black/75')}
+      aria-pressed={toggleRemainder}
+      className={cn(
+        'h-11 rounded-lg whitespace-nowrap font-semibold',
+        !toggleRemainder && 'bg-background',
+      )}
       onClick={() => setToggleRemainder(!toggleRemainder)}
     >
-      Үлд
+      Үлдэгдэлтэй
     </Button>
   );
 };

@@ -19,9 +19,11 @@ ported.
   till, which sends only what was counted. Its parts are the sales API's `CoverDetail`, kept and
   pushed unchanged, so erxes shows what the cashier saw. Returns and the cleanup of sent orders
   are admins', because either can change what a cash-up counts.
-- `ui/` is the till, a single-page app the hub serves (`UI_DIR`). Its look is the old POS
-  client's: same screens, layout and classes, ported to React Router, oRPC and Tailwind v4.
-  Don't redesign a screen while porting it. Its components live in `ui/src/components/ui`
+- `ui/` is the till, a single-page app the hub serves (`UI_DIR`), ported from the old POS client
+  to React Router, oRPC and Tailwind v4. The selling flow (sign-in, the till, payment) has its own
+  design: products on the tinted `surface`, white cards, one accent (`primary`) for the next step,
+  `success` for money taken, Mongolian copy. Other screens keep the old client's look until they
+  are redesigned the same way; don't redesign one while porting it. Its components live in `ui/src/components/ui`
   (Radix through `radix-ui`); data goes through `ui/src/lib/orpc.ts` and the atoms in
   `ui/src/store`.
 - Lint: every preset rule for `api/` holds for `pos/server/`; `pos/ui/` gets every React rule of

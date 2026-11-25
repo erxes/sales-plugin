@@ -1,4 +1,5 @@
 import { useAtomValue } from 'jotai';
+import { ShoppingBasketIcon } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { type PricedLine, useCartPrices } from '@/hooks/useCartPrices';
@@ -46,14 +47,22 @@ export const Cart = () => {
 
   if (!cart.length) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <p className="text-muted-foreground">Сагс хоосон байна</p>
+      <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
+        <ShoppingBasketIcon
+          className="size-10 text-muted-foreground"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+        <p className="font-semibold">Сагс хоосон байна</p>
+        <p className="text-sm text-muted-foreground">
+          Бараан дээр дарж нэмнэ үү, эсвэл баркодыг уншуулна уу.
+        </p>
       </div>
     );
   }
 
   return (
-    <ScrollArea className="flex flex-auto flex-col border-t">
+    <ScrollArea className="flex flex-auto flex-col">
       <AnimatePresence>
         {cart.map((item, index) => (
           <CartItem key={item.key} item={item} line={lineOf(item)} first={index === 0} />

@@ -30,7 +30,7 @@ const PayerView = ({ invoice }: { invoice: Invoice }) => {
 
   return (
     <div className="flex flex-col items-center gap-3 py-2">
-      <div className="rounded-xl bg-white p-3">
+      <div className="rounded-xl border bg-white p-3">
         {qrText ? (
           <QRCodeSVG value={qrText} size={220} />
         ) : (
@@ -38,14 +38,14 @@ const PayerView = ({ invoice }: { invoice: Invoice }) => {
         )}
       </div>
       <p className="text-xl font-black">{formatMoney(invoice.amount, currency)}</p>
-      {shortUrl && <p className="text-sm text-neutral-300 break-all">{shortUrl}</p>}
+      {shortUrl && <p className="text-sm text-muted-foreground break-all">{shortUrl}</p>}
       {links.length > 0 && (
         <div className="flex flex-wrap justify-center gap-2">
           {links.map((link) => (
             <a
               key={link.link}
               href={link.link}
-              className="rounded-md border border-slate-500 px-2 py-1 text-xs"
+              className="rounded-md border px-2 py-1 text-xs"
               target="_blank"
               rel="noreferrer"
             >
@@ -93,14 +93,14 @@ const Waiting = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void }) 
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-white/20 pb-2 mb-2">
-        <span className="text-neutral-300">
+      <div className="flex items-center justify-between border-b pb-2 mb-2">
+        <span className="text-muted-foreground">
           {STATUS_TEXT[current.status] ?? 'Төлбөр хүлээж байна…'}
         </span>
         <Button
           size="sm"
           variant="ghost"
-          className="hover:bg-slate-900 hover:text-white"
+
           loading={cancel.isPending}
           onClick={() =>
             current.status === 'pending' ? cancel.mutate({ id: invoice.id }) : onDone()
@@ -135,7 +135,7 @@ const AskAmount = ({ gatewayId }: { gatewayId: string }) => {
 
   return (
     <>
-      <div className="flex justify-between items-center p-1 pb-2 mb-4 border-b border-white/20">
+      <div className="flex justify-between items-center p-1 pb-2 mb-4 border-b">
         <div className="flex-auto">
           <div className="flex items-center text-3xl font-black mb-2">
             <span className="min-w-11 flex-none px-2">{currency === 'MNT' ? '₮' : currency}</span>
@@ -148,11 +148,11 @@ const AskAmount = ({ gatewayId }: { gatewayId: string }) => {
               onChange={(event) => setText(event.target.value.replace(/[^0-9.]/g, ''))}
             />
           </div>
-          <span className="text-neutral-300">Интернэт холболт шаардлагатай</span>
+          <span className="text-muted-foreground">Интернэт холболт шаардлагатай</span>
         </div>
         <div className="flex flex-auto items-center justify-end space-x-2">
           <Button
-            className="font-bold whitespace-nowrap bg-green-500 hover:bg-green-500/90"
+            className="font-bold whitespace-nowrap"
             loading={create.isPending}
             onClick={() => create.mutate({ orderId: order.id, gatewayId, amount })}
             disabled={amount <= 0}
@@ -163,7 +163,7 @@ const AskAmount = ({ gatewayId }: { gatewayId: string }) => {
             size="sm"
             variant="ghost"
             aria-label="Буцах"
-            className="px-2 h-8 hover:bg-slate-900 hover:text-white"
+            className="px-2 h-8"
             onClick={() => setType(null)}
           >
             <XIcon className="w-4 h-4" />

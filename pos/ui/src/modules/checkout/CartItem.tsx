@@ -1,25 +1,26 @@
 import { cva } from 'class-variance-authority';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { MessageSquareTextIcon, Minus, Plus } from 'lucide-react';
 import { m } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { PricedLine } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
 import { ITEM_STATUS_LABELS } from '@/lib/constants';
+import { formatMoney } from '@/lib/money';
+import { menuOf } from '@/modules/products/catalog';
 import { cn } from '@/lib/utils';
 import { type CartItem as Item, updateCartAtom } from '@/store/cart.store';
 import { orderTypeAtom } from '@/store/order.store';
 import { LinePrice, LineReason } from './LinePrice';
 
-const countBtnClass = 'h-7 w-7 rounded-full p-0 bg-amber-400 hover:bg-amber-400/90 text-black';
+const stepClass =
+  'size-9 rounded-md border bg-background p-0 text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary';
 
-const statusVariants = cva('h-2 w-2 rounded-sm', {
-  variants: { status: { confirm: 'bg-amber-400', done: 'bg-green-400', new: 'bg-zinc-500' } },
+const statusVariants = cva('size-2 flex-none rounded-full', {
+  variants: { status: { confirm: 'bg-amber-500', done: 'bg-success', new: 'bg-zinc-400' } },
   defaultVariants: { status: 'new' },
 });
 
@@ -30,24 +31,24 @@ const itemVariants = {
 };
 
 /** The line's count: minus, the number, plus. */
-const Count = ({ item }: { item: Item }) => {
+const Count = ({ item, label }: { item: Item; label: string }) => {
   const change = useSetAtom(updateCartAtom);
   const { config } = useConfig();
-  const { key, name, quantity } = item;
+  const { key, quantity } = item;
 
   return (
-    <div className="flex w-5/12 items-center justify-end">
+    <div className="flex flex-none items-center gap-1">
       <Button
-        className={countBtnClass}
-        aria-label="Хасах"
+        className={stepClass}
+        aria-label={`${label}: нэгийг хасах`}
         onClick={() => change({ key, quantity: quantity - 1 })}
       >
-        <Minus className="h-3 w-3" strokeWidth={4} />
+        <Minus className="size-4" strokeWidth={2.5} />
       </Button>
       <Input
-        className="mx-2 w-10 border-none p-1 text-center text-sm font-semibold [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-9 w-12 border-none p-1 text-center text-base font-bold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         type="number"
-        aria-label={`${name} тоо`}
+        aria-label={`${label}: тоо`}
         value={quantity.toString()}
         onChange={(event) => {
           const value = config.pos.banFractions
@@ -58,17 +59,54 @@ const Count = ({ item }: { item: Item }) => {
         }}
       />
       <Button
-        className={countBtnClass}
-        aria-label="Нэмэх"
+        className={stepClass}
+        aria-label={`${label}: нэгийг нэмэх`}
         onClick={() => change({ key, quantity: quantity + 1 })}
       >
-        <Plus className="h-3 w-3" strokeWidth={4} />
+        <Plus className="size-4" strokeWidth={2.5} />
       </Button>
     </div>
   );
 };
 
-/** A cart line: take-away, more details, the kitchen status, price and count. */
+/** Under a line: take-away (eating in only), the note's toggle, and the count. */
+const LineControls = ({ item, label }: { item: Item; label: string }) => {
+  const change = useSetAtom(updateCartAtom);
+  const type = useAtomValue(orderTypeAtom);
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <div className="flex items-center gap-1">
+        {type === 'eat' && (
+          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-semibold whitespace-nowrap hover:bg-muted">
+            <Checkbox
+              checked={item.isTake}
+              onCheckedChange={(checked) => change({ key: item.key, isTake: checked === true })}
+            />
+            Авч явах
+          </label>
+        )}
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            className="h-9 gap-1.5 px-2 text-xs font-semibold whitespace-nowrap"
+          >
+            <MessageSquareTextIcon className="size-4" aria-hidden />
+            {item.description ? 'Тайлбартай' : 'Тайлбар'}
+          </Button>
+        </CollapsibleTrigger>
+      </div>
+      <div className="ml-auto">
+        <Count item={item} label={label} />
+      </div>
+    </div>
+  );
+};
+
+/**
+ * A cart line: the product's name and code, its price and the line's total, the count, and under
+ * it take-away and a note for the kitchen. The newest line is tinted.
+ */
 export const CartItem = ({
   item,
   line,
@@ -79,62 +117,54 @@ export const CartItem = ({
   first: boolean;
 }) => {
   const change = useSetAtom(updateCartAtom);
-  const type = useAtomValue(orderTypeAtom);
-  const { key, name, unitPrice, status, isTake, description } = item;
+  const { config, currency } = useConfig();
+  const { key, productId, name, unitPrice, quantity, status, description } = item;
+  const product = menuOf(config).find((one) => one.id === productId);
+  const shown = product?.name ?? name;
+
+  const lineTotal = line
+    ? Math.round(line.quantity * line.unitPrice) - line.discount
+    : Math.round(quantity * unitPrice);
 
   return (
-    <Collapsible className={cn(first && 'bg-primary/10')}>
+    <Collapsible
+      defaultOpen={Boolean(description)}
+      className={cn('transition-colors', first && 'bg-primary/5')}
+    >
       <m.div
         variants={itemVariants}
         animate="animate"
         initial="initial"
         exit="exit"
-        className="border-b mx-4"
+        className="mx-4 border-b py-3"
         transition={{ duration: 0.3 }}
       >
-        <div className="flex items-stretch overflow-hidden">
-          <div className="flex w-1/12 flex-col justify-between pt-4 pb-3">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Checkbox
-                    aria-label="Авч явах"
-                    checked={isTake}
-                    disabled={type !== 'eat'}
-                    onCheckedChange={(checked) => change({ key, isTake: checked === true })}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Авч явах</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <CollapsibleTrigger asChild>
-              <Button className="h-6 w-6 p-0" variant="ghost" aria-label="Нэмэлт мэдээлэл">
-                <ChevronDown className="h-4 w-4" />
-              </Button>
-            </CollapsibleTrigger>
-          </div>
-          <div className="w-7/12 min-w-0 py-4 pl-3 text-sm">
-            <small className="block h-8 overflow-hidden leading-4">{name}</small>
-            <div className="mt-1 flex items-center">
-              <span className={statusVariants({ status })} title={ITEM_STATUS_LABELS[status]} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="line-clamp-2 text-sm font-semibold leading-5">{shown}</p>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span
+                className={statusVariants({ status })}
+                title={ITEM_STATUS_LABELS[status]}
+                aria-label={ITEM_STATUS_LABELS[status]}
+              />
+              {product?.code && <span className="truncate">{product.code}</span>}
               <LinePrice unitPrice={line?.unitPrice ?? unitPrice} line={line} />
             </div>
             <LineReason line={line} />
           </div>
-          <Count item={item} />
+          <p className="flex-none text-sm font-bold tabular-nums">
+            {formatMoney(lineTotal, currency)}
+          </p>
         </div>
-        <CollapsibleContent className="w-full pb-3 space-y-2">
-          <div>
-            <Label htmlFor={`description-${key}`}>Тайлбар</Label>
-            <Input
-              id={`description-${key}`}
-              placeholder="Тайлбар бичих"
-              value={description}
-              onChange={(event) => change({ key, description: event.target.value })}
-            />
-          </div>
+        <LineControls item={item} label={shown} />
+        <CollapsibleContent className="pt-2">
+          <Input
+            aria-label={`${shown}: тайлбар`}
+            placeholder="Гал тогоонд хэлэх зүйл: сүүгүй, халуун..."
+            value={description}
+            onChange={(event) => change({ key, description: event.target.value })}
+          />
         </CollapsibleContent>
       </m.div>
     </Collapsible>

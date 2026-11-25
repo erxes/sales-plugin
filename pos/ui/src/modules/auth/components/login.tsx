@@ -62,7 +62,7 @@ const PasswordInput = ({
         variant="ghost"
         size="icon"
         onClick={() => setShowPassword((prev) => !prev)}
-        aria-label={showPassword ? 'Hide password' : 'Show password'}
+        aria-label={showPassword ? 'Нууц үг нуух' : 'Нууц үг харах'}
         className="absolute inset-y-0 right-1 my-auto h-8 w-8 text-muted-foreground hover:text-foreground"
       >
         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -70,6 +70,26 @@ const PasswordInput = ({
     </div>
   );
 };
+
+/** Under the form: pull the POS's settings again, add another POS, or open them in erxes. */
+const LoginLinks = ({ settingsUrl }: { settingsUrl: string }) => (
+  <div className="flex flex-wrap items-center justify-center gap-x-1 border-t pt-4">
+    <SyncConfig variant="ghost" size="sm" className="text-muted-foreground">
+      Тохиргоо татах
+    </SyncConfig>
+    <AddPos />
+    <Button
+      Component="a"
+      variant="ghost"
+      size="sm"
+      className="text-muted-foreground"
+      href={settingsUrl}
+      target="_blank"
+    >
+      erxes тохиргоо
+    </Button>
+  </div>
+);
 
 /** Email and till password; the hub checks them against the POS's cashiers. */
 export const Login = () => {
@@ -98,14 +118,14 @@ export const Login = () => {
             onSubmit={(event) =>
               void form.handleSubmit((data) => login.mutate({ ...data, posId }))(event)
             }
-            className="space-y-3"
+            className="space-y-4"
           >
             <FormField
               control={form.control}
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>Имэйл</FormLabel>
                   <FormControl>
                     <Input placeholder="cashier@erxes.io" {...field} value={field.value ?? ''} />
                   </FormControl>
@@ -118,7 +138,7 @@ export const Login = () => {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>Нууц үг</FormLabel>
                   <FormControl>
                     <PasswordInput field={field} />
                   </FormControl>
@@ -126,20 +146,16 @@ export const Login = () => {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full font-bold uppercase" loading={login.isPending}>
-              Log in
+            <Button
+              type="submit"
+              className="h-12 w-full rounded-lg text-base font-bold"
+              loading={login.isPending}
+            >
+              Нэвтрэх
             </Button>
           </form>
 
-          <div className="flex items-center justify-between">
-            <SyncConfig variant="link" className="">
-              Sync Config
-            </SyncConfig>
-            <AddPos />
-            <Button Component="a" variant="link" href={config.settingsUrl} target="_blank">
-              Go to Settings
-            </Button>
-          </div>
+          <LoginLinks settingsUrl={config.settingsUrl} />
         </Form>
       )}
     </>

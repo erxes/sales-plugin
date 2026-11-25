@@ -31,6 +31,9 @@
   --color-popover-foreground: hsl(var(--popover-foreground));
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
+  --color-surface: hsl(var(--surface));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
@@ -131,7 +134,7 @@
     --foreground: 222.2 47.4% 11.2%;
 
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215 16% 40%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 47.4% 11.2%;
@@ -154,12 +157,18 @@
     --warning: 40 100% 50%;
     --warning-foreground: 43 96% 56%;
 
-    --destructive: 0 100% 50%;
+    --destructive: 0 72% 42%;
     --destructive-foreground: 210 40% 98%;
 
     --ring: 215 20.2% 65.1%;
 
     --radius: 0.5rem;
+
+    /* The selling screen: products sit on a tinted surface so the white cards and the cart read
+       as objects; success marks money taken (paid orders, the change to give). */
+    --surface: 240 9% 96.5%;
+    --success: 152 62% 30%;
+    --success-foreground: 0 0% 100%;
   }
 
   .dark {
