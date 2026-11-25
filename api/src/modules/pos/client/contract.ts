@@ -133,7 +133,10 @@ export type PosBuyer = z.infer<typeof PosBuyer>;
 /** `POST /pos-client/buyers/search`. */
 export const PosBuyers = z.object({ buyers: z.array(PosBuyer) });
 
-/** `POST /pos-client/remainders`: each product's stock in Erkhet, in total and by account and location. */
+/**
+ * `POST /pos-client/remainders`: each product's stock, in total and by place: the eCommerce store
+ * at the POS's branch (its id and name), or Erkhet's accounts and locations.
+ */
 export const PosRemainders = z.object({
   remainders: z.array(
     z.object({

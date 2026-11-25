@@ -1,13 +1,14 @@
 import { ORPCError } from '@orpc/server';
 import { and, count, eq, inArray, isNotNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
-import { savePos } from '#/configs/stored.ts';
+import { savePos, storedPos } from '#/configs/stored.ts';
 import { reopenSentBack, reopenSentBackQuietly } from '#/covers/reopen.ts';
 import { db } from '#/db/client.ts';
 import { covers, orders, poses } from '#/db/schema.ts';
 import { logger } from '#/logger.ts';
 import { tillProcedure } from '#/orders/orders.ts';
 import { OrderRow } from '#/orders/shapes.ts';
+import { refetchRemainders } from '#/remainders/remainders.ts';
 import { pushOutbox } from './push.ts';
 
 const PUSH_EVERY = 30_000;
@@ -21,6 +22,39 @@ const SyncStatus = z.object({
   ),
   coversWaiting: z.int().min(0),
 });
+
+/**
+ * Fetches the stock again for each POS (only `posId`, when given) that shows or checks it, so
+ * what sold online, or at another till, reaches the stock the hub keeps. A POS whose stock can't
+ * be fetched keeps what it had and is logged.
+ */
+const refetchKeptStock = async (posId?: string) => {
+  const targets = await db
+    .select({ id: poses.id })
+    .from(poses)
+    .where(posId ? eq(poses.id, posId) : undefined);
+
+  await Promise.all(
+    targets.map(async ({ id }) => {
+      try {
+        const pos = await storedPos(id);
+        const { showRemainder, checkRemainder } = pos.config.pos;
+
+        if (showRemainder || checkRemainder) {
+          await refetchRemainders({ posId: id, token: pos.token, config: pos.config });
+        }
+      } catch (error) {
+        logger.warn({ err: error, posId: id }, 'stock not fetched after the sync');
+      }
+    }),
+  );
+};
+
+/** Pushes the outbox (one POS's, when given), then fetches the stock it keeps again. */
+const syncOnce = async (posId?: string) => {
+  await pushOutbox(posId);
+  await refetchKeptStock(posId);
+};
 
 /** What the hub still has to send, and what sales refused. */
 const status = tillProcedure.output(SyncStatus).handler(async ({ context: { till } }) => {
@@ -49,7 +83,10 @@ const status = tillProcedure.output(SyncStatus).handler(async ({ context: { till
   };
 });
 
-/** Sends what is waiting now, refused orders again, and opens the cash-ups erxes sent back. */
+/**
+ * Sends what is waiting now and refused orders again, fetches the stock again, and opens the
+ * cash-ups erxes sent back.
+ */
 const now = tillProcedure
   .output(z.object({ ok: z.boolean() }))
   .handler(async ({ context: { till } }) => {
@@ -61,7 +98,7 @@ const now = tillProcedure
       .update(covers)
       .set({ syncState: 'pending' })
       .where(and(eq(covers.posId, till.posId), eq(covers.syncState, 'refused')));
-    await pushOutbox(till.posId);
+    await syncOnce(till.posId);
     await reopenSentBackQuietly(till.posId, till.token);
 
     return { ok: true };
@@ -162,11 +199,11 @@ const quietly = (job: string, run: () => Promise<unknown>) =>
   });
 
 /**
- * Pushes the outbox every 30 s; every hour pulls each POS's config, opens the cash-ups erxes sent
+ * Pushes the outbox every 30 s and then fetches the stock again; every hour pulls each POS's config, opens the cash-ups erxes sent
  * back, and sends again the ones it refused. stop() ends both.
  */
 export const startSync = () => {
-  const push = setInterval(() => void quietly('push', () => pushOutbox()), PUSH_EVERY);
+  const push = setInterval(() => void quietly('push', () => syncOnce()), PUSH_EVERY);
 
   const pull = setInterval(
     () =>

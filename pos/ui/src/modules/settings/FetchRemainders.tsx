@@ -3,7 +3,7 @@ import { onError, toast } from '@/components/ui/use-toast';
 import { orpc } from '@/lib/orpc';
 import { SettingsButton } from './components/Button';
 
-/** Fetches the menu's stock from Erkhet again. */
+/** Fetches the menu's stock again: the online store's at the POS's branch, or Erkhet's. */
 export const FetchRemainders = () => {
   const queryClient = useQueryClient();
 

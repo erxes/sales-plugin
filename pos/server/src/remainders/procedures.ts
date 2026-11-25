@@ -16,7 +16,7 @@ const list = tillProcedure
     [...(await stockOf(till.posId)).values()].map(({ posId: _posId, ...row }) => row),
   );
 
-/** Fetches the menu's stock from Erkhet again. */
+/** Fetches the menu's stock again. */
 const refetch = tillProcedure
   .output(z.object({ count: z.int().min(0), fetchedAt: z.date() }))
   .handler(({ context: { till } }) => refetchRemainders(till));

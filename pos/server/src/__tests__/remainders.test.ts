@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
+import { startSync } from '#/sync/sync.ts';
 import { answer, startSalesApi, stock } from './salesApi.ts';
 import { till } from './till.ts';
 
@@ -75,5 +76,47 @@ describe('remainders', () => {
     const unchecked = await till();
 
     await expect(sell(unchecked, 1)).resolves.toBeTruthy();
+  });
+
+  it('fetches the stock again after a sync, so what sold online reaches the till', async () => {
+    const api = await till({ checkRemainder: true });
+
+    stock.set('p1', 5);
+    await api.remainders.refetch();
+
+    // The online store sold three.
+    stock.set('p1', 2);
+    await api.sync.now();
+
+    expect(await api.remainders.list()).toMatchObject([{ productId: 'p1', remainder: 2 }]);
+    await expect(sell(api, 3)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('fetches it again after each periodic push, for a POS that shows its stock', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+
+    const api = await till({ showRemainder: true });
+    const stop = startSync();
+
+    try {
+      stock.set('p1', 4);
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      await vi.waitFor(async () => {
+        expect(await api.remainders.list()).toMatchObject([{ productId: 'p1', remainder: 4 }]);
+      });
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves the stock alone after a sync for a POS that neither shows nor checks it', async () => {
+    const api = await till();
+
+    stock.set('p1', 5);
+    await api.sync.now();
+
+    expect(await api.remainders.list()).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
   UNITS_JOB,
   UNIT_EVENTS,
 } from '#/core.ts';
+import { STORE_STOCK_JOB } from '#/ecommerce-manifest.ts';
 import { logger } from '#/logger.ts';
 import { LOYALTY_ASSIGN_JOB, LOYALTY_PERIOD_JOB } from '#/loyalty-manifest.ts';
 import { keepAccountingResponse } from '#/modules/accounting/responses.ts';
@@ -22,6 +23,7 @@ import { runRecordJob } from '#/modules/ebarimt/register.ts';
 import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
+import { runStoreStockJob } from '#/modules/pos/client/storeStock.ts';
 import { runAssignJob } from '#/modules/loyalty/assignments/run.ts';
 import { runPeriodJob } from '#/modules/loyalty/runs.ts';
 import { resyncUnits } from '#/modules/teams/sync.ts';
@@ -35,6 +37,7 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [ERKHET_JOB, runErkhetJob],
   [EBARIMT_JOB, runEbarimtJob],
   [EBARIMT_RECORD_JOB, runRecordJob],
+  [STORE_STOCK_JOB, runStoreStockJob],
   [LOYALTY_PERIOD_JOB, runPeriodJob],
   [LOYALTY_ASSIGN_JOB, runAssignJob],
 ]);

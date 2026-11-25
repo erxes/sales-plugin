@@ -8,6 +8,7 @@ import {
   STAGE_DATA,
 } from '#/automation-actions.ts';
 import { config, PLUGIN } from '#/config.ts';
+import { ECOMMERCE_READS, STORE_STOCK_JOB } from '#/ecommerce-manifest.ts';
 import { LOYALTY_AUTOMATION_ACTIONS } from '#/loyalty-actions.ts';
 import {
   LOYALTY_ACTIVITY_TYPES,
@@ -197,6 +198,9 @@ const RED = '#EA475D';
 const PURPLE = '#7C3AED';
 const GREY = '#888888';
 
+/** The jobs that run only when the plugin queues them. */
+const QUEUED_JOBS = [LEAD_JOB, ERKHET_JOB, EBARIMT_JOB, EBARIMT_RECORD_JOB, STORE_STOCK_JOB];
+
 /**
  * What the plugin adds to core, sent on every start. Everything it names
  * starts with `sales.`. A new scope waits for the owner's approval.
@@ -239,6 +243,7 @@ export const manifest = {
     'views:read',
     'events:read',
   ],
+  pluginReads: ECOMMERCE_READS,
   subscriptions: [
     `${UNIT_EVENTS}*`,
     `${PAYMENT_EVENTS}*`,
@@ -246,12 +251,9 @@ export const manifest = {
     ACCOUNTING_RESPONDED,
   ],
   jobs: [
-    { name: LEAD_JOB },
+    ...QUEUED_JOBS.map((name) => ({ name })),
     // On install, on approving these scopes, and nightly (03:00 in Ulaanbaatar).
     { name: UNITS_JOB, onInstall: true, cron: '0 19 * * *' },
-    { name: ERKHET_JOB },
-    { name: EBARIMT_JOB },
-    { name: EBARIMT_RECORD_JOB },
     // Hourly, so each organisation's day starts on time in any time zone (`modules/loyalty/runs.ts`).
     { name: LOYALTY_PERIOD_JOB, cron: '5 * * * *' },
     // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
