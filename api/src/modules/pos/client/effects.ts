@@ -7,6 +7,7 @@ import { paidTotal } from '../schemas.ts';
 import { orderEntity } from '../activity.ts';
 import type { PosRef } from './config.ts';
 import type { ClientOrder } from './schemas.ts';
+import { queueStoreMove } from './storeStock.ts';
 
 /** The order as it was before this push; undefined when it is new. */
 export type Before = { paidAt: Date | null; status: string } | undefined;
@@ -26,7 +27,7 @@ const changesOf = (order: ClientOrder, before: Before) => ({
 
 /**
  * Publishes what the push did and queues what follows from it, in the order's transaction: the
- * Erkhet document and the buyer's lead conversion. The till issues the order's eBarimt receipts
+ * Erkhet document, the move of the store's stock at its branch and the buyer's lead conversion. The till issues the order's eBarimt receipts
  * and pushes them with it (`receipts.ts`). Returns what to send
  * once it commits.
  */
@@ -94,6 +95,8 @@ export const orderEffects = async (
   const converts = changes.paid && Boolean(order.buyerId);
 
   if (!action) return { erkhetLogId: null, converts };
+
+  await queueStoreMove(tx, ref.orgId, saved.id, action === 'put' ? 'sold' : 'returned');
 
   const erkhetLogId = await queuePosErkhet(
     tx,

@@ -7,7 +7,7 @@ import { remainders } from '#/db/schema.ts';
 import { categoryChain, productsById } from '#/orders/catalog.ts';
 import type { Till } from '#/orders/save.ts';
 
-/** Erkhet answers at most this many products at a time. */
+/** The sales API answers at most this many products at a time. */
 const BATCH = 100;
 
 /** The POS's stock as the hub keeps it, by product id. */
@@ -19,8 +19,11 @@ export const stockOf = async (posId: string) =>
     ]),
   );
 
-/** Fetches every menu product's stock from Erkhet again, replacing what the hub kept. */
-export const refetchRemainders = async (till: Till) => {
+/**
+ * Fetches every menu product's stock again, replacing what the hub kept: the online store's at
+ * the POS's branch, or Erkhet's.
+ */
+export const refetchRemainders = async (till: Pick<Till, 'posId' | 'token' | 'config'>) => {
   const ids = [
     ...new Set(till.config.productGroups.flatMap((group) => group.products.map(({ id }) => id))),
   ];

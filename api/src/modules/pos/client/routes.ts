@@ -39,6 +39,7 @@ import {
 import { cancelTillInvoice, checkTillInvoice, createTillInvoice } from './invoices.ts';
 import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
 import { remainders } from '#/modules/erkhet/stock.ts';
+import { storeRemainders } from './storeStock.ts';
 import { cancelOrder, reopenedCovers, saveCover, saveOrders, settleReopened } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
@@ -153,13 +154,18 @@ export const posClientRoutes = () => {
   /** The company a receipt is made out to, by its registration or tax number. */
   post(router, '/companies/find', CompanyLookup, findBuyerCompany);
 
-  /** Erkhet's stock of these products, in the POS's Erkhet account and location. */
+  /**
+   * The stock of these products: the eCommerce store's at the POS's branch, or else Erkhet's in
+   * the POS's Erkhet account and location.
+   */
   post(
     router,
     '/remainders',
     PosRemainderQuery,
     async (pos, body): Promise<z.input<typeof PosRemainders>> => ({
-      remainders: await remainders(pos.orgId, { productIds: body.productIds, posId: pos.posId }),
+      remainders:
+        (await storeRemainders(pos, body.productIds)) ??
+        (await remainders(pos.orgId, { productIds: body.productIds, posId: pos.posId })),
     }),
   );
 

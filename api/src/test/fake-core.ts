@@ -8,6 +8,7 @@ import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, products } from './fake-products.ts';
 import { fakeFields } from './fake-fields.ts';
+import { fetchPlugin } from './fake-plugins.ts';
 import { fakeUnits } from './fake-units.ts';
 import {
   assertListLimit,
@@ -210,6 +211,7 @@ export const fakeCore = {
       },
     };
   },
+  fetchPlugin,
   registerManifest: async () => ({ ok: true as const, warnings: [] }),
   signal: async () => ({ ok: true as const }),
 };

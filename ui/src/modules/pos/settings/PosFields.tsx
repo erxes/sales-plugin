@@ -188,26 +188,22 @@ export const TillFields = () => {
   );
 };
 
-/** Stock checks, whole quantities and eBarimt receipts. */
-export const RuleFields = () => {
+/** Refusing to sell what is out of stock, and the categories sold without it. */
+const StockCheckFields = () => {
   const { t } = useTranslation('sales');
   const { control } = usePosForm();
   const checkRemainder = useWatch({ control, name: 'checkRemainder' });
 
   return (
-    <SettingsSection
-      title={t('pos-rules', 'Selling rules')}
-      description={t('pos-rules-hint', 'Stock, quantities and receipts.')}
-    >
-      <SwitchSetting
-        control={control}
-        name="showRemainder"
-        label={t('pos-show-remainder', 'Show stock on the till')}
-      />
+    <>
       <SwitchSetting
         control={control}
         name="checkRemainder"
         label={t('pos-check-remainder', 'Refuse to sell what is out of stock')}
+        description={t(
+          'pos-check-remainder-hint',
+          'With a branch, the stock is the online store’s at that branch.',
+        )}
       />
       {checkRemainder && (
         <FieldGrid>
@@ -228,6 +224,26 @@ export const RuleFields = () => {
           </SettingField>
         </FieldGrid>
       )}
+    </>
+  );
+};
+
+/** Stock checks, whole quantities and eBarimt receipts. */
+export const RuleFields = () => {
+  const { t } = useTranslation('sales');
+  const { control } = usePosForm();
+
+  return (
+    <SettingsSection
+      title={t('pos-rules', 'Selling rules')}
+      description={t('pos-rules-hint', 'Stock, quantities and receipts.')}
+    >
+      <SwitchSetting
+        control={control}
+        name="showRemainder"
+        label={t('pos-show-remainder', 'Show stock on the till')}
+      />
+      <StockCheckFields />
       <SwitchSetting
         control={control}
         name="saveRemainder"
