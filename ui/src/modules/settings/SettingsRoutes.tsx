@@ -15,6 +15,7 @@ import {
   IconSitemap,
   IconWallet,
   IconTicket,
+  IconTruckDelivery,
 } from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +42,7 @@ import { ScoreCampaignPage } from '@/loyalty/scores/settings/ScoreCampaignPage.t
 import { ScoreCampaignsPage } from '@/loyalty/scores/settings/ScoreCampaignsPage.tsx';
 import { VoucherCampaignPage } from '@/loyalty/vouchers/settings/VoucherCampaignPage.tsx';
 import { VoucherCampaignsPage } from '@/loyalty/vouchers/settings/VoucherCampaignsPage.tsx';
+import { PapaAccountPage } from '@/papa/PapaAccountPage.tsx';
 import { PlacePage } from '@/places/PlacePage.tsx';
 import { PlacesPage } from '@/places/PlacesPage.tsx';
 import { PlanPage } from '@/pricing/PlanPage.tsx';
@@ -174,6 +176,13 @@ const SalesSettingsGroup = () => {
             name={t('product-places', 'Product places')}
             icon={IconPackages}
           />
+          {me.sees('papa.view') && (
+            <NavigationMenuLinkItem
+              to={paths.settingsPapa}
+              name={t('papa', 'Papa delivery')}
+              icon={IconTruckDelivery}
+            />
+          )}
           {me.sees('pricing.view') && (
             <NavigationMenuLinkItem
               to={paths.settingsPricing}
@@ -266,6 +275,7 @@ export const SettingsRoutes = () => {
         <Route path="pipelines/:pipelineId" element={<PipelinePage />} />
         <Route path="pos" element={<PosListPage />} />
         <Route path="pos/:posId" element={<PosPage />} />
+        <Route path="papa" element={<PapaAccountPage />} />
         <Route path="places" element={<PlacesPage />} />
         <Route path="places/:id" element={<PlacePage />} />
         <Route path="pricing" element={<PlansPage />} />

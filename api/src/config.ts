@@ -22,6 +22,9 @@ const Env = z.object({
   CORE_UI_URL: z.url().optional(),
   /** Deal numbers' {year}{month}{day} and day-based reports use this IANA time zone. */
   TIMEZONE: z.string().default('UTC'),
+  /** Papa Logistic's API: an organisation picks live or test, and its secret goes only here. */
+  PAPA_LIVE_URL: z.url().default('https://api.papa.mn/api/v4'),
+  PAPA_TEST_URL: z.url().default('https://dev-api.papa.mn/api/v4'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   VERSION: z.string().default('0.1.0'),
   /** Traces go to this OTLP collector; the SDK reads the other OTEL_* variables itself. */
@@ -40,6 +43,10 @@ export const config = {
   uiDir: env.UI_DIR,
   coreUiOrigin: new URL(env.CORE_UI_URL ?? env.CORE_URL).origin,
   timeZone: env.TIMEZONE,
+  papaUrls: {
+    live: env.PAPA_LIVE_URL.replace(/\/+$/, ''),
+    test: env.PAPA_TEST_URL.replace(/\/+$/, ''),
+  },
   logLevel: env.LOG_LEVEL,
   version: env.VERSION,
   tracing: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),

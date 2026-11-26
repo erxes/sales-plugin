@@ -27,6 +27,7 @@ import { voucherProcedures } from '#/modules/loyalty/vouchers/vouchers.ts';
 import { me } from '#/modules/me.ts';
 import { posCoverProcedures } from '#/modules/pos/covers.ts';
 import { posOrderProcedures } from '#/modules/pos/orders.ts';
+import { papaProcedures } from '#/modules/papa/papa.ts';
 import { paymentProcedures } from '#/modules/payments/payments.ts';
 import { placeProcedures } from '#/modules/places/places.ts';
 import { posProcedures } from '#/modules/pos/pos.ts';
@@ -56,6 +57,7 @@ export const router = {
   posPasswords: posPasswordProcedures,
   posOrders: posOrderProcedures,
   posCovers: posCoverProcedures,
+  papa: papaProcedures,
   ebarimt: { ...settingsProcedures, ...receiptProcedures },
   ebarimtRules: ruleProcedures,
   ebarimtGroups: groupProcedures,

@@ -95,10 +95,14 @@ export default defineConfig({
           include: ['src/**/*.test.ts'],
           environment: 'node',
           setupFiles: [resolve(import.meta.dirname, 'api/src/test/setup.ts')],
+          // One Papa stand-in for every file, as core is faked (src/test/fake-papa.ts).
+          globalSetup: [resolve(import.meta.dirname, 'api/src/test/papa-global.ts')],
           // config.ts needs these; tests never reach core.
           env: {
             CORE_URL: 'http://127.0.0.1:9',
             PLUGIN_SECRET: 'test-secret-'.padEnd(32, 'x'),
+            PAPA_LIVE_URL: 'http://127.0.0.1:29418/api/v4',
+            PAPA_TEST_URL: 'http://127.0.0.1:29418/api/v4',
             LOG_LEVEL: 'silent',
           },
         },

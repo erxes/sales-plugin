@@ -26,6 +26,7 @@ import { BuyersPage } from '@/pos/reports/BuyersPage.tsx';
 import { ProductSalesPage } from '@/pos/reports/ProductSalesPage.tsx';
 import { SoldLinesPage } from '@/pos/reports/SoldLinesPage.tsx';
 import { SummaryPage } from '@/pos/reports/SummaryPage.tsx';
+import { DeliveriesPage } from '@/papa/DeliveriesPage.tsx';
 import { SettingsRoutes } from '@/settings/SettingsRoutes.tsx';
 import { registerTranslations } from '~/i18n/i18n.ts';
 import { addSalesStyles } from '~/pluginStyles.ts';
@@ -74,6 +75,7 @@ const MainRoutes = () => {
         <Route path="pos/:posId/lines" element={<SoldLinesPage />} />
         <Route path="pos/:posId/summary" element={<SummaryPage />} />
         <Route path="pos/:posId/buyers" element={<BuyersPage />} />
+        <Route path="pos/:posId/deliveries" element={<DeliveriesPage />} />
         <Route path="orders/:id" element={<MovedRecord to={orderPath} />} />
         <Route path="covers/:id" element={<MovedRecord to={coverPath} />} />
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
