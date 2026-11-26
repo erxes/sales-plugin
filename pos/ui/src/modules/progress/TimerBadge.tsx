@@ -1,6 +1,6 @@
 import { ClockIcon, TimerIcon, TimerOffIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -30,9 +30,15 @@ export const TimerBadge = ({ date, isDueDate }: { date: Date; isDueDate: boolean
   const Icon = late ? TimerOffIcon : isDueDate ? TimerIcon : ClockIcon;
 
   return (
-    <Badge variant={late ? 'destructive' : 'outline'}>
-      <Icon className="mr-1 h-4 w-4" />
+    <span
+      className={cn(
+        'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-sm font-semibold tabular-nums',
+        late ? 'bg-destructive text-destructive-foreground' : 'bg-muted text-foreground',
+      )}
+      title={isDueDate ? 'Дуусах хүртэл' : 'Сүүлд өөрчилснөөс хойш'}
+    >
+      <Icon className="size-4" aria-hidden />
       {distance(date, now)}
-    </Badge>
+    </span>
   );
 };

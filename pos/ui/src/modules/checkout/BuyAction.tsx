@@ -81,7 +81,10 @@ export const BuyAction = () => {
     if (pressed === 'order') {
       kitchen.printFor(saved);
       setInitial(config.pos.allowTypes[0]);
-      toast({ description: `#${saved.number.split('_')[1] ?? saved.number} захиалга бүртгэгдлээ` });
+      toast({
+        variant: 'success',
+        description: `#${saved.number.split('_')[1] ?? saved.number} захиалга бүртгэгдлээ`,
+      });
     }
   });
 

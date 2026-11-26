@@ -18,32 +18,30 @@ import { onError } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { OrderRow } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { activeOrderIdAtom } from '@/store/cart.store';
 import { setInitialAtom } from '@/store/order.store';
+import { useHistoryPanel } from './useHistoryPanel';
 
-/** Deletes an unpaid order after asking, with the POS's order password when it has one. */
-export const OrderCancel = ({
-  order,
-  open,
-  onOpenChange,
-}: {
-  order: OrderRow;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) => {
+const BUTTON_CLASS = 'mt-0 h-8 rounded px-3 text-[13px] font-semibold';
+
+/** Deletes an unpaid order once the cashier confirms, with the POS's order password if it has one. */
+const useCancel = (order: OrderRow, close: () => void) => {
   const { config } = useConfig();
   const queryClient = useQueryClient();
   const activeId = useAtomValue(activeOrderIdAtom);
   const setInitial = useSetAtom(setInitialAtom);
+  const [panel, setPanel] = useHistoryPanel();
   const [wrong, setWrong] = useState(false);
-  const hasPassword = Boolean(config.pos.orderPassword);
 
   const cancel = useMutation(
     orpc.orders.cancel.mutationOptions({
       onSuccess: async () => {
-        onOpenChange(false);
+        close();
 
         if (activeId === order.id) setInitial(config.pos.allowTypes[0]);
+
+        if (panel?.id === order.id) setPanel(null);
 
         await refreshOrders(queryClient);
       },
@@ -55,23 +53,63 @@ export const OrderCancel = ({
         }
 
         onError(error.message);
-        onOpenChange(false);
+        close();
       },
     }),
   );
 
+  return { cancel, wrong, setWrong, hasPassword: Boolean(config.pos.orderPassword) };
+};
+
+const PasswordField = ({ wrong, onChange }: { wrong: boolean; onChange: () => void }) => (
+  <div className="grid gap-2">
+    <Label
+      htmlFor="cancel-password"
+      className="font-mono text-xs font-semibold uppercase leading-none text-zinc-400 dark:text-zinc-500"
+    >
+      Нууц үг
+    </Label>
+    <Input
+      id="cancel-password"
+      type="password"
+      name="password"
+      autoComplete="off"
+      autoFocus
+      aria-invalid={wrong || undefined}
+      className="h-8 rounded-sm border-0 px-3 text-[13px] shadow-xs aria-invalid:shadow-focus-destructive"
+      onChange={onChange}
+    />
+    <p className={cn('text-xs', wrong ? 'text-destructive' : 'text-muted-foreground')}>
+      {wrong ? 'Нууц үг буруу байна' : 'Баталгаажуулах нууц үгээ оруулна уу'}
+    </p>
+  </div>
+);
+
+/** Asks before deleting an unpaid order; the hub checks the order password. */
+export const OrderCancel = ({
+  order,
+  open,
+  onOpenChange,
+}: {
+  order: OrderRow;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) => {
+  const { cancel, wrong, setWrong, hasPassword } = useCancel(order, () => onOpenChange(false));
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="border shadow-lg sm:rounded-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-destructive">
-            Та {order.number} дугаартай захиалгыг устгахдаа итгэлтэй байна уу?
+          <AlertDialogTitle className="text-lg">
+            <span className="tabular-nums">{order.number}</span> дугаартай захиалгыг устгах уу?
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            Энэ үйлдлийг буцаах боломжгүй. Энэ нь таны захиалгийг бүрмөсөн устгана
+          <AlertDialogDescription className="text-sm">
+            Энэ үйлдлийг буцаах боломжгүй. Захиалга бүрмөсөн устгагдана.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <form
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
 
@@ -83,24 +121,15 @@ export const OrderCancel = ({
             });
           }}
         >
-          {hasPassword && (
-            <div>
-              <Label htmlFor={`cancel-pass-${order.id}`}>Нууц үг</Label>
-              <Input
-                id={`cancel-pass-${order.id}`}
-                type="password"
-                name="password"
-                autoComplete="off"
-                className="my-1 block"
-              />
-              <div className={wrong ? 'text-destructive' : 'text-muted-foreground'}>
-                Баталгаажуулах нууц {wrong && 'зөв'} үгээ оруулана уу
-              </div>
-            </div>
-          )}
-          <AlertDialogFooter className="pt-6">
-            <AlertDialogCancel>Болих</AlertDialogCancel>
-            <Button variant="destructive" type="submit" loading={cancel.isPending}>
+          {hasPassword && <PasswordField wrong={wrong} onChange={() => setWrong(false)} />}
+          <AlertDialogFooter className="pt-2">
+            <AlertDialogCancel className={BUTTON_CLASS}>Болих</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              type="submit"
+              loading={cancel.isPending}
+              className={BUTTON_CLASS}
+            >
               Устгах
             </Button>
           </AlertDialogFooter>

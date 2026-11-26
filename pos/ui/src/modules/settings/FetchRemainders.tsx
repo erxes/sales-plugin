@@ -10,7 +10,7 @@ export const FetchRemainders = () => {
   const refetch = useMutation(
     orpc.remainders.refetch.mutationOptions({
       onSuccess: async ({ count }) => {
-        toast({ description: `${count} барааны үлдэгдэл татлаа` });
+        toast({ variant: 'success', description: `${count} барааны үлдэгдэл татлаа` });
         await queryClient.invalidateQueries({ queryKey: orpc.remainders.key() });
       },
       onError: ({ message }) => onError(message),
@@ -19,7 +19,7 @@ export const FetchRemainders = () => {
 
   return (
     <SettingsButton loading={refetch.isPending} onClick={() => refetch.mutate({})}>
-      Fetch remainders
+      Үлдэгдэл татах
     </SettingsButton>
   );
 };

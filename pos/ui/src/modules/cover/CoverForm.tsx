@@ -1,111 +1,186 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlarmCheckIcon } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import {
+  AlarmCheckIcon,
+  CheckIcon,
+  CreditCardIcon,
+  InfoIcon,
+  LandmarkIcon,
+  Loader2Icon,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { onError, toast } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
-import { orpc } from '@/lib/orpc';
 import type { Cover } from '@/lib/types';
-import { CoverAmounts } from './CoverAmounts';
-import { CoverDates } from './CoverDates';
-import { countedDetails, countingOf, typesOf } from './coverDetails';
-import { hasSettled, settlingBanks, terminalNoteId } from './settled';
-import { useTerminalFetch } from './useTerminalFetch';
+import { cn } from '@/lib/utils';
+import { RecordSidePanel } from '@/modules/record-side-panel/RecordSidePanel';
+import type { RecordSidePanelTab } from '@/modules/record-side-panel/RecordSidePanelTabs';
+import { CoverCash } from './CoverCash';
+import { CoverDescription } from './CoverDescription';
+import { type PaymentRow, paymentRows } from './coverDetails';
+import { CoverPayments } from './CoverPayments';
+import { CoverPeriod } from './CoverPeriod';
+import { CoverTerminals } from './CoverTerminals';
+import { CoverTotals } from './CoverTotals';
+import { settlingBanks } from './settled';
+import type { AutosaveState } from './useAutosave';
+import { type CoverFormState, TERMINALS_TAB, useCoverForm } from './useCoverForm';
 
-/** Counts the sales up to an end into the cash-up `id` names, or into a new one. */
-export const useFetchAmounts = (id: string | undefined, onFetched: (cover: Cover) => void) => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (endAt: Date) => orpc.covers.fetchAmounts.call({ id, endAt }),
-    onSuccess: async (cover) => {
-      queryClient.setQueryData(orpc.covers.detail.queryKey({ input: { id: cover.id } }), cover);
-      await queryClient.invalidateQueries({ queryKey: orpc.covers.list.key() });
-      onFetched(cover);
-    },
-    onError: ({ message }) => onError(message),
-  });
+const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
+  idle: 'Өөрчлөлт шууд хадгалагдана',
+  saving: 'Хадгалж байна…',
+  saved: 'Хадгалагдсан',
 };
 
+/** The save bar: whether the counts have saved yet, and Save, which checks and closes. */
+const CoverFooter = ({ form }: { form: CoverFormState }) => (
+  <div className="flex flex-none flex-col gap-1.5 border-t bg-background p-2">
+    <p role="status" className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+      {form.autosaveState === 'saving' ? (
+        <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+      ) : (
+        <CheckIcon className="size-3.5" aria-hidden="true" />
+      )}
+      {AUTOSAVE_LABEL[form.autosaveState]}
+    </p>
+    <Button
+      className="h-8 w-full gap-1.5 rounded text-[13px] font-medium"
+      loading={form.saving}
+      disabled={form.locked}
+      onClick={form.onSave}
+    >
+      {!form.saving && <AlarmCheckIcon className="size-4" />}
+      Хаалт хадгалах
+    </Button>
+  </div>
+);
+
+/** The period, the cash by notes, the totals and the note, with the save bar under them. */
+const CoverOverview = ({
+  cover,
+  form,
+  rows,
+}: {
+  cover: Cover;
+  form: CoverFormState;
+  rows: PaymentRow[];
+}) => (
+  <>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="border-b px-3 pb-2">
+        <CoverPeriod
+          beginAt={cover.beginAt}
+          endAt={cover.endAt}
+          locked={form.locked}
+          loading={form.amounts.isPending}
+          onFetch={form.amounts.mutate}
+        />
+        <fieldset disabled={form.locked} className="min-w-0">
+          <CoverCash
+            counts={form.counting.counts}
+            onCounts={(counts) => form.onCounting({ ...form.counting, counts })}
+          />
+        </fieldset>
+        <CoverTotals rows={rows} />
+      </div>
+      <div className="px-3 py-2">
+        <CoverDescription
+          value={form.counting.description}
+          onChange={(description) => form.onCounting({ ...form.counting, description })}
+          disabled={form.locked}
+          terminal={form.terminal}
+        />
+      </div>
+    </div>
+    {cover.status !== 'confirm' && <CoverFooter form={form} />}
+  </>
+);
+
+const TabBody = ({ locked, children }: { locked: boolean; children: ReactNode }) => (
+  <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
+    <fieldset disabled={locked} className="flex w-full max-w-3xl flex-col gap-6">
+      {children}
+    </fieldset>
+  </div>
+);
+
 /**
- * A cash-up being counted: its end, what the sales up to it came to, and what the cashier
- * counted. Fetching the amounts again starts every type but cash at what was sold, as the old
- * client did. Save needs each bank's terminal settled. A confirmed cash-up only shows.
+ * A cash-up being counted: the overview, then the other payment types and the banks' terminals
+ * in their own tabs when the POS has them. Expanded, the overview stays on the left.
  */
-export const CoverForm = ({ cover }: { cover: Cover }) => {
+export const CoverForm = ({
+  cover,
+  isPage,
+  onDone,
+}: {
+  cover: Cover;
+  isPage: boolean;
+  onDone: () => void;
+}) => {
   const { config, currency } = useConfig();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [counting, setCounting] = useState(() => countingOf(cover, currency));
-  const [checked, setChecked] = useState(false);
-  const types = typesOf(config, cover);
+  const form = useCoverForm(cover, onDone);
+  const rows = paymentRows(config, cover, form.counting, currency);
+  const others = rows.filter((row) => row.type !== 'cash');
+  const banks = settlingBanks(config, form.types);
+  const overview = <CoverOverview cover={cover} form={form} rows={rows} />;
 
-  const saveCounts = async () => {
-    const saved = await orpc.covers.save.call({
-      id: cover.id,
-      description: counting.description || null,
-      details: countedDetails(types, counting, currency),
-    });
+  const onCounted = (type: string, counted: number) =>
+    form.onCounting({ ...form.counting, counted: { ...form.counting.counted, [type]: counted } });
 
-    queryClient.setQueryData(orpc.covers.detail.queryKey({ input: { id: saved.id } }), saved);
-  };
+  const tabs: RecordSidePanelTab[] = [
+    ...(others.length
+      ? [
+          {
+            value: 'payments',
+            label: 'Бусад төлбөр',
+            icon: CreditCardIcon,
+            count: others.length,
+            content: (
+              <TabBody locked={form.locked}>
+                <CoverPayments rows={others} onCounted={onCounted} />
+              </TabBody>
+            ),
+          },
+        ]
+      : []),
+    ...(banks.length
+      ? [
+          {
+            value: TERMINALS_TAB,
+            label: 'Терминал',
+            icon: LandmarkIcon,
+            count: banks.length,
+            content: (
+              <TabBody locked={cover.status === 'confirm'}>
+                <CoverTerminals
+                  banks={banks}
+                  cover={cover}
+                  checked={form.checked}
+                  locked={form.locked}
+                  terminal={form.terminal}
+                />
+              </TabBody>
+            ),
+          },
+        ]
+      : []),
+  ];
 
-  const terminal = useTerminalFetch(cover, saveCounts);
-
-  const amounts = useFetchAmounts(cover.id, (found) =>
-    setCounting((typed) => ({ ...typed, counted: countingOf(found, currency).counted })),
-  );
-
-  const save = useMutation({
-    mutationFn: saveCounts,
-    onSuccess: async () => {
-      toast({ description: 'Хаалт хадгалагдлаа' });
-      await queryClient.invalidateQueries({ queryKey: orpc.covers.list.key() });
-      void navigate('/cover');
-    },
-    onError: ({ message }) => onError(message),
-  });
-
-  const disabled = cover.status === 'confirm' || terminal.busy;
-
-  /** Saves once every bank's terminal has settled; else shows the one still missing. */
-  const onSave = () => {
-    const missing = settlingBanks(config, types).find((bank) => !hasSettled(cover, bank));
-
-    setChecked(true);
-
-    if (missing) document.getElementById(terminalNoteId(missing))?.focus();
-    else save.mutate();
-  };
+  if (!tabs[0])
+    return (
+      <div
+        className={cn('flex min-h-0 w-full flex-1 flex-col', isPage && 'mx-auto max-w-xl border-x')}
+      >
+        {overview}
+      </div>
+    );
 
   return (
-    <div className="flex-auto overflow-hidden">
-      <ScrollArea className="h-full max-h-full px-5 py-4">
-        <div className="flex items-start justify-between">
-          <CoverDates
-            beginAt={cover.beginAt}
-            endAt={cover.endAt}
-            disabled={disabled}
-            loading={amounts.isPending}
-            onFetch={amounts.mutate}
-          />
-          <Button className="mt-4" loading={save.isPending} disabled={disabled} onClick={onSave}>
-            <AlarmCheckIcon className="mr-1 h-4 w-4 -translate-x-1" />
-            Хадгалах
-          </Button>
-        </div>
-        <CoverAmounts
-          cover={cover}
-          types={types}
-          counting={counting}
-          onCounting={setCounting}
-          disabled={disabled}
-          checked={checked}
-          terminal={terminal}
-        />
-      </ScrollArea>
-    </div>
+    <RecordSidePanel.Tabs
+      overviewTab="detail"
+      overviewHeader={<span className="text-[13px] font-medium">Хаалтын мэдээлэл</span>}
+      expandedDefaultTab={tabs[0].value}
+      tabs={[{ value: 'detail', label: 'Дэлгэрэнгүй', icon: InfoIcon, content: overview }, ...tabs]}
+      value={form.tab}
+      onValueChange={form.setTab}
+    />
   );
 };

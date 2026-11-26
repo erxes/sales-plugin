@@ -1,95 +1,55 @@
-import { format } from 'date-fns';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { useConfig } from '@/hooks/useConfig';
-import { ORDER_TYPE_LABELS } from '@/lib/constants';
-import { formatNum, toMajor } from '@/lib/money';
+import { ShoppingCartIcon } from 'lucide-react';
+import { useRef } from 'react';
 import type { OrderRow } from '@/lib/types';
-import { HistoryItemAction } from './HistoryItemAction';
+import { RecordTable } from '@/modules/record-table/RecordTable';
+import { historyColumns } from './historyColumns';
 
-const HEADS = [
-  'Дугаар',
-  'Cтатус',
-  'Дүн',
-  'Төрөл',
-  'Үүсгэсэн огноо',
-  'Өөрчилсөн огноо',
-  'Төлбөр төлсөн огноо',
-  'Хэрэглэгч',
-  '',
-];
+const NoOrders = () => (
+  <div className="absolute inset-0 top-9 flex items-center justify-center">
+    <div className="flex flex-col items-center text-center">
+      <ShoppingCartIcon className="mb-6 h-12 w-12 text-zinc-400" strokeWidth={1.5} />
+      <h3 className="text-base font-semibold text-foreground">Захиалга олдсонгүй</h3>
+      <p className="mt-1 text-[13px] text-muted-foreground">Шүүлтүүрээ өөрчлөөд дахин хайна уу</p>
+    </div>
+  </div>
+);
 
-const when = (date: Date | null) => (date ? format(date, 'yyyy.MM.dd HH:mm') : '-');
-
-/** As many grey rows as a page holds, while it loads. */
-const LoadingList = ({ rows }: { rows: number }) =>
-  Array.from({ length: rows }, (_, row) => (
-    <TableRow key={row} style={{ height: 49 }}>
-      {HEADS.map((head) => (
-        <TableCell key={head}>
-          <Skeleton className="h-4 w-full" />
-        </TableCell>
-      ))}
-    </TableRow>
-  ));
-
-/** The orders of a history page, as the old client's columns; each row has its actions. */
+/** The orders as a record table; scrolling to its end loads the next page while there is one. */
 export const HistoryTable = ({
   orders,
   loading,
+  hasNextPage,
+  onLoadMore,
   perPage,
-  onDetail,
 }: {
   orders: OrderRow[];
   loading: boolean;
+  hasNextPage: boolean;
+  onLoadMore: () => void;
   perPage: number;
-  onDetail: (id: string) => void;
 }) => {
-  const { config, currency } = useConfig();
-  const emails = new Map(config.users.map((user) => [user.id, user.email ?? '']));
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="mx-4 mt-4 rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {HEADS.map((head) => (
-              <TableHead key={head}>{head}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading ? (
-            <LoadingList rows={perPage} />
-          ) : (
-            orders.map((order) => (
-              <TableRow key={order.id}>
-                <TableCell>{order.number}</TableCell>
-                <TableCell>
-                  <Badge>{order.status}</Badge>
-                </TableCell>
-                <TableCell>{formatNum(toMajor(order.totalAmount, currency))}</TableCell>
-                <TableCell>{ORDER_TYPE_LABELS[order.type]}</TableCell>
-                <TableCell>{when(order.createdAt)}</TableCell>
-                <TableCell>{when(order.updatedAt)}</TableCell>
-                <TableCell>{when(order.paidAt)}</TableCell>
-                <TableCell>{(order.userId && emails.get(order.userId)) || '-'}</TableCell>
-                <TableCell>
-                  <HistoryItemAction order={order} onDetail={() => onDetail(order.id)} />
-                </TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-    </div>
+    <RecordTable.Provider
+      columns={historyColumns}
+      data={orders}
+      stickyColumns={['more', 'number']}
+      tableId="pos_orders_history"
+      className="h-full"
+    >
+      <RecordTable.Scroll ref={scrollRef}>
+        <RecordTable>
+          <RecordTable.Header showColumnSelector />
+          <RecordTable.Body>
+            {loading ? <RecordTable.RowSkeleton rows={perPage} /> : <RecordTable.RowList />}
+            {!loading && hasNextPage && (
+              <RecordTable.RowSkeleton rows={3} handleInView={onLoadMore} root={scrollRef} />
+            )}
+          </RecordTable.Body>
+        </RecordTable>
+      </RecordTable.Scroll>
+      {!loading && !orders.length && <NoOrders />}
+    </RecordTable.Provider>
   );
 };

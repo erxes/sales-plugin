@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownIcon, XIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { onError } from '@/components/ui/use-toast';
@@ -11,6 +10,7 @@ import type { OrderRow } from '@/lib/types';
 const DoneOrderAction = ({ id, complete }: { id: string; complete?: boolean }) => {
   const queryClient = useQueryClient();
   const Icon = complete ? XIcon : ArrowDownIcon;
+  const label = complete ? 'Захиалгыг бүрэн дуусгах' : 'Захиалгыг буцаах';
 
   const change = useMutation(
     orpc.orders.changeStatus.mutationOptions({
@@ -23,42 +23,36 @@ const DoneOrderAction = ({ id, complete }: { id: string; complete?: boolean }) =
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-2 hover:bg-green-400 hover:text-white"
-            iconOnly
-            loading={change.isPending}
-            aria-label={complete ? 'Захиалгыг бүрэн дуусгах' : 'Захиалгыг буцаах'}
+          <button
+            type="button"
+            aria-label={label}
+            disabled={change.isPending}
+            className="flex h-full w-8 items-center justify-center transition-colors hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
             onClick={() => change.mutate({ id, status: complete ? 'complete' : 'reDoing' })}
           >
-            <Icon className="h-5 w-5" />
-          </Button>
+            <Icon className="size-4" strokeWidth={2.5} aria-hidden />
+          </button>
         </TooltipTrigger>
-        <TooltipContent>
-          <p>{complete ? 'Захиалгыг бүрэн дуусгах' : 'Захиалгыг буцаах'}</p>
-        </TooltipContent>
+        <TooltipContent>{label}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
 };
 
-const DoneOrder = ({ order }: { order: OrderRow }) => (
-  <Button className="mx-1 space-x-1 bg-green-500 px-0 hover:bg-green-500" size="sm" Component="div">
-    <DoneOrderAction id={order.id} />
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger>
-          <span className="font-extrabold">{order.number.split('_')[1]}</span>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>{order.number}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-    <DoneOrderAction id={order.id} complete />
-  </Button>
-);
+/** A ready order's number, between sending it back and completing it. */
+const DoneOrder = ({ order }: { order: OrderRow }) => {
+  const [day, number] = order.number.split('_');
+
+  return (
+    <div className="flex h-9 flex-none items-stretch overflow-hidden rounded-lg bg-success text-success-foreground shadow-xs">
+      <DoneOrderAction id={order.id} />
+      <span className="flex items-center px-1 text-lg font-black tabular-nums" title={day}>
+        {number}
+      </span>
+      <DoneOrderAction id={order.id} complete />
+    </div>
+  );
+};
 
 /** The kitchen's ready orders across its header, last readied first. */
 export const DoneOrders = () => {
@@ -69,8 +63,8 @@ export const DoneOrders = () => {
   );
 
   return (
-    <ScrollArea orientation="horizontal">
-      <div className="flex items-center py-1">
+    <ScrollArea orientation="horizontal" className="min-w-0 flex-auto">
+      <div className="flex h-12 items-center gap-2 pr-2">
         {(data?.orders ?? []).map((order) => (
           <DoneOrder key={order.id} order={order} />
         ))}

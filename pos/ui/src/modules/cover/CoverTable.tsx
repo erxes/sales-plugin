@@ -1,149 +1,173 @@
-import { ArrowUpDownIcon, CheckCircle2Icon, CircleIcon, XCircleIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+  CalendarClockIcon,
+  CalendarPlusIcon,
+  CalendarRangeIcon,
+  CircleDotIcon,
+  CloudIcon,
+  TimerResetIcon,
+  UserIcon,
+  UserPenIcon,
+} from 'lucide-react';
 import { useConfig } from '@/hooks/useConfig';
 import { formatDate } from '@/lib/dates';
 import type { Cover } from '@/lib/types';
+import { RelativeDateDisplay } from '@/modules/display/RelativeDateDisplay';
+import { RecordTable } from '@/modules/record-table/RecordTable';
+import {
+  RecordTableInlineAnchor,
+  RecordTableInlineCell,
+} from '@/modules/record-table/RecordTableInline';
 import { CoverItemAction } from './CoverItemAction';
+import { CoverStatusBadge, CoverSyncState } from './CoverStatus';
 
-const STATUS_ICONS: Record<Cover['status'], typeof CircleIcon> = {
-  new: CircleIcon,
-  reconf: XCircleIcon,
-  confirm: CheckCircle2Icon,
-};
+const DateCell = ({ value }: { value: Date | null }) => (
+  <RecordTableInlineCell className="text-xs font-medium text-muted-foreground">
+    <RelativeDateDisplay value={value}>
+      <RelativeDateDisplay.Value value={value} />
+    </RelativeDateDisplay>
+  </RecordTableInlineCell>
+);
 
-const PAGE_SIZE = 10;
+/** A cashier by their email, behind its first letter. */
+const UserCell = ({ userId }: { userId: string | null }) => {
+  const { config } = useConfig();
+  const email = config.users.find((user) => user.id === userId)?.email;
 
-/**
- * The cash-up's status, and under a confirmed one whether erxes has it yet: the hub sends it once
- * it is online, and shows why erxes refused one.
- */
-const Status = ({ cover }: { cover: Cover }) => {
-  const Icon = STATUS_ICONS[cover.status];
-  const waiting = cover.status === 'confirm' && cover.syncState !== 'synced';
+  if (!email) return <RecordTableInlineCell />;
 
   return (
-    <div className="min-w-[100px]">
-      <div className="flex items-center">
-        <Icon className="mr-2 h-4 w-4 text-muted-foreground" />
-        <span>{cover.status}</span>
-      </div>
-      {waiting && cover.syncState !== 'refused' && (
-        <small className="text-muted-foreground">erxes рүү илгээгдээгүй</small>
-      )}
-      {waiting && cover.syncState === 'refused' && (
-        <small className="text-destructive">erxes татгалзсан: {cover.syncError}</small>
-      )}
-    </div>
+    <RecordTableInlineCell>
+      <span
+        aria-hidden="true"
+        className="inline-flex size-5 flex-none items-center justify-center rounded-full bg-muted text-[11px] uppercase text-muted-foreground"
+      >
+        {email.charAt(0)}
+      </span>
+      <span className="truncate">{email}</span>
+    </RecordTableInlineCell>
   );
 };
 
-/** Previous and Next, as the old table paged. */
-const Pager = ({
-  page,
-  pages,
-  onPage,
-}: {
-  page: number;
-  pages: number;
-  onPage: (page: number) => void;
-}) => (
-  <div className="flex items-center justify-end space-x-2 py-4">
-    <div className="space-x-2">
-      <Button variant="outline" size="sm" onClick={() => onPage(page - 1)} disabled={page === 0}>
-        Previous
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => onPage(page + 1)}
-        disabled={page >= pages - 1}
-      >
-        Next
-      </Button>
+const columnsOf = (
+  onOpen: (id: string) => void,
+  onPrint: (id: string) => void,
+): ColumnDef<Cover>[] => [
+  {
+    id: 'more',
+    size: 33,
+    enableHiding: false,
+    enableResizing: false,
+    header: () => null,
+    cell: ({ row }) => <CoverItemAction cover={row.original} onOpen={onOpen} onPrint={onPrint} />,
+  },
+  {
+    id: 'period',
+    size: 280,
+    header: () => <RecordTable.InlineHead icon={CalendarRangeIcon} label="Хугацаа" />,
+    cell: ({ row: { original } }) => (
+      <RecordTableInlineCell>
+        <RecordTableInlineAnchor className="tabular-nums" onClick={() => onOpen(original.id)}>
+          {formatDate(original.beginAt)}
+          <span className="px-1.5 text-muted-foreground">→</span>
+          {formatDate(original.endAt)}
+        </RecordTableInlineAnchor>
+      </RecordTableInlineCell>
+    ),
+  },
+  {
+    id: 'status',
+    size: 190,
+    header: () => <RecordTable.InlineHead icon={CircleDotIcon} label="Төлөв" />,
+    cell: ({ row }) => (
+      <RecordTableInlineCell>
+        <CoverStatusBadge status={row.original.status} />
+      </RecordTableInlineCell>
+    ),
+  },
+  {
+    id: 'sync',
+    size: 170,
+    header: () => <RecordTable.InlineHead icon={CloudIcon} label="erxes" />,
+    cell: ({ row }) => (
+      <RecordTableInlineCell className="text-xs font-medium">
+        <CoverSyncState cover={row.original} />
+      </RecordTableInlineCell>
+    ),
+  },
+  {
+    id: 'createdUser',
+    size: 230,
+    header: () => <RecordTable.InlineHead icon={UserIcon} label="Үүсгэсэн" />,
+    cell: ({ row }) => <UserCell userId={row.original.userId} />,
+  },
+  {
+    id: 'createdAt',
+    size: 160,
+    header: () => <RecordTable.InlineHead icon={CalendarPlusIcon} label="Үүсгэсэн огноо" />,
+    cell: ({ row }) => <DateCell value={row.original.createdAt} />,
+  },
+  {
+    id: 'updatedBy',
+    size: 230,
+    header: () => <RecordTable.InlineHead icon={UserPenIcon} label="Өөрчилсөн" />,
+    cell: ({ row }) => <UserCell userId={row.original.updatedBy} />,
+  },
+  {
+    id: 'updatedAt',
+    size: 160,
+    header: () => <RecordTable.InlineHead icon={CalendarClockIcon} label="Өөрчилсөн огноо" />,
+    cell: ({ row }) => <DateCell value={row.original.updatedAt} />,
+  },
+];
+
+const EmptyCovers = () => (
+  <div className="absolute inset-0 top-9 flex items-center justify-center">
+    <div className="flex flex-col items-center text-center">
+      <TimerResetIcon className="mb-6 size-12 text-zinc-400" strokeWidth={1.5} />
+      <h3 className="text-base font-semibold text-foreground">Хаалт олдсонгүй</h3>
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        Шүүлтүүрээ өөрчлөх эсвэл шинэ хаалт нэмнэ үү
+      </p>
     </div>
   </div>
 );
 
-/** The cash-ups, ten a page, sorted by their start when the date header is pressed. */
-export const CoverTable = ({ covers }: { covers: Cover[] }) => {
-  const { config } = useConfig();
-  const [ascending, setAscending] = useState<boolean | null>(null);
-  const [page, setPage] = useState(0);
-  const emails = new Map(config.users.map((user) => [user.id, user.email ?? '']));
-
-  const sorted =
-    ascending === null
-      ? covers
-      : covers.toSorted(
-          (a, b) => (a.beginAt.getTime() - b.beginAt.getTime()) * (ascending ? 1 : -1),
-        );
-
-  const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const current = Math.min(page, pages - 1);
-  const rows = sorted.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
-
-  return (
-    <div className="w-full py-4">
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>
-                <Button variant="ghost" onClick={() => setAscending(ascending !== true)}>
-                  огноо/эхлэх - төгсөх/
-                  <ArrowUpDownIcon className="ml-2 h-4 w-4" />
-                </Button>
-              </TableHead>
-              <TableHead>Tөлөв</TableHead>
-              <TableHead>Хаалт үүсгэсэн</TableHead>
-              <TableHead>Хаалт өөрчилсөн</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((cover) => (
-              <TableRow key={cover.id}>
-                <TableCell>
-                  <div className="lowercase">
-                    {formatDate(cover.beginAt)} - {formatDate(cover.endAt)}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Status cover={cover} />
-                </TableCell>
-                <TableCell>
-                  <div className="lowercase">{emails.get(cover.userId) || '-'}</div>
-                </TableCell>
-                <TableCell>
-                  <div className="lowercase">
-                    {(cover.updatedBy && emails.get(cover.updatedBy)) || '-'}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <CoverItemAction cover={cover} />
-                </TableCell>
-              </TableRow>
-            ))}
-            {!rows.length && (
-              <TableRow>
-                <TableCell colSpan={5} className="h-24 text-center">
-                  No results.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <Pager page={current} pages={pages} onPage={setPage} />
-    </div>
-  );
-};
+/**
+ * The cash-ups in a record table: the period opens one in the side panel, the row's menu acts on
+ * it. More rows load as the last ones scroll into view.
+ */
+export const CoverTable = ({
+  covers,
+  loading,
+  hasMore,
+  onLoadMore,
+  onOpen,
+  onPrint,
+}: {
+  covers: Cover[];
+  loading: boolean;
+  hasMore: boolean;
+  onLoadMore: () => void;
+  onOpen: (id: string) => void;
+  onPrint: (id: string) => void;
+}) => (
+  <RecordTable.Provider
+    columns={columnsOf(onOpen, onPrint)}
+    data={covers}
+    stickyColumns={['more', 'period']}
+    tableId="pos_covers"
+    className="h-full"
+  >
+    <RecordTable.Scroll>
+      <RecordTable>
+        <RecordTable.Header showColumnSelector />
+        <RecordTable.Body>
+          {loading ? <RecordTable.RowSkeleton rows={12} /> : <RecordTable.RowList />}
+          {!loading && hasMore && <RecordTable.RowSkeleton handleInView={onLoadMore} />}
+        </RecordTable.Body>
+      </RecordTable>
+    </RecordTable.Scroll>
+    {!loading && !hasMore && !covers.length && <EmptyCovers />}
+  </RecordTable.Provider>
+);

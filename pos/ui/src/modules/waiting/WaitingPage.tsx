@@ -1,14 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HourglassIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { Link } from 'react-router';
 import { Loader } from '@/components/ui/loader';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useConfig } from '@/hooks/useConfig';
 import { useLiveOrders } from '@/hooks/useLiveOrders';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { OrderRow } from '@/lib/types';
-import { HeaderLayout } from '@/modules/header/HeaderLayout';
+import { HeaderLayout, HeaderTitle } from '@/modules/header/HeaderLayout';
 
 /**
  * Completes each ready order once it has shown `waitMs`, as the old screen did, so it leaves the
@@ -66,10 +65,9 @@ export const WaitingPage = () => {
   return (
     <>
       <HeaderLayout>
-        <Link className="inline-flex items-end text-sm font-semibold" to="/waiting">
-          <HourglassIcon className="mr-1" />
+        <HeaderTitle href="/waiting" Icon={HourglassIcon}>
           Хүлээлгийн дэлгэц
-        </Link>
+        </HeaderTitle>
       </HeaderLayout>
       {isLoading ? (
         <Loader />

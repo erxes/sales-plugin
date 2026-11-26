@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { onError } from '@/components/ui/use-toast';
+import { onError, toast } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
 import { useHotkey } from '@/hooks/useHotkey';
@@ -83,6 +83,12 @@ const useSettle = (setOpen: (open: boolean) => void, setPrinting: (id: string) =
 
         if (failed) {
           onError(`И-баримт гарсангүй: ${failed.error ?? ''}. Түүхээс дахин илгээнэ үү.`);
+        } else {
+          toast({
+            variant: 'success',
+            title: 'Төлбөр амжилттай төлөгдлөө',
+            description: `Захиалга #${paid.number.split('_')[1] ?? paid.number}`,
+          });
         }
 
         setOpen(false);

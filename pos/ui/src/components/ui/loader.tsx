@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export const LoaderIcon = ({ className, ...rest }: LucideProps) => (
-  <Loader2Icon className={cn('animate-spin h-5 w-5 mr-2', className)} {...rest} />
+  <Loader2Icon className={cn('animate-spin h-5 w-5 mr-2 text-primary', className)} {...rest} />
 );
 
 const LoaderWrapper = ({
@@ -15,7 +15,13 @@ const LoaderWrapper = ({
   children: ReactNode;
   style?: CSSProperties;
 }) => (
-  <div style={style} className={cn('flex items-center justify-center flex-auto', className)}>
+  <div
+    style={style}
+    className={cn(
+      'flex items-center justify-center flex-auto font-medium text-muted-foreground',
+      className,
+    )}
+  >
     {children}
   </div>
 );
