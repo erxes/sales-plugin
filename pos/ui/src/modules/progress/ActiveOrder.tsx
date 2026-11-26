@@ -1,79 +1,50 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
+import { cva } from 'class-variance-authority';
 import { useAtomValue } from 'jotai';
-import { CheckIcon, ChevronsUpDownIcon, SoupIcon, TruckIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { AlarmClockIcon, CheckIcon, ChevronsUpDownIcon, SoupIcon, TruckIcon } from 'lucide-react';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { LoaderIcon } from '@/components/ui/loader';
-import { Toggle } from '@/components/ui/toggle';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { onError } from '@/components/ui/use-toast';
-import { orpc, refreshOrders } from '@/lib/orpc';
-import type { Order, OrderItem } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { columnNumberAtom, showItemsAtom } from '@/store/progress.store';
+import { ORDER_STATUS_LABELS, ORDER_TYPE_LABELS } from '@/lib/constants';
+import { orpc } from '@/lib/orpc';
+import type { Order } from '@/lib/types';
+import { showItemsAtom } from '@/store/progress.store';
+import { ActiveOrderItem, useAfterChange } from './ActiveOrderItem';
 import { TimerBadge } from './TimerBadge';
 
-/** What follows a change: the lists refreshed, and the kitchen ticket once the order is ready. */
-const useAfterChange = (onReady: () => void) => {
-  const queryClient = useQueryClient();
+/** Where the order is in the kitchen: new grey, being made or waiting amber. */
+const statusDot = cva('size-2 flex-none rounded-full', {
+  variants: {
+    status: {
+      new: 'bg-zinc-400',
+      doing: 'bg-amber-500',
+      reDoing: 'bg-amber-500',
+      pending: 'bg-amber-500',
+      done: 'bg-success',
+      complete: 'bg-success',
+      return: 'bg-zinc-400',
+    },
+  },
+  defaultVariants: { status: 'new' },
+});
 
-  return async (order: Order) => {
-    if (order.status === 'done') onReady();
+const DeliveryNote = z.object({ description: z.string() });
 
-    await refreshOrders(queryClient);
-  };
-};
+/** The order's note, or its delivery's; a long one is cut to 30 letters with the rest on hover. */
+const Description = ({ order }: { order: Order }) => {
+  const delivery = DeliveryNote.safeParse(order.deliveryInfo);
+  const description = order.description || (delivery.success ? delivery.data.description : '');
 
-const ActiveOrderItem = ({ item, onReady }: { item: OrderItem; onReady: () => void }) => {
-  const change = useMutation(
-    orpc.orders.changeItemStatus.mutationOptions({
-      onSuccess: useAfterChange(onReady),
-      onError: ({ message }) => onError(message),
-    }),
-  );
-
-  const Icon = item.isTake ? TruckIcon : SoupIcon;
-  const isDone = item.status === 'done';
-
-  return (
-    <div className="rounded hover:bg-slate-100">
-      <Toggle
-        disabled={change.isPending}
-        pressed={isDone}
-        className="peer h-auto w-full flex-col items-start py-2"
-        onPressedChange={() => change.mutate({ id: item.id, status: isDone ? 'confirm' : 'done' })}
-      >
-        <div className="flex w-full justify-between">
-          <span className={cn('inline-flex items-end text-xs', isDone && 'line-through')}>
-            {change.isPending ? <LoaderIcon /> : <Icon className="mr-1 h-5 w-5" />}
-            {item.name}
-          </span>
-          <b>x{item.quantity}</b>
-        </div>
-      </Toggle>
-      {item.description && (
-        <div className="w-full space-y-2 p-3 text-left text-xs peer-hover:bg-slate-100">
-          <Label htmlFor={`description-${item.id}`}>Тайлбар</Label>
-          <Input id={`description-${item.id}`} value={item.description} disabled />
-        </div>
-      )}
-    </div>
-  );
-};
-
-/** The order's note; a long one is cut to 30 letters with the rest on hover. */
-const Description = ({ description }: { description: string }) => {
-  if (description.length < 30) return <p>{description}</p>;
+  if (description.length < 30)
+    return <p className="min-w-0 text-sm text-muted-foreground">{description}</p>;
 
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger>
-          <p>{`${description.slice(0, 30)}...`}</p>
+        <TooltipTrigger className="min-w-0 truncate text-left text-sm text-muted-foreground">
+          {`${description.slice(0, 30)}...`}
         </TooltipTrigger>
         <TooltipContent>
           <p className="max-w-md">{description}</p>
@@ -93,15 +64,50 @@ const ChangeOrderStatus = ({ id, onReady }: { id: string; onReady: () => void })
 
   return (
     <Button
-      className="font-medium"
-      size="sm"
-      variant="secondary"
+      className="h-10 flex-none gap-1.5 bg-success px-4 font-semibold text-success-foreground hover:bg-success/90"
       loading={change.isPending}
       onClick={() => change.mutate({ id, status: 'done' })}
     >
-      {!change.isPending && <CheckIcon className="mr-1 h-5 w-5" strokeWidth={1.5} />}
+      {!change.isPending && <CheckIcon className="size-5" strokeWidth={2.5} aria-hidden />}
       Бэлэн болсон
     </Button>
+  );
+};
+
+/** The order's number, large enough to read across the kitchen, its type, table and timers. */
+const ActiveOrderHeader = ({ order }: { order: Order }) => {
+  const [day, number] = order.number.split('_');
+  const TypeIcon = order.type === 'eat' ? SoupIcon : TruckIcon;
+
+  return (
+    <div className="flex items-start gap-3 p-4 pb-3">
+      <div className="min-w-0 flex-auto">
+        <div className="flex items-baseline gap-2">
+          <span className="text-4xl leading-none font-black tabular-nums">{number}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{day}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium">
+          <span className="inline-flex items-center gap-1.5">
+            <TypeIcon className="size-4 text-muted-foreground" aria-hidden />
+            {ORDER_TYPE_LABELS[order.type]}
+          </span>
+          {order.slotCode && <span className="text-muted-foreground">{order.slotCode}</span>}
+          {order.isPre && (
+            <span className="inline-flex items-center gap-1 text-amber-600">
+              <AlarmClockIcon className="size-4" aria-hidden />
+              Урьдчилсан
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-none flex-col items-end gap-1.5">
+        <TimerBadge date={order.dueAt ?? order.updatedAt} isDueDate={Boolean(order.dueAt)} />
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium">
+          <span className={statusDot({ status: order.status })} aria-hidden />
+          {ORDER_STATUS_LABELS[order.status]}
+        </span>
+      </div>
+    </div>
   );
 };
 
@@ -116,58 +122,38 @@ export const ActiveOrder = ({
   order: Order;
   onReady: (id: string) => void;
 }) => {
-  const columns = useAtomValue(columnNumberAtom);
   const showItems = useAtomValue(showItemsAtom);
-  const [day, number] = order.number.split('_');
-  const TypeIcon = order.type === 'eat' ? SoupIcon : TruckIcon;
   const ready = () => onReady(order.id);
-  const description = order.description ?? '';
+  const items = order.items.filter((item) => !item.isPackage);
 
   return (
     // Each change of the setting opens or closes every order anew.
     <Collapsible key={String(showItems)} defaultOpen={showItems}>
-      <Card>
-        <CardHeader
-          className={cn(
-            'flex-row gap-1 space-y-0 pb-2',
-            columns === 3 ? 'items-start' : 'items-center',
-          )}
-        >
-          <CardTitle className="flex flex-auto flex-row flex-wrap items-center justify-between gap-1">
-            <div className="inline-flex items-center">
-              <TypeIcon className="mr-1 h-5 w-5" />
-              <span>
-                <span className="text-base">{number}</span>{' '}
-                <small className="font-normal text-slate-600">{day}</small>
-              </span>
-            </div>
-            <div className="inline-flex items-center space-x-1">
-              <TimerBadge date={order.dueAt ?? order.updatedAt} isDueDate={Boolean(order.dueAt)} />
-              <Badge>{order.status}</Badge>
-            </div>
-          </CardTitle>
+      <article className="overflow-hidden rounded-lg bg-background shadow-xs">
+        <ActiveOrderHeader order={order} />
+        <CollapsibleContent>
+          <div className="mx-2 space-y-0.5 border-t border-dashed py-1">
+            {items.map((item) => (
+              <ActiveOrderItem key={item.id} item={item} onReady={ready} />
+            ))}
+          </div>
+        </CollapsibleContent>
+        <footer className="flex items-center gap-2 border-t px-4 py-3">
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" size="sm" className="-mr-1 h-8 px-2" aria-label="Бараа">
-              <ChevronsUpDownIcon className="h-4 w-4" />
+            <Button
+              variant="ghost"
+              className="-ml-2 h-10 flex-none gap-1.5 px-2 text-[13px] font-medium"
+            >
+              <ChevronsUpDownIcon className="size-4" aria-hidden />
+              {items.length} бараа
             </Button>
           </CollapsibleTrigger>
-        </CardHeader>
-        <CollapsibleContent>
-          <CardContent className="pb-2">
-            <div className="space-y-0.5 border-y border-dashed py-1">
-              {order.items
-                .filter((item) => !item.isPackage)
-                .map((item) => (
-                  <ActiveOrderItem key={item.id} item={item} onReady={ready} />
-                ))}
-            </div>
-          </CardContent>
-        </CollapsibleContent>
-        <CardFooter className="justify-between gap-2">
-          <Description description={description} />
+          <div className="min-w-0 flex-auto">
+            <Description order={order} />
+          </div>
           <ChangeOrderStatus id={order.id} onReady={ready} />
-        </CardFooter>
-      </Card>
+        </footer>
+      </article>
     </Collapsible>
   );
 };

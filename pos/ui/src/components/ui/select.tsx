@@ -6,8 +6,6 @@ import { cn } from '@/lib/utils';
 
 const Select = SelectPrimitive.Root;
 
-const SelectGroup = SelectPrimitive.Group;
-
 const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = ({
@@ -19,9 +17,9 @@ const SelectTrigger = ({
 }: ComponentProps<typeof SelectPrimitive.Trigger> & { outline?: boolean; loading?: boolean }) => (
   <SelectPrimitive.Trigger
     className={cn(
-      'flex h-10 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2  placeholder:text-muted-foreground  disabled:cursor-not-allowed disabled:opacity-50',
+      'flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 transition-[color,box-shadow,border-color] placeholder:text-muted-foreground  disabled:cursor-not-allowed disabled:opacity-50',
       outline
-        ? 'ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 '
+        ? 'focus:outline-hidden focus:border-primary focus:shadow-focus'
         : 'focus:outline-hidden',
       className,
     )}
@@ -47,7 +45,7 @@ const SelectContent = ({
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       className={cn(
-        'relative z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-80',
+        'relative z-50 min-w-[8rem] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-lg animate-in fade-in-80',
         position === 'popper' && 'translate-y-1',
         className,
       )}
@@ -74,7 +72,7 @@ const SelectItem = ({
 }: ComponentProps<typeof SelectPrimitive.Item>) => (
   <SelectPrimitive.Item
     className={cn(
-      'relative flex w-full cursor-default select-none items-center rounded-xs py-1.5 pl-8 pr-2 outline-hidden focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex w-full cursor-default select-none items-center rounded-md py-1.5 pl-8 pr-2 outline-hidden focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}
@@ -89,4 +87,4 @@ const SelectItem = ({
   </SelectPrimitive.Item>
 );
 
-export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem };
+export { Select, SelectValue, SelectTrigger, SelectContent, SelectItem };

@@ -83,9 +83,7 @@ export const ExtendedPage = () => {
 
   return (
     <>
-      <HeaderLayout hideUser>
-        <span className="w-2/3" />
-      </HeaderLayout>
+      <HeaderLayout hideUser />
       <div className="flex flex-auto items-stretch overflow-hidden px-5">
         <div className="relative flex h-full w-2/3 flex-col overflow-hidden py-4 pr-4">
           <ExtendedCart />

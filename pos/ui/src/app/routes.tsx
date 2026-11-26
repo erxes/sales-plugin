@@ -10,15 +10,22 @@ import { ProgressPage } from '@/modules/progress/ProgressPage';
 import { ReceiptPage } from '@/modules/receipt/Receipt';
 import { ReportPage } from '@/modules/report/ReportPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
+import { AppSidebar } from '@/modules/sidebar/AppSidebar';
 import { WaitingPage } from '@/modules/waiting/WaitingPage';
 import { IndexPage } from './IndexPage';
 
-/** The till's own pages: every one needs the hub set up and a cashier signed in. */
+/**
+ * The till's own pages, beside erxes 3.0's app sidebar: every one needs the hub set up and a
+ * cashier signed in.
+ */
 const MainLayout = () => (
   <Configs>
     <CheckAuth>
-      <div className="relative flex h-screen flex-col">
-        <Outlet />
+      <div className="flex h-screen">
+        <AppSidebar />
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <Outlet />
+        </div>
       </div>
     </CheckAuth>
   </Configs>

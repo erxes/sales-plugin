@@ -22,10 +22,12 @@ ported.
 - `ui/` is the till, a single-page app the hub serves (`UI_DIR`), ported from the old POS client
   to React Router, oRPC and Tailwind v4. The selling flow (sign-in, the till, payment) has its own
   design: products on the tinted `surface`, white cards, one accent (`primary`) for the next step,
-  `success` for money taken, Mongolian copy. Other screens keep the old client's look until they
-  are redesigned the same way; don't redesign one while porting it. Its components live in `ui/src/components/ui`
-  (Radix through `radix-ui`); data goes through `ui/src/lib/orpc.ts` and the atoms in
-  `ui/src/store`.
+  `success` for money taken, Mongolian copy. The other screens follow erxes 3.0: the app sidebar
+  (`ui/src/modules/sidebar`), `HeaderLayout` with `HeaderTitle`, lists as a `RecordTable` with
+  their filters in the URL (`modules/filter`, `hooks/useQueryState`) and a record in a
+  `RecordSidePanel`, dates as `RelativeDateDisplay`. Build a new screen from those modules, not
+  its own table, filter or panel. Its components live in `ui/src/components/ui` (Radix through
+  `radix-ui`); data goes through `ui/src/lib/orpc.ts` and the atoms in `ui/src/store`.
 - Lint: every preset rule for `api/` holds for `pos/server/`; `pos/ui/` gets every React rule of
   `ui/`, but not the ones that keep a plugin page on erxes-ui (`vite.config.ts`).
 - Schema: edit `server/src/db/schema.ts`, then run `pnpm db:generate` in `pos/server`. The hub

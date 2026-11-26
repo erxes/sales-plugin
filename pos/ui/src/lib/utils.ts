@@ -28,3 +28,12 @@ export const hexToHsl = (hex: string) => {
 
   return `${Math.round(hue * 60)} ${(saturation * 100).toFixed(1)}% ${(lightness * 100).toFixed(1)}%`;
 };
+
+/** Up to two initials of a person's name or email, for their avatar. */
+export const initialsOf = (value: string) =>
+  value
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || '?';

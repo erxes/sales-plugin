@@ -38,7 +38,7 @@ export const AddPos = () => {
             onAdded={(pos) => {
               setPosId(pos.id);
               setOpen(false);
-              toast({ description: `${pos.name} нэмэгдлээ` });
+              toast({ variant: 'success', description: `${pos.name} нэмэгдлээ` });
             }}
           />
         </DialogContent>

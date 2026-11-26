@@ -100,7 +100,7 @@ const BuyerAddForm = ({
   const create = useMutation(
     orpc.buyers.create.mutationOptions({
       onSuccess: (buyer) => {
-        toast({ description: 'Хэрэглэгч бүртгэгдлээ' });
+        toast({ variant: 'success', description: 'Хэрэглэгч бүртгэгдлээ' });
         onAdded(buyer);
       },
       onError: ({ message }) => onError(message),

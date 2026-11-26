@@ -26,11 +26,15 @@ const FormSchema = z.object({
  */
 export const TokenForm = ({
   submit,
+  label = 'POS токен',
   className,
+  buttonClassName = 'font-bold uppercase',
   onAdded,
 }: {
   submit: string;
+  label?: string;
   className?: string;
+  buttonClassName?: string;
   onAdded?: (pos: { id: string; name: string }) => void;
 }) => {
   const queryClient = useQueryClient();
@@ -57,7 +61,7 @@ export const TokenForm = ({
           name="token"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>POS токен</FormLabel>
+              <FormLabel>{label}</FormLabel>
               <FormControl>
                 <Input placeholder="token" {...field} value={field.value ?? ''} />
               </FormControl>
@@ -67,7 +71,7 @@ export const TokenForm = ({
         />
         <Button
           type="submit"
-          className="w-full font-bold uppercase"
+          className={cn('w-full', buttonClassName)}
           loading={configsFetch.isPending}
         >
           {submit}
@@ -77,5 +81,11 @@ export const TokenForm = ({
   );
 };
 
-/** The hub's first run: the POS token erxes showed. */
-export const ConfigsFetch = () => <TokenForm submit="Холбох" className="w-80" />;
+/** The hub's first run, as erxes 3.0's card: the POS token erxes showed. */
+export const ConfigsFetch = () => (
+  <div className="flex h-screen items-center justify-center bg-muted p-4">
+    <div className="w-full max-w-sm rounded-2xl bg-background p-8 shadow-xl">
+      <TokenForm submit="Init" label="Token" buttonClassName="h-11 font-semibold" />
+    </div>
+  </div>
+);

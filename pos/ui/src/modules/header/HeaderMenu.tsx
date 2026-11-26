@@ -1,121 +1,31 @@
-import { useMutation } from '@tanstack/react-query';
-import { getDefaultStore, useAtomValue } from 'jotai';
-import {
-  FileBarChart2Icon,
-  HistoryIcon,
-  HourglassIcon,
-  LogOutIcon,
-  type LucideIcon,
-  MenuIcon,
-  PackagePlus,
-  SettingsIcon,
-  TimerResetIcon,
-} from 'lucide-react';
-import { Link } from 'react-router';
+import { useAtom, useSetAtom } from 'jotai';
+import { MenuIcon, PanelLeftOpenIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { onError } from '@/components/ui/use-toast';
-import { useConfig } from '@/hooks/useConfig';
-import { orpc } from '@/lib/orpc';
-import { cn } from '@/lib/utils';
-import { sessionTokenAtom } from '@/store/session.store';
-import { modeAtom } from '@/store/ui.store';
+  sidebarOpenAtom,
+  sidebarSheetOpenAtom,
+  useSidebarMode,
+} from '@/modules/sidebar/AppSidebar';
 
-interface Item {
-  href: string;
-  Icon: LucideIcon;
-  text: string;
-}
-
-const MenuItem = ({ href, Icon, text }: Item) => (
-  <DropdownMenuItem asChild>
-    <Button
-      className="w-full justify-start mb-1"
-      variant="ghost"
-      size="sm"
-      Component={Link}
-      to={`/${href}`}
-    >
-      <Icon className="mr-2 h-5 w-5" />
-      {text}
-    </Button>
-  </DropdownMenuItem>
-);
-
-const Logout = () => {
-  const logout = useMutation(
-    orpc.auth.logout.mutationOptions({
-      onSuccess: () => {
-        getDefaultStore().set(sessionTokenAtom, null);
-      },
-      onError: ({ message }) => onError(message),
-    }),
-  );
-
-  return (
-    <DropdownMenuItem asChild>
-      <Button
-        className="w-full justify-start"
-        variant="ghost"
-        size="sm"
-        loading={logout.isPending}
-        onClick={() => logout.mutate({})}
-      >
-        <LogOutIcon className="mr-2 h-5 w-5" />
-        Гарах
-      </Button>
-    </DropdownMenuItem>
-  );
-};
-
-/**
- * The till's menu: history, cash-up, settings, the change logs for admins, and the kitchen, waiting
- * and report pages it has.
- */
+/** Opens the app sidebar when it is collapsed, or its sheet on a narrow screen. */
 export const HeaderMenu = () => {
-  const mode = useAtomValue(modeAtom);
-  const { config, isAdmin } = useConfig();
-  const kitchen = config.pos.kitchenScreen.isActive;
-  const waiting = config.pos.waitingScreen.isActive;
-  const seeReport = config.pos.permissionConfig.cashiers?.seeReport;
+  const [open, setOpen] = useAtom(sidebarOpenAtom);
+  const setSheetOpen = useSetAtom(sidebarSheetOpenAtom);
+  const { hidden, inline } = useSidebarMode();
 
-  const menu: Item[] = [
-    { href: 'history', Icon: HistoryIcon, text: 'Захиалгын түүх' },
-    { href: 'cover', Icon: TimerResetIcon, text: 'Хаалт' },
-    { href: 'settings', Icon: SettingsIcon, text: 'Тохиргоо' },
-    ...(isAdmin ? [{ href: 'order-logs', Icon: HistoryIcon, text: 'Өөрчлөлтийн лог' }] : []),
-    ...(kitchen ? [{ href: 'progress', Icon: PackagePlus, text: 'Бэлтгэл' }] : []),
-    ...(waiting ? [{ href: 'waiting', Icon: HourglassIcon, text: 'Хүлээлгэ' }] : []),
-    ...(isAdmin || seeReport ? [{ href: 'report', Icon: FileBarChart2Icon, text: 'Тайлан' }] : []),
-  ];
+  if (hidden || (inline && open)) return null;
+
+  const label = inline ? 'Цэсийг дэлгэх' : 'Цэс';
 
   return (
-    <div
-      className={cn(
-        'p-1 rounded-md bg-neutral-100 flex items-center justify-center',
-        ['main', 'coffee-shop'].includes(mode) && 'sm:mr-2',
-      )}
+    <Button
+      aria-label={label}
+      title={label}
+      className="size-8 shrink-0 p-0"
+      variant="ghost"
+      onClick={() => (inline ? setOpen(true) : setSheetOpen(true))}
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-auto rounded-xs bg-white p-1" aria-label="Цэс">
-            <MenuIcon className="h-6 w-6" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="p-3 min-w-[200px]">
-          {menu.map((item) => (
-            <MenuItem {...item} key={item.href} />
-          ))}
-          <DropdownMenuSeparator />
-          <Logout />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+      {inline ? <PanelLeftOpenIcon className="size-4" /> : <MenuIcon className="size-4" />}
+    </Button>
   );
 };

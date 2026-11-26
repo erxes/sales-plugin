@@ -1,76 +1,81 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { endOfDay, startOfDay, subDays } from 'date-fns';
-import { AlarmPlusIcon } from 'lucide-react';
+import { PlusIcon, TimerResetIcon } from 'lucide-react';
 import { useState } from 'react';
-import type { DateRange } from 'react-day-picker';
-import { Link } from 'react-router';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { DatePickerWithRange } from '@/components/ui/date-range-picker';
-import { toast } from '@/components/ui/use-toast';
-import { orpc } from '@/lib/orpc';
-import { CoverLayout } from './CoverLayout';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useQueryState } from '@/hooks/useQueryState';
+import { HeaderLayout, HeaderTitle } from '@/modules/header/HeaderLayout';
+import { CoverPrintPanel } from './CoverPrintPanel';
+import { CoverRecord, NEW_COVER } from './CoverRecord';
+import { CoversFilter } from './CoversFilter';
 import { CoverTable } from './CoverTable';
+import { useCoverList } from './useCoverList';
 
 /**
- * Asks erxes, off to the side, for the cash-ups the office sent back, so the list shows at once
- * even offline. One sent back opens again in the list, to be corrected and confirmed.
+ * The cash-ups in a record table with their filters; `?id=` opens one in the side panel to count
+ * (`new` for a new one), and a confirmed one's receipt opens there to print.
  */
-const useSentBack = () => {
-  const queryClient = useQueryClient();
-
-  useQuery({
-    queryKey: ['covers-sent-back'],
-    queryFn: async () => {
-      const { reopened } = await orpc.covers.reopen.call();
-
-      if (reopened) {
-        toast({
-          description: `Оффисоос ${reopened} хаалт буцаагдлаа: засаад дахин баталгаажуулна уу`,
-        });
-        await queryClient.invalidateQueries({ queryKey: orpc.covers.list.key() });
-      }
-
-      return reopened;
-    },
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  });
-};
-
-/** Cash-ups that ended in the picked days (the last fortnight at first), and a new one. */
 export const CoverPage = () => {
-  useSentBack();
+  const { covers, loading, hasMore, loadMore } = useCoverList();
+  const [coverId, setCoverId] = useQueryState('id', z.string().min(1));
+  const [printId, setPrintId] = useState<string | null>(null);
 
-  const [range, setRange] = useState<DateRange | undefined>(() => ({
-    from: subDays(new Date(), 15),
-    to: new Date(),
-  }));
+  const open = (id: string) => {
+    setPrintId(null);
+    setCoverId(id);
+  };
 
-  const { data, isLoading } = useQuery(
-    orpc.covers.list.queryOptions({
-      input: {
-        from: range?.from && startOfDay(range.from),
-        to: range?.to && endOfDay(range.to),
-        perPage: 100,
-      },
-    }),
-  );
+  const print = (id: string) => {
+    setCoverId(null);
+    setPrintId(id);
+  };
 
   return (
-    <CoverLayout>
-      <div className="flex flex-auto flex-col px-5 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex space-x-4">
-            <DatePickerWithRange toDate={new Date()} date={range} setDate={setRange} />
+    <>
+      <HeaderLayout>
+        <HeaderTitle href="/cover" Icon={TimerResetIcon}>
+          Хаалт
+        </HeaderTitle>
+      </HeaderLayout>
+      <div className="flex min-h-0 flex-auto overflow-hidden bg-background">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-10 flex-none items-center gap-3 border-b bg-background px-4 py-1 md:pl-6 md:pr-4">
+            <CoversFilter>
+              <div className="h-7 whitespace-nowrap text-[13px] font-medium leading-7 text-muted-foreground">
+                {loading ? (
+                  <Skeleton className="mt-1.5 inline-block h-4 w-20" />
+                ) : (
+                  `${covers.length}${hasMore ? '+' : ''} хаалт олдлоо`
+                )}
+              </div>
+            </CoversFilter>
+            <Button
+              type="button"
+              onClick={() => open(NEW_COVER)}
+              className="ml-auto h-7 flex-none gap-1.5 rounded px-2.5 text-[13px] font-medium"
+            >
+              <PlusIcon className="size-4" aria-hidden="true" />
+              Хаалт нэмэх
+            </Button>
           </div>
-          <Button Component={Link} to="/cover/detail">
-            <AlarmPlusIcon className="mr-2 h-4 w-4" />
-            Нэмэх
-          </Button>
+          <div className="min-h-0 flex-auto pb-3 pl-1 pt-3 md:pl-3 md:pr-1">
+            <CoverTable
+              covers={covers}
+              loading={loading}
+              hasMore={hasMore}
+              onLoadMore={loadMore}
+              onOpen={open}
+              onPrint={print}
+            />
+          </div>
         </div>
-        {!isLoading && <CoverTable covers={data ?? []} />}
+        {coverId && (
+          <CoverRecord key={coverId} id={coverId} mode="panel" onClose={() => setCoverId(null)} />
+        )}
+        {!coverId && printId && (
+          <CoverPrintPanel key={printId} id={printId} onClose={() => setPrintId(null)} />
+        )}
       </div>
-    </CoverLayout>
+    </>
   );
 };
