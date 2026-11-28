@@ -6,7 +6,8 @@ import { withOrg } from '#/db/client.ts';
 import { papaDeliveries } from '#/db/schema/papa.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
-import { FAKE_PAPA_SECRET, papaControl } from '#/test/fake-papa.ts';
+import { papaControl } from '#/test/fake-papa.ts';
+import { FAKE_PAPA_SECRET } from '#/test/fake-papa-store.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 import { papaSetUp } from './papaSetUp.ts';
 

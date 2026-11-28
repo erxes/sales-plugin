@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { FAKE_PAPA_SECRET } from '#/test/fake-papa.ts';
+import { FAKE_PAPA_SECRET } from '#/test/fake-papa-store.ts';
 
 // The Papa tests' organisation: a pipeline with a stage per step, the Papa account on the fake
 // Papa server, a till delivering with Papa, and helpers to push and price its delivery orders.
