@@ -185,3 +185,13 @@ export type ActiveWindow = PricingPlan['activeWindows'][number];
 
 /** A sale tried with a plan being edited (`pricing.preview`). */
 export type PlanPreview = Output<Client['pricing']['preview']>;
+
+/** A POS order's Papa delivery (`papa.delivery`). */
+export type PapaDelivery = NonNullable<Output<Client['papa']['delivery']>>;
+
+export type PapaAccount = NonNullable<Output<Client['papa']['account']>>;
+
+export type PapaReport = Output<Client['papa']['report']>;
+
+/** One delivery sent to Papa, as the deliveries list shows it (`papa.list`). */
+export type PapaDeliveryRow = Output<Client['papa']['list']>['items'][number];

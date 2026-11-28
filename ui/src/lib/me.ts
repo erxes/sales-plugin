@@ -38,7 +38,10 @@ type Action =
   | 'voucher.issue'
   | 'voucher.export'
   | 'pricing.view'
-  | 'pricing.manage';
+  | 'pricing.manage'
+  | 'papa.view'
+  | 'papa.send'
+  | 'papa.manage';
 
 /** The signed-in member. The API decides; this only hides what it would refuse. */
 export const useMe = () => {

@@ -10,6 +10,7 @@ import {
   IconReceipt,
   IconReceiptTax,
   IconShoppingCart,
+  IconTruckDelivery,
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { lazy } from 'react';
@@ -60,6 +61,7 @@ getI18n().addResourceBundle(
     Loyalty: 'Лоялти',
     History: 'Түүх',
     'Tier changes': 'Зэрэглэлийн өөрчлөлт',
+    Delivery: 'Хүргэлт',
   },
   true,
   true,
@@ -83,6 +85,7 @@ const dealTabs = withText(() => import('@/deals/record/DealTabs.tsx'));
 const dealNew = withText(() => import('@/deals/record/DealNew.tsx'));
 const orderPanel = withText(() => import('@/pos/record/OrderPanel.tsx'));
 const coverPanel = withText(() => import('@/pos/record/CoverPanel.tsx'));
+const deliveryTab = withText(() => import('@/papa/DeliveryTab.tsx'));
 const relationTabs = withText(() => import('@/contacts/RelationTabs.tsx'));
 const accountPanel = withText(() => import('@/loyalty/record/AccountPanel.tsx'));
 const accountTabs = withText(() => import('@/loyalty/record/AccountTabs.tsx'));
@@ -102,6 +105,7 @@ const DealOrdersTab = lazy(async () => ({ default: (await dealTabs()).DealOrders
 const OrderTitle = lazy(async () => ({ default: (await orderPanel()).OrderTitle }));
 const OrderDetail = lazy(async () => ({ default: (await orderPanel()).OrderDetail }));
 const OrderPaymentsTab = lazy(async () => ({ default: (await orderPanel()).OrderPaymentsTab }));
+const OrderDeliveryTab = lazy(async () => ({ default: (await deliveryTab()).OrderDeliveryTab }));
 const CoverTitle = lazy(async () => ({ default: (await coverPanel()).CoverTitle }));
 const CoverActions = lazy(async () => ({ default: (await coverPanel()).CoverActions }));
 const CoverDetail = lazy(async () => ({ default: (await coverPanel()).CoverDetail }));
@@ -181,6 +185,12 @@ export const CONFIG: IUIConfig = {
           label: 'Payments',
           icon: IconShoppingCart,
           component: OrderPaymentsTab,
+        },
+        {
+          value: 'delivery',
+          label: 'Delivery',
+          icon: IconTruckDelivery,
+          component: OrderDeliveryTab,
         },
       ],
       contacts: orderContacts,

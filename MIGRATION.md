@@ -398,6 +398,23 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 - [x] `sendDbEventLog` → sdk `core_record_audit() in the same transaction` (or audit.record (audit:write)) `sales_api/src/modules/pos/db/models/Pos.ts:116` → `audit` pos.created/updated/removed
 - [x] `sendAutomationTrigger` → sdk `core_publish_event() in the same transaction` (declare the type in manifest.events; automations start from events) `sales_api/src/modules/pos/utils.ts:795` → `sales.pos_order.paid` (manifest event)
 
+## papa
+
+Papa Logistic delivery, from erxes/erxes `main` after PR #10456 (`sales_api/src/modules/pos/papa`, `sales_ui/src/modules/pos/papa`). Not in `migration/inventory.json` yet: it came after f83fdc6069.
+
+- [x] `PapaConfigs` (client id, secret, staff, callback) → `sales_papa_settings`, one row per organisation; the organisation picks Papa's live or test API (`PAPA_LIVE_URL`, `PAPA_TEST_URL`), so the secret only goes where the operator set
+- [x] `posOrder.papaDelivery`, `papaDeal`, `papaAutoSend` → `sales_papa_deliveries`, one flat row per order (driver, car, codes, deal step, automatic send)
+- [x] `pos.deliveryConfig.papa` → `deliveryConfig.papa` (`PapaConfig`): pick-up address, category, condition, size, vehicle groups, automatic send, a stage per step
+- [x] `posOrderPapaQuote`, `posOrderPapaSend` (receiver name, phone, note, receiver pays), `posOrderPapaRefresh`, `posOrderPapaCancel` (reason), `posOrderPapaMarkDelivered`, `posOrderPapaPay`, `posOrderPapaPhotoProof`, `posOrderPapaApprovePhoto` → `papa.quote`, `papa.send`, `papa.refresh`, `papa.cancel`, `papa.markDelivered`, `papa.pay`, `papa.photo`, `papa.approvePhoto`
+- [x] `salesPapaConfig`, `salesPapaConfigSave`, `salesPapaReferences`, `salesPapaAddresses`, `salesPapaAddressCreate`, `salesPapaWallet` → `papa.account`, `papa.saveAccount`, `papa.choices`, `papa.addresses`, `papa.addAddress`, `papa.wallet`
+- [x] `salesPapaDeliveryReport` → `papa.report`, by day or month in `TIMEZONE`, amounts in minor units
+- [x] the delivery deal moves through the POS's stages for sent, in transit, delivered, cancelled and failed, forward only per Papa order → `modules/papa/deal.ts`; the deal is made when Papa first holds the delivery (`makeDeliveryDeal`), and the till's done push makes no second one
+- [x] automatic send of a paid delivery order → the push queues `papa.send` in its transaction (`modules/papa/autoSend.ts`); an order without an address, pin or phone is skipped and says which
+- [x] a send whose answer was lost looks the Papa order up by the order's id before it makes another
+- [ ] Papa's status callback (`/papa-callback/:secret`) → **gap**: plugins have no public route, since core can't tell a public request's organisation; the `papa.refresh` job asks Papa every two minutes meanwhile
+- [x] pages: the order's Delivery tab (`modules/papa/DeliveryTab.tsx`), the POS's Papa card on its Deals tab, Settings › Papa delivery, and the POS's Papa deliveries report
+- [x] DTS's asks beyond 3.x: `papa.list`, each delivery sent, newest first, with the buyer's delivery fee (the order's lines of the POS's delivery product) and `papa.report`'s `buyerFees`; staff fix the address or move the pin on a map before pricing, and the order keeps it; the Delivery tab shows the order's goods and payment and whether Papa took its fee
+
 ## sales
 
 ### Tables

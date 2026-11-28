@@ -17,6 +17,8 @@ import {
   ERKHET_JOB,
   EVENTS,
   LEAD_JOB,
+  PAPA_REFRESH_JOB,
+  PAPA_SEND_JOB,
   PAYMENT_EVENTS,
   permission,
   TIMELINES,
@@ -100,6 +102,9 @@ export const manifest = {
     { name: LOYALTY_PERIOD_JOB, cron: '5 * * * *' },
     // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
     { name: LOYALTY_ASSIGN_JOB, cron: '35 * * * *' },
+    { name: PAPA_SEND_JOB },
+    // Every two minutes: Papa can't call back yet, so erxes asks about deliveries under way.
+    { name: PAPA_REFRESH_JOB, cron: '*/2 * * * *' },
   ],
   // Deals and POS orders in core's customer filter (`relations.ts`).
   relations: RELATIONS,

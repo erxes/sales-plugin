@@ -183,6 +183,13 @@
       "when": 1795606739909,
       "tag": "0025_pos_order_deals",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795665558517,
+      "tag": "0026_papa_delivery",
+      "breakpoints": true
     }
   ]
 }

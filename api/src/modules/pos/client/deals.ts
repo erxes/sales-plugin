@@ -29,10 +29,12 @@ const KINDS = {
   },
   delivery: {
     column: 'deliveryDealId',
-    due: (order: Order, settings: Settings) =>
+    // Papa needs the deal once it holds the delivery, before the till marks the order done.
+    due: (order: Order, settings: Settings, early = false) =>
       Boolean(
         order.type === 'delivery' &&
-        (order.status === 'done' || order.status === 'complete') &&
+        order.status !== 'return' &&
+        (early || order.status === 'done' || order.status === 'complete') &&
         settings.deliveryConfig.stageId,
       ),
   },
@@ -98,14 +100,22 @@ const dealFields = (kind: Kind, order: Order, settings: Settings) => {
   };
 };
 
+/**
+ * Making the delivery deal before the order is done, in `stageId` when the POS's delivery
+ * settings name no stage: a Papa delivery's deal.
+ */
+interface Early {
+  stageId: string;
+}
+
 /** The order and its POS's settings, or null when the deal is made or not due. */
-const dueOrder = async (tx: Tx, orderId: string, kind: Kind, lock: boolean) => {
+const dueOrder = async (tx: Tx, orderId: string, kind: Kind, lock: boolean, early?: Early) => {
   const query = tx.select().from(posOrders).where(eq(posOrders.id, orderId));
   const [order] = lock ? await query.for('update') : await query;
 
   if (!order || order[KINDS[kind].column]) return null;
 
-  const [settings] = await tx
+  const [found] = await tx
     .select({
       cardsConfig: pos.cardsConfig,
       deliveryConfig: pos.deliveryConfig,
@@ -114,13 +124,31 @@ const dueOrder = async (tx: Tx, orderId: string, kind: Kind, lock: boolean) => {
     .from(pos)
     .where(eq(pos.id, order.posId));
 
-  return settings && KINDS[kind].due(order, settings) ? { order, settings } : null;
+  const settings =
+    found && early
+      ? {
+          ...found,
+          deliveryConfig: {
+            ...found.deliveryConfig,
+            stageId: found.deliveryConfig.stageId ?? early.stageId,
+          },
+        }
+      : found;
+
+  if (!settings) return null;
+
+  const due =
+    kind === 'delivery'
+      ? KINDS.delivery.due(order, settings, Boolean(early))
+      : KINDS.sale.due(order, settings);
+
+  return due ? { order, settings } : null;
 };
 
 /** Makes the order's deal of this kind, unless it is made already or not due. */
-const makeDeal = async (ref: PosRef, orderId: string, kind: Kind) => {
+const makeDeal = async (ref: PosRef, orderId: string, kind: Kind, early?: Early) => {
   const due = await withOrg(ref.orgId, async (tx) => {
-    const found = await dueOrder(tx, orderId, kind, false);
+    const found = await dueOrder(tx, orderId, kind, false, early);
 
     if (!found) return null;
 
@@ -157,7 +185,7 @@ const makeDeal = async (ref: PosRef, orderId: string, kind: Kind) => {
 
   await withOrg(ref.orgId, async (tx) => {
     // Another push may have made it meanwhile.
-    const found = await dueOrder(tx, orderId, kind, true);
+    const found = await dueOrder(tx, orderId, kind, true, early);
 
     if (!found) return;
 
@@ -210,3 +238,20 @@ export const makeOrderDealsQuietly = (ref: PosRef, orderId: string) =>
       }),
     ),
   );
+
+/**
+ * The order's delivery deal, made now when it has none, in its POS's delivery stage or `stageId`;
+ * null when the order can have none. Papa moves it from here (`modules/papa/deal.ts`).
+ */
+export const makeDeliveryDeal = async (ref: PosRef, orderId: string, stageId: string) => {
+  await makeDeal(ref, orderId, 'delivery', { stageId });
+
+  const [order] = await withOrg(ref.orgId, (tx) =>
+    tx
+      .select({ deliveryDealId: posOrders.deliveryDealId })
+      .from(posOrders)
+      .where(eq(posOrders.id, orderId)),
+  );
+
+  return order?.deliveryDealId ?? null;
+};

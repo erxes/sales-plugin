@@ -8,6 +8,7 @@ export const paths = {
   posLines: (posId: string) => `/sales/pos/${posId}/lines`,
   posSummary: (posId: string) => `/sales/pos/${posId}/summary`,
   posBuyers: (posId: string) => `/sales/pos/${posId}/buyers`,
+  posDeliveries: (posId: string) => `/sales/pos/${posId}/deliveries`,
   ebarimtReceipts: '/sales/ebarimt/receipts',
   ebarimtReceipt: (id: string) => `/sales/ebarimt/receipts?receipt=${id}`,
   settings: '/sales/settings',
@@ -39,6 +40,7 @@ export const paths = {
   settingsPricing: '/sales/settings/pricing',
   /** A plan's page; `new` for a blank one. */
   settingsPricingPlan: (id: string) => `/sales/settings/pricing/${id}`,
+  settingsPapa: '/sales/settings/papa',
   settingsPlaces: '/sales/settings/places',
   settingsPlace: (id: string) => `/sales/settings/places/${id}`,
   loyaltyOverview: '/sales/loyalty/overview',

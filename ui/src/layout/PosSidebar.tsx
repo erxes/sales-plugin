@@ -14,6 +14,8 @@ const PosGroup = ({ pos }: { pos: Pos }) => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(true);
 
+  const me = useMe();
+
   const links = [
     { path: paths.posOrders(pos.id), name: t('orders', 'Orders') },
     { path: paths.posCovers(pos.id), name: t('covers', 'Covers') },
@@ -21,6 +23,9 @@ const PosGroup = ({ pos }: { pos: Pos }) => {
     { path: paths.posProducts(pos.id), name: t('product-sales', 'Product sales') },
     { path: paths.posLines(pos.id), name: t('sold-lines', 'Sold lines') },
     { path: paths.posBuyers(pos.id), name: t('buyers', 'Buyers') },
+    ...(me.sees('papa.view')
+      ? [{ path: paths.posDeliveries(pos.id), name: t('papa-deliveries', 'Papa deliveries') }]
+      : []),
   ];
 
   return (

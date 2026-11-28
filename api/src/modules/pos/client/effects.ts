@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { queuePosErkhet } from '#/modules/erkhet/hooks.ts';
 import { queueLeadConversion } from '#/modules/leads/convert.ts';
+import { queueAutoSend } from '#/modules/papa/autoSend.ts';
 import { paidTotal } from '../schemas.ts';
 import { orderEntity } from '../activity.ts';
 import type { PosRef } from './config.ts';
@@ -26,7 +27,7 @@ const changesOf = (order: ClientOrder, before: Before) => ({
 
 /**
  * Publishes what the push did and queues what follows from it, in the order's transaction: the
- * Erkhet document and the buyer's lead conversion. The till issues the order's eBarimt receipts
+ * Erkhet document, the buyer's lead conversion and the Papa send. The till issues the order's eBarimt receipts
  * and pushes them with it (`receipts.ts`). Returns what to send
  * once it commits.
  */
@@ -68,6 +69,11 @@ export const orderEffects = async (
     });
 
     if (order.buyerId) await queueLeadConversion(tx, { kind: 'pos_order', id: saved.id });
+
+    // A paid delivery order goes to Papa when its POS sends on its own (`modules/papa`).
+    if (order.type === 'delivery' && order.status !== 'return') {
+      await queueAutoSend(tx, ref.orgId, ref.posId, saved.id);
+    }
   }
 
   if (changes.returned) {

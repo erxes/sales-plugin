@@ -5,6 +5,7 @@ import { MembersPicker } from '~/components/pickers.tsx';
 import { FieldGrid, SettingField, TextSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { OptionalStageFields } from '~/components/StagePicker.tsx';
+import { PosPapaFields } from '@/papa/PosPapaFields.tsx';
 import type { PosValues } from './posDraft.ts';
 
 /** The deal each paid order becomes, if any: its stage and who it is assigned to. */
@@ -136,5 +137,6 @@ export const PosDealFields = () => (
   <>
     <SaleDeal />
     <DeliveryDeal />
+    <PosPapaFields />
   </>
 );

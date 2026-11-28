@@ -21,6 +21,7 @@ const GROUPS = {
   erkhet: 'Sales: Erkhet',
   loyalty: 'Sales: loyalty',
   pricing: 'Sales: pricing',
+  papa: 'Sales: Papa delivery',
 };
 
 /**
@@ -89,6 +90,9 @@ export const CATALOG = [
     'Create, change and remove pricing plans and their fixed prices',
     GROUPS.pricing,
   ],
+  ['papa.view', 'See Papa deliveries, the Papa account and the delivery report', GROUPS.papa],
+  ['papa.send', 'Price, send, cancel and close Papa deliveries, and pay their fees', GROUPS.papa],
+  ['papa.manage', 'Connect the Papa account and add its pick-up addresses', GROUPS.papa],
 ] as const;
 
 type Action = (typeof CATALOG)[number][0];
@@ -145,6 +149,12 @@ export const EBARIMT_JOB = 'ebarimt.send';
 
 /** `<api>/jobs/ebarimt.record`: records a receipt in core's register once core answers (`modules/ebarimt/register.ts`). */
 export const EBARIMT_RECORD_JOB = 'ebarimt.record';
+
+/** `<api>/jobs/papa.send`: sends a paid delivery order to Papa on its own (`modules/papa/autoSend.ts`). */
+export const PAPA_SEND_JOB = 'papa.send';
+
+/** `<api>/jobs/papa.refresh`: asks Papa about the deliveries under way (`modules/papa/refresh.ts`). */
+export const PAPA_REFRESH_JOB = 'papa.refresh';
 
 /** Core's invoice events: what an online invoice paid goes on its deal (`modules/deals/invoices.ts`). */
 export const PAYMENT_EVENTS = 'core.payment.';

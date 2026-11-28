@@ -8,6 +8,8 @@ import {
   EBARIMT_RECORD_JOB,
   ERKHET_JOB,
   LEAD_JOB,
+  PAPA_REFRESH_JOB,
+  PAPA_SEND_JOB,
   PAYMENT_EVENTS,
   UNITS_JOB,
   UNIT_EVENTS,
@@ -24,6 +26,8 @@ import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
 import { runAssignJob } from '#/modules/loyalty/assignments/run.ts';
 import { runPeriodJob } from '#/modules/loyalty/runs.ts';
+import { runAutoSendJob } from '#/modules/papa/autoSend.ts';
+import { runRefreshJob } from '#/modules/papa/refresh.ts';
 import { resyncUnits } from '#/modules/teams/sync.ts';
 
 const verify = { coreUrl: config.coreUrl, plugin: PLUGIN };
@@ -37,6 +41,8 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [EBARIMT_RECORD_JOB, runRecordJob],
   [LOYALTY_PERIOD_JOB, runPeriodJob],
   [LOYALTY_ASSIGN_JOB, runAssignJob],
+  [PAPA_SEND_JOB, runAutoSendJob],
+  [PAPA_REFRESH_JOB, runRefreshJob],
 ]);
 
 /** The raw body text: core signs it, so it is checked before it is parsed. */
