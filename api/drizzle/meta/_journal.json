@@ -190,6 +190,13 @@
       "when": 1795665558517,
       "tag": "0026_papa_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795849651204,
+      "tag": "0027_deal_fields",
+      "breakpoints": true
     }
   ]
 }

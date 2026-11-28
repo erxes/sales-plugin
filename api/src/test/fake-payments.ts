@@ -33,6 +33,7 @@ export const addGateway = (
     pays: 'bank-qr',
     status: 'active',
     settings: {},
+    ownerId: null,
     createdAt: new Date().toISOString(),
     ...fields,
   };

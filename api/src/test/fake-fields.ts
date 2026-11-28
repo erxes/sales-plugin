@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
+import { OBJECTS } from '#/fields.ts';
 
-/** Custom fields members defined on sales' record types in core, per organisation, for `fakeCore`. */
+/** Data Extensions fields members defined on sales' record types in core, per organisation. */
 interface FakeField {
   id: string;
-  contentType: string;
-  type: 'text' | 'number' | 'multiselect';
+  recordType: string;
+  type: 'text' | 'number' | 'multiSelect';
 }
 
 type FieldValue = string | number | boolean | string[];
@@ -24,7 +25,7 @@ const fieldsOf = (orgId: string) => {
 };
 
 const fits = (field: FakeField, value: FieldValue) =>
-  field.type === 'multiselect'
+  field.type === 'multiSelect'
     ? Array.isArray(value)
     : field.type === 'number'
       ? typeof value === 'number'
@@ -32,40 +33,49 @@ const fits = (field: FakeField, value: FieldValue) =>
 
 const isEmpty = (value: FieldValue) => value === '' || (Array.isArray(value) && value.length === 0);
 
-/** Core's `fields.check`: the patch applied to `current`, each value checked against its field. */
-export const fakeFields = (orgId: string) => ({
+const invalid = (ids: string[]) =>
+  new ORPCError('INVALID_INPUT', {
+    status: 400,
+    message: 'Some values are not valid',
+    data: { issues: ids.map((id) => ({ path: ['patch', id], message: 'Not valid' })) },
+  });
+
+/**
+ * Core's `dataValues.check`: the patch applied to `current`, each value checked against its
+ * field; keys of `current` that are no field's stay. Only the manifest's `objects` take fields.
+ */
+export const fakeDataValues = (orgId: string) => ({
   check: async (input: {
-    contentType: string;
+    recordType: string;
     current: Record<string, FieldValue>;
     patch: Record<string, FieldValue | null>;
   }) => {
+    if (!OBJECTS.some((object) => object.type === input.recordType)) {
+      throw new ORPCError('INVALID_REFERENCE', { status: 400 });
+    }
+
     const values = { ...input.current };
+    const refused: string[] = [];
 
     for (const [id, raw] of Object.entries(input.patch)) {
       const field = fieldsOf(orgId).get(id);
-
-      if (field?.contentType !== input.contentType) {
-        throw new ORPCError('INVALID_FIELD', { status: 400, message: `No field ${id}` });
-      }
-
       const value = typeof raw === 'string' ? raw.trim() : raw;
 
-      if (value === null || isEmpty(value)) {
-        delete values[id];
-      } else if (fits(field, value)) {
-        values[id] = value;
-      } else {
-        throw new ORPCError('INVALID_FIELD_VALUE', { status: 400, message: `Bad value for ${id}` });
-      }
+      if (field?.recordType !== input.recordType) refused.push(id);
+      else if (value === null || isEmpty(value)) delete values[id];
+      else if (fits(field, value)) values[id] = value;
+      else refused.push(id);
     }
+
+    if (refused.length) throw invalid(refused);
 
     return { values };
   },
 });
 
-/** Defines a custom field on sales' `contentType` (`sales.deal`), as a member would in core. */
-export const addField = (orgId: string, contentType: string, type: FakeField['type'] = 'text') => {
-  const field: FakeField = { id: randomUUID(), contentType, type };
+/** Defines a field on one of sales' record types (`sales.deal`), as a member would in core. */
+export const addField = (orgId: string, recordType: string, type: FakeField['type'] = 'text') => {
+  const field: FakeField = { id: randomUUID(), recordType, type };
 
   fieldsOf(orgId).set(field.id, field);
 

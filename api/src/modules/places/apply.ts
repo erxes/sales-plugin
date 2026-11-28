@@ -1,4 +1,4 @@
-import type { Product } from '@erxes/core-contract';
+import type { ProductWithValues } from '@erxes/core-contract';
 import { asc, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
@@ -49,7 +49,7 @@ const splitLines = async (
   tx: Tx,
   config: Config,
   lines: Line[],
-  products: Map<string, Product>,
+  products: Map<string, ProductWithValues>,
   pathOf: PathOf,
 ) => {
   const { split } = config;
@@ -83,7 +83,7 @@ const placeLines = async (
   tx: Tx,
   config: Config,
   lines: Line[],
-  products: Map<string, Product>,
+  products: Map<string, ProductWithValues>,
   pathOf: PathOf,
 ) => {
   const placed = lines.flatMap((line) => {

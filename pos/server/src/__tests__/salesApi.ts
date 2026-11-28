@@ -47,7 +47,7 @@ const product = (id: string, name: string, price: number) => ({
   createdAt: when,
   updatedAt: when,
   archivedAt: null,
-  customFields: {},
+  values: {},
   tagIds: [],
 });
 

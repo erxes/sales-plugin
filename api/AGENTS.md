@@ -31,6 +31,10 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   (`publishEvent`, `publishEvents`, `audit`) inside the transaction. An event
   about a deal, POS order or cash-up names it as `entityType` (`TIMELINES` in
   `src/core.ts`) and `entityId`: that record's Activity tab in core.
+- Deals take Data Extensions fields: core keeps the fields, `src/fields.ts` declares the
+  manifest's `objects` and view (`sales_deal_fields`), and a deal keeps the values in
+  `properties` by field id, checked with core's `dataValues.check` (`modules/deals/properties.ts`).
+  Core's products, customers and companies carry theirs in `values`, by field key.
 - Money is an integer in the currency's smallest unit (`money()`), like core. A deal's lines and
   payments in other currencies count at the one rate it holds for each (`sales_deal_rates`, taken
   from core in `src/modules/deals/rates.ts`); `src/money.ts` converts, for the UI too

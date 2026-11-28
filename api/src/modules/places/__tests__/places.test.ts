@@ -15,7 +15,7 @@ describe('product places', () => {
       name: 'Cola',
       price: 2_000,
       categoryId: juice.id,
-      customFields: { pack: '12' },
+      values: { pack: 12 },
     });
 
     const bread = await addProduct(org, { name: 'Bread', price: 3_000 });

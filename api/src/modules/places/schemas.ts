@@ -1,3 +1,4 @@
+import { DataExtensionFieldKey } from '@erxes/core-contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PlaceRule, PrintRule, ProductScope, stagePlaces } from '#/db/schema/places.ts';
@@ -6,7 +7,8 @@ import { Id } from '#/modules/shared.ts';
 /** A stage's product places; a missing part is off. */
 export const StagePlacesInput = z.object({
   stageId: Id,
-  packageField: z.string().trim().min(1).max(100).nullable().default(null),
+  /** The key of core's product field that holds the package size. */
+  packageField: DataExtensionFieldKey.nullable().default(null),
   split: ProductScope.nullable().default(null),
   places: z.array(PlaceRule).max(100).default([]),
   print: PrintRule.nullable().default(null),

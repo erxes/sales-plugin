@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Company, Customer, Product, ProductCategory } from '@erxes/core-contract';
+import type { Company, Customer, ProductWithValues, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
@@ -7,7 +7,7 @@ import { fakeEbarimt } from './fake-ebarimt.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, products } from './fake-products.ts';
-import { fakeFields } from './fake-fields.ts';
+import { fakeDataValues } from './fake-fields.ts';
 import { fakeUnits } from './fake-units.ts';
 import {
   assertListLimit,
@@ -23,7 +23,7 @@ import {
  * `vi.mock('#/core.ts', ...)` (see `mockCore`).
  */
 interface OrgData {
-  products: Map<string, Product>;
+  products: Map<string, ProductWithValues>;
   categories: Map<string, ProductCategory>;
   customers: Map<string, Customer>;
   companies: Map<string, FakeCompany>;
@@ -183,7 +183,7 @@ export const fakeCore = {
       payments: fakePayments(orgId),
       ebarimt: fakeEbarimt(orgId),
       exchangeRates: fakeExchangeRates(orgId),
-      fields: fakeFields(orgId),
+      dataValues: fakeDataValues(orgId),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
           assertListLimit(limit);

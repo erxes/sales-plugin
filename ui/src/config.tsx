@@ -164,9 +164,9 @@ export const CONFIG: IUIConfig = {
       ],
       contacts: dealContacts,
       activity: DEAL_TIMELINE,
-      // Custom fields: core keeps them (their settings page and the Properties tab), the deal
-      // keeps the values by field id, where accounting and Erkhet write their answers too.
-      properties: {
+      // Data Extensions fields: core keeps them (their settings page and the Fields tab), the
+      // deal keeps the values by field id, where accounting and Erkhet write their answers too.
+      dataFields: {
         type: `${PLUGIN}.deal`,
         values: (id) => orpc.deals.properties.queryOptions({ input: { id } }),
         save: (id, patch) => client.deals.saveProperties({ id, patch }),

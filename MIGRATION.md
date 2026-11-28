@@ -241,7 +241,7 @@ From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
 
 - [x] configs `dealsProductsDataSplit`, `dealsProductsDataPlaces`, `dealsProductsDataPrint` → `sales_stage_places`, one row per stage (`places.list`, `places.save`, `places.remove`)
 - [x] `afterDealStageChanged` → `applyPlaces` in the move's transaction, before eBarimt reads the lines
-- [x] `handleSplit` → whole packages and loose units become two lines; the package size is a product custom field the stage names (core products have no sub-units), and a fixed discount is shared by quantity
+- [x] `handleSplit` → whole packages and loose units become two lines; the package size is a product Data Extensions field the stage names by key (core products have no sub-units), and a fixed discount is shared by quantity
 - [x] `handlePlace` / `setPlace` → the last matching rule gives the line its branch and department; rules match categories with their subcategories, excluded products and categories, quantity and unit price bounds, and less than or at least a package
 - [x] the deal's branches and departments → merged with its lines' ones, where the old plugin replaced them
 - [x] `handlePrint` and `productPlacesResponded` → `places.slips` and the deal sheet's "Print slips": the member prints when ready instead of a pop-up on the mover's screen; with no print groups, one slip per branch and department the lines went to

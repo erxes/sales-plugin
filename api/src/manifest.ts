@@ -25,6 +25,7 @@ import {
   UNIT_EVENTS,
   UNITS_JOB,
 } from '#/core.ts';
+import { OBJECTS } from '#/fields.ts';
 import { LOYALTY_AUTOMATION_ACTIONS } from '#/loyalty-actions.ts';
 import {
   LOYALTY_ACTIVITY_TYPES,
@@ -108,6 +109,8 @@ export const manifest = {
   ],
   // Deals and POS orders in core's customer filter (`relations.ts`).
   relations: RELATIONS,
+  // Deals take Data Extensions fields (`fields.ts`).
+  objects: OBJECTS,
   permissions: CATALOG.map(([action, label, group]) => ({
     action: permission(action),
     label,

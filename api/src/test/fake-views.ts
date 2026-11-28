@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CursorQuery, type Product, type ProductCategory } from '@erxes/core-contract';
+import { CursorQuery, type ProductWithValues, type ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 
@@ -143,7 +143,7 @@ export type ProductQuery = {
  * with any of the tags, in a view's filter.
  */
 export const listedProducts = (
-  products: Product[],
+  products: ProductWithValues[],
   categories: ProductCategory[],
   query: ProductQuery,
 ) => {
