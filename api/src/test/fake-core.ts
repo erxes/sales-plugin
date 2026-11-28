@@ -6,7 +6,7 @@ import { productCategories } from './fake-categories.ts';
 import { fakeEbarimt } from './fake-ebarimt.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
-import { type ProductFields, products } from './fake-products.ts';
+import { type ProductFields, productFieldsOf, products, renameFieldOf } from './fake-products.ts';
 import { fakeDataValues } from './fake-fields.ts';
 import { fakeUnits } from './fake-units.ts';
 import {
@@ -25,6 +25,7 @@ import {
 interface OrgData {
   products: Map<string, ProductWithValues>;
   categories: Map<string, ProductCategory>;
+  productFields: Map<string, string>;
   customers: Map<string, Customer>;
   companies: Map<string, FakeCompany>;
   /** Every `customers.update` and `companies.update` the plugin made, oldest first. */
@@ -56,6 +57,7 @@ const dataOf = (orgId: string) => {
     data = {
       products: new Map(),
       categories: new Map(),
+      productFields: new Map(),
       customers: new Map(),
       companies: new Map(),
       contactUpdates: [],
@@ -184,6 +186,7 @@ export const fakeCore = {
       ebarimt: fakeEbarimt(orgId),
       exchangeRates: fakeExchangeRates(orgId),
       dataValues: fakeDataValues(orgId),
+      dataFields: productFieldsOf(data),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
           assertListLimit(limit);
@@ -264,6 +267,19 @@ export const addCompany = (
 /** Puts a product category in core. */
 export const addCategory = (orgId: string, name: string, parentId?: string) =>
   productCategories(dataOf(orgId)).create({ name, parentId });
+
+/** Adds a Data Extensions field to core's products; answers its id. */
+export const addProductField = (orgId: string, key: string) => {
+  const id = randomUUID();
+
+  dataOf(orgId).productFields.set(id, key);
+
+  return id;
+};
+
+/** Renames a product field's key, as a member would in core; the values move with it. */
+export const renameProductField = (orgId: string, id: string, key: string) =>
+  renameFieldOf(dataOf(orgId), id, key);
 
 /** Puts a product in core's catalog. */
 export const addProduct = (orgId: string, fields: ProductFields & { name: string }) =>

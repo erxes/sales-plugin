@@ -48,7 +48,7 @@ const SplitSection = () => {
           label={t('package-field', 'Package size field')}
           description={t(
             'package-field-hint',
-            'The key of the product field that holds how many units make a package, such as 12 for a 12-pack.',
+            'The product custom field that holds how many units make a package, such as 12 for a 12-pack.',
           )}
         />
       </FieldGrid>

@@ -118,3 +118,28 @@ export const products = (data: Catalog) => ({
     }),
   }),
 });
+
+/** Core's fields: the products' (`core.product`) only, each with its id and key. */
+export const productFieldsOf = (data: Catalog) => ({
+  list: async ({ recordType }: { recordType: string }) => ({
+    data:
+      recordType === 'core.product'
+        ? [...data.productFields].map(([id, key]) => ({ id, key, recordType }))
+        : [],
+  }),
+});
+
+/** A product field's new key, as core renames it: every product's value moves to it. */
+export const renameFieldOf = (data: Catalog, id: string, key: string) => {
+  const before = data.productFields.get(id);
+
+  if (before === undefined) throw new Error(`No product field ${id}`);
+
+  data.productFields.set(id, key);
+
+  for (const product of data.products.values()) {
+    const { [before]: value, ...rest } = product.values;
+
+    if (value !== undefined) product.values = { ...rest, [key]: value };
+  }
+};

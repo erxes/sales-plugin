@@ -17,9 +17,9 @@ export const covers = (scope: ProductScope, product: Product, pathOf: PathOf) =>
   return !scope.categoryIds.length || path.some((id) => scope.categoryIds.includes(id));
 };
 
-/** How many units make the product's package, read from its field by key; null: none. */
-export const packageSize = (product: ProductWithValues | undefined, field: string | null) => {
-  const value = field ? product?.values[field] : undefined;
+/** How many units make the product's package, read from its field's value by key; null: none. */
+export const packageSize = (product: ProductWithValues | undefined, key: string | null) => {
+  const value = key ? product?.values[key] : undefined;
   const size = typeof value === 'string' ? Number(value) : value;
 
   return typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : null;

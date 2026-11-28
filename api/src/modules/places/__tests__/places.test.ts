@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { clientAs, pipelineWith, unitIn } from '#/test/client.ts';
-import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { addCategory, addProduct, addProductField, renameProductField } from '#/test/fake-core.ts';
 import { addRate } from '#/test/fake-rates.ts';
 
 describe('product places', () => {
@@ -10,6 +10,7 @@ describe('product places', () => {
     const owner = clientAs(org);
     const drinks = await addCategory(org, 'Drinks');
     const juice = await addCategory(org, 'Juice', drinks.id);
+    const pack = addProductField(org, 'pack');
 
     const cola = await addProduct(org, {
       name: 'Cola',
@@ -27,7 +28,7 @@ describe('product places', () => {
 
     await owner.places.save({
       stageId: packed?.id ?? '',
-      packageField: 'pack',
+      packageField: pack,
       split: { categoryIds: [drinks.id] },
       places: [
         { branchId: shop.id },
@@ -74,6 +75,46 @@ describe('product places', () => {
       { branchName: 'Shop', lines: [{ quantity: 6 }] },
       { branchName: null, departmentName: 'Bakery', lines: [{ name: 'Bread' }] },
     ]);
+  });
+
+  it("reads the package size by the field's id, after a rename too, and none once it is gone", async () => {
+    const org = 'org-pl5';
+    const owner = clientAs(org);
+    const pack = addProductField(org, 'pack');
+    const cola = await addProduct(org, { name: 'Cola', price: 2_000, values: { pack: 12 } });
+    const { stages } = await pipelineWith(owner, ['New', 'Packed']);
+    const [fresh, packed] = stages;
+
+    await owner.places.save({
+      stageId: packed?.id ?? '',
+      packageField: pack,
+      split: {},
+      print: {},
+    });
+
+    const quantitiesAfterMove = async () => {
+      const deal = await owner.deals.create({
+        stageId: fresh?.id ?? '',
+        name: 'Order',
+        lines: [{ productId: cola.id, quantity: 30 }],
+      });
+
+      await owner.deals.move({ id: deal.id, stageId: packed?.id ?? '' });
+
+      return (await owner.deals.get({ id: deal.id })).lines.map((line) => line.quantity);
+    };
+
+    // A member renames the key in core; the stage keeps the id.
+    renameProductField(org, pack, 'packSize');
+    await expect(quantitiesAfterMove()).resolves.toEqual([24, 6]);
+
+    await owner.places.save({
+      stageId: packed?.id ?? '',
+      packageField: 'no-such-field',
+      split: {},
+      print: {},
+    });
+    await expect(quantitiesAfterMove()).resolves.toEqual([30]);
   });
 
   it('prints a slip per branch with its lines', async () => {

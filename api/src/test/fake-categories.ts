@@ -6,6 +6,8 @@ import { ORPCError } from '@orpc/server';
 export interface Catalog {
   products: Map<string, ProductWithValues>;
   categories: Map<string, ProductCategory>;
+  /** The products' Data Extensions fields: each one's key by id. */
+  productFields: Map<string, string>;
   catalogReads: { lookups: number; categoryLists: number };
 }
 
