@@ -1,3 +1,4 @@
+import { IconRefresh } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Input, Label, Switch, Textarea, useConfirm } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
@@ -16,43 +17,6 @@ const Field = ({ id, label, children }: { id: string; label: string; children: R
     {children}
   </div>
 );
-
-/** Prices the delivery to the order's pin: a new price replaces an ended delivery. */
-export const QuoteAction = ({ order }: { order: PosOrderDetail }) => {
-  const { t } = useTranslation('sales');
-  const quote = useMutation(orpc.papa.quote.mutationOptions(useHandlers()));
-  const info = order.deliveryInfo;
-
-  if (!info?.location || !info.address) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        {t(
-          'papa-needs-pin',
-          'The order has no delivery address or map pin, so Papa cannot price it.',
-        )}
-      </p>
-    );
-  }
-
-  const { location, address } = info;
-
-  return (
-    <Button
-      size="sm"
-      disabled={quote.isPending}
-      onClick={() =>
-        quote.mutate({
-          orderId: order.id,
-          address,
-          latitude: location.lat,
-          longitude: location.lng,
-        })
-      }
-    >
-      {t('papa-get-price', 'Get a Papa price')}
-    </Button>
-  );
-};
 
 /** Who gets it and what the driver reads; Papa then announces it to drivers. */
 export const SendAction = ({
@@ -106,12 +70,9 @@ export const SendAction = ({
           {t('papa-receiver-pays', 'The receiver pays the fee')}
         </Label>
       </div>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={send.isPending}>
-          {retry ? t('papa-send-again', 'Send again') : t('papa-send', 'Send to Papa')}
-        </Button>
-        {!retry && <QuoteAction order={order} />}
-      </div>
+      <Button type="submit" size="sm" className="self-start" disabled={send.isPending}>
+        {retry ? t('papa-send-again', 'Send again') : t('papa-send', 'Send to Papa')}
+      </Button>
     </form>
   );
 };
@@ -218,12 +179,8 @@ export const LiveActions = ({ delivery }: { delivery: PapaDelivery }) => {
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
         {delivery.papaOrderId && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={refresh.isPending}
-            onClick={() => refresh.mutate({ orderId })}
-          >
+          <Button disabled={refresh.isPending} onClick={() => refresh.mutate({ orderId })}>
+            <IconRefresh className={refresh.isPending ? 'animate-spin' : undefined} />
             {t('papa-refresh', 'Ask Papa now')}
           </Button>
         )}

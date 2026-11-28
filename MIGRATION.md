@@ -413,6 +413,7 @@ Papa Logistic delivery, from erxes/erxes `main` after PR #10456 (`sales_api/src/
 - [x] a send whose answer was lost looks the Papa order up by the order's id before it makes another
 - [ ] Papa's status callback (`/papa-callback/:secret`) → **gap**: plugins have no public route, since core can't tell a public request's organisation; the `papa.refresh` job asks Papa every two minutes meanwhile
 - [x] pages: the order's Delivery tab (`modules/papa/DeliveryTab.tsx`), the POS's Papa card on its Deals tab, Settings › Papa delivery, and the POS's Papa deliveries report
+- [x] DTS's asks beyond 3.x: `papa.list`, each delivery sent, newest first, with the buyer's delivery fee (the order's lines of the POS's delivery product) and `papa.report`'s `buyerFees`; staff fix the address or move the pin on a map before pricing, and the order keeps it; the Delivery tab shows the order's goods and payment and whether Papa took its fee
 
 ## sales
 

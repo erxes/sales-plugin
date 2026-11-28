@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { papaDeliveries } from '#/db/schema/papa.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import type { DeliveryInfo } from '#/db/schema/posPayments.ts';
 import type { PapaConfig } from '#/db/schema/posSettings.ts';
 import { notFound } from '#/modules/shared.ts';
 
@@ -104,6 +105,36 @@ export const saveWhile = async (orgId: string, id: string, status: string, value
   );
 
   return row;
+};
+
+/**
+ * Staff fixed where the order goes while pricing it: the order keeps the new address and pin, so
+ * its detail, its deal and a later automatic send agree with what Papa got.
+ */
+export const keepOrderPin = async (
+  orgId: string,
+  order: { id: string; deliveryInfo: DeliveryInfo | null },
+  to: { address: string; latitude: number; longitude: number },
+) => {
+  const info = order.deliveryInfo;
+  const address = to.address.trim();
+
+  if (
+    info?.address === address &&
+    info.location?.lat === to.latitude &&
+    info.location.lng === to.longitude
+  ) {
+    return;
+  }
+
+  await withOrg(orgId, (tx) =>
+    tx
+      .update(posOrders)
+      .set({
+        deliveryInfo: { ...info, address, location: { lat: to.latitude, lng: to.longitude } },
+      })
+      .where(eq(posOrders.id, order.id)),
+  );
 };
 
 export const updateDelivery = async (orgId: string, id: string, values: Values) => {

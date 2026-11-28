@@ -15,6 +15,7 @@ import {
 import {
   configOf,
   type Delivery,
+  keepOrderPin,
   saveDelivery,
   saveWhile,
   type Target,
@@ -125,6 +126,8 @@ export const quoteDelivery = async (orgId: string, orderId: string, input: Quote
       message: 'The delivery changed while getting a price; try again',
     });
   }
+
+  await keepOrderPin(orgId, order, input);
 
   return saved;
 };

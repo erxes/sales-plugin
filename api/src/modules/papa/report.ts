@@ -4,13 +4,14 @@ import { z } from 'zod';
 import { config } from '#/config.ts';
 import type { Tx } from '#/db/client.ts';
 import { papaDeliveries } from '#/db/schema/papa.ts';
-import { posOrders } from '#/db/schema/pos.ts';
+import { pos, posOrders } from '#/db/schema/pos.ts';
 import { Id } from '#/modules/shared.ts';
+import { buyerFee } from './fees.ts';
 import { DELIVERED } from './mapping.ts';
 
 // Papa deliveries by the day or month they were sent, in the organisation's time zone: how
 // many were sent, delivered, cancelled by the store and failed (Papa cancelled, or no driver),
-// the delivered orders' amounts and Papa's fees for them.
+// the delivered orders' amounts, the delivery fees their buyers paid, and Papa's fees for them.
 
 const FORMATS = { day: 'YYYY-MM-DD', month: 'YYYY-MM' } as const;
 
@@ -44,6 +45,7 @@ const Counts = {
   failed: z.number(),
   inProgress: z.number(),
   revenue: z.number(),
+  buyerFees: z.number(),
   papaCost: z.number(),
 };
 
@@ -58,6 +60,7 @@ const Raw = z.object({
   cancelled: z.coerce.number(),
   failed: z.coerce.number(),
   revenue: z.coerce.number(),
+  buyerFees: z.coerce.number(),
   papaCost: z.coerce.number(),
 });
 
@@ -93,10 +96,12 @@ export const deliveryReport = async (tx: Tx, input: z.output<typeof ReportInput>
       cancelled: countWhere(statusIn(['USER_CANCELLED'])),
       failed: countWhere(statusIn(['CANCELLED', 'EXPIRED'])),
       revenue: sumWhere(posOrders.totalAmount, delivered),
+      buyerFees: sumWhere(buyerFee, delivered),
       papaCost: sumWhere(papaDeliveries.price, delivered),
     })
     .from(papaDeliveries)
     .innerJoin(posOrders, eq(posOrders.id, papaDeliveries.orderId))
+    .innerJoin(pos, eq(pos.id, papaDeliveries.posId))
     .where(
       and(
         isNotNull(papaDeliveries.papaOrderId),
@@ -126,9 +131,19 @@ export const deliveryReport = async (tx: Tx, input: z.output<typeof ReportInput>
       failed: sum.failed + row.failed,
       inProgress: sum.inProgress + row.inProgress,
       revenue: sum.revenue + row.revenue,
+      buyerFees: sum.buyerFees + row.buyerFees,
       papaCost: sum.papaCost + row.papaCost,
     }),
-    { sent: 0, delivered: 0, cancelled: 0, failed: 0, inProgress: 0, revenue: 0, papaCost: 0 },
+    {
+      sent: 0,
+      delivered: 0,
+      cancelled: 0,
+      failed: 0,
+      inProgress: 0,
+      revenue: 0,
+      buyerFees: 0,
+      papaCost: 0,
+    },
   );
 
   return { rows, totals };

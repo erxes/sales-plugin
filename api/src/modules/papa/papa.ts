@@ -14,6 +14,7 @@ import {
 } from './actions.ts';
 import { AccountInput, AddressInput, addAddress, choicesFor, saveAccount } from './account.ts';
 import { askPapa, papaFor } from './connection.ts';
+import { DeliveryPage, deliveryList, ListInput } from './list.ts';
 import { refreshDelivery } from './refresh.ts';
 import { deliveryReport, Report, ReportInput } from './report.ts';
 import {
@@ -174,6 +175,12 @@ const report = reads(view)
   .output(Report)
   .handler(({ input, context: { tx } }) => deliveryReport(tx, input));
 
+const list = reads(view)
+  .route({ summary: 'List the deliveries sent to Papa, newest first, one per order, paged' })
+  .input(ListInput)
+  .output(DeliveryPage)
+  .handler(({ input, context: { tx } }) => deliveryList(tx, input));
+
 export const papaProcedures = {
   account,
   saveAccount: saveAccountProcedure,
@@ -191,4 +198,5 @@ export const papaProcedures = {
   photo,
   approvePhoto,
   report,
+  list,
 };

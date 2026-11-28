@@ -17,6 +17,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PapaDelivery } from '~/lib/types.ts';
+import { DeliveryMap } from './DeliveryMap.tsx';
 import { usePapaStatusLabels, usePapaStepLabels } from './labels.ts';
 
 /** A map at the point, in a new tab. */
@@ -41,6 +42,19 @@ const MapLink = ({
 
 type Props = { delivery: PapaDelivery };
 
+/** Whether Papa took its fee: only a delivered order is charged, so before that there is none to pay. */
+const PapaFeeState = ({ delivery }: Props) => {
+  const { t } = useTranslation('sales');
+
+  if (delivery.isPaid && delivery.deliveredAt) return t('papa-fee-yes', 'Paid');
+
+  if (delivery.status === 'END') return t('papa-fee-no', 'Not paid yet');
+
+  return delivery.closedAt
+    ? t('papa-fee-none', 'Nothing to pay')
+    : t('papa-fee-later', 'After delivery');
+};
+
 /** Status, fee, where it goes and Papa's codes. */
 const Summary = ({ delivery }: Props) => {
   const { t } = useTranslation('sales');
@@ -54,7 +68,9 @@ const Summary = ({ delivery }: Props) => {
       </Row>
       <Row icon={IconCash} label={t('papa-fee', 'Papa fee')}>
         {delivery.price === null ? null : money(delivery.price, 'MNT')}
-        {delivery.status === 'END' && !delivery.isPaid ? ` · ${t('papa-unpaid', 'unpaid')}` : ''}
+      </Row>
+      <Row icon={IconCash} label={t('papa-fee-paid', 'Papa fee paid')}>
+        <PapaFeeState delivery={delivery} />
       </Row>
       <Row icon={IconRoute} label={t('papa-distance', 'Distance')}>
         {[
@@ -77,6 +93,11 @@ const Summary = ({ delivery }: Props) => {
       </Row>
       <Row icon={IconHash} label={t('papa-code', 'Papa code')}>
         {delivery.code}
+      </Row>
+      <Row icon={IconHash} label={t('papa-order-id', 'Papa order id')}>
+        {delivery.papaOrderId && (
+          <span className="select-all font-mono">{delivery.papaOrderId}</span>
+        )}
       </Row>
       <Row icon={IconHash} label={t('papa-pincodes', 'Pick-up / drop-off PIN')}>
         {[delivery.pincode, delivery.endPincode].filter(Boolean).join(' / ')}
@@ -185,6 +206,7 @@ const Problems = ({ delivery }: Props) => {
 export const DeliveryRows = ({ delivery }: Props) => (
   <>
     <Summary delivery={delivery} />
+    <DeliveryMap delivery={delivery} />
     <People delivery={delivery} />
     <History delivery={delivery} />
     <Problems delivery={delivery} />
