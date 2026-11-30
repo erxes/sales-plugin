@@ -19,6 +19,7 @@ const ClearPayments = ({ orderId }: { orderId: string }) => {
       onError: ({ message }) => toast({ variant: 'destructive', description: message }),
     }),
   );
+
   return (
     <Button
       variant="ghost"
