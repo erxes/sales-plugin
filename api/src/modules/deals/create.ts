@@ -1,4 +1,4 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
+import { type PluginMember, passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -12,7 +12,10 @@ import { assertStageAllows, stageFor } from '#/modules/pipelines/visibility.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import type { FollowUp } from '#/orpc.ts';
+import { core } from '#/core.ts';
+import { DEAL_FIELDS_TYPE } from '#/fields.ts';
 import { assertContacts, orgCurrency, useProducts } from './catalog.ts';
+import { fieldValues } from './properties.ts';
 import { publishAssignees, publishCreated } from './activity.ts';
 import { applyDefaultTick, dealColumns } from './deals.service.ts';
 import { lastOrder } from './ranking.ts';
@@ -128,6 +131,18 @@ export const createDeal = async (
 
   await assertContacts(member.orgId, input);
 
+  // The field values by field id, as a save's are; a key that is no field's is refused.
+  const checked = await core
+    .forOrg(member.orgId)
+    .dataValues.check({
+      recordType: DEAL_FIELDS_TYPE,
+      current: {},
+      patch: fieldValues(input.properties),
+      create: true,
+      userId: member.userId,
+    })
+    .catch(passCoreError('fields'));
+
   const prepared = await prepareLines(
     member,
     { pipeline, branchId: input.branchIds[0], departmentId: input.departmentIds[0] },
@@ -141,7 +156,15 @@ export const createDeal = async (
   ]);
 
   return inOrg(async (tx, afterCommit) => {
-    const deal = await insertDeal(tx, member, input, prepared, currency, rates);
+    const deal = await insertDeal(
+      tx,
+      member,
+      { ...input, properties: checked.values },
+      prepared,
+      currency,
+      rates,
+    );
+
     const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
     if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));

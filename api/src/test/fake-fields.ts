@@ -7,6 +7,7 @@ interface FakeField {
   id: string;
   recordType: string;
   type: 'text' | 'number' | 'multiSelect';
+  required: boolean;
 }
 
 type FieldValue = string | number | boolean | string[];
@@ -49,6 +50,7 @@ export const fakeDataValues = (orgId: string) => ({
     recordType: string;
     current: Record<string, FieldValue>;
     patch: Record<string, FieldValue | null>;
+    create?: boolean;
   }) => {
     if (!OBJECTS.some((object) => object.type === input.recordType)) {
       throw new ORPCError('INVALID_REFERENCE', { status: 400 });
@@ -67,6 +69,12 @@ export const fakeDataValues = (orgId: string) => ({
       else refused.push(id);
     }
 
+    for (const field of fieldsOf(orgId).values()) {
+      if (input.create && field.required && field.recordType === input.recordType) {
+        if (values[field.id] === undefined) refused.push(field.id);
+      }
+    }
+
     if (refused.length) throw invalid(refused);
 
     return { values };
@@ -74,8 +82,13 @@ export const fakeDataValues = (orgId: string) => ({
 });
 
 /** Defines a field on one of sales' record types (`sales.deal`), as a member would in core. */
-export const addField = (orgId: string, recordType: string, type: FakeField['type'] = 'text') => {
-  const field: FakeField = { id: randomUUID(), recordType, type };
+export const addField = (
+  orgId: string,
+  recordType: string,
+  type: FakeField['type'] = 'text',
+  { required = false } = {},
+) => {
+  const field: FakeField = { id: randomUUID(), recordType, type, required };
 
   fieldsOf(orgId).set(field.id, field);
 
