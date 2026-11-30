@@ -27,7 +27,7 @@ env:
 jobs:
   static:
     name: Static checks and builds
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     env:
       # What the applied-migrations check compares with: the pull request's or merge group's base, or the push's previous head.
@@ -62,7 +62,7 @@ jobs:
 
   integration:
     name: Tests on Postgres
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -96,7 +96,7 @@ jobs:
     # walks setup → install → plugin session → sales API, and the daily flows run in
     # Chromium, light and dark, with axe on every page they visit.
     name: Image, scan, smoke test and browser flows
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -149,7 +149,7 @@ jobs:
     name: Check
     needs: [static, integration, stack]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Every job passed
         env:
@@ -162,7 +162,7 @@ jobs:
     name: Push the image to Docker Hub
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -190,7 +190,7 @@ jobs:
     name: Push the POS hub image to Docker Hub
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
