@@ -1,6 +1,9 @@
 import type * as Sdk from '@erxes/plugin-sdk';
+import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { ACCOUNTING_RESPONDED } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { deals } from '#/db/schema/deals.ts';
 import { DEAL_FIELDS_TYPE } from '#/fields.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
@@ -63,11 +66,15 @@ describe("accounting's answer after it posts a sale", () => {
     const client = clientAs(orgId);
     const { stages } = await pipelineWith(client, ['Won']);
 
-    const deal = await client.deals.create({
-      stageId: stages[0]?.id ?? '',
-      name: 'Laptop',
-      properties: { note: 'keep me' },
-    });
+    const deal = await client.deals.create({ stageId: stages[0]?.id ?? '', name: 'Laptop' });
+
+    // An answer another integration already wrote on the row.
+    await withOrg(orgId, (tx) =>
+      tx
+        .update(deals)
+        .set({ properties: { note: 'keep me' } })
+        .where(eq(deals.id, deal.id)),
+    );
 
     const answer = { contentType: 'deal', contentId: deal.id, responseFieldId: 'accounting' };
 

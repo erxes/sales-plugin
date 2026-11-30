@@ -5,6 +5,7 @@ import {
   Input,
   PanelFormLayout,
   PanelFormRow,
+  type TDataValue,
   type TRecordDraftProps,
 } from 'erxes-ui';
 import { useRef, useState } from 'react';
@@ -18,7 +19,9 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { Deal } from '~/lib/types.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
+import { FieldRows } from '~/modules/fields/FieldRows.tsx';
 import { orpc } from '~/orpc.ts';
+import { DEAL_TIMELINE } from './dealRecord.ts';
 
 /** What an opener may start a deal with: the board's column, or a contact's panel. */
 const Defaults = z
@@ -34,7 +37,7 @@ const Defaults = z
 type Draft = Pick<
   Deal,
   'name' | 'customerId' | 'companyId' | 'assignedUserIds' | 'closeDate' | 'description'
-> & { stageId: string | null };
+> & { stageId: string | null; properties: Record<string, TDataValue> };
 
 /** A pipeline, then one of its open stages: the first ones until the member picks. */
 const usePlacement = (defaults: z.infer<typeof Defaults>) => {
@@ -226,6 +229,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
     assignedUserIds: [],
     closeDate: null,
     description: '',
+    properties: {},
   });
 
   const [submitted, setSubmitted] = useState(false);
@@ -285,6 +289,12 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
           onStage={(next) => set({ stageId: next })}
         />
         <PeopleRows draft={draft} set={set} />
+        <FieldRows
+          recordType={DEAL_TIMELINE}
+          appliesTo={{}}
+          values={draft.properties}
+          onChange={(properties) => set({ properties })}
+        />
         <DescriptionRow value={draft.description} set={(description) => set({ description })} />
       </PanelFormLayout>
     </form>

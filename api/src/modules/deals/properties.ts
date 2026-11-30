@@ -16,7 +16,7 @@ const Values = z.record(z.string(), z.json());
  * The deal's values by field id. Accounting's and Erkhet's answers share the map: core's Fields
  * tab shows only fields' ids, and `dataValues.check` keeps the keys that are no field's.
  */
-const fieldValues = (properties: Record<string, unknown>) =>
+export const fieldValues = (properties: Record<string, unknown>) =>
   Values.parse(
     Object.fromEntries(Object.entries(properties).filter(([key]) => Id.safeParse(key).success)),
   );
