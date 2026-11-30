@@ -1,11 +1,11 @@
 import {
-  CreditCardIcon,
-  type LucideIcon,
-  PaletteIcon,
-  PrinterIcon,
-  RefreshCwIcon,
-  UserIcon,
-} from 'lucide-react';
+  IconCreditCard,
+  IconPalette,
+  IconPrinter,
+  IconRefresh,
+  IconUser,
+  type Icon,
+} from '@tabler/icons-react';
 import { useSearchParams } from 'react-router';
 import { useConfig } from '@/hooks/useConfig';
 
@@ -14,31 +14,30 @@ export type SettingsSectionKey = 'profile' | 'appearance' | 'printing' | 'termin
 interface SettingsSectionItem {
   value: SettingsSectionKey;
   label: string;
-  icon: LucideIcon;
-  /** Sections of a group sit together in the navigation. */
+  icon: Icon;
   group: 'pos' | 'data';
 }
+
+export const SETTINGS_GROUPS: Record<SettingsSectionItem['group'], string> = {
+  pos: 'Касс',
+  data: 'Өгөгдөл',
+};
 
 const PROFILE: SettingsSectionItem = {
   value: 'profile',
   group: 'pos',
   label: 'Профайл',
-  icon: UserIcon,
+  icon: IconUser,
 };
 
 const SECTIONS: SettingsSectionItem[] = [
   PROFILE,
-  { value: 'appearance', group: 'pos', label: 'Харагдах байдал', icon: PaletteIcon },
-  { value: 'printing', group: 'pos', label: 'Хэвлэлт', icon: PrinterIcon },
-  { value: 'terminal', group: 'data', label: 'Картын терминал', icon: CreditCardIcon },
-  { value: 'sync', group: 'data', label: 'Синк ба өгөгдөл', icon: RefreshCwIcon },
+  { value: 'appearance', group: 'pos', label: 'Харагдах байдал', icon: IconPalette },
+  { value: 'printing', group: 'pos', label: 'Хэвлэлт', icon: IconPrinter },
+  { value: 'terminal', group: 'data', label: 'Картын терминал', icon: IconCreditCard },
+  { value: 'sync', group: 'data', label: 'Синк ба өгөгдөл', icon: IconRefresh },
 ];
 
-/**
- * The settings sections this POS has, and the one open, kept in the URL (`?section=`) so a reload
- * or a shared link opens it again. Printing shows when the POS prints kitchen tickets without a
- * kitchen screen, the terminal when it takes Golomt's cards.
- */
 export const useSettingsSections = () => {
   const { config } = useConfig();
   const [params, setParams] = useSearchParams();

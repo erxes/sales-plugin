@@ -1,31 +1,16 @@
 import { ORPCError } from '@orpc/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertDialog, Button, Input, Label, Spinner, toast } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { useState } from 'react';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { onError } from '@/components/ui/use-toast';
+import { type Ref, useRef, useState } from 'react';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc, refreshOrders } from '@/lib/orpc';
+import { shortNumber } from '@/lib/utils';
 import type { OrderRow } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { activeOrderIdAtom } from '@/store/cart.store';
 import { setInitialAtom } from '@/store/order.store';
 import { useHistoryPanel } from './useHistoryPanel';
 
-const BUTTON_CLASS = 'mt-0 h-8 rounded px-3 text-[13px] font-semibold';
-
-/** Deletes an unpaid order once the cashier confirms, with the POS's order password if it has one. */
 const useCancel = (order: OrderRow, close: () => void) => {
   const { config } = useConfig();
   const queryClient = useQueryClient();
@@ -52,7 +37,7 @@ const useCancel = (order: OrderRow, close: () => void) => {
           return;
         }
 
-        onError(error.message);
+        toast({ variant: 'destructive', description: error.message });
         close();
       },
     }),
@@ -61,31 +46,36 @@ const useCancel = (order: OrderRow, close: () => void) => {
   return { cancel, wrong, setWrong, hasPassword: Boolean(config.pos.orderPassword) };
 };
 
-const PasswordField = ({ wrong, onChange }: { wrong: boolean; onChange: () => void }) => (
-  <div className="grid gap-2">
-    <Label
-      htmlFor="cancel-password"
-      className="font-mono text-xs font-semibold uppercase leading-none text-zinc-400 dark:text-zinc-500"
-    >
-      Нууц үг
-    </Label>
+const PasswordField = ({
+  ref,
+  wrong,
+  onChange,
+}: {
+  ref: Ref<HTMLInputElement>;
+  wrong: boolean;
+  onChange: () => void;
+}) => (
+  <div className="flex flex-col gap-2">
+    <Label htmlFor="cancel-password">Нууц үг</Label>
     <Input
+      ref={ref}
       id="cancel-password"
       type="password"
       name="password"
       autoComplete="off"
-      autoFocus
       aria-invalid={wrong || undefined}
-      className="h-8 rounded-sm border-0 px-3 text-[13px] shadow-xs aria-invalid:shadow-focus-destructive"
+      aria-describedby="cancel-password-hint"
       onChange={onChange}
     />
-    <p className={cn('text-xs', wrong ? 'text-destructive' : 'text-muted-foreground')}>
+    <p
+      id="cancel-password-hint"
+      className={wrong ? 'text-xs text-destructive-text' : 'text-xs text-muted-foreground'}
+    >
       {wrong ? 'Нууц үг буруу байна' : 'Баталгаажуулах нууц үгээ оруулна уу'}
     </p>
   </div>
 );
 
-/** Asks before deleting an unpaid order; the hub checks the order password. */
 export const OrderCancel = ({
   order,
   open,
@@ -96,20 +86,21 @@ export const OrderCancel = ({
   onOpenChange: (open: boolean) => void;
 }) => {
   const { cancel, wrong, setWrong, hasPassword } = useCancel(order, () => onOpenChange(false));
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="border shadow-lg sm:rounded-lg">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="text-lg">
-            <span className="tabular-nums">{order.number}</span> дугаартай захиалгыг устгах уу?
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-sm">
+      <AlertDialog.Content initialFocus={hasPassword ? passwordRef : undefined}>
+        <AlertDialog.Header>
+          <AlertDialog.Title>
+            <span className="tabular-nums">{shortNumber(order.number)}</span> захиалгыг устгах уу?
+          </AlertDialog.Title>
+          <AlertDialog.Description>
             Энэ үйлдлийг буцаах боломжгүй. Захиалга бүрмөсөн устгагдана.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+          </AlertDialog.Description>
+        </AlertDialog.Header>
         <form
-          className="grid gap-4"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
 
@@ -121,20 +112,18 @@ export const OrderCancel = ({
             });
           }}
         >
-          {hasPassword && <PasswordField wrong={wrong} onChange={() => setWrong(false)} />}
-          <AlertDialogFooter className="pt-2">
-            <AlertDialogCancel className={BUTTON_CLASS}>Болих</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              type="submit"
-              loading={cancel.isPending}
-              className={BUTTON_CLASS}
-            >
+          {hasPassword && (
+            <PasswordField ref={passwordRef} wrong={wrong} onChange={() => setWrong(false)} />
+          )}
+          <AlertDialog.Footer>
+            <AlertDialog.Cancel>Болих</AlertDialog.Cancel>
+            <Button variant="destructive" type="submit" disabled={cancel.isPending}>
+              {cancel.isPending && <Spinner size="sm" />}
               Устгах
             </Button>
-          </AlertDialogFooter>
+          </AlertDialog.Footer>
         </form>
-      </AlertDialogContent>
+      </AlertDialog.Content>
     </AlertDialog>
   );
 };

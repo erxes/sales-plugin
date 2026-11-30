@@ -1,16 +1,13 @@
+import { IconChevronRight, IconStar, IconTicket } from '@tabler/icons-react';
+import { Badge, Button, Skeleton } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { ChevronRightIcon, StarIcon, TicketIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useCartPrices } from '@/hooks/useCartPrices';
 import { formatNum } from '@/lib/money';
 import { buyerAtom } from '@/store/order.store';
-import { Chip } from './Chip';
 import { LoyaltyDialog } from './LoyaltyDialog';
 import { useLoyaltySummary } from './useLoyaltySummary';
 
-/** One row under the buyer however much they hold; the rest is a dialog. */
 export const LoyaltySummary = () => {
   const buyer = useAtomValue(buyerAtom);
   const summary = useLoyaltySummary();
@@ -19,49 +16,46 @@ export const LoyaltySummary = () => {
   const { loading, visible, frozen, wallet, couponCode, checking, clearCoupon } = summary;
 
   if (loading) {
-    return (
-      <div className="px-4 pb-3">
-        <Skeleton className="h-8 w-full" />
-      </div>
-    );
+    return <Skeleton className="mt-2 h-8 w-full" />;
   }
 
   if (!visible) return null;
 
   return (
-    <div className="px-4 pb-3">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border p-1.5 text-xs">
-        {frozen && <Chip tone="danger">Данс хаагдсан</Chip>}
+    <>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border p-1.5">
+        {frozen && <Badge variant="destructive">Данс хаагдсан</Badge>}
         {wallet && (
-          <Chip>
-            <StarIcon className="h-3 w-3 shrink-0" />
+          <Badge variant="muted">
+            <IconStar />
             {formatNum(wallet.balance)}
             {wallet.tierName && ` · ${wallet.tierName}`}
-          </Chip>
+          </Badge>
         )}
         {couponCode && (
-          <Chip tone="accent" disabled={checking} onRemove={clearCoupon}>
-            <TicketIcon className="h-3 w-3 shrink-0" />
+          <Badge variant="info" onClose={checking ? undefined : clearCoupon}>
+            <IconTicket />
             {couponCode}
-          </Chip>
+          </Badge>
         )}
-        {couponError && <Chip tone="danger">{couponError}</Chip>}
+        {couponError && <Badge variant="destructive">{couponError}</Badge>}
         <Button
           size="sm"
           variant="ghost"
-          className="ml-auto h-6 px-1.5 text-xs font-medium text-indigo-700"
+          tone="primary"
+          className="ml-auto"
           onClick={() => setOpen(true)}
         >
           Loyalty
-          <ChevronRightIcon className="h-3 w-3" />
+          <IconChevronRight />
         </Button>
       </div>
       <LoyaltyDialog
         open={open}
         onOpenChange={setOpen}
-        title={buyer ? `${buyer.name} — loyalty` : 'Coupon'}
+        title={buyer ? `${buyer.name} — урамшуулал` : 'Купон'}
         summary={summary}
       />
-    </div>
+    </>
   );
 };

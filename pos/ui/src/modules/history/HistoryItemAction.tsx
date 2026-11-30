@@ -1,62 +1,31 @@
+import type { Icon } from '@tabler/icons-react';
 import {
-  PanelRightOpenIcon,
-  PrinterIcon,
-  ShoppingCartIcon,
-  Trash2Icon,
-  Undo2Icon,
-  type LucideIcon,
-} from 'lucide-react';
+  IconArrowBackUp,
+  IconLayoutSidebarRightExpand,
+  IconPrinter,
+  IconShoppingCart,
+  IconTrash,
+} from '@tabler/icons-react';
+import { DropdownMenu, RecordTable } from 'erxes-ui';
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Command, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfig } from '@/hooks/useConfig';
 import type { OrderRow } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { filterItemClass } from '@/modules/filter/filterClassNames';
 import { useOpenOrder } from '@/modules/orders/ActiveOrders';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
-import { RecordTable } from '@/modules/record-table/RecordTable';
-import { useHistoryPanel } from './useHistoryPanel';
 import { OrderCancel } from './OrderCancel';
+import { useHistoryPanel } from './useHistoryPanel';
 
 type Action = {
   value: string;
   label: string;
-  icon: LucideIcon;
+  icon: Icon;
   disabled?: boolean;
   destructive?: boolean;
   onSelect: () => void;
 };
 
-/** The menu's items; a line sets the ones that change the order apart. */
-const ActionList = ({ actions }: { actions: Action[] }) => (
-  <Command>
-    <CommandList className="m-1 max-h-none">
-      {actions.map(({ value, label, icon: Icon, disabled, destructive, onSelect }) => (
-        <Fragment key={value}>
-          {value === 'return' && <CommandSeparator className="my-1" />}
-          <CommandItem
-            value={value}
-            disabled={disabled}
-            onSelect={onSelect}
-            className={cn(
-              filterItemClass,
-              destructive &&
-                'text-destructive data-[selected=true]:bg-destructive/10 data-[selected=true]:text-destructive',
-            )}
-          >
-            <Icon />
-            {label}
-          </CommandItem>
-        </Fragment>
-      ))}
-    </CommandList>
-  </Command>
-);
-
-/** What can be done to the order from its row, and the dialogs those open. */
-const useOrderActions = (order: OrderRow, close: () => void) => {
+const useOrderActions = (order: OrderRow) => {
   const navigate = useNavigate();
   const { choose, dialog } = useOpenOrder(() => void navigate('/'));
   const { isAdmin } = useConfig();
@@ -65,46 +34,41 @@ const useOrderActions = (order: OrderRow, close: () => void) => {
   const [cancelling, setCancelling] = useState(false);
   const paid = Boolean(order.paidAt);
 
-  const run = (action: () => void) => () => {
-    close();
-    action();
-  };
-
   const actions: Action[] = [
     {
       value: 'detail',
       label: 'Дэлгэрэнгүй',
-      icon: PanelRightOpenIcon,
-      onSelect: run(() => setPanel({ view: 'detail', id: order.id })),
+      icon: IconLayoutSidebarRightExpand,
+      onSelect: () => setPanel({ view: 'detail', id: order.id }),
     },
     {
       value: 'active-order',
       label: 'Идэвхтэй захиалга',
-      icon: ShoppingCartIcon,
+      icon: IconShoppingCart,
       disabled: paid,
-      onSelect: run(() => choose(order.id)),
+      onSelect: () => choose(order.id),
     },
     {
       value: 'print-receipt',
       label: 'Баримт хэвлэх',
-      icon: PrinterIcon,
+      icon: IconPrinter,
       disabled: !paid,
-      onSelect: run(() => setPrinting(true)),
+      onSelect: () => setPrinting(true),
     },
     {
       value: 'return',
       label: 'Буцаах',
-      icon: Undo2Icon,
+      icon: IconArrowBackUp,
       disabled: !isAdmin || !paid || order.status === 'return',
-      onSelect: run(() => setPanel({ view: 'return', id: order.id })),
+      onSelect: () => setPanel({ view: 'return', id: order.id }),
     },
     {
       value: 'cancel',
       label: 'Устгах',
-      icon: Trash2Icon,
+      icon: IconTrash,
       disabled: paid,
       destructive: true,
-      onSelect: run(() => setCancelling(true)),
+      onSelect: () => setCancelling(true),
     },
   ];
 
@@ -121,28 +85,31 @@ const useOrderActions = (order: OrderRow, close: () => void) => {
   return { actions, dialogs };
 };
 
-/**
- * An order's actions: its detail, open it in the till while unpaid, print its receipt once paid,
- * return it once paid (an admin's to do), or delete it while unpaid.
- */
 export const HistoryItemAction = ({ order }: { order: OrderRow }) => {
-  const [open, setOpen] = useState(false);
-  const { actions, dialogs } = useOrderActions(order, () => setOpen(false));
+  const { actions, dialogs } = useOrderActions(order);
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <RecordTable.MoreButton className="h-full w-full" />
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          sideOffset={8}
-          className="w-56 overflow-hidden rounded-md bg-background p-0"
-        >
-          <ActionList actions={actions} />
-        </PopoverContent>
-      </Popover>
+      <DropdownMenu>
+        <DropdownMenu.Trigger
+          render={<RecordTable.MoreButton className="h-full w-full" aria-label="Үйлдэл" />}
+        />
+        <DropdownMenu.Content align="start">
+          {actions.map(({ value, label, icon: ActionIcon, disabled, destructive, onSelect }) => (
+            <Fragment key={value}>
+              {value === 'return' && <DropdownMenu.Separator />}
+              <DropdownMenu.Item
+                disabled={disabled}
+                variant={destructive ? 'destructive' : 'default'}
+                onClick={onSelect}
+              >
+                <ActionIcon />
+                {label}
+              </DropdownMenu.Item>
+            </Fragment>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu>
       {dialogs}
     </>
   );

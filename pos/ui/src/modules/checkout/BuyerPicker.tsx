@@ -1,15 +1,12 @@
+import { IconBuilding, IconCheck, IconPlus, IconUserCircle, IconX } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Command as CommandPrimitive } from 'cmdk';
+import { Button, Command, cn, Kbd, Popover } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
-import { Building2Icon, CheckIcon, PlusIcon, UserCircleIcon, XIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
-import { Button } from '@/components/ui/button';
-import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { useHotkey } from '@/hooks/useHotkey';
 import { OFFLINE_HINT, useOnline } from '@/hooks/useSyncStatus';
 import { orpc } from '@/lib/orpc';
-import { cn } from '@/lib/utils';
 import { cartChangedAtom } from '@/store/cart.store';
 import { type Buyer, buyerAtom } from '@/store/order.store';
 import { BuyerAdd } from './BuyerAdd';
@@ -18,10 +15,8 @@ type Kind = Buyer['kind'];
 
 const KIND_LABELS: Record<Kind, string> = { customer: 'Хэрэглэгч', company: 'Байгууллага' };
 
-/** The add row's value among the buyers' ids. */
 const ADD = 'add';
 
-/** The buyers matching the search, once the cashier pauses typing. */
 const useBuyerSearch = (kind: Kind, query: string) => {
   const [term] = useDebounce(query.trim(), 300);
 
@@ -36,10 +31,6 @@ const useBuyerSearch = (kind: Kind, query: string) => {
   return { buyers: term && !searching ? (data ?? []) : [], searching, error };
 };
 
-/**
- * The row Enter picks: the first match of each search, until the cashier moves to another. cmdk
- * would keep the add row it picked while the search ran.
- */
 const useActiveRow = (rows: string, first: string) => {
   const [moved, setMoved] = useState({ rows: '', value: '' });
 
@@ -49,141 +40,125 @@ const useActiveRow = (rows: string, first: string) => {
   ] as const;
 };
 
-/** The search's matches under the field, and the row that adds a customer. */
 const BuyerOptions = ({
   kind,
-  query,
-  search: { buyers, searching, error },
   pickedId,
   onPick,
   onAdd,
 }: {
   kind: Kind;
-  query: string;
-  search: ReturnType<typeof useBuyerSearch>;
   pickedId?: string;
   onPick: (buyer: Buyer) => void;
-  onAdd: () => void;
+  onAdd: (search: string) => void;
 }) => {
-  if (!query.trim() && kind === 'company') return null;
+  const [query, setQuery] = useState('');
+  const { buyers, searching, error } = useBuyerSearch(kind, query);
+  const label = KIND_LABELS[kind];
+
+  const [active, setActive] = useActiveRow(
+    `${kind}:${buyers.map((one) => one.id).join()}`,
+    buyers[0]?.id ?? ADD,
+  );
 
   return (
-    // Keeps the focus in the field, so a click picks the row before the list closes.
-    <CommandList
-      className="absolute inset-x-0 top-full z-50 mt-1 rounded-md border bg-white shadow-md"
-      onMouseDown={(event) => event.preventDefault()}
-    >
-      {query.trim() && (searching || !buyers.length) && (
-        <p className={cn('py-6 text-center text-sm', error && !searching && 'text-destructive')}>
-          {searching ? 'Хайж байна...' : (error?.message ?? `${KIND_LABELS[kind]} олдсонгүй`)}
-        </p>
-      )}
-      {buyers.length > 0 && (
-        <CommandGroup>
-          {buyers.map((buyer) => (
-            <CommandItem key={buyer.id} value={buyer.id} onSelect={() => onPick(buyer)}>
-              <CheckIcon
-                className={cn('mr-2 h-4 w-4', buyer.id === pickedId ? 'opacity-100' : 'opacity-0')}
-              />
-              <span className="font-semibold">{buyer.name}</span>
-              <span className="ml-auto pl-2 text-black/60">
-                {buyer.phone ?? buyer.email ?? buyer.code}
-              </span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      )}
-      {kind === 'customer' && (
-        <CommandGroup className={cn(query.trim() && 'border-t')}>
-          <CommandItem value={ADD} onSelect={onAdd}>
-            <PlusIcon className="mr-2 h-4 w-4" />
-            Хэрэглэгч нэмэх
-          </CommandItem>
-        </CommandGroup>
-      )}
-    </CommandList>
+    <Command shouldFilter={false} value={active} onValueChange={setActive}>
+      <Command.Input placeholder={`${label} хайх`} value={query} onValueChange={setQuery} />
+      <Command.List>
+        {(searching || !buyers.length) && (
+          <div
+            className={cn(
+              'py-6 text-center text-sm text-muted-foreground',
+              error && !searching && 'text-destructive-text',
+            )}
+          >
+            {searching ? 'Хайж байна...' : (error?.message ?? `${label} олдсонгүй`)}
+          </div>
+        )}
+        {buyers.length > 0 && (
+          <Command.Group>
+            {buyers.map((buyer) => (
+              <Command.Item
+                key={buyer.id}
+                value={buyer.id}
+                checked={buyer.id === pickedId}
+                onSelect={() => onPick(buyer)}
+              >
+                <IconCheck className={buyer.id === pickedId ? 'opacity-100' : 'opacity-0'} />
+                <span className="truncate">{buyer.name}</span>
+                <span className="ml-auto pl-2 text-muted-foreground">
+                  {buyer.phone ?? buyer.email ?? buyer.code}
+                </span>
+              </Command.Item>
+            ))}
+          </Command.Group>
+        )}
+        {kind === 'customer' && (
+          <>
+            <Command.Separator />
+            <Command.Group>
+              <Command.Item value={ADD} onSelect={() => onAdd(query)}>
+                <IconPlus />
+                Хэрэглэгч нэмэх
+              </Command.Item>
+            </Command.Group>
+          </>
+        )}
+      </Command.List>
+    </Command>
   );
 };
 
-/** Switches the search between customers and companies, as the old till's type button. */
 const KindSwitch = ({ kind, onSwitch }: { kind: Kind; onSwitch: () => void }) => (
   <Button
-    variant="outline"
-    className="px-2.5"
-    aria-label="Хэрэглэгч, байгууллага солих"
     onClick={onSwitch}
+    variant="outline"
+    size="icon"
+    tone="muted"
+    aria-label="Хэрэглэгч, байгууллага солих"
+    className="size-8 flex-none"
   >
-    {kind === 'company' ? (
-      <Building2Icon className="h-5 w-5" />
-    ) : (
-      <UserCircleIcon className="h-5 w-5" />
-    )}
+    {kind === 'company' ? <IconBuilding /> : <IconUserCircle />}
   </Button>
 );
 
-/** The picked buyer's clear button, or the F9 hint while the field is empty. */
-const FieldEnd = ({
+const FieldText = ({
+  buyer,
   label,
-  picked,
-  hint,
-  onClear,
+  online,
 }: {
+  buyer: Buyer | null;
   label: string;
-  picked: boolean;
-  hint: boolean;
-  onClear: () => void;
+  online: boolean;
 }) => {
-  if (picked)
-    return (
-      <Button
-        variant="secondary"
-        className="absolute top-1/2 right-2 h-5 w-5 -translate-y-1/2 rounded-full p-0.5"
-        aria-label={`${label} хасах`}
-        onClick={onClear}
-      >
-        <XIcon className="h-4 w-4" />
-      </Button>
-    );
+  if (buyer) return <span className="truncate">{buyer.name}</span>;
 
-  return hint ? (
-    <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-sm bg-neutral-200/70 px-1 text-xs">
-      F9
-    </kbd>
-  ) : null;
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+      <span className="truncate">
+        {online ? `${label} сонгох` : `${label} сонгох боломжгүй: ${OFFLINE_HINT}`}
+      </span>
+      {online && <Kbd variant="foreground">F9</Kbd>}
+    </span>
+  );
 };
 
-/**
- * The order's buyer above the cart: the field searches erxes' customers or companies as the cashier
- * types, and shows who is picked; adding a customer opens a form. Both need erxes, so the field is
- * off while it doesn't answer; a buyer picked before stays.
- */
 export const BuyerPicker = () => {
   const online = useOnline();
   const [buyer, setBuyer] = useAtom(buyerAtom);
   const setChanged = useSetAtom(cartChangedAtom);
   const [searchKind, setSearchKind] = useState<Kind>('customer');
-  const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState(false);
+  const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
   const kind = buyer?.kind ?? searchKind;
   const label = KIND_LABELS[kind];
-  const search = useBuyerSearch(kind, query);
 
-  const [active, setActive] = useActiveRow(
-    `${kind}:${search.buyers.map((one) => one.id).join()}`,
-    search.buyers[0]?.id ?? ADD,
-  );
-
-  // F9 puts the cashier in the search, as in the old till.
-  useHotkey('F9', () => input.current?.focus());
+  useHotkey('F9', () => setOpen(online));
 
   const choose = (next: Buyer | null) => {
     setBuyer(next && { id: next.id, kind: next.kind, name: next.name, code: next.code });
     setChanged(true);
-    setQuery('');
+    setOpen(false);
     setAdding(null);
-    input.current?.blur();
   };
 
   const switchKind = () => {
@@ -193,54 +168,49 @@ export const BuyerPicker = () => {
   };
 
   return (
-    <div className="flex items-center gap-1 px-4 pt-4 pb-3">
-      <KindSwitch kind={kind} onSwitch={switchKind} />
-      <div className="relative flex-auto">
-        <Command
-          label={`${label} хайх`}
-          shouldFilter={false}
-          value={active}
-          onValueChange={setActive}
-          className="h-auto overflow-visible"
-        >
-          <CommandPrimitive.Input
-            ref={input}
-            value={focused ? query : (buyer?.name ?? query)}
-            onValueChange={setQuery}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onKeyDown={(event) => event.key === 'Escape' && input.current?.blur()}
-            placeholder={
-              buyer?.name || (online ? `${label} хайх` : `${label} хайх боломжгүй: ${OFFLINE_HINT}`)
-            }
+    <>
+      <div className="relative flex items-center gap-2">
+        <KindSwitch kind={kind} onSwitch={switchKind} />
+        <Popover open={open} onOpenChange={setOpen}>
+          <Popover.Trigger
             disabled={!online}
-            className={cn(
-              'flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 pr-10 outline-hidden placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
-              buyer && !focused && 'font-semibold',
-            )}
-          />
-          {focused && (
+            render={
+              <Button
+                variant="outline"
+                role="combobox"
+                aria-expanded={open}
+                aria-label={`${label} хайх`}
+                className="h-8 w-full min-w-0 justify-start"
+              />
+            }
+          >
+            <FieldText buyer={buyer} label={label} online={online} />
+          </Popover.Trigger>
+          {buyer && (
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={`${label} хасах`}
+              className="absolute right-2 top-1/2 size-5 -translate-y-1/2"
+              onClick={() => choose(null)}
+            >
+              <IconX />
+            </Button>
+          )}
+          <Popover.Content variant="flush" align="start" className="w-(--anchor-width)">
             <BuyerOptions
               kind={kind}
-              query={query}
-              search={search}
               pickedId={buyer?.id}
               onPick={(next) => choose(next.id === buyer?.id ? null : next)}
-              onAdd={() => {
-                setAdding(query);
-                input.current?.blur();
+              onAdd={(search) => {
+                setOpen(false);
+                setAdding(search);
               }}
             />
-          )}
-        </Command>
-        <FieldEnd
-          label={label}
-          picked={Boolean(buyer)}
-          hint={!focused && !query}
-          onClear={() => choose(null)}
-        />
+          </Popover.Content>
+        </Popover>
       </div>
       <BuyerAdd search={adding} onAdded={choose} onClose={() => setAdding(null)} />
-    </div>
+    </>
   );
 };

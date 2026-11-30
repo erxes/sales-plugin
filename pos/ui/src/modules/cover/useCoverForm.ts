@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { onError, toast } from '@/components/ui/use-toast';
+import { toast } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
@@ -9,14 +9,10 @@ import { type Counting, countedDetails, countingOf, typesOf } from './coverDetai
 import { hasSettled, settlingBanks, terminalNoteId } from './settled';
 import { useAutosave } from './useAutosave';
 import { useTerminalFetch } from './useTerminalFetch';
+import { onError } from '@/lib/onError';
 
-/** The tab with the banks' terminals. */
 export const TERMINALS_TAB = 'terminals';
 
-/**
- * Counts the sales up to an end into the cash-up `id` names, or into a new one. The hub sets the
- * cash-up's dates and what its orders took; the till names only the end. `before` runs first.
- */
 export const useFetchAmounts = (
   id: string | undefined,
   onFetched: (cover: Cover) => void,
@@ -47,12 +43,6 @@ export const useFetchAmounts = (
   });
 };
 
-/**
- * A cash-up being counted. What the cashier types saves a while later, and only that: the
- * counts and the note (`covers.save`); its dates and what its orders took stay the hub's.
- * Fetching the amounts again starts every type but cash at what was sold, as the old client did.
- * Save needs each bank's terminal settled, then `onDone` runs.
- */
 export const useCoverForm = (cover: Cover, onDone: () => void) => {
   const { config, currency } = useConfig();
   const queryClient = useQueryClient();
@@ -96,7 +86,6 @@ export const useCoverForm = (cover: Cover, onDone: () => void) => {
     onError: ({ message }) => onError(message),
   });
 
-  /** Saves once every bank's terminal has settled; else opens the one still missing. */
   const onSave = () => {
     const missing = settlingBanks(config, types).find((bank) => !hasSettled(cover, bank));
 

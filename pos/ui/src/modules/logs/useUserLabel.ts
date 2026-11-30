@@ -1,6 +1,7 @@
 import { useConfig } from '@/hooks/useConfig';
+import { paymentLabel } from '@/modules/payment/labels';
+import type { LogFormat } from './orderLogUtils';
 
-/** A till user's name in the logs, from the POS's users. */
 export const useUserLabel = () => {
   const { config } = useConfig();
 
@@ -9,4 +10,11 @@ export const useUserLabel = () => {
 
     return user?.fullName?.trim() || user?.email || userId || 'Тодорхойгүй хэрэглэгч';
   };
+};
+
+export const useLogFormat = (): LogFormat => {
+  const { config, currency } = useConfig();
+  const userName = useUserLabel();
+
+  return { currency, userName, paymentName: (type) => paymentLabel(config, type) };
 };

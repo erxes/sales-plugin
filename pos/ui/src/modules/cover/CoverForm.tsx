@@ -1,18 +1,14 @@
 import {
-  AlarmCheckIcon,
-  CheckIcon,
-  CreditCardIcon,
-  InfoIcon,
-  LandmarkIcon,
-  Loader2Icon,
-} from 'lucide-react';
+  IconAlarm,
+  IconBuildingBank,
+  IconCheck,
+  IconCreditCard,
+  IconInfoCircle,
+} from '@tabler/icons-react';
+import { Button, cn, Spinner, Tabs } from 'erxes-ui';
 import type { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
 import { useConfig } from '@/hooks/useConfig';
 import type { Cover } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { RecordSidePanel } from '@/modules/record-side-panel/RecordSidePanel';
-import type { RecordSidePanelTab } from '@/modules/record-side-panel/RecordSidePanelTabs';
 import { CoverCash } from './CoverCash';
 import { CoverDescription } from './CoverDescription';
 import { type PaymentRow, paymentRows } from './coverDetails';
@@ -23,6 +19,7 @@ import { CoverTotals } from './CoverTotals';
 import { settlingBanks } from './settled';
 import type { AutosaveState } from './useAutosave';
 import { type CoverFormState, TERMINALS_TAB, useCoverForm } from './useCoverForm';
+import { SidePanelTabStrip, type SidePanelTab } from '@/modules/records/SidePanel';
 
 const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
   idle: 'Өөрчлөлт шууд хадгалагдана',
@@ -30,30 +27,23 @@ const AUTOSAVE_LABEL: Record<AutosaveState, string> = {
   saved: 'Хадгалагдсан',
 };
 
-/** The save bar: whether the counts have saved yet, and Save, which checks and closes. */
 const CoverFooter = ({ form }: { form: CoverFormState }) => (
   <div className="flex flex-none flex-col gap-1.5 border-t bg-background p-2">
-    <p role="status" className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+    <div role="status" className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
       {form.autosaveState === 'saving' ? (
-        <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+        <Spinner size="sm" />
       ) : (
-        <CheckIcon className="size-3.5" aria-hidden="true" />
+        <IconCheck className="size-3.5" aria-hidden="true" />
       )}
       {AUTOSAVE_LABEL[form.autosaveState]}
-    </p>
-    <Button
-      className="h-8 w-full gap-1.5 rounded text-[13px] font-medium"
-      loading={form.saving}
-      disabled={form.locked}
-      onClick={form.onSave}
-    >
-      {!form.saving && <AlarmCheckIcon className="size-4" />}
+    </div>
+    <Button className="w-full" disabled={form.locked || form.saving} onClick={form.onSave}>
+      {form.saving ? <Spinner size="sm" /> : <IconAlarm />}
       Хаалт хадгалах
     </Button>
   </div>
 );
 
-/** The period, the cash by notes, the totals and the note, with the save bar under them. */
 const CoverOverview = ({
   cover,
   form,
@@ -94,6 +84,8 @@ const CoverOverview = ({
   </>
 );
 
+type CoverTab = SidePanelTab;
+
 const TabBody = ({ locked, children }: { locked: boolean; children: ReactNode }) => (
   <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
     <fieldset disabled={locked} className="flex w-full max-w-3xl flex-col gap-6">
@@ -102,36 +94,40 @@ const TabBody = ({ locked, children }: { locked: boolean; children: ReactNode })
   </div>
 );
 
-/**
- * A cash-up being counted: the overview, then the other payment types and the banks' terminals
- * in their own tabs when the POS has them. Expanded, the overview stays on the left.
- */
-export const CoverForm = ({
-  cover,
-  isPage,
-  onDone,
+const CoverTabs = ({
+  tabs,
+  value,
+  onValueChange,
 }: {
-  cover: Cover;
-  isPage: boolean;
-  onDone: () => void;
-}) => {
-  const { config, currency } = useConfig();
-  const form = useCoverForm(cover, onDone);
-  const rows = paymentRows(config, cover, form.counting, currency);
+  tabs: CoverTab[];
+  value: string;
+  onValueChange: (value: string) => void;
+}) => (
+  <Tabs value={value} onValueChange={onValueChange} className="flex min-h-0 flex-1 flex-col">
+    <SidePanelTabStrip tabs={tabs} />
+    {tabs.map((tab) => (
+      <Tabs.Content key={tab.value} value={tab.value} className="flex min-h-0 flex-1 flex-col">
+        {tab.content}
+      </Tabs.Content>
+    ))}
+  </Tabs>
+);
+
+const useOtherTabs = (cover: Cover, form: CoverFormState, rows: PaymentRow[]): CoverTab[] => {
+  const { config } = useConfig();
   const others = rows.filter((row) => row.type !== 'cash');
   const banks = settlingBanks(config, form.types);
-  const overview = <CoverOverview cover={cover} form={form} rows={rows} />;
 
   const onCounted = (type: string, counted: number) =>
     form.onCounting({ ...form.counting, counted: { ...form.counting.counted, [type]: counted } });
 
-  const tabs: RecordSidePanelTab[] = [
+  return [
     ...(others.length
       ? [
           {
             value: 'payments',
             label: 'Бусад төлбөр',
-            icon: CreditCardIcon,
+            icon: IconCreditCard,
             count: others.length,
             content: (
               <TabBody locked={form.locked}>
@@ -146,7 +142,7 @@ export const CoverForm = ({
           {
             value: TERMINALS_TAB,
             label: 'Терминал',
-            icon: LandmarkIcon,
+            icon: IconBuildingBank,
             count: banks.length,
             content: (
               <TabBody locked={cover.status === 'confirm'}>
@@ -163,8 +159,25 @@ export const CoverForm = ({
         ]
       : []),
   ];
+};
 
-  if (!tabs[0])
+export const CoverForm = ({
+  cover,
+  isPage,
+  onDone,
+}: {
+  cover: Cover;
+  isPage: boolean;
+  onDone: () => void;
+}) => {
+  const { config, currency } = useConfig();
+  const form = useCoverForm(cover, onDone);
+  const rows = paymentRows(config, cover, form.counting, currency);
+  const tabs = useOtherTabs(cover, form, rows);
+  const overview = <CoverOverview cover={cover} form={form} rows={rows} />;
+  const first = tabs[0];
+
+  if (!first)
     return (
       <div
         className={cn('flex min-h-0 w-full flex-1 flex-col', isPage && 'mx-auto max-w-xl border-x')}
@@ -173,12 +186,29 @@ export const CoverForm = ({
       </div>
     );
 
+  if (isPage)
+    return (
+      <div className="flex min-h-0 w-full flex-1">
+        <div className="flex min-h-0 w-md flex-none flex-col border-r">{overview}</div>
+        <CoverTabs
+          tabs={tabs}
+          value={tabs.some((tab) => tab.value === form.tab) ? form.tab : first.value}
+          onValueChange={form.setTab}
+        />
+      </div>
+    );
+
   return (
-    <RecordSidePanel.Tabs
-      overviewTab="detail"
-      overviewHeader={<span className="text-[13px] font-medium">Хаалтын мэдээлэл</span>}
-      expandedDefaultTab={tabs[0].value}
-      tabs={[{ value: 'detail', label: 'Дэлгэрэнгүй', icon: InfoIcon, content: overview }, ...tabs]}
+    <CoverTabs
+      tabs={[
+        {
+          value: 'detail',
+          label: 'Дэлгэрэнгүй',
+          icon: IconInfoCircle,
+          content: overview,
+        },
+        ...tabs,
+      ]}
       value={form.tab}
       onValueChange={form.setTab}
     />

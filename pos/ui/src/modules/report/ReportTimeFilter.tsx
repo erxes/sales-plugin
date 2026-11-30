@@ -1,17 +1,9 @@
-import { ClockIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Filter } from '@/modules/filter/Filter';
-import {
-  filterDialogButtonClass,
-  filterDialogClass,
-  filterDialogOverlayClass,
-} from '@/modules/filter/filterClassNames';
-import { useFilterContext } from '@/modules/filter/FilterProvider';
-import { useFilterQueryState } from '@/modules/filter/useFilterQueryState';
-import { DEFAULT_TIME, LABELS, splitTimeRange, TimeRangeSchema } from './reportFilter';
+import { IconClock } from '@tabler/icons-react';
+import { Button, Dialog, Filter, Label, useFilterContext } from 'erxes-ui';
+import { useQueryState } from 'nuqs';
+import { type SubmitEvent, useId, useState } from 'react';
+import { DEFAULT_TIME, LABELS, splitTimeRange, TIME_RANGE } from './reportFilter';
+import { TimeField } from '@/modules/fields/TimeField';
 
 const TimeInput = ({
   label,
@@ -21,81 +13,70 @@ const TimeInput = ({
   label: string;
   value: string;
   onChange: (value: string) => void;
-}) => (
-  <label className="flex flex-col gap-1.5">
-    <span className="text-xs font-medium text-muted-foreground">{label}</span>
-    <Input
-      type="time"
-      required
-      aria-label={`${label} цаг`}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-7 rounded-sm border-0 px-3 text-[13px] font-medium tabular-nums shadow-xs"
-    />
-  </label>
-);
+}) => {
+  const id = useId();
 
-/** The dialog for the time of day the range starts and ends at. */
-export const ReportTimeFilterDialogView = () => {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} variant="muted">
+        {label}
+      </Label>
+      <TimeField id={id} value={value} onValueChange={onChange} />
+    </div>
+  );
+};
+
+const TimeDialog = () => {
   const { resetFilterState } = useFilterContext();
-  const [query, setQuery] = useFilterQueryState('time', TimeRangeSchema);
+  const [query, setQuery] = useQueryState('time');
   const initial = splitTimeRange(query);
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
 
-  const apply = () => {
+  const apply = (event: SubmitEvent) => {
+    event.preventDefault();
+
     const value = `${start}-${end}`;
 
-    setQuery(value === DEFAULT_TIME || !TimeRangeSchema.safeParse(value).success ? null : value);
+    void setQuery(value === DEFAULT_TIME || !TIME_RANGE.test(value) ? null : value);
     resetFilterState();
   };
 
   return (
-    <DialogContent
-      hideClose
-      overlayClassName={filterDialogOverlayClass}
-      className={filterDialogClass}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          apply();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle className="text-lg font-medium">{LABELS.time}аар шүүх</DialogTitle>
-        </DialogHeader>
+    <Dialog.Content>
+      <form onSubmit={apply}>
+        <Dialog.Header>
+          <Dialog.Title>{LABELS.time}аар шүүх</Dialog.Title>
+        </Dialog.Header>
         <div className="my-4 grid grid-cols-2 gap-3">
           <TimeInput label="Эхлэх" value={start} onChange={setStart} />
           <TimeInput label="Дуусах" value={end} onChange={setEnd} />
         </div>
-        <DialogFooter className="sm:space-x-3">
-          <Button
-            type="button"
-            variant="outline"
-            className={filterDialogButtonClass}
-            onClick={resetFilterState}
-          >
-            Болих
-          </Button>
-          <Button type="submit" className={filterDialogButtonClass}>
+        <Dialog.Footer>
+          <Dialog.Close render={<Button variant="outline" size="lg" />}>Болих</Dialog.Close>
+          <Button size="lg" type="submit">
             Хэрэглэх
           </Button>
-        </DialogFooter>
+        </Dialog.Footer>
       </form>
-    </DialogContent>
+    </Dialog.Content>
   );
 };
 
-/** The time range in the bar; a click opens its dialog. */
+export const ReportTimeFilterDialogView = () => (
+  <Filter.View filterKey="time" inDialog>
+    <TimeDialog />
+  </Filter.View>
+);
+
 export const ReportTimeFilterBar = () => {
-  const [query] = useFilterQueryState('time', TimeRangeSchema);
+  const [query] = useQueryState('time');
   const { start, end } = splitTimeRange(query);
 
   return (
     <Filter.BarItem queryKey="time">
       <Filter.BarName>
-        <ClockIcon />
+        <IconClock />
         {LABELS.time}
       </Filter.BarName>
       <Filter.BarButton filterKey="time" inDialog>

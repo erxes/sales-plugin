@@ -14,10 +14,6 @@ import {
   slotCodeAtom,
 } from '@/store/order.store';
 
-/**
- * The cart and the order's fields as the hub saves or prices them. A new line goes with the
- * cart's key for its id, so a priced line finds its cart line.
- */
 export const useOrderInput = () => {
   const cart = useAtomValue(cartAtom);
   const id = useAtomValue(activeOrderIdAtom);
@@ -37,7 +33,7 @@ export const useOrderInput = () => {
     slotCode,
     description: description || null,
     isPre,
-    dueAt: isPre && dueAt ? new Date(dueAt) : null,
+    dueAt: dueAt ? new Date(dueAt) : null,
     buyerType: buyer?.kind ?? null,
     buyerId: buyer?.id ?? null,
     buyerName: buyer?.name ?? null,
@@ -57,7 +53,6 @@ export const useOrderInput = () => {
 
 const sameJson = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
-/** The order input once the cashier stops changing it, for what the hub works out from it. */
 export const useSettledOrderInput = () => {
   const typed = useOrderInput();
   const [settled] = useDebounce(typed, 200, { equalityFn: sameJson });

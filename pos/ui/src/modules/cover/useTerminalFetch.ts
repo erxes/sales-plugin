@@ -2,18 +2,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
-import { onError, toast } from '@/components/ui/use-toast';
+import { toast } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc } from '@/lib/orpc';
 import type { Bank, Cover } from '@/lib/types';
 import { BANKS } from '@/modules/payment/labels';
 import { golomtIdAtom, golomtPortNoAtom } from '@/store/ui.store';
 import { settle } from './terminals';
+import { onError } from '@/lib/onError';
 
-/**
- * A settlement on its way: kept in the browser from before the terminal is called until the hub
- * has its answer, so a reload or a lost connection can't lose what the terminal said.
- */
 const Pending = z.object({
   coverId: z.string(),
   resultId: z.string(),
@@ -37,7 +34,6 @@ const readPending = (coverId: string) => {
   }
 };
 
-/** Whether the hub holds the request's answer (the same one, when the browser kept one). */
 const answeredOn = (cover: Cover, entry: Pending) =>
   cover.details.some((detail) =>
     detail.terminalResults.some(
@@ -48,7 +44,6 @@ const answeredOn = (cover: Cover, entry: Pending) =>
     ),
   );
 
-/** Runs one job at a time: a second click while a terminal settles asks for nothing. */
 const useAlone = () => {
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -72,13 +67,6 @@ const useAlone = () => {
   return { alone, busy };
 };
 
-/**
- * Asks a bank's terminal to settle and keeps its answer on the cash-up, as the old client did:
- * the counts are saved and the request booked on the hub before the terminal is called, a failed
- * call is kept as an unknown outcome, and one request runs at a time. `pending` is a request
- * whose answer the hub doesn't have yet; `retryPending` finishes it without calling the terminal
- * again.
- */
 export const useTerminalFetch = (cover: Cover, saveCounts: () => Promise<unknown>) => {
   const queryClient = useQueryClient();
   const { config } = useConfig();
@@ -86,7 +74,6 @@ export const useTerminalFetch = (cover: Cover, saveCounts: () => Promise<unknown
   const { alone, busy } = useAlone();
   const [pending, setPending] = useState(() => readPending(cover.id));
 
-  /** Keeps the request, or its answer, on the hub; the page shows what the hub then holds. */
   const persist = async (entry: Pending) => {
     const held = await orpc.covers.terminalResult.call({
       id: entry.coverId,
@@ -105,7 +92,6 @@ export const useTerminalFetch = (cover: Cover, saveCounts: () => Promise<unknown
     setPending(null);
   };
 
-  /** The terminal's answer as text; a call that failed is an answer too, of an unknown outcome. */
   const ask = async (bank: Bank) =>
     JSON.stringify(
       (await settle(config, bank, device).catch((error: unknown) => {
@@ -153,7 +139,6 @@ export const useTerminalFetch = (cover: Cover, saveCounts: () => Promise<unknown
     void alone(async () => {
       if (!pending) return;
 
-      // Booking it again changes nothing, and answers with what the hub holds.
       const held = await persist({ ...pending, response: undefined });
 
       if (!answeredOn(held, pending)) {

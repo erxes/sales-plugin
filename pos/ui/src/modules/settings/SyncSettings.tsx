@@ -1,76 +1,74 @@
-import { DownloadCloudIcon, ExternalLinkIcon, SendIcon } from 'lucide-react';
+import { IconExternalLink } from '@tabler/icons-react';
+import { buttonVariants, Form } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
-import { SettingsButton, settingsButtonClass } from './components/Button';
-import { SettingsRow, SettingsSection } from './components/SettingsSection';
 import { FetchRemainders } from './FetchRemainders';
+import { SettingsRow, SettingsRows } from './SettingsRow';
 import { SyncConfig } from './SyncConfig';
 import { DeleteOrders, SyncOrders, SyncState } from './SyncOrders';
 
-/** What the hub pulls from erxes and sends back, and the POS's page in erxes. */
 export const SyncSettings = () => {
   const { config, isAdmin } = useConfig();
 
   return (
     <>
-      <SettingsSection
+      <Form.Section
         title="erxes-ээс татах"
         description="erxes дээр өөрчилсөн мэдээллийг энэ касс руу шинэчилнэ"
-        Icon={DownloadCloudIcon}
       >
-        <SettingsRow
-          title="ПОС тохиргоо"
-          description="Кассын тохиргоо, төлбөрийн төрөл, бараа, ширээ, кассчид"
-          control={
-            <SyncConfig variant="outline" className={settingsButtonClass}>
-              Тохиргоо татах
-            </SyncConfig>
-          }
-        />
-        {config.pos.showRemainder && (
+        <SettingsRows>
           <SettingsRow
-            title="Үлдэгдэл"
-            description="Агуулахын барааны үлдэгдэл"
-            control={<FetchRemainders />}
+            title="ПОС тохиргоо"
+            description="Кассын тохиргоо, төлбөрийн төрөл, бараа, ширээ, кассчид"
+            control={<SyncConfig variant="outline">Тохиргоо татах</SyncConfig>}
           />
-        )}
-      </SettingsSection>
+          {config.pos.showRemainder && (
+            <SettingsRow
+              title="Үлдэгдэл"
+              description="Агуулахын барааны үлдэгдэл"
+              control={<FetchRemainders />}
+            />
+          )}
+        </SettingsRows>
+      </Form.Section>
 
-      <SettingsSection
-        title="Захиалга"
-        description="Энэ кассын захиалгыг erxes руу илгээнэ"
-        Icon={SendIcon}
-      >
-        <SettingsRow
-          title="erxes руу илгээх"
-          description="Илгээгдээгүй болон татгалзсан захиалгыг одоо илгээнэ"
-          control={<SyncOrders />}
-        >
-          <SyncState />
-        </SettingsRow>
-        {isAdmin && (
+      <Form.Section title="Захиалга" description="Энэ кассын захиалгыг erxes руу илгээнэ">
+        <SettingsRows>
           <SettingsRow
-            title="Захиалга цэвэрлэх"
-            description="Сонгосон өдрөөс өмнө төлөгдөж erxes-д очсон захиалгыг устгана. Хаалтад тоологдоогүйг үлдээнэ."
-            htmlFor="delete-before"
-            control={<DeleteOrders />}
-          />
-        )}
-      </SettingsSection>
+            title="erxes руу илгээх"
+            description="Илгээгдээгүй болон татгалзсан захиалгыг одоо илгээнэ"
+            control={<SyncOrders />}
+          >
+            <SyncState />
+          </SettingsRow>
+          {isAdmin && (
+            <SettingsRow
+              title="Захиалга цэвэрлэх"
+              description="Сонгосон өдрөөс өмнө төлөгдөж erxes-д очсон захиалгыг устгана. Хаалтад тоологдоогүйг үлдээнэ."
+              htmlFor="delete-before"
+              control={<DeleteOrders />}
+            />
+          )}
+        </SettingsRows>
+      </Form.Section>
 
-      <SettingsSection
-        title="erxes дээр нээх"
-        description="Энэ ПОС-ын тохиргоо шинэ цонхонд"
-        Icon={ExternalLinkIcon}
-      >
-        <SettingsRow
-          title="ПОС-ын тохиргоо"
-          control={
-            <SettingsButton Component="a" href={config.settingsUrl} target="_blank">
-              Нээх
-            </SettingsButton>
-          }
-        />
-      </SettingsSection>
+      <Form.Section title="erxes дээр нээх" description="Энэ ПОС-ын тохиргоо шинэ цонхонд">
+        <SettingsRows>
+          <SettingsRow
+            title="ПОС-ын тохиргоо"
+            control={
+              <a
+                href={config.settingsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                <IconExternalLink aria-hidden />
+                Нээх
+              </a>
+            }
+          />
+        </SettingsRows>
+      </Form.Section>
     </>
   );
 };

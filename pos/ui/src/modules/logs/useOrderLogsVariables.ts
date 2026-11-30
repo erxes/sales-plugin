@@ -1,28 +1,23 @@
 import { endOfDay, startOfDay } from 'date-fns';
-import { z } from 'zod';
-import { useMultiQueryState } from '@/hooks/useQueryState';
-import { parseDateRange } from '@/modules/filter/date-filter/parseDateRange';
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { parseDateRange } from '@/modules/filters/dateRange';
 
-/** The change logs' filters in the URL: part of an order's number, source, user, dates. */
-export const OrderLogsQuery = z.object({
-  searchValue: z.string().trim().min(1).max(50),
-  source: z.enum(['order', 'cart', 'cover']),
-  user: z.string().min(1),
-  created: z.string().min(1),
-});
+const orderLogsParams = {
+  searchValue: parseAsString,
+  source: parseAsStringLiteral(['order', 'cart', 'cover']),
+  user: parseAsString,
+  created: parseAsString,
+};
 
-export const ORDER_LOGS_FILTER_ID = 'order-logs';
-
-/** What the hub is asked for: the URL's filters, today's logs when no dates are picked. */
 export const useOrderLogsVariables = () => {
-  const [queries] = useMultiQueryState(OrderLogsQuery);
-  const range = parseDateRange(queries.created);
+  const [query] = useQueryStates(orderLogsParams);
+  const range = parseDateRange(query.created);
   const today = new Date();
 
   return {
-    orderNumber: queries.searchValue,
-    source: queries.source,
-    userId: queries.user,
+    orderNumber: query.searchValue?.trim().slice(0, 50) || undefined,
+    source: query.source ?? undefined,
+    userId: query.user || undefined,
     from: range?.from ?? startOfDay(today),
     to: range?.to ?? endOfDay(today),
   };

@@ -1,9 +1,8 @@
-import { ArrowRightIcon, FileDiffIcon, HistoryIcon, PackageIcon } from 'lucide-react';
+import { IconArrowRight, IconFileDiff, IconHistory, IconPackage } from '@tabler/icons-react';
+import { PanelField, PanelSection } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
 import { ITEM_STATUS_LABELS } from '@/lib/constants';
 import { formatMoney } from '@/lib/money';
-import { PanelField } from '@/modules/record-side-panel/PanelField';
-import { PanelSection } from '@/modules/record-side-panel/PanelSection';
 import {
   discountIsAmount,
   fieldChanges,
@@ -14,12 +13,12 @@ import {
   objectEntries,
   type OrderLog,
 } from './orderLogUtils';
+import { useLogFormat } from './useUserLabel';
 
 type Items = NonNullable<ReturnType<typeof itemChanges>>;
 
 type Change = OrderLog['changes'][number];
 
-/** A field's value as the till names it, or an object's filled fields one under another. */
 const ValueView = ({
   field,
   value,
@@ -29,11 +28,11 @@ const ValueView = ({
   value: unknown;
   isAmount: boolean;
 }) => {
-  const { currency } = useConfig();
+  const format = useLogFormat();
   const entries = objectEntries(value);
 
   if (!entries?.length) {
-    return <span className="break-all">{formatValue(field, value, currency, isAmount)}</span>;
+    return <span className="break-all">{formatValue(field, value, format, isAmount)}</span>;
   }
 
   return (
@@ -41,14 +40,13 @@ const ValueView = ({
       {entries.map(([key, entry]) => (
         <span key={key} className="flex min-w-0 gap-2">
           <span className="flex-none text-muted-foreground">{fieldLabel(key)}</span>
-          <span className="min-w-0 break-all">{formatValue(key, entry, currency)}</span>
+          <span className="min-w-0 break-all">{formatValue(key, entry, format)}</span>
         </span>
       ))}
     </span>
   );
 };
 
-/** The value before, struck through, then the value after; only the after when it is new. */
 const ChangeValue = ({ log, change }: { log: OrderLog; change: Change }) => {
   const after = (
     <ValueView
@@ -71,23 +69,30 @@ const ChangeValue = ({ log, change }: { log: OrderLog; change: Change }) => {
           isAmount={discountIsAmount(log, 'oldValue')}
         />
       </span>
-      <ArrowRightIcon className="mt-0.5 size-3 flex-none text-zinc-400" aria-label="болсон" />
+      <IconArrowRight
+        className="mt-0.5 size-3 flex-none text-muted-foreground"
+        aria-label="болсон"
+      />
       <span className="min-w-0 font-medium">{after}</span>
     </span>
   );
 };
 
-/** The order's or cash-up's fields that changed. */
 export const FieldChanges = ({ log }: { log: OrderLog }) => {
   const changes = fieldChanges(log);
 
   return (
-    <PanelSection title={`Өөрчлөлт (${changes.length})`} nested>
+    <PanelSection title={`Өөрчлөлт (${changes.length})`}>
       {!changes.length && (
         <p className="px-1 text-xs text-muted-foreground">Өөрчлөгдсөн талбар байхгүй</p>
       )}
       {changes.map((change) => (
-        <PanelField key={change.field} icon={FileDiffIcon} label={fieldLabel(change.field)} bare>
+        <PanelField
+          key={change.field}
+          icon={IconFileDiff}
+          label={fieldLabel(change.field)}
+          cell={false}
+        >
           <div className="px-2 text-xs">
             <ChangeValue log={log} change={change} />
           </div>
@@ -97,16 +102,20 @@ export const FieldChanges = ({ log }: { log: OrderLog }) => {
   );
 };
 
-/** The cart's lines at one side of the change. */
 const ItemsSnapshot = ({ title, items }: { title: string; items: Items['before'] }) => {
   const { currency } = useConfig();
 
   return (
-    <PanelSection title={`${title} (${items.length})`} nested>
+    <PanelSection title={`${title} (${items.length})`}>
       {!items.length && <p className="px-1 text-xs text-muted-foreground">Бараагүй</p>}
       {items.map((item) => (
-        <PanelField key={item.id} icon={PackageIcon} label={item.name || item.productId}>
-          <span className="flex w-full flex-col gap-0.5">
+        <PanelField
+          key={item.id}
+          icon={IconPackage}
+          label={item.name || item.productId}
+          cell={false}
+        >
+          <span className="flex w-full flex-col gap-0.5 px-2 py-1.5 text-xs">
             <span className="flex items-baseline justify-between gap-2 tabular-nums">
               <span>
                 {item.quantity} × {formatMoney(item.unitPrice, currency)}
@@ -131,18 +140,18 @@ const ItemsSnapshot = ({ title, items }: { title: string; items: Items['before']
   );
 };
 
-/** What the cashier took off, then the lines before and after. */
 export const ItemChanges = ({ items }: { items: Items }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+  <>
     {Boolean(items.actions.length) && (
-      <PanelSection title="Үйлдэл" nested>
+      <PanelSection title="Үйлдэл">
         {items.actions.map((action) => (
           <PanelField
             key={action.itemId}
-            icon={HistoryIcon}
+            icon={IconHistory}
             label={action.productName || action.productId}
+            cell={false}
           >
-            <span className="tabular-nums">
+            <span className="flex min-h-7 items-center px-2 text-xs tabular-nums">
               {action.action === 'removed' ? 'Устгасан' : 'Тоо бууруулсан'}: {action.beforeCount} →{' '}
               {action.afterCount}
             </span>
@@ -152,5 +161,5 @@ export const ItemChanges = ({ items }: { items: Items }) => (
     )}
     <ItemsSnapshot title="Өмнө" items={items.before} />
     <ItemsSnapshot title="Дараа" items={items.after} />
-  </div>
+  </>
 );

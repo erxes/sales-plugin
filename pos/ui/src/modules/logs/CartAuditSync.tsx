@@ -1,14 +1,10 @@
 import { useAtom, useAtomValue } from 'jotai';
 import { useEffect, useState } from 'react';
-import { onError } from '@/components/ui/use-toast';
+import { toast } from 'erxes-ui';
 import { orpc } from '@/lib/orpc';
 import { cartAuditQueueAtom } from '@/store/cartAudit.store';
 import { currentPosIdAtom, currentUserAtom } from '@/store/config.store';
 
-/**
- * Sends the cart changes this device kept to the hub, one at a time, as the cashier who made them
- * is signed in; one the hub can't take is sent again, waiting longer each time.
- */
 export const CartAuditSync = () => {
   const [queue, setQueue] = useAtom(cartAuditQueueAtom);
   const user = useAtomValue(currentUserAtom);
@@ -52,7 +48,11 @@ export const CartAuditSync = () => {
   useEffect(() => {
     if (!failures) return;
 
-    if (failures === 1) onError('Өөрчлөлтийн лог илгээгдсэнгүй. Дахин илгээхээр хадгаллаа.');
+    if (failures === 1)
+      toast({
+        variant: 'destructive',
+        description: 'Өөрчлөлтийн лог илгээгдсэнгүй. Дахин илгээхээр хадгаллаа.',
+      });
 
     const timer = setTimeout(
       () => setAttempt((count) => count + 1),

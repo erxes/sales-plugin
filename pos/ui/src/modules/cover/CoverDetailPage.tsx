@@ -1,23 +1,29 @@
-import { TimerResetIcon } from 'lucide-react';
-import { z } from 'zod';
-import { useQueryState } from '@/hooks/useQueryState';
-import { HeaderLayout, HeaderTitle } from '@/modules/header/HeaderLayout';
-import { CoverRecord, NEW_COVER } from './CoverRecord';
+import { IconClockCheck } from '@tabler/icons-react';
+import { PageContainer } from 'erxes-ui';
+import { useQueryState } from 'nuqs';
+import { useNavigate } from 'react-router';
+import { TillPageHeader } from '@/modules/header/TillPageHeader';
+import { CoverRecordBody, NEW_COVER, useCoverTitle } from './CoverRecord';
 
-/** A cash-up filling the page: the one `?id=` names, or a new one without it. */
 export const CoverDetailPage = () => {
-  const [id] = useQueryState('id', z.string().min(1));
+  const navigate = useNavigate();
+  const [id] = useQueryState('id');
+  const coverId = id || NEW_COVER;
+  const { title, status } = useCoverTitle(coverId);
 
   return (
-    <>
-      <HeaderLayout>
-        <HeaderTitle href="/cover" Icon={TimerResetIcon}>
-          Хаалт
-        </HeaderTitle>
-      </HeaderLayout>
+    <PageContainer>
+      <TillPageHeader
+        items={[
+          { label: 'Хаалт', icon: IconClockCheck, to: '/cover' },
+          { label: title, to: `/cover/detail?id=${coverId}` },
+        ]}
+      >
+        {status}
+      </TillPageHeader>
       <div className="flex min-h-0 flex-auto overflow-hidden bg-background">
-        <CoverRecord key={id} id={id ?? NEW_COVER} mode="page" />
+        <CoverRecordBody key={coverId} id={coverId} isPage onDone={() => void navigate('/cover')} />
       </div>
-    </>
+    </PageContainer>
   );
 };

@@ -22,7 +22,6 @@ export const ORDER_LOG_ACTIONS: Record<OrderLog['action'], { label: string; tone
   delete: { label: 'Устгасан', tone: 'destructive' },
 };
 
-/** What a log changed, as its row names it: the order's number, or a cash-up or a cart. */
 export const logTarget = (log: OrderLog) => {
   if (log.coverId) return 'Хаалт';
 
@@ -31,14 +30,12 @@ export const logTarget = (log: OrderLog) => {
   return 'Сагс';
 };
 
-/** The number a cashier looks the changed record up by: the order's, else the cash-up's or cart's id. */
 export const logReference = (log: OrderLog) =>
   log.coverId ?? log.orderNumber ?? log.orderId ?? log.cartId ?? '';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** No value: nothing, an empty text or list, or an object of only those. */
 export const isEmptyValue = (value: unknown): boolean => {
   if (value === null || value === undefined || value === '') return true;
 
@@ -49,7 +46,6 @@ export const isEmptyValue = (value: unknown): boolean => {
   return false;
 };
 
-/** A logged value as text: a dash for none, yes or no, objects as JSON. */
 const valueText = (value: unknown): string => {
   if (isEmptyValue(value)) return '—';
 
@@ -60,7 +56,6 @@ const valueText = (value: unknown): string => {
   return JSON.stringify(value);
 };
 
-/** An object value's filled fields, or null for a value that is not an object. */
 export const objectEntries = (value: unknown): [string, unknown][] | null =>
   isRecord(value) ? Object.entries(value).filter(([, entry]) => !isEmptyValue(entry)) : null;
 
@@ -96,18 +91,27 @@ const BILL_TYPE_LABELS: Record<string, string> = {
 
 const MONEY_FIELDS = new Set(['totalAmount', 'cashAmount']);
 
+const USER_FIELDS = new Set(['userId', 'returnedBy']);
+
+export type LogFormat = {
+  currency: string;
+  userName: (userId: string) => string;
+  paymentName: (type: string) => string;
+};
+
+const PaidAmounts = z.array(z.object({ type: z.string(), amount: z.number() }));
+
+const CoverParts = z.array(
+  z.object({ paidType: z.string(), expected: z.number(), counted: z.number() }),
+);
+
 const DATE_FIELDS = new Set(['dueAt', 'returnedAt', 'beginAt', 'endAt']);
 
 const labelOf = (labels: Record<string, string>, value: string) =>
   Object.hasOwn(labels, value) ? labels[value] : undefined;
 
-/** A logged field's name in Mongolian, else the field itself. */
 export const fieldLabel = (field: string) => labelOf(FIELD_LABELS, field) ?? field;
 
-/**
- * Whether the order's discount at one side of the change was an amount: only a log that changed
- * `directIsAmount` says so, else it reads as a percent.
- */
 export const discountIsAmount = (log: OrderLog, side: 'oldValue' | 'newValue') =>
   log.changes.find((change) => change.field === 'directIsAmount')?.[side] === true;
 
@@ -120,19 +124,46 @@ const numberText = (field: string, value: number, currency: string, isAmount: bo
   return valueText(value);
 };
 
-/**
- * A logged value as the till names it: amounts as money (`directDiscount` too when `isAmount`,
- * else a percent), codes by their labels, dates.
- */
+const paidText = (value: unknown, format: LogFormat) => {
+  const parsed = PaidAmounts.safeParse(value);
+
+  if (!parsed.success || !parsed.data.length) return undefined;
+
+  return parsed.data
+    .map((paid) => `${format.paymentName(paid.type)} ${formatMoney(paid.amount, format.currency)}`)
+    .join(', ');
+};
+
+const coverPartsText = (value: unknown, format: LogFormat) => {
+  const parsed = CoverParts.safeParse(value);
+
+  if (!parsed.success || !parsed.data.length) return undefined;
+
+  const money = (amount: number) => formatMoney(amount, format.currency);
+
+  return parsed.data
+    .map(
+      (part) =>
+        `${format.paymentName(part.paidType)}: тоолсон ${money(part.counted)} / систем ${money(part.expected)}`,
+    )
+    .join('; ');
+};
+
 export const formatValue = (
   field: string,
   value: unknown,
-  currency: string,
+  format: LogFormat,
   isAmount = false,
 ): string => {
-  if (typeof value === 'number') return numberText(field, value, currency, isAmount);
+  if (typeof value === 'number') return numberText(field, value, format.currency, isAmount);
+
+  if (field === 'paidAmounts') return paidText(value, format) ?? valueText(value);
+
+  if (field === 'details') return coverPartsText(value, format) ?? valueText(value);
 
   if (typeof value !== 'string') return valueText(value);
+
+  if (USER_FIELDS.has(field)) return format.userName(value);
 
   if (field === 'type') return labelOf(ORDER_TYPE_LABELS, value) ?? value;
 
@@ -148,7 +179,6 @@ export const formatValue = (
 
 const ITEM_FIELDS = new Set(['items', 'itemActions']);
 
-/** The order's or cash-up's fields that changed; the cart lines are `itemChanges`. */
 export const fieldChanges = (log: OrderLog) =>
   log.changes.filter(
     (change) =>
@@ -157,7 +187,6 @@ export const fieldChanges = (log: OrderLog) =>
       valueText(change.oldValue) !== valueText(change.newValue),
   );
 
-/** A cart line as a log keeps it. */
 const LogItem = z.object({
   id: z.string(),
   productId: z.string(),
@@ -169,7 +198,6 @@ const LogItem = z.object({
   status: z.enum(['new', 'confirm', 'done']).optional(),
 });
 
-/** A line the cashier took off or lessened. */
 const ItemAction = z.object({
   itemId: z.string(),
   productId: z.string(),
@@ -188,7 +216,6 @@ const listOf = <T>(schema: z.ZodType<T>, value: unknown): T[] =>
       })
     : [];
 
-/** The cart's lines before and after, and what the cashier took off; none when they stayed. */
 export const itemChanges = (log: OrderLog) => {
   const items = log.changes.find((change) => change.field === 'items');
   const actions = log.changes.find((change) => change.field === 'itemActions')?.newValue;
@@ -202,8 +229,7 @@ export const itemChanges = (log: OrderLog) => {
   };
 };
 
-/** The total as money and the line count, before and after, on one line. */
-export const changeSummary = (log: OrderLog, currency: string) => {
+export const changeSummary = (log: OrderLog, format: LogFormat) => {
   const total = fieldChanges(log).find((change) => change.field === 'totalAmount');
   const items = itemChanges(log);
   const parts: string[] = [];
@@ -211,8 +237,8 @@ export const changeSummary = (log: OrderLog, currency: string) => {
   if (total) {
     parts.push(
       isEmptyValue(total.oldValue)
-        ? `Дүн ${formatValue(total.field, total.newValue, currency)}`
-        : `Дүн ${formatValue(total.field, total.oldValue, currency)} → ${formatValue(total.field, total.newValue, currency)}`,
+        ? `Дүн ${formatValue(total.field, total.newValue, format)}`
+        : `Дүн ${formatValue(total.field, total.oldValue, format)} → ${formatValue(total.field, total.newValue, format)}`,
     );
   }
 

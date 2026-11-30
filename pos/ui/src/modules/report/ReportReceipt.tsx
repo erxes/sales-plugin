@@ -1,19 +1,18 @@
-import { PrinterIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import { IconPrinter } from '@tabler/icons-react';
+import { Button, cn } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
 import { useConfig } from '@/hooks/useConfig';
 import { formatDate } from '@/lib/dates';
 import { formatNum, toMajor } from '@/lib/money';
 import type { ReportPart } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { paymentLabel } from '@/modules/payment/labels';
+import { PrintPortal } from '@/modules/receipt/PrintPortal';
 import { cashierName, categoryName, productLabel } from './reportTotals';
 
 type Category = ReportPart['categories'][number];
 
 type Product = Category['products'][number];
 
-/** Minor units as the receipt prints them: `8,500`. */
 const useMoney = () => {
   const { currency } = useConfig();
 
@@ -59,7 +58,6 @@ const Payments = ({ amounts }: { amounts: ReportPart['amounts'] }) => {
   );
 };
 
-/** A product's line: its total, and its price times count unless it is the service charge. */
 const ProductLine = ({ product }: { product: Product }) => {
   const { config } = useConfig();
   const money = useMoney();
@@ -77,7 +75,6 @@ const ProductLine = ({ product }: { product: Product }) => {
   );
 };
 
-/** A product group: how many were sold, each product, and what the group took. */
 const CategorySection = ({ category }: { category: Category }) => {
   const money = useMoney();
   const count = category.products.reduce((sum, product) => sum + product.count, 0);
@@ -134,7 +131,30 @@ const Signatures = () => (
   </footer>
 );
 
-/** The report as the till prints it on the receipt printer, with its print button. */
+const ReportPaper = ({ report, from, to }: { report: ReportPart[]; from: Date; to: Date }) => {
+  const { config } = useConfig();
+  const brand = config.pos.name.trim();
+
+  return (
+    <div className="report-print">
+      <header className="report-print__header">
+        {Boolean(brand) && <div className="report-print__brand">{brand}</div>}
+        <div className="report-print__title">Өдрийн тайлан</div>
+      </header>
+      <div className="report-print__meta">
+        <Row label="Эхлэх" value={formatDate(from)} />
+        <Row label="Дуусах" value={formatDate(to)} />
+        <Row label="Хэвлэсэн" value={formatDate(new Date())} />
+      </div>
+      {report.map((part) => (
+        <CashierPart key={part.userId} part={part} />
+      ))}
+      <Divider />
+      <Signatures />
+    </div>
+  );
+};
+
 export const ReportReceipt = ({
   report,
   from,
@@ -144,33 +164,22 @@ export const ReportReceipt = ({
   from: Date;
   to: Date;
 }) => {
-  const { config } = useConfig();
-  const brand = config.pos.name.trim();
+  const [printing, setPrinting] = useState(false);
 
   return (
-    <div className="flex w-(--thermal-preview-paper-width) flex-col gap-3 print:block print:w-full">
-      <div className="overflow-hidden rounded-lg border bg-white text-[12px] leading-[1.45] text-black shadow-xs print:overflow-visible print:rounded-none print:border-0 print:shadow-none print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">
-        <div className="report-print">
-          <header className="report-print__header">
-            {Boolean(brand) && <div className="report-print__brand">{brand}</div>}
-            <div className="report-print__title">Өдрийн тайлан</div>
-          </header>
-          <div className="report-print__meta">
-            <Row label="Эхлэх" value={formatDate(from)} />
-            <Row label="Дуусах" value={formatDate(to)} />
-            <Row label="Хэвлэсэн" value={formatDate(new Date())} />
-          </div>
-          {report.map((part) => (
-            <CashierPart key={part.userId} part={part} />
-          ))}
-          <Divider />
-          <Signatures />
-        </div>
+    <div className="flex w-(--thermal-preview-paper-width) flex-col gap-3">
+      <div className="report-preview__paper border shadow-xs">
+        <ReportPaper report={report} from={from} to={to} />
       </div>
-      <Button onClick={() => globalThis.print()} className="h-9 w-full px-3 text-xs print:hidden">
-        <PrinterIcon className="mr-1.5 size-4" aria-hidden />
+      <Button size="lg" className="w-full" disabled={printing} onClick={() => setPrinting(true)}>
+        <IconPrinter />
         Хэвлэх
       </Button>
+      {printing && (
+        <PrintPortal onDone={() => setPrinting(false)}>
+          <ReportPaper report={report} from={from} to={to} />
+        </PrintPortal>
+      )}
     </div>
   );
 };

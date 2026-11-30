@@ -3,7 +3,6 @@ import { useAtomValue } from 'jotai';
 import { orpc } from '@/lib/orpc';
 import { activeOrderIdAtom } from '@/store/cart.store';
 
-/** The order the till has open, with what is paid and what is left. */
 export const useActiveOrder = () => {
   const id = useAtomValue(activeOrderIdAtom);
 
@@ -18,5 +17,7 @@ export const useActiveOrder = () => {
       order.paidAmounts.reduce((sum, one) => sum + one.amount, 0)
     : 0;
 
-  return { order, isLoading, paid, unpaid: (order?.totalAmount ?? 0) - paid };
+  const unpaid = (order?.totalAmount ?? 0) - paid;
+
+  return { order, isLoading, paid, unpaid, paidUp: Boolean(order) && unpaid <= 0 };
 };

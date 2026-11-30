@@ -1,74 +1,76 @@
+import { IconBuildingStore } from '@tabler/icons-react';
+import { Combobox, Command, Label, Popover } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { CheckIcon, ChevronsUpDown } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import { useId, useState } from 'react';
 import { configsAtom, currentPosIdAtom } from '@/store/config.store';
 import { posIdAtom } from '@/store/session.store';
 
-/** Picks the device's POS when the hub sells for more than one. */
+const PosList = ({ posId, onSelect }: { posId: string | null; onSelect: (id: string) => void }) => {
+  const configs = useAtomValue(configsAtom) ?? [];
+
+  return (
+    <Command label="Select a point of sale">
+      <Command.Input placeholder="Search points of sale..." />
+      <Command.List>
+        <Command.Empty>No points of sale found.</Command.Empty>
+        <Command.Group>
+          {configs.map((conf) => (
+            <Command.Item
+              key={conf.id}
+              value={conf.id}
+              keywords={[conf.name]}
+              onSelect={() => onSelect(conf.id)}
+            >
+              {conf.name}
+              <Combobox.Check checked={conf.id === posId} />
+            </Command.Item>
+          ))}
+        </Command.Group>
+      </Command.List>
+    </Command>
+  );
+};
+
 export const ChooseConfig = () => {
   const [open, setOpen] = useState(false);
+  const id = useId();
   const configs = useAtomValue(configsAtom) ?? [];
   const posId = useAtomValue(currentPosIdAtom);
   const setPosId = useSetAtom(posIdAtom);
 
-  if (configs.length < 2) return null;
+  const selectedName =
+    configs.find((conf) => conf.id === posId)?.name.trim() || (posId ? 'POS' : undefined);
 
-  const selected = configs.find((conf) => conf.id === posId);
+  const handleChange = (next: string) => {
+    setOpen(false);
+
+    if (next !== posId) setPosId(next);
+  };
 
   return (
-    <div className="mb-3 space-y-1">
-      <Label className="block">POS сонгох</Label>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-full justify-between"
-          >
-            {selected?.name || 'Посоо сонгоно уу...'}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-screen max-w-sm p-0">
-          <Command>
-            <CommandInput placeholder="Пос хайх..." className="h-9" />
-            <CommandList>
-              <CommandGroup>
-                {configs.map((conf) => (
-                  <CommandItem
-                    key={conf.id}
-                    value={`${conf.id}_${conf.name}`}
-                    onSelect={() => {
-                      setOpen(false);
-                      setPosId(conf.id);
-                    }}
-                  >
-                    <CheckIcon
-                      className={cn(
-                        'mr-2 h-4 w-4',
-                        conf.id === posId ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                    {conf.name}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+    <div className="grid gap-2">
+      <Label htmlFor={id} variant="plain">
+        Point of sale
+      </Label>
+      {configs.length === 1 && posId ? (
+        <div
+          id={id}
+          className="flex h-7 items-center gap-2 rounded bg-muted px-3 text-sm [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
+        >
+          <IconBuildingStore aria-hidden />
+          <span className="min-w-0 truncate">{selectedName}</span>
+        </div>
+      ) : (
+        <Popover open={open} onOpenChange={setOpen}>
+          <Combobox.Trigger id={id}>
+            <IconBuildingStore aria-hidden className="size-4 text-muted-foreground" />
+            <Combobox.Value value={selectedName} placeholder="Select point of sale" />
+          </Combobox.Trigger>
+          <Combobox.Content>
+            <PosList posId={posId} onSelect={handleChange} />
+          </Combobox.Content>
+        </Popover>
+      )}
     </div>
   );
 };

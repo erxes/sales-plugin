@@ -1,12 +1,9 @@
-import { BanknoteIcon, SigmaIcon } from 'lucide-react';
+import { IconCash, IconSum } from '@tabler/icons-react';
+import { cn, PanelField, PanelSection } from 'erxes-ui';
 import { formatNum } from '@/lib/money';
-import { cn } from '@/lib/utils';
-import { PanelField } from '@/modules/record-side-panel/PanelField';
-import { PanelSection } from '@/modules/record-side-panel/PanelSection';
 import { cashTotal, type Counting, NOTES } from './coverDetails';
 import { AmountInput } from './coverUi';
 
-/** The cash by notes: how many of each, what they come to, and the total counted. */
 export const CoverCash = ({
   counts,
   onCounts,
@@ -19,19 +16,19 @@ export const CoverCash = ({
       const count = counts[note] ?? 0;
 
       return (
-        <PanelField key={note} icon={BanknoteIcon} label={formatNum(note)} bare>
-          <div className="flex min-w-0 items-center gap-2">
+        <PanelField key={note} icon={IconCash} label={formatNum(note)} cell={false}>
+          <div className="flex min-w-0 items-center gap-3">
             <AmountInput
               whole
               label={`${formatNum(note)} дэвсгэртийн тоо`}
               value={count}
               onChange={(next) => onCounts({ ...counts, [note]: next })}
-              className="w-20 flex-none text-xs"
+              className="min-w-0 flex-1"
             />
             <span
               className={cn(
-                'ml-auto truncate pr-2 text-xs tabular-nums',
-                count ? 'font-medium' : 'text-zinc-400',
+                'w-24 flex-none truncate pr-2 text-right text-sm tabular-nums',
+                count ? 'font-medium' : 'text-muted-foreground',
               )}
             >
               {formatNum(count * note)}
@@ -40,8 +37,10 @@ export const CoverCash = ({
         </PanelField>
       );
     })}
-    <PanelField icon={SigmaIcon} label="Нийт тоолсон">
-      <span className="ml-auto font-semibold tabular-nums">{formatNum(cashTotal(counts))}</span>
+    <PanelField icon={IconSum} label="Нийт тоолсон">
+      <span className="block px-2 text-right font-semibold tabular-nums">
+        {formatNum(cashTotal(counts))}
+      </span>
     </PanelField>
   </PanelSection>
 );

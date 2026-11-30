@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { IconPrinter, IconReceiptOff } from '@tabler/icons-react';
+import { Button, Empty } from 'erxes-ui';
 import { useSearchParams } from 'react-router';
-import { Button } from '@/components/ui/button';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
@@ -8,6 +9,7 @@ import type { Order, Receipt } from '@/lib/types';
 import { paidByType, paymentLabel } from '@/modules/payment/labels';
 import { EbarimtBlock } from './EbarimtBlock';
 import { PrintPortal } from './PrintPortal';
+import { orderSequence } from '@/lib/utils';
 
 const stamp = (date: Date | null) =>
   date
@@ -21,27 +23,24 @@ const Field = ({ text, value }: { text: string; value: string }) => (
   </div>
 );
 
-/** The receipt's head: the shop, the date and the order's number. */
 const Header = ({ order }: { order: Order }) => {
   const { config, user } = useConfig();
   const { receiptIcon } = config.pos.uiOptions;
 
   return (
     <>
-      <header className="flex items-center justify-center border-b border-black/15 pb-2">
-        {receiptIcon && (
-          <img src={receiptIcon} alt="" className="h-10 max-w-[100px] object-contain" />
-        )}
+      <header className="flex items-center justify-center border-b border-current/15 pb-2">
+        {receiptIcon && <img src={receiptIcon} alt="" className="h-10 max-w-25 object-contain" />}
         <p className="receipt-print__title pl-2">{config.pos.name}</p>
       </header>
       <div className="receipt-print__section receipt-print__section--flush space-y-1">
-        <div className="receipt-print__row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <div className="receipt-print__row flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-1">
             <p className="font-semibold">Огноо:</p>
             <p className="min-w-0">{stamp(order.paidAt ?? order.createdAt)}</p>
           </div>
           <div className="whitespace-nowrap font-semibold tabular-nums">
-            №: {order.number.split('_')[1]}
+            №: {orderSequence(order.number)}
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -60,7 +59,6 @@ const Header = ({ order }: { order: Order }) => {
   );
 };
 
-/** The pricing plans that priced a line or gave it free, as the receipt names them. */
 const planNamesOf = (item: Order['items'][number]) =>
   item.discounts
     .flatMap((part) => (part.kind === 'pricing' && part.title ? [part.title] : []))
@@ -70,7 +68,7 @@ const Lines = ({ order }: { order: Order }) => {
   const { currency } = useConfig();
 
   return (
-    <div className="receipt-print__section text-[11px]">
+    <div className="receipt-print__section text-2xs">
       {order.items.map((item) => (
         <div key={item.id} className="receipt-print__row">
           <p className="font-semibold">{item.name}</p>
@@ -82,7 +80,7 @@ const Lines = ({ order }: { order: Order }) => {
               {formatMoney(Math.round(item.quantity * item.unitPrice) - item.discount, currency)}
             </span>
           </div>
-          {planNamesOf(item) && <p className="text-[10px]">{planNamesOf(item)}</p>}
+          {planNamesOf(item) && <p className="text-3xs">{planNamesOf(item)}</p>}
         </div>
       ))}
     </div>
@@ -95,7 +93,7 @@ const Amounts = ({ order }: { order: Order }) => {
   const discount = order.items.reduce((sum, item) => sum + item.discount, 0);
 
   return (
-    <div className="receipt-print__section font-base text-[11px]">
+    <div className="receipt-print__section text-2xs">
       <div className="receipt-print__row flex items-center justify-between font-semibold">
         <p>Нийт үнэ</p>
         <p className="receipt-print__value tabular-nums">{money(order.totalAmount)}</p>
@@ -110,10 +108,8 @@ const Amounts = ({ order }: { order: Order }) => {
   );
 };
 
-/** What a printout holds: the sale's receipt, the kitchen's ticket, or the bill before paying. */
 export type ReceiptKind = 'ebarimt' | 'kitchen' | 'customer';
 
-/** The kitchen's lines; `onlyNew` leaves out those a ticket already carried. */
 const KitchenLines = ({ order, onlyNew }: { order: Order; onlyNew?: boolean }) => (
   <div className="receipt-print__section text-sm">
     {order.items
@@ -155,20 +151,15 @@ const ReceiptContent = ({
     {kind === 'ebarimt' && (
       <>
         <EbarimtBlock order={order} receipts={receipts} />
-        <footer className="receipt-print__section text-center text-[11px]">Баярлалаа!</footer>
+        <footer className="receipt-print__section text-center text-2xs">Баярлалаа!</footer>
       </>
     )}
   </div>
 );
 
-/** The order's eBarimt receipts, for the sale's printout only. */
 const useOrderReceipts = (orderId: string, enabled: boolean) =>
   useQuery({ ...orpc.receipts.ofOrder.queryOptions({ input: { orderId } }), enabled });
 
-/**
- * Prints an order's receipt without leaving the page, once the order is loaded; a kitchen ticket
- * `onlyNew` carries only the lines no ticket carried before.
- */
 export const PrintReceipt = ({
   orderId,
   kind,
@@ -183,7 +174,6 @@ export const PrintReceipt = ({
   const { data: order } = useQuery(orpc.orders.detail.queryOptions({ input: { id: orderId } }));
   const { data: receipts } = useOrderReceipts(orderId, kind === 'ebarimt');
 
-  // The sale's receipt prints once its eBarimt receipts are here too.
   return order && (receipts || kind !== 'ebarimt') ? (
     <PrintPortal onDone={onDone}>
       <ReceiptContent order={order} kind={kind} onlyNew={onlyNew} receipts={receipts} />
@@ -191,34 +181,49 @@ export const PrintReceipt = ({
   ) : null;
 };
 
-/** A receipt as a page of its own (`/reciept/ebarimt?id=`), to print again by hand. */
+const NoOrder = () => (
+  <Empty>
+    <Empty.Header>
+      <Empty.Media variant="icon">
+        <IconReceiptOff />
+      </Empty.Media>
+      <Empty.Title>Захиалга олдсонгүй</Empty.Title>
+      <Empty.Description>Баримтын холбоос буруу эсвэл захиалга устсан байна</Empty.Description>
+    </Empty.Header>
+  </Empty>
+);
+
 export const ReceiptPage = ({ kind }: { kind: 'ebarimt' | 'progress' }) => {
   const [params] = useSearchParams();
   const id = params.get('id') ?? '';
 
-  const { data: order } = useQuery({
+  const { data: order, isError } = useQuery({
     ...orpc.orders.detail.queryOptions({ input: { id } }),
     enabled: Boolean(id),
+    retry: false,
   });
 
   const { data: receipts } = useOrderReceipts(id, kind === 'ebarimt' && Boolean(id));
 
+  if (!id || isError) return <NoOrder />;
+
   if (!order) return null;
 
   return (
-    <>
-      <ReceiptContent
-        receipts={receipts}
-        order={order}
-        kind={kind === 'ebarimt' ? 'ebarimt' : params.has('customer') ? 'customer' : 'kitchen'}
-      />
-      <Button
-        onClick={() => window.print()}
-        className="px-6 text-xs print:hidden w-full"
-        variant="secondary"
-      >
-        хэвлэх
-      </Button>
-    </>
+    <main className="flex min-h-screen justify-center bg-muted px-4 py-6 print:block print:min-h-0 print:bg-transparent print:p-0">
+      <div className="flex w-(--thermal-preview-paper-width) flex-col gap-3 print:block print:w-full">
+        <div className="rounded-lg border bg-background shadow-xs print:rounded-none print:border-0 print:shadow-none">
+          <ReceiptContent
+            receipts={receipts}
+            order={order}
+            kind={kind === 'ebarimt' ? 'ebarimt' : params.has('customer') ? 'customer' : 'kitchen'}
+          />
+        </div>
+        <Button size="lg" className="w-full print:hidden" onClick={() => window.print()}>
+          <IconPrinter />
+          Хэвлэх
+        </Button>
+      </div>
+    </main>
   );
 };
