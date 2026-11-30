@@ -1,90 +1,75 @@
-import { CalendarCogIcon, CalendarIcon, ClockIcon, RefreshCwIcon, UsersIcon } from 'lucide-react';
-import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import { Command, CommandList, CommandSeparator } from '@/components/ui/command';
-import { useQueryState } from '@/hooks/useQueryState';
-import { cn } from '@/lib/utils';
-import { Filter } from '@/modules/filter/Filter';
-import { FilterSelectBar, FilterSelectView } from '@/modules/filter/FilterSelect';
-import { DATE_TYPE_OPTIONS, LABELS, useReportFiltered } from './reportFilter';
+import {
+  IconCalendar,
+  IconCalendarCog,
+  IconClock,
+  IconRefresh,
+  IconUsers,
+} from '@tabler/icons-react';
+import { Button, Combobox, Command, Filter, PageSubHeader, Spinner } from 'erxes-ui';
+import { useQueryStates } from 'nuqs';
+import { DateRangeFilterChip, DateRangeFilterView } from '@/modules/filters/DateRangeFilter';
+import { SelectFilterChip, SelectFilterView } from '@/modules/filters/SelectFilter';
+import { useFilterHotkey } from '@/modules/filters/TillFilter';
+import { DATE_TYPE_OPTIONS, LABELS, reportQuery, useReportFiltered } from './reportFilter';
 import { ReportTimeFilterBar, ReportTimeFilterDialogView } from './ReportTimeFilter';
 import { ReportUsersFilterBar, ReportUsersFilterView } from './ReportUsersFilter';
 
-/** Whether `key` is in the URL, to mark its filter on in the popover's list. */
-const useActive = (key: string) => useQueryState(key, z.string())[0] !== null;
-
 const ReportFilterList = () => {
-  const active = {
-    users: useActive('users'),
-    dateType: useActive('dateType'),
-    date: useActive('date'),
-    time: useActive('time'),
-  };
+  const [query] = useQueryStates(reportQuery);
 
   return (
     <Command>
-      <Filter.CommandInput placeholder="Шүүлтүүр" />
-      <CommandList className="m-1 max-h-none">
-        <Filter.Item value="users" label={LABELS.users} active={active.users}>
-          <UsersIcon />
+      <Filter.CommandInput placeholder="Шүүлтүүр" focusOnMount />
+      <Command.List>
+        <Filter.Item value="users" active={query.users !== null}>
+          <IconUsers />
           {LABELS.users}
         </Filter.Item>
-        <Filter.Item value="dateType" label={LABELS.dateType} active={active.dateType}>
-          <CalendarCogIcon />
+        <Filter.Item value="dateType" active={query.dateType !== null}>
+          <IconCalendarCog />
           {LABELS.dateType}
         </Filter.Item>
-        <CommandSeparator className="my-1" />
-        <Filter.Item value="date" label={LABELS.date} active={active.date}>
-          <CalendarIcon />
+        <Command.Separator />
+        <Filter.Item value="date" active={query.date !== null}>
+          <IconCalendar />
           {LABELS.date}
         </Filter.Item>
-        <Filter.Item value="time" label={LABELS.time} active={active.time} inDialog>
-          <ClockIcon />
+        <Filter.Item value="time" active={query.time !== null} inDialog>
+          <IconClock />
           {LABELS.time}
         </Filter.Item>
-      </CommandList>
+      </Command.List>
     </Command>
   );
 };
 
 const ReportFilterPopover = () => {
-  const filtered = useReportFiltered();
+  useFilterHotkey();
 
   return (
     <>
-      <Filter.Popover>
-        <Filter.Trigger isFiltered={filtered} />
-        <Filter.Content>
+      <Filter.Popover scope="daily-report">
+        <Filter.Trigger isFiltered={useReportFiltered()} />
+        <Combobox.Content>
           <Filter.View>
             <ReportFilterList />
           </Filter.View>
           <ReportUsersFilterView />
-          <FilterSelectView
+          <SelectFilterView
             queryKey="dateType"
+            label={LABELS.dateType}
             options={DATE_TYPE_OPTIONS}
-            placeholder={`${LABELS.dateType} хайх`}
           />
-          <Filter.View filterKey="date">
-            <Filter.DateView filterKey="date" label={LABELS.date} />
-          </Filter.View>
-        </Filter.Content>
+          <DateRangeFilterView queryKey="date" label={LABELS.date} />
+        </Combobox.Content>
       </Filter.Popover>
       <Filter.Dialog>
-        <Filter.View filterKey="date" inDialog>
-          <Filter.DialogDateView filterKey="date" label={LABELS.date} />
-        </Filter.View>
-        <Filter.View filterKey="time" inDialog>
-          <ReportTimeFilterDialogView />
-        </Filter.View>
+        <ReportTimeFilterDialogView />
       </Filter.Dialog>
     </>
   );
 };
 
-/**
- * The report's filters, kept in the URL: cashiers, which date, the range and its times. The
- * report loads again on each change; the button asks for it again as it stands.
- */
 export const ReportFilters = ({
   loading,
   onRefresh,
@@ -92,41 +77,24 @@ export const ReportFilters = ({
   loading: boolean;
   onRefresh: () => void;
 }) => (
-  <div className="flex min-h-10 flex-none items-center gap-3 border-b px-3 py-1.5 print:hidden">
+  <PageSubHeader>
     <Filter id="daily-report">
       <Filter.Bar>
         <ReportFilterPopover />
         <ReportUsersFilterBar />
-        <Filter.BarItem queryKey="dateType">
-          <Filter.BarName>
-            <CalendarCogIcon />
-            {LABELS.dateType}
-          </Filter.BarName>
-          <FilterSelectBar
-            queryKey="dateType"
-            options={DATE_TYPE_OPTIONS}
-            placeholder={`${LABELS.dateType} хайх`}
-          />
-        </Filter.BarItem>
-        <Filter.BarItem queryKey="date">
-          <Filter.BarName>
-            <CalendarIcon />
-            {LABELS.date}
-          </Filter.BarName>
-          <Filter.Date filterKey="date" label={LABELS.date} />
-        </Filter.BarItem>
+        <SelectFilterChip
+          queryKey="dateType"
+          icon={IconCalendarCog}
+          label={LABELS.dateType}
+          options={DATE_TYPE_OPTIONS}
+        />
+        <DateRangeFilterChip queryKey="date" label={LABELS.date} icon={IconCalendar} />
         <ReportTimeFilterBar />
       </Filter.Bar>
     </Filter>
-    <Button
-      type="button"
-      variant="outline"
-      className="h-7 flex-none gap-1.5 rounded-md px-2.5 text-xs font-medium"
-      disabled={loading}
-      onClick={onRefresh}
-    >
-      <RefreshCwIcon className={cn('size-3.5', loading && 'animate-spin')} aria-hidden="true" />
+    <Button variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
+      {loading ? <Spinner size="sm" /> : <IconRefresh />}
       Шинэчлэх
     </Button>
-  </div>
+  </PageSubHeader>
 );

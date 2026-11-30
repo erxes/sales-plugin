@@ -1,15 +1,16 @@
+import { IconArrowRight, IconHistory } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightIcon, HistoryIcon } from 'lucide-react';
+import { Badge } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
 import { formatDate } from '@/lib/dates';
 import { orpc } from '@/lib/orpc';
-import { cn } from '@/lib/utils';
 import { ORDER_LOG_ACTIONS, type OrderLog } from '@/modules/logs/orderLogUtils';
-import { useUserLabel } from '@/modules/logs/useUserLabel';
+import { useLogFormat, useUserLabel } from '@/modules/logs/useUserLabel';
 import { type ChangeLine, changeLines } from './changeLines';
+import { PanelEmpty } from '@/modules/records/SidePanel';
 
 const Line = ({ line }: { line: ChangeLine }) => (
-  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]">
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
     <span className="min-w-0 flex-1 truncate text-muted-foreground">{line.label}</span>
     <span className="flex min-w-0 items-center gap-1.5 font-medium">
       {line.before !== undefined && (
@@ -17,51 +18,53 @@ const Line = ({ line }: { line: ChangeLine }) => (
           <span className="break-all text-muted-foreground line-through decoration-muted-foreground/50">
             {line.before}
           </span>
-          <ArrowRightIcon className="h-3.5 w-3.5 flex-none text-muted-foreground" />
+          <IconArrowRight
+            className="size-3.5 flex-none text-muted-foreground"
+            aria-label="болсон"
+          />
         </>
       )}
-      <span
-        className={cn(
-          'break-all',
-          line.tone === 'added' && 'rounded bg-success/10 px-1.5 py-0.5 text-success',
-          line.tone === 'removed' && 'rounded bg-destructive/10 px-1.5 py-0.5 text-destructive',
-        )}
-      >
-        {line.after}
-      </span>
+      {line.tone ? (
+        <Badge variant={line.tone === 'added' ? 'success' : 'destructive'}>{line.after}</Badge>
+      ) : (
+        <span className="break-all">{line.after}</span>
+      )}
     </span>
   </div>
 );
 
-/** One change on the timeline: when, who and what they did, then each line it changed. */
-const LogEntry = ({ log, author }: { log: OrderLog; author: string }) => {
-  const { currency } = useConfig();
-  const lines = changeLines(log, currency);
+const LogEntry = ({ log, author, last }: { log: OrderLog; author: string; last: boolean }) => {
+  const format = useLogFormat();
+  const lines = changeLines(log, format);
 
   return (
-    <li className="relative pl-6">
-      <span className="absolute left-0 top-1 h-[11px] w-[11px] rounded-full border-2 border-background bg-primary ring-1 ring-primary/30" />
-      <div className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-        <span className="font-medium tabular-nums text-foreground">
-          {formatDate(log.occurredAt)}
-        </span>
-        <span>· {author}</span>
-        <span>· {ORDER_LOG_ACTIONS[log.action].label}</span>
+    <li className="flex gap-3">
+      <div className="flex flex-none flex-col items-center">
+        <span className="mt-1 size-2.5 flex-none rounded-full bg-primary" aria-hidden />
+        {!last && <span className="w-px flex-1 bg-border" aria-hidden />}
       </div>
-      {lines.length ? (
-        <div className="divide-y rounded-lg border bg-background">
-          {lines.map((line) => (
-            <Line key={line.key} line={line} />
-          ))}
+      <div className="min-w-0 flex-1 pb-5">
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span className="font-medium tabular-nums text-foreground">
+            {formatDate(log.occurredAt)}
+          </span>
+          <span>· {author}</span>
+          <span>· {ORDER_LOG_ACTIONS[log.action].label}</span>
         </div>
-      ) : (
-        <div className="text-xs text-muted-foreground">Харагдах өөрчлөлт алга</div>
-      )}
+        {lines.length ? (
+          <div className="divide-y rounded-lg border bg-background">
+            {lines.map((line) => (
+              <Line key={line.key} line={line} />
+            ))}
+          </div>
+        ) : (
+          <div className="text-xs text-muted-foreground">Харагдах өөрчлөлт алга</div>
+        )}
+      </div>
     </li>
   );
 };
 
-/** Who changed the order and what, newest first: admins see it in the order's panel. */
 export const OrderChangeLogs = ({ orderId }: { orderId: string }) => {
   const { isAdmin } = useConfig();
   const userLabel = useUserLabel();
@@ -73,21 +76,18 @@ export const OrderChangeLogs = ({ orderId }: { orderId: string }) => {
 
   const logs = data?.logs ?? [];
 
-  if (!logs.length)
-    return (
-      <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
-        <HistoryIcon className="h-8 w-8" strokeWidth={1.5} />
-        <span className="text-xs font-medium">Өөрчлөлт бүртгэгдээгүй</span>
-      </div>
-    );
+  if (!logs.length) return <PanelEmpty icon={IconHistory}>Өөрчлөлт бүртгэгдээгүй</PanelEmpty>;
 
   return (
-    <div className="px-1 py-2">
-      <ol className="relative space-y-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-border">
-        {logs.map((log) => (
-          <LogEntry key={log.id} log={log} author={userLabel(log.userId)} />
-        ))}
-      </ol>
-    </div>
+    <ol className="flex flex-col px-4 py-3">
+      {logs.map((log, index) => (
+        <LogEntry
+          key={log.id}
+          log={log}
+          author={userLabel(log.userId)}
+          last={index === logs.length - 1}
+        />
+      ))}
+    </ol>
   );
 };

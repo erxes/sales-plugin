@@ -1,4 +1,3 @@
-import { Separator } from '@/components/ui/separator';
 import { useConfig } from '@/hooks/useConfig';
 import { formatDate } from '@/lib/dates';
 import { formatNum, toMajor } from '@/lib/money';
@@ -13,6 +12,8 @@ const Row = ({ cells }: { cells: [string, string, string] }) => (
   </div>
 );
 
+const Rule = () => <div className="border-t border-current/15" />;
+
 const Heads = ({ cells }: { cells: [string, string, string] }) => (
   <div className="flex items-center font-semibold">
     <span className="w-1/3">{cells[0]}</span>
@@ -21,10 +22,6 @@ const Heads = ({ cells }: { cells: [string, string, string] }) => (
   </div>
 );
 
-/**
- * One payment type: the notes counted for cash, then what was sold, the difference and the count,
- * and when a bank's terminal settled.
- */
 const DetailSection = ({ detail }: { detail: CoverDetail }) => {
   const { config, currency } = useConfig();
   const money = (amount: number) => formatNum(toMajor(amount, currency));
@@ -35,18 +32,18 @@ const DetailSection = ({ detail }: { detail: CoverDetail }) => {
       {detail.paidType === 'cash' && (
         <>
           <Heads cells={['Дэвсгэрт', 'Тоо ширхэг', 'Дүн']} />
-          <Separator className="bg-black/15" />
+          <Rule />
           {detail.paidSummary.map((note) => (
             <Row
               key={note.kindOfVal}
               cells={[String(note.kindOfVal), String(note.value), money(note.amount)]}
             />
           ))}
-          <Separator className="bg-black/15" />
+          <Rule />
         </>
       )}
       <Heads cells={['Систем дүн', 'Зөрүү', 'Нийт']} />
-      <Separator className="bg-black/15" />
+      <Rule />
       <Row
         cells={[
           money(detail.expected),
@@ -54,7 +51,7 @@ const DetailSection = ({ detail }: { detail: CoverDetail }) => {
           money(detail.counted),
         ]}
       />
-      <Separator className="bg-black/15" />
+      <Rule />
       {detail.terminalResults.length > 0 && (
         <>
           <div className="font-semibold">Терминалын хаалт:</div>
@@ -64,21 +61,20 @@ const DetailSection = ({ detail }: { detail: CoverDetail }) => {
               {result.response === undefined && ' (хариу ирээгүй)'}
             </div>
           ))}
-          <Separator className="bg-black/15" />
+          <Rule />
         </>
       )}
     </div>
   );
 };
 
-/** The cash-up as the old client printed it: who made and confirmed it, each type, the note. */
 export const CoverReceipt = ({ cover }: { cover: Cover }) => {
   const { config } = useConfig();
   const emails = new Map(config.users.map((user) => [user.id, user.email ?? '']));
 
   return (
     <div className="receipt-print space-y-2">
-      <header className="border-b border-black/15 pb-2">
+      <header className="border-b border-current/15 pb-2">
         <h1 className="receipt-print__title">Хаалтын баримт</h1>
         <p className="receipt-print__meta">
           <span className="font-semibold">Үүсгэсэн:</span> {emails.get(cover.userId)} /

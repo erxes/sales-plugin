@@ -3,12 +3,10 @@ import { paymentLabel } from '@/modules/payment/labels';
 
 type Product = ReportPart['categories'][number]['products'][number];
 
-/** The hub's name for products with no category. */
 const NO_CATEGORY = 'Unknown';
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** `Cola / 0.5L` when the code ends in a size the name lacks, as the old report labelled. */
 export const productLabel = ({ name, code }: Pick<Product, 'name' | 'code'>) => {
   const parts = (code ?? '')
     .split('/')
@@ -26,14 +24,12 @@ export const productLabel = ({ name, code }: Pick<Product, 'name' | 'code'>) => 
 
 export const categoryName = (name: string) => (name === NO_CATEGORY ? '' : name);
 
-/** A cashier's name, or that no cashier took the orders. */
 export const cashierName = (config: Config, userId: string) => {
   const user = config.users.find((one) => one.id === userId);
 
   return user?.fullName || user?.email || (userId ? userId : 'Ажилтангүй захиалга');
 };
 
-/** What every payment type took, cash and mobile always, the most first. */
 const paymentTotals = (config: Config, report: ReportPart[]) => {
   const byType = new Map<string, number>([
     ['cash', 0],
@@ -53,7 +49,6 @@ const paymentTotals = (config: Config, report: ReportPart[]) => {
     .toSorted((a, b) => b.amount - a.amount);
 };
 
-/** Every product sold across the cashiers, the most taken first. */
 const productTotals = (report: ReportPart[]) => {
   const byId = new Map<string, { name: string; category: string; count: number; amount: number }>();
 
@@ -77,7 +72,6 @@ const productTotals = (report: ReportPart[]) => {
     .toSorted((a, b) => b.amount - a.amount);
 };
 
-/** The report's totals: sales, receipts, payments by type, cashiers and products. */
 export const reportTotals = (config: Config, report: ReportPart[]) => {
   const total = report.reduce((sum, part) => sum + part.amounts.totalAmount, 0);
   const count = report.reduce((sum, part) => sum + part.amounts.count, 0);

@@ -1,171 +1,146 @@
-import { useAtom, useAtomValue } from 'jotai';
-import { MenuIcon, Minus, Plus } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { cn } from '@/lib/utils';
+import { IconChevronRight, IconFolder, IconLayoutGrid } from '@tabler/icons-react';
+import { Button, Empty, Separator, Sheet, cn } from 'erxes-ui';
+import { atom, useAtom } from 'jotai';
 import { useConfig } from '@/hooks/useConfig';
-import { activeCategoryAtom, searchAtom } from '@/store/ui.store';
-import { categoryTree, filterProducts } from './catalog';
+import { activeCategoryAtom } from '@/store/ui.store';
+import { categoryTree } from './catalog';
 
-const CategoryTree = ({ onChosen }: { onChosen: () => void }) => {
+const hiddenParentsAtom = atom<string[] | null>(null);
+
+const FOLDED_DEPTH = 2;
+
+type Row = ReturnType<typeof categoryTree>[number];
+
+const CategoryRow = ({
+  row: { category, depth, hasChildren },
+  active,
+  folded,
+  onFold,
+  onChoose,
+}: {
+  row: Row;
+  active: boolean;
+  folded: boolean;
+  onFold: () => void;
+  onChoose: () => void;
+}) => {
+  const indent: Record<`--${string}`, string> = { '--indent': `${depth}rem` };
+
+  return (
+    <div className="flex animate-appear items-center gap-1 pl-(--indent)" style={indent}>
+      {hasChildren ? (
+        <Button
+          variant="ghost"
+          tone="muted"
+          size="icon"
+          className="flex-none"
+          aria-label={folded ? 'Дэлгэх' : 'Хураах'}
+          aria-expanded={!folded}
+          onClick={onFold}
+        >
+          <IconChevronRight className={cn('transition-transform', !folded && 'rotate-90')} />
+        </Button>
+      ) : (
+        <span className="w-7 flex-none" />
+      )}
+      <Button
+        variant="ghost"
+        tone="muted"
+        aria-pressed={active}
+        className="h-9 min-w-0 flex-auto justify-start"
+        onClick={onChoose}
+      >
+        <span className="truncate">{category.name}</span>
+      </Button>
+    </div>
+  );
+};
+
+const CategoryList = ({ onClose }: { onClose: () => void }) => {
   const { config } = useConfig();
-  const [active, setActive] = useAtom(activeCategoryAtom);
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [activeCat, setActiveCat] = useAtom(activeCategoryAtom);
+  const [stored, setHiddenParents] = useAtom(hiddenParentsAtom);
   const tree = categoryTree(config.categories);
   const parents = new Map(config.categories.map((category) => [category.id, category.parentId]));
 
+  const hiddenParents =
+    stored ??
+    tree
+      .filter(({ depth, hasChildren }) => depth === FOLDED_DEPTH && hasChildren)
+      .map(({ category }) => category.id);
+
   const isHidden = (id: string) => {
     for (let parent = parents.get(id); parent; parent = parents.get(parent)) {
-      if (hidden.includes(parent)) return true;
+      if (hiddenParents.includes(parent)) return true;
     }
 
     return false;
   };
 
-  return (
-    <ScrollArea className="overflow-hidden">
-      {tree
-        .filter(({ category }) => !isHidden(category.id))
-        .map(({ category, depth, hasChildren }) => (
-          <div className="flex items-center overflow-hidden" key={category.id}>
-            {Array.from({ length: depth }, (_, index) => (
-              <div key={index} className="px-3 h-7">
-                <p className="border-l h-7" />
-              </div>
-            ))}
-            {hasChildren ? (
-              <Button
-                className="h-6 w-6 p-0"
-                variant="outline"
-                aria-label={hidden.includes(category.id) ? 'Дэлгэх' : 'Хураах'}
-                onClick={() =>
-                  setHidden(
-                    hidden.includes(category.id)
-                      ? hidden.filter((id) => id !== category.id)
-                      : [...hidden, category.id],
-                  )
-                }
-              >
-                {hidden.includes(category.id) ? (
-                  <Plus className="h-4 w-4" strokeWidth={1.7} />
-                ) : (
-                  <Minus className="h-4 w-4" strokeWidth={1.7} />
-                )}
-              </Button>
-            ) : (
-              <div className="h-7 w-0" />
-            )}
-            <Button
-              variant={active === category.id ? 'default' : 'ghost'}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => {
-                setActive(active === category.id ? null : category.id);
-                onChosen();
-              }}
-            >
-              {category.name}
-            </Button>
-          </div>
-        ))}
-    </ScrollArea>
-  );
+  const fold = (id: string) =>
+    setHiddenParents(
+      hiddenParents.includes(id)
+        ? hiddenParents.filter((one) => one !== id)
+        : [...hiddenParents, id],
+    );
+
+  if (!tree.length)
+    return (
+      <Empty size="sm">
+        <Empty.Header>
+          <Empty.Media variant="icon">
+            <IconFolder />
+          </Empty.Media>
+          <Empty.Title>Ангилал бүртгэгдээгүй байна</Empty.Title>
+        </Empty.Header>
+      </Empty>
+    );
+
+  return tree
+    .filter((row) => !isHidden(row.category.id))
+    .map((row) => (
+      <CategoryRow
+        key={row.category.id}
+        row={row}
+        active={activeCat === row.category.id}
+        folded={hiddenParents.includes(row.category.id)}
+        onFold={() => fold(row.category.id)}
+        onChoose={() => {
+          setActiveCat(activeCat === row.category.id ? null : row.category.id);
+          onClose();
+        }}
+      />
+    ));
 };
 
-/** The category button: opens the whole tree; names the chosen category when it has no chip. */
-export const ProductCategories = () => {
-  const { config } = useConfig();
-  const active = useAtomValue(activeCategoryAtom);
-  const [open, setOpen] = useState(false);
-  const name = config.categories.find((category) => category.id === active)?.name;
-  const chipped = quickCategories(config).some((category) => category.id === active);
+export const CategoriesSheet = ({ onClose }: { onClose: () => void }) => {
+  const [activeCat, setActiveCat] = useAtom(activeCategoryAtom);
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button
-          variant="outline"
-          className="h-10 flex-none gap-1.5 rounded-lg px-3 font-semibold whitespace-nowrap"
-        >
-          <MenuIcon className="size-4" strokeWidth={2.5} aria-hidden />
-          {name && !chipped ? name : 'Ангилал'}
-        </Button>
-      </SheetTrigger>
-      <SheetContent
-        side="left"
-        className="sm:max-w-md w-full flex flex-col overflow-hidden h-screen p-4 pr-0"
-      >
-        <SheetTitle className="sr-only">Ангилал</SheetTitle>
-        {open && <CategoryTree onChosen={() => setOpen(false)} />}
-      </SheetContent>
-    </Sheet>
-  );
-};
-
-/** The chips' categories: the POS's first categories when it names some, else the top ones. */
-const quickCategories = (config: ReturnType<typeof useConfig>['config']) => {
-  const ids = new Set(config.categories.map((category) => category.id));
-
-  const initial = config.categories.filter((category) =>
-    config.pos.initialCategoryIds.includes(category.id),
-  );
-
-  return initial.length
-    ? initial
-    : config.categories.filter((category) => !category.parentId || !ids.has(category.parentId));
-};
-
-const chipClass = (on: boolean) =>
-  on
-    ? 'h-10 flex-none rounded-lg bg-foreground px-4 text-sm font-semibold whitespace-nowrap text-background'
-    : 'h-10 flex-none rounded-lg border bg-background px-4 text-sm font-semibold whitespace-nowrap text-foreground hover:bg-muted';
-
-/** All products, then the quick categories as chips, each with how many products it shows. */
-export const InitialCategories = () => {
-  const { config } = useConfig();
-  const search = useAtomValue(searchAtom);
-  const [active, setActive] = useAtom(activeCategoryAtom);
-  const chips = quickCategories(config);
-
-  return (
-    <div
-      className="flex min-w-0 gap-2 overflow-x-auto scrollbar-hide"
-      role="group"
-      aria-label="Ангилал"
-    >
-      <button
-        type="button"
-        aria-pressed={active === null}
-        className={cn(
-          chipClass(active === null),
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-        )}
-        onClick={() => setActive(null)}
-      >
-        Бүгд
-        <span className="pl-1.5 font-normal opacity-70 tabular-nums">
-          {filterProducts(config, null, search).length}
-        </span>
-      </button>
-      {chips.map((category) => (
-        <button
-          type="button"
-          key={category.id}
-          aria-pressed={active === category.id}
-          className={cn(
-            chipClass(active === category.id),
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-          )}
-          onClick={() => setActive(active === category.id ? null : category.id)}
-        >
-          {category.name}
-          <span className="pl-1.5 font-normal opacity-70 tabular-nums">
-            {filterProducts(config, category.id, search).length}
-          </span>
-        </button>
-      ))}
-    </div>
+    <>
+      <Sheet.Header>
+        <Sheet.Title>Ангилал</Sheet.Title>
+        <Sheet.Close />
+      </Sheet.Header>
+      <Sheet.Content>
+        <div className="flex flex-col gap-0.5">
+          <Button
+            variant="ghost"
+            tone="muted"
+            aria-pressed={!activeCat}
+            className="h-9 w-full justify-start"
+            onClick={() => {
+              setActiveCat(null);
+              onClose();
+            }}
+          >
+            <IconLayoutGrid aria-hidden />
+            Бүх бараа
+          </Button>
+          <Separator className="my-1.5" />
+          <CategoryList onClose={onClose} />
+        </div>
+      </Sheet.Content>
+    </>
   );
 };

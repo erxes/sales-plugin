@@ -1,34 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, type ButtonProps, Spinner, toast } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { Button, type ButtonProps } from '@/components/ui/button';
-import { onError, toast } from '@/components/ui/use-toast';
 import { orpc } from '@/lib/orpc';
 import { currentPosIdAtom } from '@/store/config.store';
 
-/**
- * Pulls the POS's config (settings, menu, tables, cashiers) from erxes again; a button the
- * settings page and the login screen each style.
- */
-export const SyncConfig = (props: ButtonProps) => {
+export const SyncConfig = ({ children, ...props }: ButtonProps) => {
   const posId = useAtomValue(currentPosIdAtom);
   const queryClient = useQueryClient();
 
   const sync = useMutation(
     orpc.configs.sync.mutationOptions({
       onSuccess: async () => {
-        toast({ variant: 'success', description: 'Кассын тохиргоо, бараа, ширээг шинэчиллээ' });
+        toast({ variant: 'success', title: 'Кассын тохиргоо, бараа, ширээг шинэчиллээ' });
         await queryClient.invalidateQueries({ queryKey: orpc.configs.key() });
       },
-      onError: ({ message }) => onError(message),
+      onError: ({ message }) => toast({ variant: 'destructive', title: message }),
     }),
   );
 
   return (
     <Button
       {...props}
-      disabled={!posId}
-      loading={sync.isPending}
+      disabled={!posId || sync.isPending}
       onClick={() => posId && sync.mutate({ posId })}
-    />
+    >
+      {sync.isPending && <Spinner size="sm" />}
+      {children}
+    </Button>
   );
 };

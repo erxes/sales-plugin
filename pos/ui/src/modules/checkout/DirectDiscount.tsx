@@ -1,15 +1,15 @@
+import { IconPercentage } from '@tabler/icons-react';
+import { Input, PanelFormRow, Tabs } from 'erxes-ui';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { formatMoney, toMajor, toMinor } from '@/lib/money';
 import { useCartPrices } from '@/hooks/useCartPrices';
+import { formatMoney, toMajor, toMinor } from '@/lib/money';
 import { cartChangedAtom } from '@/store/cart.store';
 import { configAtom, directDiscountLimitAtom } from '@/store/config.store';
 import { directDiscountAtom, directIsAmountAtom } from '@/store/order.store';
 
-/** A percent or an amount off what plans and a coupon left of the order, up to the cashier's limit. */
+type Kind = 'percent' | 'amount';
+
 export const DirectDiscount = () => {
   const directDiscountLimit = useAtomValue(directDiscountLimitAtom);
   const currency = useAtomValue(configAtom)?.currency ?? 'MNT';
@@ -39,7 +39,7 @@ export const DirectDiscount = () => {
     setChanged(true);
   };
 
-  const switchKind = (value: string) => {
+  const switchKind = (value: Kind) => {
     const nextIsAmount = value === 'amount';
 
     setDraft(null);
@@ -48,38 +48,39 @@ export const DirectDiscount = () => {
     setChanged(true);
   };
 
+  const limitText = isAmount ? formatMoney(amountLimit, currency) : `${directDiscountLimit}%`;
+
   return (
-    <div>
-      <Label htmlFor="directDiscount" className="block pb-2">
-        Нэмэх хямдрал оруулах (max:
-        {isAmount ? ` ${formatMoney(amountLimit, currency)}` : ` ${directDiscountLimit}%`})
-      </Label>
-      <div className="flex items-center gap-2">
-        <Tabs value={isAmount ? 'amount' : 'percent'} onValueChange={switchKind}>
-          <TabsList className="h-10">
-            <TabsTrigger value="percent" className="font-black text-base leading-snug w-10">
+    <PanelFormRow label="Хөнгөлөлт" icon={IconPercentage} htmlFor="directDiscount">
+      <div className="flex items-center gap-1">
+        <Tabs<Kind> value={isAmount ? 'amount' : 'percent'} onValueChange={switchKind}>
+          <Tabs.List variant="segment">
+            <Tabs.Trigger value="percent" variant="segment" size="sm" className="h-5 w-6">
               %
-            </TabsTrigger>
-            <TabsTrigger value="amount" className="font-bold text-base leading-snug w-10">
+            </Tabs.Trigger>
+            <Tabs.Trigger value="amount" variant="segment" size="sm" className="h-5 w-6">
               ₮
-            </TabsTrigger>
-          </TabsList>
+            </Tabs.Trigger>
+          </Tabs.List>
         </Tabs>
         <Input
-          type="number"
           id="directDiscount"
-          placeholder={isAmount ? 'Дүн оруулах' : 'Хувь оруулах'}
+          variant="bordered"
+          text="sm"
+          inputMode="decimal"
+          aria-label="Нэмэх хямдрал"
+          placeholder={`max ${limitText}`}
+          className="min-w-0 flex-1 tabular-nums"
           value={draft ?? (shown ? String(shown) : '')}
           onChange={(event) => change(event.target.value)}
           onBlur={() => setDraft(null)}
         />
-        <span className="rounded-sm bg-background px-2 py-1 text-xs font-semibold tabular-nums text-foreground shadow-xs whitespace-nowrap">
-          {percent.toFixed(4)}%
-        </span>
-        <span className="rounded-sm bg-background px-2 py-1 text-xs font-semibold tabular-nums text-foreground shadow-xs whitespace-nowrap">
-          {formatMoney(amount, currency)}
-        </span>
+        {amount > 0 && (
+          <span className="flex-none text-xs tabular-nums text-muted-foreground">
+            −{formatMoney(amount, currency)}
+          </span>
+        )}
       </div>
-    </div>
+    </PanelFormRow>
   );
 };

@@ -6,11 +6,11 @@ import {
   fieldLabel,
   formatValue,
   itemChanges,
+  type LogFormat,
   objectEntries,
   type OrderLog,
 } from '@/modules/logs/orderLogUtils';
 
-/** One change of a log, as a line: what changed, from what, to what. */
 export type ChangeLine = {
   key: string;
   label: string;
@@ -21,7 +21,6 @@ export type ChangeLine = {
 
 type LogLine = NonNullable<ReturnType<typeof itemChanges>>['after'][number];
 
-/** How one line differs between before and after: its count, price and kitchen status. */
 const lineDiffs = (before: LogLine, after: LogLine, money: (amount: number) => string) => {
   const name = after.name || after.productId;
   const status = (line: LogLine) => (line.status ? ITEM_STATUS_LABELS[line.status] : '—');
@@ -54,7 +53,6 @@ const lineDiffs = (before: LogLine, after: LogLine, money: (amount: number) => s
   return lines;
 };
 
-/** The lines added, changed and taken off. */
 const itemLines = (log: OrderLog, money: (amount: number) => string): ChangeLine[] => {
   const items = itemChanges(log);
 
@@ -87,11 +85,10 @@ const itemLines = (log: OrderLog, money: (amount: number) => string): ChangeLine
   return [...changed, ...removed];
 };
 
-/** A field's change; an object's (the return's) is a line per field of it that changed. */
 const fieldLines = (
   log: OrderLog,
   change: OrderLog['changes'][number],
-  currency: string,
+  format: LogFormat,
 ): ChangeLine[] => {
   const label = fieldLabel(change.field);
   const before = objectEntries(change.oldValue);
@@ -105,13 +102,13 @@ const fieldLines = (
         before: formatValue(
           change.field,
           change.oldValue,
-          currency,
+          format,
           discountIsAmount(log, 'oldValue'),
         ),
         after: formatValue(
           change.field,
           change.newValue,
-          currency,
+          format,
           discountIsAmount(log, 'newValue'),
         ),
       },
@@ -123,16 +120,15 @@ const fieldLines = (
   return [...new Set([...was.keys(), ...is.keys()])].map((key) => ({
     key: `${change.field}-${key}`,
     label: `${label} · ${fieldLabel(key)}`,
-    before: formatValue(key, was.get(key), currency),
-    after: formatValue(key, is.get(key), currency),
+    before: formatValue(key, was.get(key), format),
+    after: formatValue(key, is.get(key), format),
   }));
 };
 
-/** What a log changed, a line each; a value that was empty before shows only after. */
-export const changeLines = (log: OrderLog, currency: string): ChangeLine[] =>
+export const changeLines = (log: OrderLog, format: LogFormat): ChangeLine[] =>
   [
-    ...fieldChanges(log).flatMap((change) => fieldLines(log, change, currency)),
-    ...itemLines(log, (amount) => formatMoney(amount, currency)),
+    ...fieldChanges(log).flatMap((change) => fieldLines(log, change, format)),
+    ...itemLines(log, (amount) => formatMoney(amount, format.currency)),
   ]
     .filter((line) => line.before !== line.after)
     .map((line) => (line.before === '—' ? { ...line, before: undefined } : line));

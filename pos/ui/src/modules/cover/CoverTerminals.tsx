@@ -1,25 +1,17 @@
-import { DownloadCloudIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import type { Bank, Cover, CoverDetail } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { paymentLabel } from '@/modules/payment/labels';
+import { IconCloudDownload } from '@tabler/icons-react';
+import { Button, Label, Spinner, Textarea } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
-import { hasSettled, terminalNoteId } from './settled';
+import type { Bank, Cover, CoverDetail } from '@/lib/types';
+import { paymentLabel } from '@/modules/payment/labels';
 import { CoverBlock } from './coverUi';
+import { hasSettled, terminalNoteId } from './settled';
 import type { TerminalFetch } from './useTerminalFetch';
 
-/** The terminal's settlements as the note shows them: when each was asked, and its answer. */
 const notesOf = (results: CoverDetail['terminalResults']) =>
   results
     .map((result) => `${result.createdAt}\n${result.response ?? 'Хариу хүлээгдэж байна'}`)
     .join('\n\n');
 
-/**
- * A bank's card terminal: its settlements fetched onto the cash-up. `invalid` once saving was
- * tried without one.
- */
 const BankTerminal = ({
   bank,
   cover,
@@ -44,39 +36,35 @@ const BankTerminal = ({
       description="Терминалын өдрийн хаалт"
       action={
         <Button
-          type="button"
           variant="outline"
           size="sm"
-          className="h-7 gap-1.5 rounded px-2.5 text-[13px] font-medium"
-          loading={terminal.busy}
-          disabled={locked}
+          disabled={locked || terminal.busy}
           onClick={() => terminal.fetchTerminal(bank)}
         >
-          {!terminal.busy && <DownloadCloudIcon className="size-4" />}
+          {terminal.busy ? <Spinner size="sm" /> : <IconCloudDownload />}
           Терминалаас татах
         </Button>
       }
     >
-      <div className="space-y-1.5">
-        <Label htmlFor={id} className="block text-xs text-muted-foreground">
-          Терминалын тэмдэглэл <span className="text-destructive">*</span>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={id} variant="muted">
+          Терминалын тэмдэглэл <span className="text-destructive-text">*</span>
         </Label>
         <Textarea
           id={id}
+          variant="flat"
+          text="code"
+          className="min-h-24"
           aria-required="true"
           aria-invalid={invalid}
           aria-describedby={invalid ? `${id}-error` : undefined}
-          className={cn(
-            'min-h-24 rounded-sm border-0 bg-muted/60 font-mono text-xs shadow-none',
-            invalid && 'shadow-focus-destructive',
-          )}
           placeholder="Терминалаас хаалт татахад хариу энд харагдана"
           value={notesOf(results)}
           readOnly
           rows={5}
         />
         {invalid && (
-          <p id={`${id}-error`} role="alert" className="text-xs font-medium text-destructive">
+          <p id={`${id}-error`} role="alert" className="text-xs font-medium text-destructive-text">
             Терминалаас хаалт татаж, тэмдэглэлийг бөглөнө үү.
           </p>
         )}
@@ -85,7 +73,6 @@ const BankTerminal = ({
   );
 };
 
-/** The banks whose terminals settle at this cash-up, each with its settlements. */
 export const CoverTerminals = ({
   banks,
   ...props

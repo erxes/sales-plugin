@@ -1,18 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { useState } from 'react';
-import { onError } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { Order } from '@/lib/types';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
 import { printOnlyNewItemsAtom } from '@/store/ui.store';
 
-/**
- * The kitchen ticket printed on ordering, as the old till did when the POS prints tickets and has
- * no kitchen screen. Printing only new lines marks the lines it carried done, so the next ticket
- * leaves them out.
- */
 export const useKitchenTicket = () => {
   const { config } = useConfig();
   const queryClient = useQueryClient();
@@ -21,7 +16,9 @@ export const useKitchenTicket = () => {
   const { isActive, isPrint } = config.pos.kitchenScreen;
 
   const markDone = useMutation(
-    orpc.orders.changeItemStatus.mutationOptions({ onError: ({ message }) => onError(message) }),
+    orpc.orders.changeItemStatus.mutationOptions({
+      onError: ({ message }) => toast({ variant: 'destructive', description: message }),
+    }),
   );
 
   const printFor = (order: Order) => {

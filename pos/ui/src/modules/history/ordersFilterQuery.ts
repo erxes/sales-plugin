@@ -1,11 +1,9 @@
 import { addDays, endOfDay, startOfDay, subDays } from 'date-fns';
-import { z } from 'zod';
-import { useMultiQueryState } from '@/hooks/useQueryState';
+import { parseAsBoolean, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { ORDER_STATUS_LABELS, ORDER_TYPE_LABELS } from '@/lib/constants';
-import type { OrderListInput, OrderStatus } from '@/lib/types';
-import { parseDateRange } from '@/modules/filter/date-filter/parseDateRange';
+import type { OrderListInput, OrderStatus, OrderType } from '@/lib/types';
+import { parseDateRange } from '@/modules/filters/dateRange';
 
-/** The orders' sorts, by their URL value. */
 export const SORTS = {
   createdAt_desc: { label: 'Сүүлд нэмэгдсэн', sortField: 'createdAt', sortDirection: 'desc' },
   createdAt_asc: { label: 'Эхэлж нэмэгдсэн', sortField: 'createdAt', sortDirection: 'asc' },
@@ -16,32 +14,27 @@ export const SORTS = {
   { label: string } & Required<Pick<OrderListInput, 'sortField' | 'sortDirection'>>
 >;
 
-/** A key of `record`, and nothing it only inherits. */
-const keyOf = <T extends object>(record: T) =>
-  z.custom<Extract<keyof T, string>>(
-    (value) => typeof value === 'string' && Object.hasOwn(record, value),
-  );
+const keysOf = <K extends string>(record: Record<K, unknown>) =>
+  Object.keys(record).filter((key): key is K => Object.hasOwn(record, key));
 
-/** The orders' filters as the URL keeps them, by erxes 3.0's names. */
-export const OrdersFilterQuery = z.object({
-  searchValue: z.string(),
-  statuses: keyOf(ORDER_STATUS_LABELS),
-  types: keyOf(ORDER_TYPE_LABELS),
-  sort: keyOf(SORTS),
-  isPaid: z.enum(['paid', 'notPaid']),
-  slotCode: z.string(),
-  isPreExclude: z.literal(true),
-  /** Date filter tokens (`parseDateRange`): when the order was made, and when it is due. */
-  created: z.string(),
-  due: z.string(),
-});
+export const ALL_STATUSES: OrderStatus[] = keysOf(ORDER_STATUS_LABELS);
 
-/**
- * The orders the URL's filters ask for. Without a date range, the last ten days through
- * tomorrow, last changed first. `statuses` limits the ones a page shows, as the kitchen does.
- */
+const ALL_TYPES: OrderType[] = keysOf(ORDER_TYPE_LABELS);
+
+const ordersFilterParams = {
+  searchValue: parseAsString,
+  statuses: parseAsStringLiteral(ALL_STATUSES),
+  types: parseAsStringLiteral(ALL_TYPES),
+  sort: parseAsStringLiteral(keysOf(SORTS)),
+  isPaid: parseAsStringLiteral(['paid', 'notPaid']),
+  slotCode: parseAsString,
+  isPreExclude: parseAsBoolean,
+  created: parseAsString,
+  due: parseAsString,
+};
+
 export const useOrdersFilterInput = (statuses?: OrderStatus[]): OrderListInput => {
-  const [query] = useMultiQueryState(OrdersFilterQuery);
+  const [query] = useQueryStates(ordersFilterParams);
   const created = parseDateRange(query.created);
   const due = parseDateRange(query.due);
   const status = query.statuses;
@@ -50,12 +43,12 @@ export const useOrdersFilterInput = (statuses?: OrderStatus[]): OrderListInput =
   const today = new Date();
 
   return {
-    search: query.searchValue,
+    search: query.searchValue ?? undefined,
     statuses: picked ?? statuses,
-    types: query.types && [query.types],
-    paid: query.isPaid && query.isPaid === 'paid',
-    slotCode: query.slotCode,
-    excludePre: query.isPreExclude,
+    types: query.types ? [query.types] : undefined,
+    paid: query.isPaid ? query.isPaid === 'paid' : undefined,
+    slotCode: query.slotCode ?? undefined,
+    excludePre: query.isPreExclude ?? undefined,
     from: created?.from ?? startOfDay(subDays(today, 10)),
     to: created?.to ?? endOfDay(addDays(today, 1)),
     dueFrom: due?.from,

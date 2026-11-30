@@ -3,7 +3,6 @@ import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
 import type { Order, Receipt } from '@/lib/types';
 
-/** One issued receipt: its QR, its bill id, the buyer's lottery or the company, and its taxes. */
 const Issued = ({ receipt, order }: { receipt: Receipt; order: Order }) => {
   const { currency } = useConfig();
   const money = (amount: number) => formatMoney(amount, currency);
@@ -11,7 +10,7 @@ const Issued = ({ receipt, order }: { receipt: Receipt; order: Order }) => {
   return (
     <div className="receipt-print__section flex items-center gap-2">
       {receipt.qrData && <QRCodeSVG value={receipt.qrData} size={96} />}
-      <div className="space-y-0.5 text-[11px]">
+      <div className="space-y-0.5 text-2xs">
         <p>
           ДДТД: <span className="font-semibold break-all">{receipt.billId}</span>
         </p>
@@ -48,10 +47,6 @@ const Issued = ({ receipt, order }: { receipt: Receipt; order: Order }) => {
   );
 };
 
-/**
- * The sale's eBarimt receipts on its printout: each issued one, the lines kept off PosAPI as an
- * inner receipt, and a receipt that did not go through, to send again from history.
- */
 export const EbarimtBlock = ({
   order,
   receipts,
@@ -74,14 +69,14 @@ export const EbarimtBlock = ({
 
         if (receipt.status === 'unsent') {
           return (
-            <div key={receipt.id} className="receipt-print__section text-[11px]">
+            <div key={receipt.id} className="receipt-print__section text-2xs">
               Түр баримт: {formatMoney(receipt.totalAmount, currency)}
             </div>
           );
         }
 
         return (
-          <div key={receipt.id} className="receipt-print__section text-[11px]">
+          <div key={receipt.id} className="receipt-print__section text-2xs">
             И-баримт гараагүй{receipt.error ? `: ${receipt.error}` : ''}
           </div>
         );

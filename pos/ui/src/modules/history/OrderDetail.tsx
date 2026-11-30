@@ -1,119 +1,101 @@
+import {
+  IconFileAlert,
+  IconHistory,
+  IconInfoCircle,
+  IconPackage,
+  IconReceipt,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { HistoryIcon, InfoIcon, PackageIcon, ReceiptTextIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
 import { orpc } from '@/lib/orpc';
 import type { Order, Receipt } from '@/lib/types';
-import { RecordSidePanel } from '@/modules/record-side-panel/RecordSidePanel';
-import type { RecordSidePanelTab } from '@/modules/record-side-panel/RecordSidePanelTabs';
 import { OrderChangeLogs } from './OrderChangeLogs';
 import { OrderItems } from './OrderItems';
 import { OrderOverview } from './OrderOverview';
-import { OrderPanelShell, PanelAvatar, PanelLoading } from './OrderPanelShell';
 import { OrderReceipts } from './OrderReceipts';
+import {
+  PanelEmpty,
+  PanelLoading,
+  retryUnlessMissing,
+  SidePanelHeader,
+  type SidePanelTab,
+  SidePanelTabs,
+} from '@/modules/records/SidePanel';
 
-const Scroll = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{children}</div>
-);
-
-/** The panel's tabs: the overview, the lines, the receipts, and for admins the change log. */
 const orderTabs = (
   order: Order | undefined,
   receipts: Receipt[],
   isAdmin: boolean,
-): RecordSidePanelTab[] => [
+): SidePanelTab[] => [
   {
     value: 'detail',
     label: 'Дэлгэрэнгүй',
-    icon: InfoIcon,
+    icon: IconInfoCircle,
     content: order ? <OrderOverview order={order} /> : <PanelLoading />,
   },
   {
     value: 'items',
     label: 'Бараа',
-    icon: PackageIcon,
+    icon: IconPackage,
     count: order?.items.length,
-    content: order ? (
-      <Scroll>
-        <OrderItems items={order.items} />
-      </Scroll>
-    ) : (
-      <PanelLoading />
-    ),
+    content: order ? <OrderItems items={order.items} /> : <PanelLoading />,
   },
   {
     value: 'receipts',
     label: 'И-баримт',
-    icon: ReceiptTextIcon,
+    icon: IconReceipt,
     count: receipts.length,
-    content: (
-      <Scroll>
-        <OrderReceipts receipts={receipts} />
-      </Scroll>
-    ),
+    content: <OrderReceipts receipts={receipts} />,
   },
   ...(isAdmin && order
     ? [
         {
           value: 'activity',
           label: 'Түүх',
-          icon: HistoryIcon,
-          content: (
-            <Scroll>
-              <OrderChangeLogs orderId={order.id} />
-            </Scroll>
-          ),
+          icon: IconHistory,
+          content: <OrderChangeLogs orderId={order.id} />,
         },
       ]
     : []),
 ];
 
-const OrderDetailContent = ({ id, onClose }: { id: string; onClose: () => void }) => {
+export const useOrderDetail = (id: string) =>
+  useQuery({
+    ...orpc.orders.detail.queryOptions({ input: { id } }),
+    retry: retryUnlessMissing,
+  });
+
+export const OrderDetail = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const { isAdmin } = useConfig();
-  const [tab, setTab] = useState('detail');
-  const { data: order } = useQuery(orpc.orders.detail.queryOptions({ input: { id } }));
+  const { data: order, error } = useOrderDetail(id);
 
   const { data: receipts = [] } = useQuery(
     orpc.receipts.ofOrder.queryOptions({ input: { orderId: id } }),
   );
 
-  return (
-    <RecordSidePanel.Layout
-      header={
-        <RecordSidePanel.Header
-          avatar={
-            <PanelAvatar>
-              <ReceiptTextIcon className="size-4" aria-hidden="true" />
-            </PanelAvatar>
-          }
-          title={
-            order ? (
-              <span className="tabular-nums">{order.number}</span>
-            ) : (
-              <Skeleton className="h-4 w-32" />
-            )
-          }
-          onClose={onClose}
-        />
-      }
-      tabs={orderTabs(order, receipts, isAdmin)}
-      value={tab}
-      onValueChange={setTab}
-    />
-  );
-};
-
-/**
- * An order's side panel: its overview, lines, eBarimt receipts and, for admins, its change log.
- * Nothing while `id` is null.
- */
-export const OrderDetail = ({ id, onClose }: { id: string | null; onClose: () => void }) => {
-  if (!id) return null;
+  if (error)
+    return (
+      <>
+        <SidePanelHeader icon={IconReceipt} title="Захиалга" onClose={onClose} />
+        <PanelEmpty icon={IconFileAlert}>{error.message}</PanelEmpty>
+      </>
+    );
 
   return (
-    <OrderPanelShell>
-      <OrderDetailContent key={id} id={id} onClose={onClose} />
-    </OrderPanelShell>
+    <>
+      <SidePanelHeader
+        icon={IconReceipt}
+        title={
+          order ? (
+            <span className="truncate tabular-nums">{order.number}</span>
+          ) : (
+            <Skeleton className="h-4 w-32" />
+          )
+        }
+        onClose={onClose}
+      />
+      <SidePanelTabs tabs={orderTabs(order, receipts, isAdmin)} />
+    </>
   );
 };

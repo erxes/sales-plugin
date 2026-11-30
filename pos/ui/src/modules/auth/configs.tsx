@@ -1,26 +1,50 @@
+import { Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { type ReactNode, useEffect } from 'react';
-import { Loader } from '@/components/ui/loader';
-import { hexToHsl } from '@/lib/utils';
 import { configAtom, configLoadingAtom } from '@/store/config.store';
+import { scrollWidthAtom } from '@/store/ui.store';
 
-/** Loads the device's POS and its cashier, and paints the POS's primary colour. */
-export const Configs = ({ children }: { children: ReactNode }) => {
-  const loading = useAtomValue(configLoadingAtom);
-  const config = useAtomValue(configAtom);
+const useScrollWidth = () => {
+  const width = useAtomValue(scrollWidthAtom);
 
   useEffect(() => {
-    if (config) document.title = config.pos.name;
-  }, [config]);
+    if (width <= 8) return undefined;
 
-  if (loading) return <Loader className="h-screen" />;
+    const root = document.documentElement.style;
 
+    root.setProperty('--till-scroll-width', `${width}px`);
+
+    return () => {
+      root.removeProperty('--till-scroll-width');
+    };
+  }, [width]);
+};
+
+export const Configs = ({ children }: { children: ReactNode }) => {
+  useScrollWidth();
+
+  const loading = useAtomValue(configLoadingAtom);
+  const config = useAtomValue(configAtom);
+  const name = config?.pos.name;
   const primary = config?.pos.uiOptions.colors?.primary;
 
-  return (
-    <>
-      {primary && <style>{`:root { --primary: ${hexToHsl(primary)}; }`}</style>}
-      {children}
-    </>
-  );
+  useEffect(() => {
+    if (name) document.title = name;
+  }, [name]);
+
+  useEffect(() => {
+    if (!primary) return undefined;
+
+    const root = document.documentElement.style;
+
+    root.setProperty('--primary', primary);
+
+    return () => {
+      root.removeProperty('--primary');
+    };
+  }, [primary]);
+
+  if (loading) return <Spinner area="lg" containerClassName="h-screen" />;
+
+  return children;
 };

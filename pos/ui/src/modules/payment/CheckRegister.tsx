@@ -1,13 +1,10 @@
 import { ORPCError } from '@orpc/client';
+import { IconCircleCheck, IconCircleX, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { CornerDownLeftIcon } from 'lucide-react';
+import { Button, cn, Input, Label, Spinner } from 'erxes-ui';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { orpc } from '@/lib/orpc';
 
-/** The registration number the cashier checked, and the company the tax office knows by it. */
 export const useCompanyCheck = (initial: string | null) => {
   const [asked, setAsked] = useState(initial);
 
@@ -22,65 +19,75 @@ export const useCompanyCheck = (initial: string | null) => {
     ask: setAsked,
     isFetching,
     error,
-    /** The company the receipt is made out to, once the tax office knows its number. */
     company: asked && data && !isFetching ? { registerNumber: asked, name: data.name } : null,
   };
 };
 
-type Check = ReturnType<typeof useCompanyCheck>;
+export type CompanyCheck = ReturnType<typeof useCompanyCheck>;
 
-/** The company's name in green, or in red that the tax office has none by that number. */
-const Answer = ({ check: { asked, isFetching, error, company } }: { check: Check }) => {
-  if (!asked || isFetching) return null;
+const Answer = ({ check: { asked, isFetching, error, company } }: { check: CompanyCheck }) => {
+  if (!asked || isFetching || (!company && !error)) return null;
 
-  if (company)
-    return (
-      <p className="mt-[6px] font-bold text-success">{company.name ?? company.registerNumber}</p>
-    );
+  const notFound = error instanceof ORPCError && error.code === 'BAD_REQUEST';
 
-  return error ? (
-    <p className="mt-[6px] font-bold text-red-500">
-      {error instanceof ORPCError && error.code === 'BAD_REQUEST'
-        ? 'Байгууллага олдсонгүй'
-        : error.message}
-    </p>
-  ) : null;
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold',
+        company ? 'bg-success/10 text-success-text' : 'bg-destructive/10 text-destructive-text',
+      )}
+    >
+      {company ? (
+        <IconCircleCheck className="size-4 flex-none" />
+      ) : (
+        <IconCircleX className="size-4 flex-none" />
+      )}
+      <span className="truncate">
+        {company
+          ? (company.name ?? company.registerNumber)
+          : notFound
+            ? 'Байгууллага олдсонгүй'
+            : error?.message}
+      </span>
+    </div>
+  );
 };
 
-/** The company's registration number, checked at the tax office when the cashier presses Enter. */
-export const CheckRegister = ({ check }: { check: Check }) => {
+export const CheckRegister = ({ check }: { check: CompanyCheck }) => {
   const [current, setCurrent] = useState(check.asked ?? '');
 
   return (
     <form
+      className="flex flex-col gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         check.ask(current.trim());
       }}
     >
-      <Label className="block pb-2" htmlFor="registerNumber">
-        Байгууллагын РД
+      <Label variant="muted" htmlFor="registerNumber">
+        Байгууллагын регистрийн дугаар
       </Label>
-      <div className="relative">
+      <div className="flex gap-2">
         <Input
-          // The old till put the cashier straight in the field.
           autoFocus
-          className="pl-4 pr-8"
+          variant="bordered"
+          className="h-9 flex-auto"
           id="registerNumber"
-          placeholder="Байгууллагын РД"
+          placeholder="Жишээ: 1234567"
           disabled={check.isFetching}
+          inputMode="numeric"
           value={current}
-          onChange={(event) => setCurrent(event.target.value)}
+          onChange={(event) => setCurrent(event.target.value.replace(/\D/g, '').slice(0, 12))}
         />
         <Button
-          className="absolute right-0 top-0 bg-white"
+          className="h-9 flex-none"
           type="submit"
           variant="outline"
-          loading={check.isFetching}
-          disabled={current.trim().length < 7}
+          disabled={check.isFetching || current.trim().length < 7}
         >
-          {!check.isFetching && <CornerDownLeftIcon className="-ml-1 mr-2 h-4 w-4" />}
-          Enter
+          {check.isFetching ? <Spinner size="sm" /> : <IconSearch />}
+          Шалгах
         </Button>
       </div>
       <Answer check={check} />

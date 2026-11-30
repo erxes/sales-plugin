@@ -1,21 +1,10 @@
+import { Form, Input, Select, Switch } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { MonitorIcon, PrinterIcon } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { MODE_LABELS, MODES, type Mode } from '@/lib/constants';
 import { modeAtom, printOnlyNewItemsAtom, scrollWidthAtom } from '@/store/ui.store';
-import { SettingsRow, SettingsSection } from './components/SettingsSection';
+import { SettingsRow, SettingsRows } from './SettingsRow';
 
 const MAX_SCROLL_WIDTH = 48;
-
-const isMode = (value: string): value is Mode => MODES.some((mode) => mode === value);
 
 const ChooseTheme = () => {
   const [mode, setMode] = useAtom(modeAtom);
@@ -26,17 +15,17 @@ const ChooseTheme = () => {
       description="Кассын дэлгэцийн төрөл"
       htmlFor="posTheme"
       control={
-        <Select value={mode} onValueChange={(value) => isMode(value) && setMode(value)}>
-          <SelectTrigger id="posTheme" className="h-8 w-40 text-[13px] font-medium">
-            <SelectValue placeholder="Сонгох" />
-          </SelectTrigger>
-          <SelectContent>
+        <Select<Mode> value={mode} onValueChange={setMode}>
+          <Select.Trigger id="posTheme" variant="bordered" className="w-44">
+            <Select.Value placeholder="Сонгох" />
+          </Select.Trigger>
+          <Select.Content>
             {MODES.map((one) => (
-              <SelectItem key={one} value={one}>
+              <Select.Item key={one} value={one}>
                 {MODE_LABELS[one]}
-              </SelectItem>
+              </Select.Item>
             ))}
-          </SelectContent>
+          </Select.Content>
         </Select>
       }
     />
@@ -57,7 +46,7 @@ const ScrollerWidth = () => {
           type="number"
           min={0}
           max={MAX_SCROLL_WIDTH}
-          className="h-8 w-20 text-right text-[13px] tabular-nums"
+          className="w-24"
           value={width}
           onChange={(event) =>
             setWidth(Math.min(MAX_SCROLL_WIDTH, Math.max(0, Number(event.target.value) || 0)))
@@ -68,30 +57,28 @@ const ScrollerWidth = () => {
   );
 };
 
-/** How the till looks on this device. */
 export const AppearanceSettings = () => (
-  <SettingsSection
-    title="Дэлгэц"
-    description="Кассын загвар, жагсаалтын харагдац"
-    Icon={MonitorIcon}
-  >
-    <ChooseTheme />
-    <ScrollerWidth />
-  </SettingsSection>
+  <Form.Section title="Дэлгэц" description="Кассын загвар, жагсаалтын харагдац">
+    <SettingsRows>
+      <ChooseTheme />
+      <ScrollerWidth />
+    </SettingsRows>
+  </Form.Section>
 );
 
-/** The kitchen tickets this device prints, when the POS prints them without a kitchen screen. */
 export const PrintingSettings = () => {
   const [onlyNew, setOnlyNew] = useAtom(printOnlyNewItemsAtom);
 
   return (
-    <SettingsSection title="Хэвлэлт" description="Бэлтгэлийн хуудас хэвлэх" Icon={PrinterIcon}>
-      <SettingsRow
-        title="Зөвхөн шинэ барааг хэвлэх"
-        description="Бэлтгэлийн хуудсанд өмнө хэвлээгүй барааг л хэвлэнэ"
-        htmlFor="printOnlyNew"
-        control={<Switch id="printOnlyNew" checked={onlyNew} onCheckedChange={setOnlyNew} />}
-      />
-    </SettingsSection>
+    <Form.Section title="Хэвлэлт" description="Бэлтгэлийн хуудас хэвлэх">
+      <SettingsRows>
+        <SettingsRow
+          title="Зөвхөн шинэ барааг хэвлэх"
+          description="Бэлтгэлийн хуудсанд өмнө хэвлээгүй барааг л хэвлэнэ"
+          htmlFor="printOnlyNew"
+          control={<Switch id="printOnlyNew" checked={onlyNew} onCheckedChange={setOnlyNew} />}
+        />
+      </SettingsRows>
+    </Form.Section>
   );
 };

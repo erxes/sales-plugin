@@ -130,8 +130,9 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       receipt prints its name
 - [ ] Bank terminals (Khan, Golomt, TDB, Capitron), pay by product
 - [x] `/progress`: the kitchen screen, live (`orderItemChangeStatus`, `orderItemsOrdered`), as the
-      old header of ready orders and view settings, filter, columns and cards; the hub starts and
-      readies an order as its lines are done, and the kitchen ticket prints when it is ready
+      old header of ready orders, view settings and filter, with the orders in a record table and
+      an order's lines to tick in the side panel; the hub starts and readies an order as its lines
+      are done, and the kitchen ticket prints when it is ready
 - [x] `/waiting`: the pick-up screen, live (`ordersOrdered`), as the old grid of numbers; a ready
       order completes once it has shown the POS's waiting time
 - [x] `/history`: orders, detail, return and cancel (`fullOrders`, `ordersTotalCount`,

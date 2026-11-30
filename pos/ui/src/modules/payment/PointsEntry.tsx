@@ -1,21 +1,12 @@
-import { useSetAtom } from 'jotai';
-import { ArrowLeftIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { IconGift } from '@tabler/icons-react';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney, formatNum } from '@/lib/money';
-import { currentPaymentTypeAtom } from '@/store/ui.store';
 import { PaymentEntry } from './PaymentEntry';
 import { usePointsLimit } from './usePointsLimit';
 
-/**
- * Takes part of the order with the buyer's points, up to what erxes says they may pay; the hub
- * checks the amount with erxes again before it takes it. Erxes takes the points once it has the
- * paid order.
- */
 export const PointsEntry = ({ type }: { type: string }) => {
   const { currency } = useConfig();
-  const setType = useSetAtom(currentPaymentTypeAtom);
-  const { limit, maxAmount, loading, hint } = usePointsLimit(type);
+  const { limit, maxAmount, hint } = usePointsLimit(type);
 
   if (limit && maxAmount > 0) {
     return (
@@ -27,16 +18,13 @@ export const PointsEntry = ({ type }: { type: string }) => {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-start gap-3 rounded-xl border bg-background p-4">
+    <div className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-xs">
+      <span className="flex size-10 flex-none items-center justify-center rounded-md bg-primary/10 text-primary-text">
+        <IconGift className="size-5" />
+      </span>
       <p className="text-sm text-muted-foreground" role="status">
         {hint}
       </p>
-      {!loading && (
-        <Button size="sm" variant="outline" className="gap-1" onClick={() => setType(null)}>
-          <ArrowLeftIcon className="size-4" aria-hidden />
-          Өөр хэлбэр
-        </Button>
-      )}
     </div>
   );
 };

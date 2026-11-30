@@ -1,24 +1,28 @@
-import type { ColumnDef } from '@tanstack/react-table';
 import {
-  CircleDotIcon,
-  ClockIcon,
-  FileDiffIcon,
-  HashIcon,
-  HistoryIcon,
-  LayersIcon,
-  UserIcon,
-} from 'lucide-react';
-import { useRef } from 'react';
-import { useConfig } from '@/hooks/useConfig';
-import { RelativeDateDisplay } from '@/modules/display/RelativeDateDisplay';
-import { RecordTable } from '@/modules/record-table/RecordTable';
+  IconCircleDot,
+  IconClock,
+  IconFileDiff,
+  IconHash,
+  IconHistory,
+  IconStack2,
+  IconUser,
+} from '@tabler/icons-react';
+import { RecordTableInlineCell, type RecordTableColumnDef } from 'erxes-ui';
 import {
-  RecordTableInlineAnchor,
-  RecordTableInlineCell,
-} from '@/modules/record-table/RecordTableInline';
+  column,
+  ListEmpty,
+  moreColumn,
+  NameCell,
+  PagedTable,
+  type Paging,
+  PersonCell,
+  RelativeDateCell,
+  TextCell,
+} from '@/modules/records/PagedTable';
 import { ActionBadge, SourceBadge } from './LogBadge';
 import { OrderLogItemAction } from './OrderLogItemAction';
 import { changeSummary, logTarget, type OrderLog } from './orderLogUtils';
+import { useLogFormat } from './useUserLabel';
 
 type RowHandlers = {
   onOpen: (id: string) => void;
@@ -26,146 +30,64 @@ type RowHandlers = {
   userLabel: (userId: string) => string;
 };
 
-const UserCell = ({ label }: { label: string }) => (
-  <RecordTableInlineCell>
-    <span
-      aria-hidden="true"
-      className="inline-flex size-5 flex-none items-center justify-center rounded-full bg-muted text-[11px] uppercase text-muted-foreground"
-    >
-      {label.charAt(0)}
-    </span>
-    <span className="truncate">{label}</span>
-  </RecordTableInlineCell>
-);
-
 const ChangesCell = ({ log }: { log: OrderLog }) => {
-  const { currency } = useConfig();
+  const format = useLogFormat();
 
-  return (
-    <RecordTableInlineCell className="text-xs tabular-nums text-muted-foreground">
-      <span className="truncate">{changeSummary(log, currency)}</span>
-    </RecordTableInlineCell>
-  );
+  return <TextCell muted>{changeSummary(log, format)}</TextCell>;
 };
 
-const columnsOf = ({ onOpen, onOpenOrder, userLabel }: RowHandlers): ColumnDef<OrderLog>[] => [
-  {
-    id: 'more',
-    size: 33,
-    enableHiding: false,
-    enableResizing: false,
-    header: () => null,
-    cell: ({ row }) => (
-      <OrderLogItemAction log={row.original} onOpen={onOpen} onOpenOrder={onOpenOrder} />
-    ),
-  },
-  {
-    id: 'target',
-    size: 190,
-    header: () => <RecordTable.InlineHead icon={HashIcon} label="Объект" />,
-    cell: ({ row }) => (
-      <RecordTableInlineCell>
-        <RecordTableInlineAnchor className="tabular-nums" onClick={() => onOpen(row.original.id)}>
-          {logTarget(row.original)}
-        </RecordTableInlineAnchor>
-      </RecordTableInlineCell>
-    ),
-  },
-  {
-    id: 'occurredAt',
-    size: 170,
-    header: () => <RecordTable.InlineHead icon={ClockIcon} label="Хэзээ" />,
-    cell: ({ row }) => (
-      <RelativeDateDisplay value={row.original.occurredAt} asChild>
-        <RecordTableInlineCell className="text-xs font-medium text-muted-foreground">
-          <RelativeDateDisplay.Value value={row.original.occurredAt} />
-        </RecordTableInlineCell>
-      </RelativeDateDisplay>
-    ),
-  },
-  {
-    id: 'source',
-    size: 130,
-    header: () => <RecordTable.InlineHead icon={LayersIcon} label="Эх үүсвэр" />,
-    cell: ({ row }) => (
-      <RecordTableInlineCell>
-        <SourceBadge log={row.original} />
-      </RecordTableInlineCell>
-    ),
-  },
-  {
-    id: 'action',
-    size: 130,
-    header: () => <RecordTable.InlineHead icon={CircleDotIcon} label="Үйлдэл" />,
-    cell: ({ row }) => (
-      <RecordTableInlineCell>
-        <ActionBadge log={row.original} />
-      </RecordTableInlineCell>
-    ),
-  },
-  {
-    id: 'user',
-    size: 230,
-    header: () => <RecordTable.InlineHead icon={UserIcon} label="Хэрэглэгч" />,
-    cell: ({ row }) => <UserCell label={userLabel(row.original.userId)} />,
-  },
-  {
-    id: 'changes',
-    size: 300,
-    header: () => <RecordTable.InlineHead icon={FileDiffIcon} label="Өөрчлөлт" />,
-    cell: ({ row }) => <ChangesCell log={row.original} />,
-  },
+const columnsOf = ({
+  onOpen,
+  onOpenOrder,
+  userLabel,
+}: RowHandlers): RecordTableColumnDef<OrderLog>[] => [
+  moreColumn((log) => <OrderLogItemAction log={log} onOpen={onOpen} onOpenOrder={onOpenOrder} />),
+  column('target', 'Объект', IconHash, 190, (log) => (
+    <NameCell onOpen={() => onOpen(log.id)}>{logTarget(log)}</NameCell>
+  )),
+  column('occurredAt', 'Хэзээ', IconClock, 170, (log) => (
+    <RelativeDateCell value={log.occurredAt} />
+  )),
+  column('source', 'Эх үүсвэр', IconStack2, 130, (log) => (
+    <RecordTableInlineCell>
+      <SourceBadge log={log} />
+    </RecordTableInlineCell>
+  )),
+  column('action', 'Үйлдэл', IconCircleDot, 130, (log) => (
+    <RecordTableInlineCell>
+      <ActionBadge log={log} />
+    </RecordTableInlineCell>
+  )),
+  column('user', 'Хэрэглэгч', IconUser, 230, (log) => <PersonCell name={userLabel(log.userId)} />),
+  column('changes', 'Өөрчлөлт', IconFileDiff, 300, (log) => <ChangesCell log={log} />),
 ];
 
-const EmptyState = ({ error }: { error: string | undefined }) => (
-  <div className="absolute inset-0 top-9 flex items-center justify-center">
-    <div className="flex flex-col items-center px-4 text-center">
-      <HistoryIcon className="mb-6 size-12 text-zinc-400" strokeWidth={1.5} />
-      <h3 className="text-base font-semibold text-foreground">Өөрчлөлтийн лог олдсонгүй</h3>
-      <p role={error ? 'alert' : undefined} className="mt-1 text-[13px] text-muted-foreground">
-        {error ?? 'Шүүлтүүр эсвэл огноогоо өөрчлөөд дахин харна уу'}
-      </p>
-    </div>
-  </div>
-);
-
-/** The logs as erxes 3.0's record table; the next page loads as its last rows scroll in. */
 export const OrderLogsTable = ({
   logs,
-  loading,
+  paging,
   error,
-  hasNextPage,
-  onLoadMore,
   ...handlers
 }: RowHandlers & {
   logs: OrderLog[];
-  loading: boolean;
+  paging: Paging;
   error: string | undefined;
-  hasNextPage: boolean;
-  onLoadMore: () => void;
-}) => {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  return (
-    <RecordTable.Provider
-      columns={columnsOf(handlers)}
-      data={logs}
-      stickyColumns={['more', 'target']}
-      tableId="pos_order_logs"
-      className="h-full"
-    >
-      <RecordTable.Scroll ref={scrollRef}>
-        <RecordTable>
-          <RecordTable.Header showColumnSelector />
-          <RecordTable.Body>
-            {loading ? <RecordTable.RowSkeleton rows={12} /> : <RecordTable.RowList />}
-            {!loading && hasNextPage && (
-              <RecordTable.RowSkeleton rows={3} handleInView={onLoadMore} root={scrollRef} />
-            )}
-          </RecordTable.Body>
-        </RecordTable>
-      </RecordTable.Scroll>
-      {!loading && !logs.length && <EmptyState error={error} />}
-    </RecordTable.Provider>
-  );
-};
+}) => (
+  <PagedTable
+    tableId="pos_order_logs"
+    columns={columnsOf(handlers)}
+    rows={logs}
+    paging={paging}
+    stickyColumns={['more', 'target']}
+    empty={
+      <ListEmpty
+        icon={IconHistory}
+        title="Өөрчлөлтийн лог олдсонгүй"
+        description={
+          <span role={error ? 'alert' : undefined}>
+            {error ?? 'Шүүлтүүр эсвэл огноогоо өөрчлөөд дахин харна уу'}
+          </span>
+        }
+      />
+    }
+  />
+);
