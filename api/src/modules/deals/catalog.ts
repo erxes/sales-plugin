@@ -77,9 +77,7 @@ export const lookupProducts = async (orgId: string, ids: string[]) => {
     ),
   );
 
-  return new Map<string, Product>(
-    pages.flatMap((page) => page.data).map((product) => [product.id, product]),
-  );
+  return new Map(pages.flatMap((page) => page.data).map((product) => [product.id, product]));
 };
 
 /** Core's product categories, all of them. */

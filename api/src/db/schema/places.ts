@@ -57,7 +57,10 @@ export const stagePlaces = table(
     id: id(),
     orgId: orgId(),
     stageId: text().notNull(),
-    /** The product custom field with how many units make a package. */
+    /**
+     * The id of core's product field with how many units make a package: an id, since a member
+     * may rename the key. Read by key where the rules run.
+     */
     packageField: text(),
     /** Splits a line of whole packages and some loose units into a line of each. */
     split: jsonb().$type<ProductScope>(),

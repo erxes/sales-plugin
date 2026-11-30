@@ -1,5 +1,7 @@
-import type { Product } from '@erxes/core-contract';
+import type { ProductWithValues } from '@erxes/core-contract';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { asc, eq } from 'drizzle-orm';
+import { core } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { stagePlaces } from '#/db/schema/places.ts';
@@ -12,6 +14,24 @@ type Line = typeof dealLines.$inferSelect;
 type Config = typeof stagePlaces.$inferSelect;
 
 type PathOf = Awaited<ReturnType<typeof categoryTree>>;
+
+/** The stage's settings, with its package size field's key as core names it now. */
+type Rules = Config & { packageKey: string | null };
+
+/**
+ * The key of core's product field the stage keeps by id: the id stays when a member renames the
+ * key. Null when the stage names none, or the field is gone.
+ */
+const packageKeyOf = async (orgId: string, fieldId: string | null) => {
+  if (!fieldId) return null;
+
+  const { data } = await core
+    .forOrg(orgId)
+    .dataFields.list({ recordType: 'core.product' })
+    .catch(passCoreError('fields'));
+
+  return data.find((field) => field.id === fieldId)?.key ?? null;
+};
 
 /**
  * A line's money split between `whole` and `rest` of its quantity: the member's, the plans', the
@@ -47,9 +67,9 @@ const splitMoney = (line: Line, whole: number, rest: number) => {
 /** Splits each covered line of whole packages and loose units into two lines, side by side. */
 const splitLines = async (
   tx: Tx,
-  config: Config,
+  config: Rules,
   lines: Line[],
-  products: Map<string, Product>,
+  products: Map<string, ProductWithValues>,
   pathOf: PathOf,
 ) => {
   const { split } = config;
@@ -58,7 +78,7 @@ const splitLines = async (
 
   const splitLine = async (line: Line, index: number) => {
     const product = line.productId ? products.get(line.productId) : undefined;
-    const size = packageSize(product, config.packageField);
+    const size = packageSize(product, config.packageKey);
     const parts = size === null ? null : splitQuantity(line.quantity, size);
 
     if (!product || !parts || !covers(split, product, pathOf)) return;
@@ -81,16 +101,16 @@ const splitLines = async (
 /** Gives each line the branch and department of the rule it matches. */
 const placeLines = async (
   tx: Tx,
-  config: Config,
+  config: Rules,
   lines: Line[],
-  products: Map<string, Product>,
+  products: Map<string, ProductWithValues>,
   pathOf: PathOf,
 ) => {
   const placed = lines.flatMap((line) => {
     const product = line.productId ? products.get(line.productId) : undefined;
 
     const place = product
-      ? placeOf(config.places, line, product, pathOf, packageSize(product, config.packageField))
+      ? placeOf(config.places, line, product, pathOf, packageSize(product, config.packageKey))
       : null;
 
     return place ? [{ line, place }] : [];
@@ -151,17 +171,20 @@ export const applyPlaces = async (tx: Tx, deal: typeof deals.$inferSelect) => {
 
   if (!productIds.length) return;
 
-  const [products, pathOf] = await Promise.all([
+  const [products, pathOf, packageKey] = await Promise.all([
     lookupProducts(deal.orgId, productIds),
     categoryTree(deal.orgId),
+    packageKeyOf(deal.orgId, config.packageField),
   ]);
 
-  await splitLines(tx, config, lines, products, pathOf);
+  const rules = { ...config, packageKey };
+
+  await splitLines(tx, rules, lines, products, pathOf);
 
   if (config.places.length) {
     const current = await linesOf(tx, deal.id);
 
-    await placeLines(tx, config, current, products, pathOf);
+    await placeLines(tx, rules, current, products, pathOf);
     await addLineTeams(tx, deal, await linesOf(tx, deal.id));
   }
 

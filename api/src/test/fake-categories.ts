@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Product, ProductCategory } from '@erxes/core-contract';
+import type { ProductWithValues, ProductCategory } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
 /** One organisation's products and categories in `fakeCore`, and how often the plugin read them. */
 export interface Catalog {
-  products: Map<string, Product>;
+  products: Map<string, ProductWithValues>;
   categories: Map<string, ProductCategory>;
+  /** The products' Data Extensions fields: each one's key by id. */
+  productFields: Map<string, string>;
   catalogReads: { lookups: number; categoryLists: number };
 }
 

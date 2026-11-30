@@ -30,7 +30,6 @@ export const blankCustomer = (fields: Partial<Customer>): Customer => ({
   convertedAt: null,
   lastActivityAt: now(),
   tagIds: [],
-  customFields: {},
   createdAt: now(),
   updatedAt: now(),
   ...fields,

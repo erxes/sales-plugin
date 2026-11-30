@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { Product } from '@erxes/core-contract';
+import type { ProductWithValues } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import type { Catalog } from './fake-categories.ts';
 import { listedProducts, type ProductQuery } from './fake-views.ts';
 
 const now = () => new Date().toISOString();
 
-export type ProductFields = Partial<Omit<Product, 'id' | 'createdAt' | 'updatedAt'>>;
+export type ProductFields = Partial<Omit<ProductWithValues, 'id' | 'createdAt' | 'updatedAt'>>;
 
 const assertCodeFree = (data: Catalog, code: string | null | undefined, id?: string) => {
   const taken = [...data.products.values()].find(
@@ -30,7 +30,7 @@ export const products = (data: Catalog) => ({
     assertCodeFree(data, input.code);
     assertCategory(data, input.categoryId);
 
-    const product: Product = {
+    const product: ProductWithValues = {
       id: randomUUID(),
       kind: 'goods',
       status: 'active',
@@ -47,7 +47,7 @@ export const products = (data: Catalog) => ({
       widthMm: null,
       heightMm: null,
       plugins: ['ecommerce'],
-      customFields: {},
+      values: {},
       archivedAt: null,
       ...input,
       parentId: input.parentId ?? null,
@@ -118,3 +118,28 @@ export const products = (data: Catalog) => ({
     }),
   }),
 });
+
+/** Core's fields: the products' (`core.product`) only, each with its id and key. */
+export const productFieldsOf = (data: Catalog) => ({
+  list: async ({ recordType }: { recordType: string }) => ({
+    data:
+      recordType === 'core.product'
+        ? [...data.productFields].map(([id, key]) => ({ id, key, recordType }))
+        : [],
+  }),
+});
+
+/** A product field's new key, as core renames it: every product's value moves to it. */
+export const renameFieldOf = (data: Catalog, id: string, key: string) => {
+  const before = data.productFields.get(id);
+
+  if (before === undefined) throw new Error(`No product field ${id}`);
+
+  data.productFields.set(id, key);
+
+  for (const product of data.products.values()) {
+    const { [before]: value, ...rest } = product.values;
+
+    if (value !== undefined) product.values = { ...rest, [key]: value };
+  }
+};
