@@ -24,7 +24,14 @@ import { PosCheck, PosScheduleQuery } from '#/modules/pricing/posSchemas.ts';
 import { posOfToken } from '../tokens.ts';
 import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, pingCore, type PosRef } from './config.ts';
-import type { ClientConfig, PosPing, PosRemainders, ReopenedCovers } from './contract.ts';
+import type {
+  ClientConfig,
+  ConfigRevision,
+  PosPing,
+  PosRemainders,
+  ReopenedCovers,
+} from './contract.ts';
+import { configRevision } from './revision.ts';
 import {
   CancelOrder,
   PosBuyerCreate,
@@ -103,6 +110,16 @@ export const posClientRoutes = () => {
       const config: z.input<typeof ClientConfig> = await clientConfig(pos);
 
       res.json(config);
+    }),
+  );
+
+  /** The config's revision now: the hub pulls the config again when it moved. */
+  router.get(
+    '/config/revision',
+    signedIn(async (_req, res, pos) => {
+      const answer: z.input<typeof ConfigRevision> = await configRevision(pos);
+
+      res.json(answer);
     }),
   );
 

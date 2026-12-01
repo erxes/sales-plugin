@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/server';
 import { and, count, eq, inArray, isNotNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { erxesAnswers } from '#/configs/cloud.ts';
-import { savePos } from '#/configs/stored.ts';
+import { pullChanged, savePos } from '#/configs/stored.ts';
 import { reopenSentBack, reopenSentBackQuietly } from '#/covers/reopen.ts';
 import { db } from '#/db/client.ts';
 import { covers, orders, poses } from '#/db/schema.ts';
@@ -12,6 +12,10 @@ import { OrderRow } from '#/orders/shapes.ts';
 import { pushOutbox } from './push.ts';
 
 const PUSH_EVERY = 30_000;
+
+/** How often the hub asks erxes whether a POS's config changed: a cheap question. */
+const CHECK_EVERY = 30_000;
+
 const PULL_EVERY = 60 * 60_000;
 
 const SyncStatus = z.object({
@@ -160,41 +164,53 @@ const deleteOrders = tillProcedure
 
 export const syncProcedures = { status, now, deleteOrders };
 
-const quietly = (job: string, run: () => Promise<unknown>) =>
-  run().catch((error: unknown) => {
-    logger.warn({ err: error, job }, 'sync waits for the next round');
-  });
+/**
+ * Runs `run` every `ms`, one round at a time: a round still going when the next is due skips it,
+ * so a slow push or pull never runs twice at once. A failed round waits for the next.
+ */
+const every = (ms: number, job: string, run: () => Promise<unknown>) => {
+  let running = false;
+
+  return setInterval(() => {
+    if (running) return;
+
+    running = true;
+    void run()
+      .catch((error: unknown) => {
+        logger.warn({ err: error, job }, 'sync waits for the next round');
+      })
+      .finally(() => {
+        running = false;
+      });
+  }, ms);
+};
 
 /**
- * Pushes the outbox every 30 s; every hour pulls each POS's config, opens the cash-ups erxes sent
- * back, and sends again the ones it refused. stop() ends both.
+ * Pushes the outbox every 30 s, and pulls each POS's config whose revision in erxes moved. Every
+ * hour it pulls each config anyway, for what erxes counts no revision for (core's categories,
+ * rates and gateways), opens the cash-ups erxes sent back, and sends again the ones it refused.
+ * stop() ends them.
  */
 export const startSync = () => {
-  const push = setInterval(() => void quietly('push', () => pushOutbox()), PUSH_EVERY);
+  const timers = [
+    every(PUSH_EVERY, 'push', () => pushOutbox()),
+    every(CHECK_EVERY, 'config', pullChanged),
+    every(PULL_EVERY, 'pull', async () => {
+      const all = await db.select({ id: poses.id, token: poses.token }).from(poses);
 
-  const pull = setInterval(
-    () =>
-      void quietly('pull', async () => {
-        const all = await db.select({ id: poses.id, token: poses.token }).from(poses);
+      // A cash-up erxes refused goes again: what refused it may have passed.
+      await db.update(covers).set({ syncState: 'pending' }).where(eq(covers.syncState, 'refused'));
 
-        // A cash-up erxes refused goes again: what refused it may have passed.
-        await db
-          .update(covers)
-          .set({ syncState: 'pending' })
-          .where(eq(covers.syncState, 'refused'));
-
-        await Promise.all(
-          all.map(async (pos) => {
-            await savePos(pos.token);
-            await reopenSentBack(pos.id, pos.token);
-          }),
-        );
-      }),
-    PULL_EVERY,
-  );
+      await Promise.all(
+        all.map(async (pos) => {
+          await savePos(pos.token);
+          await reopenSentBack(pos.id, pos.token);
+        }),
+      );
+    }),
+  ];
 
   return () => {
-    clearInterval(push);
-    clearInterval(pull);
+    for (const timer of timers) clearInterval(timer);
   };
 };

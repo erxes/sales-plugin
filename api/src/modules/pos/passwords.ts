@@ -1,12 +1,13 @@
 import { randomBytes, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
-import { eq, inArray } from 'drizzle-orm';
+import { arrayContains, eq, inArray, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { posPasswords } from '#/db/schema/pos.ts';
+import { pos, posPasswords } from '#/db/schema/pos.ts';
 import { reads, writes } from '#/orpc.ts';
 import { Id } from '#/modules/shared.ts';
+import { configChanged } from './client/revision.ts';
 
 // The password a team member signs in to a till with. Only its scrypt hash is kept; the till gets
 // the hash with its config and checks a sign-in itself, so it works offline.
@@ -40,6 +41,10 @@ export const passwordHashes = async (tx: Tx, userIds: string[]) =>
 const view = permission('pos.view');
 const manage = permission('pos.manage');
 
+/** The POSes the member works as a cashier or admin: their tills get the member's hash. */
+const tillsOf = (userId: string) =>
+  or(arrayContains(pos.cashierIds, [userId]), arrayContains(pos.adminIds, [userId]));
+
 /** Which of these members have a till password. */
 const list = reads(view)
   .route({
@@ -56,10 +61,10 @@ const list = reads(view)
       : [],
   );
 
-/** Sets a member's till password; tills take it on their next config pull. */
+/** Sets a member's till password; the tills they work at pull it within a minute. */
 const set = writes(manage)
   .route({
-    summary: "Set a team member's till password; tills pick it up on their next config pull",
+    summary: "Set a team member's till password; the tills they work at pull it within a minute",
   })
   .input(z.object({ userId: Id, password: z.string().min(8).max(200) }))
   .output(z.object({ userId: z.string() }))
@@ -73,6 +78,7 @@ const set = writes(manage)
         target: [posPasswords.orgId, posPasswords.userId],
         set: { passwordHash },
       });
+    await configChanged(tx, tillsOf(input.userId));
 
     return { userId: input.userId };
   });
@@ -84,6 +90,7 @@ const remove = writes(manage)
   .output(z.object({ userId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
     await tx.delete(posPasswords).where(eq(posPasswords.userId, input.userId));
+    await configChanged(tx, tillsOf(input.userId));
 
     return { userId: input.userId };
   });

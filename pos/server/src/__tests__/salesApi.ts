@@ -51,7 +51,7 @@ const product = (id: string, name: string, price: number) => ({
   tagIds: [],
 });
 
-const pos = (name: string) => ({
+const pos = (name: string, configRevision: number) => ({
   id: 'pos-1',
   name,
   description: null,
@@ -95,6 +95,7 @@ const pos = (name: string) => ({
   paymentGatewayIds: [],
   ebarimtId: null,
   lastSyncedAt: when,
+  configRevision,
   createdBy: 'admin-1',
   createdAt: when,
   updatedAt: when,
@@ -111,12 +112,13 @@ export const user = (id: string, email: string, isAdmin: boolean) => ({
   passwordHash: hash(PASSWORD),
 });
 
-/** A config as the sales API sends it, with the given POS name and till users. */
+/** A config as the sales API sends it, with the given POS name, till users and revision. */
 export const config = (
   name = 'Main till',
   users = [user('cashier-1', 'cashier@shop.test', false)],
+  revision = 0,
 ) => ({
-  pos: pos(name),
+  pos: pos(name, revision),
   currency: 'MNT',
   productGroups: [
     {
@@ -144,8 +146,15 @@ export const config = (
   paymentGateways: [],
 });
 
-/** What `/pos-client/config` answers next; tests change it. */
-export const answer: { status: number; body: unknown } = { status: 200, body: config() };
+/**
+ * What `/pos-client/config` answers next, and the revision `/pos-client/config/revision` says
+ * erxes is at; tests change them.
+ */
+export const answer: { status: number; body: unknown; revision: number } = {
+  status: 200,
+  body: config(),
+  revision: 0,
+};
 
 const Pushed = z.object({
   orders: z.array(
@@ -256,15 +265,31 @@ app.get('/pos-client/ping', (_req, res) => {
   else res.status(erxes.ping).json({ message: `The stand-in answers ${String(erxes.ping)}` });
 });
 
-app.get('/pos-client/config', (req, res) => {
-  if (req.headers.authorization !== `Bearer ${TOKEN}`) {
-    res.status(401).json({ message: 'Unknown POS token: set the POS up again in erxes' });
+/** A route only the tests' POS token opens, as the sales API refuses any other. */
+const signed =
+  (send: (res: express.Response) => void) => (req: express.Request, res: express.Response) => {
+    if (req.headers.authorization !== `Bearer ${TOKEN}`) {
+      res.status(401).json({ message: 'Unknown POS token: set the POS up again in erxes' });
 
-    return;
-  }
+      return;
+    }
 
-  res.status(answer.status).json(answer.body);
-});
+    send(res);
+  };
+
+app.get(
+  '/pos-client/config',
+  signed((res) => {
+    res.status(answer.status).json(answer.body);
+  }),
+);
+
+app.get(
+  '/pos-client/config/revision',
+  signed((res) => {
+    res.status(answer.status).json({ revision: answer.revision });
+  }),
+);
 
 /** Core's invoices the stand-in made, by id; tests pay them. */
 export const coreInvoices = new Map<string, TillInvoice>();

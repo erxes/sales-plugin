@@ -11,6 +11,7 @@ import {
   PAPA_REFRESH_JOB,
   PAPA_SEND_JOB,
   PAYMENT_EVENTS,
+  PRODUCT_EVENTS,
   UNITS_JOB,
   UNIT_EVENTS,
 } from '#/core.ts';
@@ -28,6 +29,7 @@ import { runAssignJob } from '#/modules/loyalty/assignments/run.ts';
 import { runPeriodJob } from '#/modules/loyalty/runs.ts';
 import { runAutoSendJob } from '#/modules/papa/autoSend.ts';
 import { runRefreshJob } from '#/modules/papa/refresh.ts';
+import { productChanged } from '#/modules/pos/client/revision.ts';
 import { resyncUnits } from '#/modules/teams/sync.ts';
 
 const verify = { coreUrl: config.coreUrl, plugin: PLUGIN };
@@ -111,6 +113,9 @@ export const deliveryRouter = (): Router => {
 
       // Accounting posted a deal or POS order: its answer stays on the record.
       await keepAccountingResponse(event);
+
+      // A product changed, its price or its category: the POSes' tills pull their menus again.
+      if (event.type.startsWith(PRODUCT_EVENTS)) await productChanged(event.organizationId);
 
       // A product, customer or company changed: Erkhet gets the change when it is on.
       if (CATALOG_EVENTS.some((prefix) => event.type.startsWith(prefix))) {
