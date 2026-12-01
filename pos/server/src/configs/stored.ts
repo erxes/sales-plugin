@@ -4,12 +4,22 @@ import { eq } from 'drizzle-orm';
 import { db } from '#/db/client.ts';
 import { poses } from '#/db/schema.ts';
 import { logger } from '#/logger.ts';
-import { pullConfig } from './cloud.ts';
+import { configRevision, pullConfig } from './cloud.ts';
 
-/** Pulls the config and keeps it with the token, replacing what the hub had for that POS. */
+/**
+ * Pulls the config and keeps it with the token, replacing what the hub had for that POS. Each
+ * device reads it again once it sees the new `pulledAt` (`configs.list`).
+ */
 export const savePos = async (token: string) => {
   const pulled = await pullConfig(token);
-  const row = { name: pulled.pos.name, token, config: pulled, pulledAt: new Date() };
+
+  const row = {
+    name: pulled.pos.name,
+    token,
+    config: pulled,
+    revision: pulled.pos.configRevision,
+    pulledAt: new Date(),
+  };
 
   await db
     .insert(poses)
@@ -17,6 +27,22 @@ export const savePos = async (token: string) => {
     .onConflictDoUpdate({ target: poses.id, set: row });
 
   return pulled;
+};
+
+/**
+ * Pulls each POS's config whose revision in erxes moved past the one the hub has: settings, menu,
+ * prices, tables and till passwords saved in erxes reach the till with no one pressing Sync.
+ */
+export const pullChanged = async () => {
+  const all = await db.select({ token: poses.token, revision: poses.revision }).from(poses);
+
+  await Promise.all(
+    all.map(async (pos) => {
+      const { revision } = await configRevision(pos.token);
+
+      if (revision !== pos.revision) await savePos(pos.token);
+    }),
+  );
 };
 
 /**

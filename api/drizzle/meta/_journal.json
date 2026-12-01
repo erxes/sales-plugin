@@ -197,6 +197,20 @@
       "when": 1795849651204,
       "tag": "0027_deal_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796028127163,
+      "tag": "0028_place_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796111443016,
+      "tag": "0029_pos_config_revision",
+      "breakpoints": true
     }
   ]
 }

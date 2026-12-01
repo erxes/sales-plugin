@@ -5,24 +5,18 @@ import { core } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { stagePlaces } from '#/db/schema/places.ts';
-import { categoryTree, lookupProducts } from '#/modules/deals/catalog.ts';
+import { categoryTree, lookupProducts, productsInViews } from '#/modules/deals/catalog.ts';
 import { lineAmounts, refreshTotals } from '#/modules/deals/lines.service.ts';
-import { covers, packageSize, placeOf, splitQuantity } from './rules.ts';
+import { mapInSequence } from '#/modules/shared.ts';
+import { type Catalog, planLine, type StageRules, viewIdsOf } from './rules.ts';
 
 type Line = typeof dealLines.$inferSelect;
-
-type Config = typeof stagePlaces.$inferSelect;
-
-type PathOf = Awaited<ReturnType<typeof categoryTree>>;
-
-/** The stage's settings, with its package size field's key as core names it now. */
-type Rules = Config & { packageKey: string | null };
 
 /**
  * The key of core's product field the stage keeps by id: the id stays when a member renames the
  * key. Null when the stage names none, or the field is gone.
  */
-const packageKeyOf = async (orgId: string, fieldId: string | null) => {
+export const packageKeyOf = async (orgId: string, fieldId: string | null) => {
   if (!fieldId) return null;
 
   const { data } = await core
@@ -64,68 +58,54 @@ const splitMoney = (line: Line, whole: number, rest: number) => {
   return [part(whole, first), part(rest, second)] as const;
 };
 
-/** Splits each covered line of whole packages and loose units into two lines, side by side. */
-const splitLines = async (
-  tx: Tx,
-  config: Rules,
-  lines: Line[],
-  products: Map<string, ProductWithValues>,
-  pathOf: PathOf,
-) => {
-  const { split } = config;
+/** Where a part goes: its rule's branch and department, or the line's own when none matched. */
+const placeOf = (rules: StageRules, line: Line, rule: number | null) => {
+  const matched = rule === null ? undefined : rules.places[rule];
 
-  if (!split) return;
-
-  const splitLine = async (line: Line, index: number) => {
-    const product = line.productId ? products.get(line.productId) : undefined;
-    const size = packageSize(product, config.packageKey);
-    const parts = size === null ? null : splitQuantity(line.quantity, size);
-
-    if (!product || !parts || !covers(split, product, pathOf)) return;
-
-    const next = lines[index + 1]?.order ?? line.order + 2;
-    const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = line;
-    const [whole, rest] = splitMoney(line, parts.whole, parts.rest);
-
-    await tx.update(dealLines).set(whole).where(eq(dealLines.id, line.id));
-    await tx.insert(dealLines).values({ ...copy, ...rest, order: (line.order + next) / 2 });
-  };
-
-  // One line at a time: the transaction holds one connection.
-  await lines.reduce<Promise<unknown>>(
-    (previous, line, index) => previous.then(() => splitLine(line, index)),
-    Promise.resolve(),
-  );
+  return matched
+    ? { branchId: matched.branchId, departmentId: matched.departmentId }
+    : { branchId: line.branchId, departmentId: line.departmentId };
 };
 
-/** Gives each line the branch and department of the rule it matches. */
-const placeLines = async (
+/** Splits and places one line, the loose units right after it; true when anything changed. */
+const applyToLine = async (
   tx: Tx,
-  config: Rules,
-  lines: Line[],
-  products: Map<string, ProductWithValues>,
-  pathOf: PathOf,
+  rules: StageRules,
+  line: Line,
+  next: number,
+  product: ProductWithValues | undefined,
+  catalog: Catalog,
 ) => {
-  const placed = lines.flatMap((line) => {
-    const product = line.productId ? products.get(line.productId) : undefined;
+  const [first, second] = planLine(rules, line, product, catalog);
 
-    const place = product
-      ? placeOf(config.places, line, product, pathOf, packageSize(product, config.packageKey))
-      : null;
+  if (!first) return false;
 
-    return place ? [{ line, place }] : [];
+  if (!second) {
+    const place = placeOf(rules, line, first.rule);
+
+    if (place.branchId === line.branchId && place.departmentId === line.departmentId) return false;
+
+    await tx.update(dealLines).set(place).where(eq(dealLines.id, line.id));
+
+    return true;
+  }
+
+  const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = line;
+  const [whole, rest] = splitMoney(line, first.quantity, second.quantity);
+
+  await tx
+    .update(dealLines)
+    .set({ ...whole, ...placeOf(rules, line, first.rule) })
+    .where(eq(dealLines.id, line.id));
+
+  await tx.insert(dealLines).values({
+    ...copy,
+    ...rest,
+    ...placeOf(rules, line, second.rule),
+    order: (line.order + next) / 2,
   });
 
-  await placed.reduce<Promise<unknown>>(
-    (previous, { line, place }) =>
-      previous.then(() =>
-        tx
-          .update(dealLines)
-          .set({ branchId: place.branchId, departmentId: place.departmentId })
-          .where(eq(dealLines.id, line.id)),
-      ),
-    Promise.resolve(),
-  );
+  return true;
 };
 
 const linesOf = (tx: Tx, dealId: string) =>
@@ -157,36 +137,51 @@ const addLineTeams = async (tx: Tx, deal: typeof deals.$inferSelect, lines: Line
 };
 
 /**
- * Runs the stage's product places on a deal that just entered it: splits lines
- * into whole packages and loose units, then gives each its branch and department.
- * In the move's transaction, before eBarimt reads the lines.
+ * Runs the stage's product places on a deal that just entered it: splits lines into whole
+ * packages and loose units, then gives each its branch and department. In the move's
+ * transaction, before eBarimt reads the lines. The free units pricing plans give follow the
+ * lines once they are priced again, so they are left alone. True when a line changed.
  */
 export const applyPlaces = async (tx: Tx, deal: typeof deals.$inferSelect) => {
   const [config] = await tx.select().from(stagePlaces).where(eq(stagePlaces.stageId, deal.stageId));
 
-  if (!config || (!config.split && !config.places.length)) return;
+  if (!config || (!config.split && !config.places.length)) return false;
 
   const lines = await linesOf(tx, deal.id);
   const productIds = lines.flatMap((line) => (line.productId ? [line.productId] : []));
 
-  if (!productIds.length) return;
+  if (!productIds.length) return false;
 
-  const [products, pathOf, packageKey] = await Promise.all([
+  const [products, pathOf, views, packageKey] = await Promise.all([
     lookupProducts(deal.orgId, productIds),
     categoryTree(deal.orgId),
+    productsInViews(deal.orgId, viewIdsOf(config)),
     packageKeyOf(deal.orgId, config.packageField),
   ]);
 
-  const rules = { ...config, packageKey };
+  const rules: StageRules = { split: config.split, places: config.places, packageKey };
+  const catalog = { pathOf, views };
 
-  await splitLines(tx, rules, lines, products, pathOf);
+  // A split's loose units go between the line and the one after it.
+  const steps = lines.flatMap((line, index) =>
+    line.bonus ? [] : [{ line, next: lines[index + 1]?.order ?? line.order + 2 }],
+  );
 
-  if (config.places.length) {
-    const current = await linesOf(tx, deal.id);
+  const changes = await mapInSequence(steps, ({ line, next }) =>
+    applyToLine(
+      tx,
+      rules,
+      line,
+      next,
+      line.productId ? products.get(line.productId) : undefined,
+      catalog,
+    ),
+  );
 
-    await placeLines(tx, rules, current, products, pathOf);
-    await addLineTeams(tx, deal, await linesOf(tx, deal.id));
-  }
+  if (!changes.includes(true)) return false;
 
-  if (config.split) await refreshTotals(tx, deal.id);
+  await addLineTeams(tx, deal, await linesOf(tx, deal.id));
+  await refreshTotals(tx, deal.id);
+
+  return true;
 };

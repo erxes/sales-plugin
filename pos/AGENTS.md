@@ -10,6 +10,9 @@ ported.
 - The hub talks to the sales API only over `/pos-client` (`api/src/modules/pos/client`), signed
   with the POS token. It parses every answer with the schemas in
   `api/src/modules/pos/client/contract.ts` (`@sales/api/pos-client`).
+- What erxes saves reaches the till with no one pressing Sync: the hub asks for the POS's
+  `configRevision` every 30 s and pulls the config when it moved (`configs/stored.ts`), and each
+  device reads it again once `configs.list` shows a new `pulledAt`.
 - Cashiers sign in with their email and the till password set in erxes' POS settings. The hub
   checks it against the hash in the config, so sign-in works offline (`server/src/auth`).
 - A hub sells for each POS whose token it was given: the first at Init, more through the login

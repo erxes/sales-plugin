@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server';
-import { ClientConfig, PosPing } from '@sales/api/pos-client';
+import { ClientConfig, ConfigRevision, PosPing } from '@sales/api/pos-client';
 import { z } from 'zod';
 import { config } from '#/config.ts';
 
@@ -103,3 +103,7 @@ export const erxesAnswers = async (token: string) => {
 
 /** Pulls the POS's config from the sales API. */
 export const pullConfig = (token: string) => callSales(token, '/config', ClientConfig);
+
+/** The POS's config revision in erxes now: a quick question, asked every 30 s. */
+export const configRevision = (token: string) =>
+  callSales(token, '/config/revision', ConfigRevision, undefined, { timeoutMs: 5000 });

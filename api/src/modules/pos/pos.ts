@@ -14,6 +14,7 @@ import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
 import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
+import { nextRevision } from './client/revision.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
 import { issueToken } from './tokens.ts';
@@ -124,7 +125,13 @@ const update = writes(manage)
 
     const values = await posValues(tx, fields);
 
-    const updated = one(await tx.update(pos).set(values).where(eq(pos.id, id)).returning(columns));
+    const updated = one(
+      await tx
+        .update(pos)
+        .set({ ...values, ...nextRevision })
+        .where(eq(pos.id, id))
+        .returning(columns),
+    );
 
     await audit(tx, member.userId, {
       action: 'pos.updated',
@@ -223,7 +230,7 @@ const setPayments = callsCore(manage)
       const { name, ...saved } = one(
         await tx
           .update(pos)
-          .set({ paymentGatewayIds: gatewayIds, ebarimtId })
+          .set({ paymentGatewayIds: gatewayIds, ebarimtId, ...nextRevision })
           .where(eq(pos.id, id))
           .returning({
             id: pos.id,

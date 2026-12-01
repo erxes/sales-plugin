@@ -16,9 +16,9 @@ components, theme and classes, upgraded to Tailwind v4 by `@tailwindcss/upgrade`
   hub's URL, so they share orders while the internet is down.
 - Its oRPC procedures are the devices' API. Live updates (kitchen, waiting, slots) go over
   server-sent events from the hub.
-- It pulls `GET /pos-client/config` and pushes orders and covers to `/pos-client/orders` and
-  `/pos-client/covers` through an outbox. The client id keeps a resent order from becoming a
-  second one.
+- It pulls `GET /pos-client/config` whenever `/pos-client/config/revision` moves, and pushes orders
+  and covers to `/pos-client/orders` and `/pos-client/covers` through an outbox. The client id
+  keeps a resent order from becoming a second one.
 - Coupons, pricing plans, loyalty, buyers and online payments need the internet
   (`/pos-client/coupons/check`, `/pricing`, `/loyalty/*`, `/buyers/*`, `/invoices`). The hub asks
   `/pos-client/ping` (core answering) at most every 15 s and reports it in `sync.status`. Offline,
@@ -94,7 +94,12 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
 - [x] First run: the POS token, as the old Init screen; the sales API is the hub's `SALES_URL` (`posConfigsFetch`)
 - [x] Several POSes on one hub: the login screen's POS picker (`posclientConfigs`, `currentConfig`,
       `posChooseConfig`), and its Add POS, which takes one more POS's token
-- [x] Pull the config again on a timer (`syncConfig`), hourly, and on demand (Sync Config)
+- [x] Pull the config again (`syncConfig`): the old erxes pushed each product and setting change to
+      the client (`crudData`). Now sales counts every change a till reads (`configRevision`: POS
+      settings, menu, tables, till passwords, pricing plans, receipt rules, core's product events);
+      the hub asks every 30 s and pulls when it moved, and the devices read the new config within
+      10 s. Hourly anyway, for what has no count (core's categories, rates, gateways), and on
+      demand (Sync Config)
 - [x] Outbox: push orders and covers every 30 s, retry, show what is waiting or refused (`syncOrders`).
       A cash-up erxes refused shows why on its row, is sent again from there, and every hour
 - [x] Delete synced orders older than a date (`deleteOrders`): the old client's did nothing. An

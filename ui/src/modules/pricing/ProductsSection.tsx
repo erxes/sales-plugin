@@ -6,7 +6,8 @@ import { CategoriesPicker, ProductsPicker } from '~/components/catalogPickers.ts
 import { FieldGrid, PlainField, SettingField } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import type { PlanDraft } from './draft.ts';
-import { ChoiceSetting, TagsPicker, ViewsPicker } from './fields.tsx';
+import { TagsPicker, ViewsPicker } from '~/components/groupPickers.tsx';
+import { ChoiceSetting } from './fields.tsx';
 import { APPLY_TYPES, usePricingLabels } from './labels.ts';
 
 type ListField =

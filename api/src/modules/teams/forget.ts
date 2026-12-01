@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { pos } from '#/db/schema/pos.ts';
+import { nextRevision } from '#/modules/pos/client/revision.ts';
 
 /** The array without these ids, in its order. */
 const without = (column: AnyColumn, teamIds: string[]) => sql`array(
@@ -40,10 +41,17 @@ export const forgetTeams = async (tx: Tx, teamIds: string[]) => {
     .update(dealLines)
     .set({ departmentId: null })
     .where(inArray(dealLines.departmentId, teamIds));
+  // A POS's teams are in its till's config, and its branch and department price its menu.
   await tx
     .update(pos)
-    .set({ allowBranchIds: without(pos.allowBranchIds, teamIds) })
+    .set({ allowBranchIds: without(pos.allowBranchIds, teamIds), ...nextRevision })
     .where(names(pos.allowBranchIds));
-  await tx.update(pos).set({ branchId: null }).where(inArray(pos.branchId, teamIds));
-  await tx.update(pos).set({ departmentId: null }).where(inArray(pos.departmentId, teamIds));
+  await tx
+    .update(pos)
+    .set({ branchId: null, ...nextRevision })
+    .where(inArray(pos.branchId, teamIds));
+  await tx
+    .update(pos)
+    .set({ departmentId: null, ...nextRevision })
+    .where(inArray(pos.departmentId, teamIds));
 };

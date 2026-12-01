@@ -102,3 +102,17 @@ export const useTeamOptions = (kind: TeamKind) => {
 
   return all.map((team) => ({ value: team.id, label: pathOf(team, all) }));
 };
+
+/** A line's place as one name, `Warehouse · Bakery`: its branch, then its department; empty for none. */
+export const usePlaceName = () => {
+  const branches = useTeamOptions('branch');
+  const departments = useTeamOptions('department');
+
+  return ({ branchId, departmentId }: { branchId: string | null; departmentId: string | null }) =>
+    [
+      branches.find((team) => team.value === branchId)?.label,
+      departments.find((team) => team.value === departmentId)?.label,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+};

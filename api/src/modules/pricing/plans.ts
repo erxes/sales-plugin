@@ -8,6 +8,7 @@ import { pricingPlans } from '#/db/schema/pricing.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { columnsOf, CountedCursorPage, found, Id, Ids, Removed } from '#/modules/shared.ts';
+import { configChanged } from '#/modules/pos/client/revision.ts';
 import { posFor } from '#/modules/pos/pos.service.ts';
 import { reads, readsCore, writes } from '#/orpc.ts';
 import { checkPricing, holdsAt, savedPlace } from './check.ts';
@@ -172,14 +173,19 @@ const create = writes(manage)
   })
   .input(PlanInput)
   .output(PlanRow)
-  .handler(async ({ input, context: { tx, member } }) =>
-    one(
+  .handler(async ({ input, context: { tx, member } }) => {
+    const created = one(
       await tx
         .insert(pricingPlans)
         .values({ ...(await planValues(tx, input)), orgId: member.orgId, createdBy: member.userId })
         .returning(columns),
-    ),
-  );
+    );
+
+    // A POS base plan is in the prices its tills pull.
+    await configChanged(tx);
+
+    return created;
+  });
 
 /** Replaces the plan with `plan`: a date or list left out is cleared. */
 const update = writes(manage)
@@ -188,29 +194,37 @@ const update = writes(manage)
   })
   .input(z.object({ id: Id, plan: PlanInput }))
   .output(PlanRow)
-  .handler(async ({ input, context: { tx, member } }) =>
-    one(
+  .handler(async ({ input, context: { tx, member } }) => {
+    const updated = one(
       await tx
         .update(pricingPlans)
         .set({ ...(await planValues(tx, input.plan)), updatedBy: member.userId })
         .where(eq(pricingPlans.id, input.id))
         .returning(columns),
-    ),
-  );
+    );
+
+    await configChanged(tx);
+
+    return updated;
+  });
 
 /** Removes the plan with its fixed prices. */
 const remove = writes(manage)
   .route({ summary: 'Delete a pricing plan with its fixed prices; cannot be undone' })
   .input(z.object({ id: Id }))
   .output(Removed)
-  .handler(async ({ input, context: { tx } }) =>
-    one(
+  .handler(async ({ input, context: { tx } }) => {
+    const removed = one(
       await tx
         .delete(pricingPlans)
         .where(eq(pricingPlans.id, input.id))
         .returning({ id: pricingPlans.id }),
-    ),
-  );
+    );
+
+    await configChanged(tx);
+
+    return removed;
+  });
 
 /** What the plans give a purchase, line by line, and why. */
 const check = readsCore(view)

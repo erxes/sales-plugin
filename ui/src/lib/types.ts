@@ -146,6 +146,9 @@ export type PrintRule = NonNullable<StagePlaces['print']>;
 
 export type Slip = Output<Client['places']['slips']>[number];
 
+/** A line once a stage's rules ran on it in a try: whole, or its packages or loose units. */
+export type PlacedLine = Output<Client['places']['preview']>[number];
+
 /** What a deal list asks for, without its page. */
 export type DealListInput = Omit<Parameters<Client['deals']['list']>[0], 'limit' | 'cursor'>;
 

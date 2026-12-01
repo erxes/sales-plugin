@@ -18,6 +18,8 @@ export const poses = sqliteTable('poses', {
   token: text().notNull(),
   /** `/pos-client/config` as sent; read back through `ClientConfig` (`configs/stored.ts`). */
   config: text({ mode: 'json' }).notNull(),
+  /** The config's `pos.configRevision`: erxes' revision moving past it pulls the config again. */
+  revision: integer(),
   pulledAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 

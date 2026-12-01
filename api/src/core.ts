@@ -165,8 +165,14 @@ export const PAYMENT_EVENTS = 'core.payment.';
  */
 export const ACCOUNTING_RESPONDED = 'accounting.sale_sync.responded';
 
+/**
+ * Core's product events: every POS of the organisation pulls its menu again
+ * (`modules/pos/client/revision.ts`).
+ */
+export const PRODUCT_EVENTS = 'core.product.';
+
 /** Core's catalog and contact events Erkhet gets a copy of (`modules/erkhet/catalog.ts`). */
-export const CATALOG_EVENTS = ['core.product.', 'core.customer.', 'core.company.'] as const;
+export const CATALOG_EVENTS = [PRODUCT_EVENTS, 'core.customer.', 'core.company.'] as const;
 
 /**
  * The records with a timeline in erxes: core's Activity tab on each. An event's `entityType`

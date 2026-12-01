@@ -1,0 +1,1 @@
+ALTER TABLE `poses` ADD `revision` integer;

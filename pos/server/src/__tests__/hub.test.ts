@@ -1,5 +1,15 @@
 import { createRouterClient } from '@orpc/server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
+import { pullChanged } from '#/configs/stored.ts';
 import { db, sqlite } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
 import { poses } from '#/db/schema.ts';
@@ -31,6 +41,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   answer.status = 200;
   answer.body = config();
+  answer.revision = 0;
   await db.delete(poses);
 });
 
@@ -78,6 +89,51 @@ describe('configs', () => {
     await hub().configs.sync({ posId: 'pos-1' });
 
     expect(await hub().configs.list()).toMatchObject([{ id: 'pos-1', name: 'Renamed till' }]);
+  });
+});
+
+describe('a config changed in erxes', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await hub().configs.fetch({ token: TOKEN });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is pulled once erxes counts a change past the one the hub has', async () => {
+    const [before] = await hub().configs.list();
+
+    answer.body = config('Renamed till', undefined, 1);
+    answer.revision = 1;
+    vi.setSystemTime(Date.now() + 1000);
+
+    await pullChanged();
+
+    const [after] = await hub().configs.list();
+
+    // Devices read the config again once they see the new pull.
+    expect(after).toMatchObject({ id: 'pos-1', name: 'Renamed till' });
+    expect(after?.pulledAt.getTime()).toBeGreaterThan(before?.pulledAt.getTime() ?? Infinity);
+    expect((await hub().configs.current({ posId: 'pos-1' })).pos.configRevision).toBe(1);
+  });
+
+  it('is not pulled while erxes counts no change', async () => {
+    // Erxes says the revision the hub has, so the hub asks no more.
+    answer.body = config('Renamed till');
+
+    await pullChanged();
+
+    expect(await hub().configs.list()).toMatchObject([{ name: 'Main till' }]);
+  });
+
+  it('leaves the one the hub has when erxes can’t answer', async () => {
+    answer.status = 503;
+    answer.revision = 1;
+
+    await expect(pullChanged()).rejects.toMatchObject({ code: 'BAD_GATEWAY' });
+    expect((await hub().configs.current({ posId: 'pos-1' })).pos.name).toBe('Main till');
   });
 });
 
