@@ -9,11 +9,20 @@ import { stages } from './pipelines.ts';
 // packages, given the branch and department that sell them, and printed as
 // one slip per branch and department.
 
-/** Which products a rule covers; empty lists cover every product. */
+/**
+ * Which products a rule covers: in one of the categories (or under it), carrying one of the tags
+ * and held by one of the product views, an empty list meaning any. An excluded product, category
+ * or tag is never covered.
+ */
 export const ProductScope = z.object({
   /** These categories and the ones under them. */
   categoryIds: Ids.default([]),
+  /** Core's product tags: a product with any of them. */
+  tagIds: Ids.default([]),
+  /** Core's shared product views (the old segments): a product one of them holds now. */
+  viewIds: Ids.default([]),
   excludeCategoryIds: Ids.default([]),
+  excludeTagIds: Ids.default([]),
   excludeProductIds: Ids.default([]),
 });
 
@@ -45,7 +54,7 @@ export type PrintGroup = z.infer<typeof PrintGroup>;
 export const PrintRule = z.object({
   headerText: z.string().max(2000).default(''),
   footerText: z.string().max(2000).default(''),
-  /** No groups: one slip with every line. */
+  /** No groups: a slip for each branch and department the lines went to. */
   groups: z.array(PrintGroup).max(50).default([]),
 });
 

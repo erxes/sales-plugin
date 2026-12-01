@@ -235,19 +235,22 @@ settings at `/sales/settings/erkhet`, history at `/sales/erkhet/history`, stock 
 
 ## productPlaces
 
-From `mongolian_api/src/modules/productPlaces` and its stage configs. Code in
+From v2's `packages/plugin-productplaces-api` and `plugin-productplaces-ui` (erxes `master`),
+which `mongolian_api/src/modules/productPlaces` carried on, and their stage configs. Code in
 `api/src/modules/places`, table in `api/src/db/schema/places.ts`, settings at
 `/sales/settings/places`.
 
 - [x] configs `dealsProductsDataSplit`, `dealsProductsDataPlaces`, `dealsProductsDataPrint` → `sales_stage_places`, one row per stage (`places.list`, `places.save`, `places.remove`)
+- [x] settings pages `/erxes-plugin-product-places/settings/stage`, `split`, `print` (one list of configs each, keyed by stage) → one page per stage at `/sales/settings/places/:id`, in tabs: Stage, Packages, Places, Slips; rules fold to a line saying what they take and where it goes, and move up and down, since the last match wins
+- [x] trying a stage's rules → **new**: the page's Try it tab (`places.preview`) shows where lines of some products would go, and by which rule, before saving
 - [x] `afterDealStageChanged` → `applyPlaces` in the move's transaction, before eBarimt reads the lines
 - [x] `handleSplit` → whole packages and loose units become two lines; the package size is a product Data Extensions field the stage names by id (core products have no sub-units), and a fixed discount is shared by quantity
-- [x] `handlePlace` / `setPlace` → the last matching rule gives the line its branch and department; rules match categories with their subcategories, excluded products and categories, quantity and unit price bounds, and less than or at least a package
+- [x] `handlePlace` / `setPlace` → the last matching rule gives the line its branch and department; rules match categories with their subcategories, excluded products and categories, quantity and unit price bounds, and less than or at least a package. The old checks kept only the last bound set and left out excluded products only beside a category; every bound and exclusion holds now, and Save refuses a rule with no place or a range with no room
+- [x] place and split conditions by product tags and segments → core's product tags (`tagIds`, `excludeTagIds`) and shared product views, the old segments (`viewIds`), as pricing plans read them; rules saved before take none (migration `0028_place_scopes`). The old UI saved segments under a key the API never read
 - [x] the deal's branches and departments → merged with its lines' ones, where the old plugin replaced them
-- [x] `handlePrint` and `productPlacesResponded` → `places.slips` and the deal sheet's "Print slips": the member prints when ready instead of a pop-up on the mover's screen; with no print groups, one slip per branch and department the lines went to
-- [ ] place and split conditions by product tags and segments → **gap**: core products have no tags or segments
-- [x] `handlePricing` (`checkPricing`) → sales prices deal lines itself (`api/src/modules/pricing/deals.ts`, `repriceDeal`)
-- [ ] `dealsProductsDefaultFilter` (a member's default product segments) → **gap**: core products have no segments
+- [x] `handlePrint` and `productPlacesResponded` → `places.slips` and the deal sheet's "Print slips": the member prints when ready instead of a pop-up on the mover's screen; with no print groups, one slip per branch and department the lines went to. A slip names when the deal came into the stage, the buyer (its company with the code, else its customer), and each line's product code and unit price
+- [x] `handlePricing` (`checkPricing`) → a move that splits or places lines prices the deal again before its receipt (`followLines`); each line prices at its own branch and department, as `checkPricing` priced each place's lines, while the deal's total and bundles count every line, and free units go where the lines that earned them went (`api/src/modules/pricing/deals.ts`, `repriceDeal`). Always on, where the old plugin asked per stage
+- [ ] `dealsProductsDefaultFilter` (a member's default product segment, applied to core's product lists) → **gap**: core's lists can't take a plugin's default; sales' own line picker (`dealLines.products`) could default to a member's shared product view
 
 ## pos
 

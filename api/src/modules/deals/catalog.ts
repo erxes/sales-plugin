@@ -1,4 +1,4 @@
-import type { Product } from '@erxes/core-contract';
+import type { Product, View } from '@erxes/core-contract';
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { core } from '#/core.ts';
@@ -121,22 +121,72 @@ export const withSubcategories = async (orgId: string, ids: string[]) => {
   return [...parents.keys()].filter((id) => pathOf(id).some((above) => wanted.has(above)));
 };
 
-/** Every active product core has in a category, sold by any plugin. */
-export const productsInCategory = async (
-  orgId: string,
-  categoryId: string,
+type ProductPage = {
+  data: Product[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+};
+
+/** Every page of one of core's product lists, from `cursor` on. */
+export const allPages = async (
+  fetchPage: (cursor?: string) => Promise<ProductPage>,
   cursor?: string,
 ): Promise<Product[]> => {
-  const page = await core
-    .forOrg(orgId)
-    .products.list({ categoryId, all: true, limit: 100, cursor })
-    .catch(passCoreError('products'));
+  const page = await fetchPage(cursor);
 
-  const products = page.data;
+  if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return page.data;
 
-  if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return products;
+  return [...page.data, ...(await allPages(fetchPage, page.pageInfo.endCursor))];
+};
 
-  return [...products, ...(await productsInCategory(orgId, categoryId, page.pageInfo.endCursor))];
+/** Every active product core has in a category, sold by any plugin. */
+export const productsInCategory = (orgId: string, categoryId: string) =>
+  allPages((cursor) =>
+    core
+      .forOrg(orgId)
+      .products.list({ categoryId, all: true, limit: 100, cursor })
+      .catch(passCoreError('products')),
+  );
+
+/** Core's product views the team shares: the old product segments. */
+export const productViews = async (orgId: string) =>
+  (await core.forOrg(orgId).views.list({ recordType: 'product' }).catch(passCoreError('views')))
+    .data;
+
+/** The ids of the products a product view holds now: core's products its filter and search match. */
+export const productsInView = async (orgId: string, view: Pick<View, 'filter' | 'search'>) => {
+  const found = await allPages((cursor) =>
+    core
+      .forOrg(orgId)
+      .products.list({
+        all: true,
+        limit: 100,
+        cursor,
+        ...(view.filter && { filter: JSON.stringify(view.filter) }),
+        ...(view.search && { search: view.search }),
+      })
+      .catch(passCoreError('products')),
+  );
+
+  return new Set(found.map((product) => product.id));
+};
+
+/** The products each of these product views holds now, by view id; one gone from core holds none. */
+export const productsInViews = async (orgId: string, viewIds: string[]) => {
+  const wanted = [...new Set(viewIds)];
+
+  if (!wanted.length) return new Map<string, Set<string>>();
+
+  const views = await productViews(orgId);
+
+  const held = await Promise.all(
+    wanted.map(async (id) => {
+      const view = views.find((each) => each.id === id);
+
+      return [id, view ? await productsInView(orgId, view) : new Set<string>()] as const;
+    }),
+  );
+
+  return new Map(held);
 };
 
 /** Fails with BAD_REQUEST when the customer or company isn't in core. */

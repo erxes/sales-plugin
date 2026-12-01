@@ -1,5 +1,3 @@
-import { orpc as core } from '@erxes/core-contract/client';
-import { useQuery } from '@tanstack/react-query';
 import {
   amountStep,
   ChoiceboxGroup,
@@ -22,8 +20,6 @@ import {
   useOrgCurrency,
 } from '~/lib/people.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
-
-const STALE = 5 * 60_000;
 
 /** One of a fixed list of values, as a select. */
 export const ChoiceSetting = <T extends FieldValues, V extends string>({
@@ -127,60 +123,6 @@ type ManyProps = {
   onChange: (ids: string[]) => void;
   label: string;
   empty: string;
-};
-
-/** Core's tags of customers, companies or products. */
-export const TagsPicker = ({
-  type,
-  value,
-  onChange,
-  label,
-  empty,
-}: ManyProps & { type: 'customer' | 'company' | 'product' }) => {
-  const tags = useQuery({ ...core.tags.list.queryOptions({ input: { type } }), staleTime: STALE });
-
-  return (
-    <MultiPicker
-      variant="outline"
-      className="w-full"
-      label={label}
-      placeholder={empty}
-      values={value}
-      onChange={onChange}
-      loading={tags.isPending}
-      options={(tags.data?.data ?? []).map((tag) => ({ value: tag.id, label: tag.name }))}
-    />
-  );
-};
-
-/** Core's shared views of customers, companies or products: the old segments. */
-export const ViewsPicker = ({
-  recordType,
-  value,
-  onChange,
-  label,
-  empty,
-}: ManyProps & { recordType: 'customer' | 'company' | 'product' }) => {
-  const views = useQuery({
-    ...core.views.list.queryOptions({ input: { recordType } }),
-    staleTime: STALE,
-  });
-
-  // Pricing reads a view as the organisation, so only shared ones hold.
-  const shared = (views.data?.data ?? []).filter((view) => view.shared || value.includes(view.id));
-
-  return (
-    <MultiPicker
-      variant="outline"
-      className="w-full"
-      label={label}
-      placeholder={empty}
-      values={value}
-      onChange={onChange}
-      loading={views.isPending}
-      options={shared.map((view) => ({ value: view.id, label: view.name }))}
-    />
-  );
 };
 
 /** Several customers or companies of core. */
