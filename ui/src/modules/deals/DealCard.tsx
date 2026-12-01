@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { IconFlag, IconPaperclip } from '@tabler/icons-react';
-import { cn, useMoney, useSortRoleDescription } from 'erxes-ui';
+import { cn, RecordCardExtensions, useMoney, useSortRoleDescription } from 'erxes-ui';
 import { memo } from 'react';
 import { Contact } from '~/components/Contact.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
@@ -8,6 +8,7 @@ import { usePriorityLabels } from '~/components/pickers.tsx';
 import { useMembers } from '~/lib/people.ts';
 import type { Deal, Label } from '~/lib/types.ts';
 import { DealDates } from './DealDates.tsx';
+import { DEAL_TYPE } from './record/dealRecord.ts';
 
 const PRIORITY_COLORS = {
   critical: 'text-destructive-text',
@@ -42,6 +43,8 @@ export const CardBody = ({ deal, labels }: { deal: Deal; labels: Label[] }) => {
         {deal.number && <span className="mr-1.5 text-muted-foreground">{deal.number}</span>}
         {deal.name}
       </span>
+      {/* Other plugins' lines on the deal (`recordExtensions`' `Card`): a repair shop's car. */}
+      <RecordCardExtensions contentType={DEAL_TYPE} contentId={deal.id} />
       {deal.totalAmount > 0 && (
         <span className="text-sm tabular-nums">{money(deal.totalAmount, deal.currency)}</span>
       )}
