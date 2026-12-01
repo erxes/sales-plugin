@@ -1,23 +1,25 @@
-import { ClockIcon } from 'lucide-react';
+import { IconClock } from '@tabler/icons-react';
+import { cn } from 'erxes-ui';
 import { useCartPrices } from '@/hooks/useCartPrices';
 import { describeSchedule, type ScheduleTone } from '@/lib/pricingReason';
-import { cn } from '@/lib/utils';
 import { usePricingSchedule } from './usePricingSchedule';
 
 const TONE_CLASS: Record<ScheduleTone, string> = {
-  active: 'bg-green-50 text-green-800',
-  ending: 'bg-amber-50 text-amber-800',
-  idle: 'bg-neutral-100 text-neutral-600',
+  active: 'bg-success/10 text-success-text',
+  ending: 'bg-warning/10 text-warning-text',
+  idle: 'bg-muted text-muted-foreground',
 };
 
-/** What the till says when the hub couldn't ask the sales API about pricing plans. */
 const PRICING_SKIPPED =
   'Үнийн хямдрал тооцогдсонгүй: борлуулалтын системд холбогдож чадсангүй, үндсэн үнээр тооцлоо';
 
-/**
- * Why the cart's lines are or are not discounted by a scheduled plan right now, and that the plans
- * didn't price it when the sales API couldn't be asked.
- */
+const Line = ({ tone, text }: { tone: ScheduleTone; text: string }) => (
+  <div className={cn('flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs', TONE_CLASS[tone])}>
+    <IconClock className="size-3 shrink-0" />
+    <span className="truncate">{text}</span>
+  </div>
+);
+
 export const PricingScheduleBanner = () => {
   const { statuses, now, hasOrder } = usePricingSchedule();
   const { pricingSkipped } = useCartPrices();
@@ -25,31 +27,11 @@ export const PricingScheduleBanner = () => {
   if (!statuses.length && !pricingSkipped) return null;
 
   return (
-    <div className="space-y-1 px-4 pb-3">
-      {pricingSkipped && (
-        <div
-          className={cn('flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs', TONE_CLASS.idle)}
-        >
-          <ClockIcon className="h-3 w-3 shrink-0" />
-          <span className="truncate">{PRICING_SKIPPED}</span>
-        </div>
-      )}
-      {statuses.map((status) => {
-        const { tone, text } = describeSchedule(status, now, hasOrder);
-
-        return (
-          <div
-            key={status.planId}
-            className={cn(
-              'flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs',
-              TONE_CLASS[tone],
-            )}
-          >
-            <ClockIcon className="h-3 w-3 shrink-0" />
-            <span className="truncate">{text}</span>
-          </div>
-        );
-      })}
+    <div className="mt-2 flex flex-col gap-1">
+      {pricingSkipped && <Line tone="idle" text={PRICING_SKIPPED} />}
+      {statuses.map((status) => (
+        <Line key={status.planId} {...describeSchedule(status, now, hasOrder)} />
+      ))}
     </div>
   );
 };

@@ -1,25 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import { Button, Dialog, Form, Input, Spinner, toast } from 'erxes-ui';
 import { type Control, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { onError, toast } from '@/components/ui/use-toast';
 import { orpc } from '@/lib/orpc';
 import type { Buyer } from '@/store/order.store';
 
@@ -45,7 +28,6 @@ const FormSchema = z
 
 type Values = z.infer<typeof FormSchema>;
 
-/** The search becomes the field it plausibly is, as the old till prefilled. */
 const prefill = (search: string): Values => {
   const value = search.trim();
   const empty = { lastName: '', firstName: '', primaryPhone: '', primaryEmail: '' };
@@ -68,17 +50,17 @@ const Field = ({
   label: string;
   type?: string;
 }) => (
-  <FormField
+  <Form.Field
     control={control}
     name={name}
     render={({ field }) => (
-      <FormItem>
-        <FormLabel>{label}</FormLabel>
-        <FormControl>
-          <Input type={type} {...field} />
-        </FormControl>
-        <FormMessage />
-      </FormItem>
+      <Form.Item>
+        <Form.Label>{label}</Form.Label>
+        <Form.Control>
+          <Input variant="bordered" type={type} {...field} />
+        </Form.Control>
+        <Form.Message />
+      </Form.Item>
     )}
   />
 );
@@ -100,10 +82,10 @@ const BuyerAddForm = ({
   const create = useMutation(
     orpc.buyers.create.mutationOptions({
       onSuccess: (buyer) => {
-        toast({ description: 'Хэрэглэгч бүртгэгдлээ' });
+        toast({ variant: 'success', description: 'Хэрэглэгч бүртгэгдлээ' });
         onAdded(buyer);
       },
-      onError: ({ message }) => onError(message),
+      onError: ({ message }) => toast({ variant: 'destructive', description: message }),
     }),
   );
 
@@ -119,7 +101,7 @@ const BuyerAddForm = ({
     <Form {...form}>
       <form
         onSubmit={(event) => void form.handleSubmit(submit)(event)}
-        className="space-y-3"
+        className="flex flex-col gap-3"
         noValidate
       >
         <div className="grid grid-cols-2 gap-3">
@@ -130,20 +112,20 @@ const BuyerAddForm = ({
           <Field control={form.control} name="primaryPhone" label="Утас" type="tel" />
           <Field control={form.control} name="primaryEmail" label="Имэйл" type="email" />
         </div>
-        <DialogFooter>
+        <Dialog.Footer>
           <Button type="button" variant="ghost" onClick={onClose}>
             Болих
           </Button>
-          <Button type="submit" loading={create.isPending}>
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending && <Spinner size="sm" />}
             Бүртгэх
           </Button>
-        </DialogFooter>
+        </Dialog.Footer>
       </form>
     </Form>
   );
 };
 
-/** Adds a customer to erxes, starting from what the cashier searched; open while `search` is set. */
 export const BuyerAdd = ({
   search,
   onAdded,
@@ -154,11 +136,11 @@ export const BuyerAdd = ({
   onClose: () => void;
 }) => (
   <Dialog open={search !== null} onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="max-w-2xl" onCloseAutoFocus={(event) => event.preventDefault()}>
-      <DialogHeader>
-        <DialogTitle>Хэрэглэгч нэмэх</DialogTitle>
-      </DialogHeader>
+    <Dialog.Content className="max-w-2xl" finalFocus={false}>
+      <Dialog.Header>
+        <Dialog.Title>Хэрэглэгч нэмэх</Dialog.Title>
+      </Dialog.Header>
       {search !== null && <BuyerAddForm search={search} onAdded={onAdded} onClose={onClose} />}
-    </DialogContent>
+    </Dialog.Content>
   </Dialog>
 );

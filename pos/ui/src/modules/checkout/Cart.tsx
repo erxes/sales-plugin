@@ -1,14 +1,13 @@
+import { IconShoppingBag } from '@tabler/icons-react';
+import { Badge, cn, Empty, ScrollArea } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { ShoppingBasketIcon } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { type PricedLine, useCartPrices } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
 import { formatMoney } from '@/lib/money';
 import { cartAtom } from '@/store/cart.store';
-import { CartItem } from './CartItem';
+import { CART_COLUMNS, CartItem } from './CartItem';
 
-/** The free units pricing plans give the cart, by product: the hub adds them itself. */
 const BonusItems = ({ lines }: { lines: PricedLine[] }) => {
   const { currency } = useConfig();
   const bonuses = new Map<string, { name: string; quantity: number }>();
@@ -25,16 +24,16 @@ const BonusItems = ({ lines }: { lines: PricedLine[] }) => {
   return (
     <div className="border-t border-dashed px-4 py-2">
       {[...bonuses].map(([productId, { name, quantity }]) => (
-        <div key={productId} className="flex items-center justify-between py-1 text-sm">
-          <span className="flex items-center gap-2 overflow-hidden">
-            <span className="shrink-0 rounded bg-green-100 px-1 text-[10px] font-semibold text-green-700">
+        <div key={productId} className="flex items-center justify-between gap-2 py-1 text-sm">
+          <span className="flex min-w-0 items-center gap-2">
+            <Badge variant="success" size="sm">
               Бонус
-            </span>
-            <small className="truncate">{name}</small>
+            </Badge>
+            <span className="truncate">{name}</span>
           </span>
-          <small className="shrink-0 pl-2 font-semibold">
+          <span className="flex-none font-semibold tabular-nums">
             {quantity} × {formatMoney(0, currency)}
-          </small>
+          </span>
         </div>
       ))}
     </div>
@@ -47,28 +46,41 @@ export const Cart = () => {
 
   if (!cart.length) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
-        <ShoppingBasketIcon
-          className="size-10 text-muted-foreground"
-          strokeWidth={1.5}
-          aria-hidden
-        />
-        <p className="font-semibold">Сагс хоосон байна</p>
-        <p className="text-sm text-muted-foreground">
-          Бараан дээр дарж нэмнэ үү, эсвэл баркодыг уншуулна уу.
-        </p>
-      </div>
+      <Empty size="sm">
+        <Empty.Header>
+          <Empty.Media variant="icon">
+            <IconShoppingBag aria-hidden="true" />
+          </Empty.Media>
+          <Empty.Title>Сагс хоосон</Empty.Title>
+          <Empty.Description>Бараа дээр дарж захиалгад нэмнэ үү.</Empty.Description>
+        </Empty.Header>
+      </Empty>
     );
   }
 
   return (
-    <ScrollArea className="flex flex-auto flex-col">
-      <AnimatePresence>
-        {cart.map((item, index) => (
-          <CartItem key={item.key} item={item} line={lineOf(item)} first={index === 0} />
-        ))}
-      </AnimatePresence>
-      <BonusItems lines={bonuses} />
-    </ScrollArea>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        className={cn(
+          CART_COLUMNS.row,
+          'shrink-0 border-b py-1.5 text-xs font-medium text-muted-foreground',
+        )}
+      >
+        <span className="min-w-0 flex-1">Бараа</span>
+        <span className={cn(CART_COLUMNS.count, 'text-center')}>Тоо</span>
+        <span className={CART_COLUMNS.total}>Дүн</span>
+        <span className={CART_COLUMNS.more} />
+      </div>
+      <ScrollArea className="min-h-0 flex-1" fitWidth>
+        <div className="divide-y border-b">
+          <AnimatePresence>
+            {cart.map((item, index) => (
+              <CartItem key={item.key} item={item} line={lineOf(item)} first={index === 0} />
+            ))}
+          </AnimatePresence>
+        </div>
+        <BonusItems lines={bonuses} />
+      </ScrollArea>
+    </div>
   );
 };

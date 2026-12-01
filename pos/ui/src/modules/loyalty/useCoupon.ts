@@ -1,16 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
 import { useState } from 'react';
-import { onError } from '@/components/ui/use-toast';
 import { useOrderInput } from '@/hooks/useOrderInput';
 import { orpc } from '@/lib/orpc';
 import { cartChangedAtom } from '@/store/cart.store';
 import { couponCodeAtom } from '@/store/order.store';
 
-/**
- * The order's coupon: a code is checked by pricing the cart with it, and kept only if the sales
- * API takes it. A coupon is a code anyone may hold, so it needs no customer.
- */
 export const useCoupon = () => {
   const queryClient = useQueryClient();
   const input = useOrderInput();
@@ -23,7 +19,6 @@ export const useCoupon = () => {
     setChanged(true);
   };
 
-  /** The campaign's title, or null when the code was refused; an empty cart checks it later. */
   const applyCoupon = async (raw: string) => {
     const code = raw.trim();
 
@@ -43,7 +38,10 @@ export const useCoupon = () => {
       );
 
       if (!preview.coupon) {
-        onError(preview.couponError ?? `${code}: купон олдсонгүй`);
+        toast({
+          variant: 'destructive',
+          description: preview.couponError ?? `${code}: купон олдсонгүй`,
+        });
 
         return null;
       }
@@ -52,7 +50,10 @@ export const useCoupon = () => {
 
       return preview.coupon.title;
     } catch (error) {
-      onError(error instanceof Error ? error.message : String(error));
+      toast({
+        variant: 'destructive',
+        description: error instanceof Error ? error.message : String(error),
+      });
 
       return null;
     } finally {

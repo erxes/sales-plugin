@@ -1,25 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HourglassIcon } from 'lucide-react';
+import { IconChefHat, IconCircleCheck, IconHourglass } from '@tabler/icons-react';
+import { Badge, cn, type RecordTableColumnDef, Spinner } from 'erxes-ui';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { Link } from 'react-router';
-import { Loader } from '@/components/ui/loader';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useConfig } from '@/hooks/useConfig';
 import { useLiveOrders } from '@/hooks/useLiveOrders';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { OrderRow } from '@/lib/types';
-import { HeaderLayout } from '@/modules/header/HeaderLayout';
+import { TillPageHeader } from '@/modules/header/TillPageHeader';
+import { ListEmpty, PagedTable, type Paging } from '@/modules/records/PagedTable';
+import { preparingColumns, readyColumns } from './waitingColumns';
 
-/**
- * Completes each ready order once it has shown `waitMs`, as the old screen did, so it leaves the
- * screen; each order is asked once.
- */
 const useCompleteReady = (orders: OrderRow[], waitMs: number) => {
   const queryClient = useQueryClient();
   const asked = useRef(new Set<string>());
 
   const complete = useMutation(
-    orpc.orders.changeStatus.mutationOptions({ onSuccess: () => refreshOrders(queryClient) }),
+    orpc.orders.changeStatus.mutationOptions({
+      onSuccess: () => refreshOrders(queryClient),
+      onError: (_error, { id }) => {
+        asked.current.delete(id);
+      },
+    }),
   );
 
   const tick = useEffectEvent(() => {
@@ -44,7 +45,62 @@ const useCompleteReady = (orders: OrderRow[], waitMs: number) => {
   }, []);
 };
 
-/** The pick-up screen: the numbers of the orders being made and ready, live, as big as can be. */
+const ALL_LOADED: Paging = {
+  isLoading: false,
+  hasNextPage: false,
+  isFetchingNextPage: false,
+  fetchNextPage: () => undefined,
+};
+
+const Column = ({
+  title,
+  description,
+  orders,
+  columns,
+  tableId,
+  ready,
+}: {
+  title: string;
+  description: string;
+  orders: OrderRow[];
+  columns: RecordTableColumnDef<OrderRow>[];
+  tableId: string;
+  ready?: boolean;
+}) => {
+  const Icon = ready ? IconCircleCheck : IconChefHat;
+
+  return (
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="flex items-center gap-3 px-4 pt-3">
+        <span
+          className={cn(
+            'flex size-8 flex-none items-center justify-center rounded-md',
+            ready ? 'bg-success/10 text-success-text' : 'bg-muted text-muted-foreground',
+          )}
+          aria-hidden
+        >
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-medium">{title}</h2>
+          <p className="truncate text-xs text-muted-foreground">{description}</p>
+        </div>
+        <Badge variant={ready ? 'success' : 'secondary'}>{orders.length}</Badge>
+      </header>
+      <div className="relative min-h-0 flex-1">
+        <PagedTable
+          tableId={tableId}
+          columns={columns}
+          rows={orders}
+          paging={ALL_LOADED}
+          stickyColumns={['number']}
+          empty={<ListEmpty icon={Icon} title="Одоогоор захиалга алга" description={description} />}
+        />
+      </div>
+    </section>
+  );
+};
+
 export const WaitingPage = () => {
   useLiveOrders();
 
@@ -56,33 +112,40 @@ export const WaitingPage = () => {
         statuses: ['done', 'doing', 'reDoing'],
         sortField: 'updatedAt',
         sortDirection: 'desc',
-        perPage: 30,
+        perPage: 60,
       },
     }),
   );
 
-  useCompleteReady(data?.orders ?? [], (config.pos.waitingScreen.value ?? 3) * 60_000);
+  const orders = data?.orders ?? [];
+
+  useCompleteReady(orders, (config.pos.waitingScreen.value ?? 3) * 60_000);
 
   return (
     <>
-      <HeaderLayout>
-        <Link className="inline-flex items-end text-sm font-semibold" to="/waiting">
-          <HourglassIcon className="mr-1" />
-          Хүлээлгийн дэлгэц
-        </Link>
-      </HeaderLayout>
+      <TillPageHeader items={[{ label: 'Хүлээлгэ', icon: IconHourglass, to: '/waiting' }]} />
       {isLoading ? (
-        <Loader />
+        <div className="flex flex-1 items-center justify-center">
+          <Spinner />
+        </div>
       ) : (
-        <ScrollArea>
-          <div className="m-5 grid grid-cols-5 flex-wrap gap-8 xl:grid-cols-6 2xl:grid-cols-8">
-            {(data?.orders ?? []).map((order) => (
-              <div key={order.id} className="text-center text-6xl font-black 2xl:text-7xl">
-                {order.number.split('_')[1]}
-              </div>
-            ))}
-          </div>
-        </ScrollArea>
+        <div className="flex min-h-0 flex-1 flex-col divide-y lg:flex-row lg:divide-x lg:divide-y-0">
+          <Column
+            title="Бэлтгэж байна"
+            description="Гал тогоонд хийгдэж байгаа захиалга"
+            orders={orders.filter((order) => order.status !== 'done')}
+            columns={preparingColumns}
+            tableId="pos_waiting_preparing"
+          />
+          <Column
+            title="Бэлэн боллоо"
+            description="Дугаараа хараад захиалгаа аваарай"
+            orders={orders.filter((order) => order.status === 'done')}
+            columns={readyColumns}
+            tableId="pos_waiting_ready"
+            ready
+          />
+        </div>
       )}
     </>
   );

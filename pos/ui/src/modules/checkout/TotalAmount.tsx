@@ -1,39 +1,69 @@
+import { IconHash } from '@tabler/icons-react';
 import { useAtomValue } from 'jotai';
-import { Hash } from 'lucide-react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useCartPrices } from '@/hooks/useCartPrices';
-import { cartAtom } from '@/store/cart.store';
 import { useConfig } from '@/hooks/useConfig';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, toMajor } from '@/lib/money';
+import { cartAtom } from '@/store/cart.store';
 
-/** The order's number and day, then its total as the hub prices the cart: the screen's focal number. */
-export const TotalAmount = () => {
+const labelClass = 'mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground';
+
+const ReceiptTotal = ({ total }: { total: number }) => {
+  const { currency } = useConfig();
+  const cart = useAtomValue(cartAtom);
+
+  return (
+    <div className="col-span-2 flex flex-col gap-1.5 px-0.5">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>Бараа</span>
+        <span className="tabular-nums">
+          {cart.length} нэр төрөл · {cart.reduce((sum, item) => sum + item.quantity, 0)} ширхэг
+        </span>
+      </div>
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="text-sm font-medium">Нийт дүн</span>
+        <span className="truncate text-xl font-semibold tracking-tight tabular-nums">
+          {toMajor(total, currency).toLocaleString()}
+          <span className="ml-0.5 text-sm font-medium text-muted-foreground">
+            {currency === 'MNT' ? '₮' : currency}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export const TotalAmount = ({ receipt = false }: { receipt?: boolean }) => {
   const { order } = useActiveOrder();
   const { currency } = useConfig();
   const { total } = useCartPrices();
-  const cart = useAtomValue(cartAtom);
-  const [day, count] = order?.number.split('_') ?? [];
-  const units = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const [date, number] = order?.number.split('_') ?? [];
+
+  if (receipt) return <ReceiptTotal total={total} />;
 
   return (
-    <div className="col-span-2 flex items-end justify-between gap-3">
-      <div className="min-w-0 text-sm text-muted-foreground">
+    <div className="col-span-2 flex items-end justify-between gap-3 px-1 pb-1">
+      <div className="min-w-0">
+        <div className={labelClass}>Захиалга</div>
         {order ? (
-          <p className="flex items-center gap-1 font-semibold text-foreground">
-            <Hash className="size-3.5" strokeWidth={3} aria-hidden />
-            <span className="tabular-nums">{count}</span>
-            <span className="font-normal text-muted-foreground tabular-nums">{day}</span>
-          </p>
+          <div className="flex items-baseline gap-1">
+            <IconHash
+              className="size-3.5 self-center text-muted-foreground"
+              stroke={3}
+              aria-hidden
+            />
+            <span className="text-lg font-bold">{number}</span>
+            <small className="text-xs text-muted-foreground">{date}</small>
+          </div>
         ) : (
-          <p className="font-semibold text-foreground">Шинэ захиалга</p>
+          <div className="text-lg font-semibold">Шинэ</div>
         )}
-        <p className="tabular-nums">{units ? `${units} бараа` : 'Бараа алга'}</p>
       </div>
       <div className="text-right">
-        <p className="text-xs font-semibold text-muted-foreground">Нийт</p>
-        <p className="text-3xl font-black leading-none tracking-tight tabular-nums">
+        <div className={labelClass}>Нийт</div>
+        <div className="text-xl font-semibold tracking-tight tabular-nums">
           {formatMoney(total, currency)}
-        </p>
+        </div>
       </div>
     </div>
   );

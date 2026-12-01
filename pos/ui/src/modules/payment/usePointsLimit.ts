@@ -8,7 +8,6 @@ import { orpc } from '@/lib/orpc';
 
 type Limit = Outputs['loyalty']['spendLimit'];
 
-/** What the points may pay, or why they can't, in one line. */
 const hintOf = (limit: Limit, currency: string) => {
   const points = `${formatNum(limit.balance)} оноо`;
 
@@ -21,20 +20,15 @@ const hintOf = (limit: Limit, currency: string) => {
   return `${formatMoney(limit.maxAmount, currency)} хүртэл · ${points}`;
 };
 
-/**
- * What the open order may still pay with a points payment type, and the buyer's balance behind
- * it, as erxes counts them: nothing without a buyer, and nothing offline. `hint` says which.
- */
 export const usePointsLimit = (type: string) => {
   const { order } = useActiveOrder();
   const { currency } = useConfig();
   const online = useOnline();
   const hasBuyer = Boolean(order?.buyerId);
 
-  const { data, error, isLoading } = useQuery({
+  const { data, error } = useQuery({
     ...orpc.loyalty.spendLimit.queryOptions({ input: { id: order?.id ?? '', type } }),
     enabled: Boolean(order) && hasBuyer && online,
-    // Offline it fails at once, so the cashier picks another way to pay without waiting.
     retry: false,
   });
 
@@ -51,7 +45,6 @@ export const usePointsLimit = (type: string) => {
   return {
     limit: online ? (data ?? null) : null,
     maxAmount: online ? (data?.maxAmount ?? 0) : 0,
-    loading: online && hasBuyer && isLoading,
     hint,
   };
 };

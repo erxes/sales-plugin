@@ -1,91 +1,101 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { parseISO, subDays } from 'date-fns';
+import { Alert, Button, cn, Input, Spinner, toast, toIsoDay } from 'erxes-ui';
 import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { onError, toast } from '@/components/ui/use-toast';
 import { useSyncStatus } from '@/hooks/useSyncStatus';
-import { dayInput, startOfDay } from '@/lib/dates';
 import { orpc } from '@/lib/orpc';
-import { SettingsButton } from './components/Button';
 
-/** Sends what the hub holds to erxes now, the ones erxes refused included. */
+const showError = ({ message }: Error) => toast({ variant: 'destructive', title: message });
+
 export const SyncOrders = () => {
   const queryClient = useQueryClient();
 
   const send = useMutation(
     orpc.sync.now.mutationOptions({
       onSuccess: async () => {
-        toast({ description: 'Orders have been synced.' });
+        toast({ variant: 'success', title: 'Захиалгыг erxes руу илгээлээ' });
         await queryClient.invalidateQueries({ queryKey: orpc.sync.key() });
       },
-      onError: ({ message }) => onError(message),
+      onError: showError,
     }),
   );
 
   return (
-    <SettingsButton loading={send.isPending} onClick={() => send.mutate({})}>
-      Resync order
-    </SettingsButton>
+    <Button variant="outline" disabled={send.isPending} onClick={() => send.mutate({})}>
+      {send.isPending && <Spinner size="sm" />}
+      Захиалга илгээх
+    </Button>
   );
 };
 
-/** What the hub still has to send to erxes, and what erxes refused and why. */
+const Stat = ({ label, value, alert }: { label: string; value: number; alert?: boolean }) => (
+  <div className={cn('rounded-lg border px-3 py-2', alert && 'border-destructive/40')}>
+    <div className="text-xs text-muted-foreground">{label}</div>
+    <div className={cn('text-base font-semibold tabular-nums', alert && 'text-destructive-text')}>
+      {value}
+    </div>
+  </div>
+);
+
 export const SyncState = () => {
   const { data } = useSyncStatus();
+  const refused = data?.refused ?? [];
 
   return (
-    <div className="w-full space-y-1 pb-5 text-sm">
-      <div className="flex flex-wrap gap-2">
-        <Badge variant="secondary">Илгээх: {data?.pending ?? 0}</Badge>
-        <Badge variant="secondary">Илгээсэн: {data?.synced ?? 0}</Badge>
-        <Badge variant={data?.refused.length ? 'destructive' : 'secondary'}>
-          Татгалзсан: {data?.refused.length ?? 0}
-        </Badge>
-        <Badge variant="secondary">Хаалт: {data?.coversWaiting ?? 0}</Badge>
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Илгээх" value={data?.pending ?? 0} />
+        <Stat label="Илгээсэн" value={data?.synced ?? 0} />
+        <Stat label="Татгалзсан" value={refused.length} alert={refused.length > 0} />
+        <Stat label="Хаалт" value={data?.coversWaiting ?? 0} />
       </div>
-      {(data?.refused ?? []).map((one) => (
-        <p key={one.id} className="text-destructive">
-          {one.number}: {one.error}
-        </p>
-      ))}
+      {refused.length > 0 && (
+        <Alert variant="destructive">
+          <Alert.Title>erxes татгалзсан захиалга</Alert.Title>
+          <Alert.Description>
+            <ul className="flex flex-col gap-1">
+              {refused.map((one) => (
+                <li key={one.id}>
+                  <span className="font-semibold tabular-nums">{one.number}</span>: {one.error}
+                </li>
+              ))}
+            </ul>
+          </Alert.Description>
+        </Alert>
+      )}
     </div>
   );
 };
 
-/**
- * Deletes orders erxes already has, paid before a day, to keep the hub small: for admins. The
- * hub keeps the ones a cash-up still has to count.
- */
 export const DeleteOrders = () => {
-  const [before, setBefore] = useState(() => dayInput(new Date(Date.now() - 30 * 86_400_000)));
+  const [before, setBefore] = useState(() => toIsoDay(subDays(new Date(), 30)));
 
   const remove = useMutation(
     orpc.sync.deleteOrders.mutationOptions({
       onSuccess: ({ deleted }) =>
-        toast({ description: `${deleted} order has been deleted successfully` }),
-      onError: ({ message }) => onError(message),
+        toast({ variant: 'success', title: `${deleted} захиалга устгалаа` }),
+      onError: showError,
     }),
   );
 
   return (
-    <div className="flex w-full items-end gap-2 pb-5">
-      <div className="flex-auto space-y-1">
-        <Label htmlFor="delete-before">Илгээсэн захиалгыг устгах: энэ өдрөөс өмнөх</Label>
-        <Input
-          id="delete-before"
-          type="date"
-          value={before}
-          onChange={(event) => setBefore(event.target.value)}
-        />
-      </div>
-      <SettingsButton
-        className="w-auto px-4"
-        loading={remove.isPending}
-        onClick={() => remove.mutate({ before: startOfDay(before) })}
+    <>
+      <Input
+        id="delete-before"
+        type="date"
+        className="w-40"
+        value={before}
+        onChange={(event) => setBefore(event.target.value)}
+      />
+      <Button
+        variant="outline"
+        tone="destructive"
+        disabled={!before || remove.isPending}
+        onClick={() => remove.mutate({ before: parseISO(before) })}
       >
-        Delete orders
-      </SettingsButton>
-    </div>
+        {remove.isPending && <Spinner size="sm" />}
+        Захиалга цэвэрлэх
+      </Button>
+    </>
   );
 };

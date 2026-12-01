@@ -1,21 +1,28 @@
+import { IconAlertCircle, IconBan, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Badge, Button, buttonVariants, Spinner } from 'erxes-ui';
+import { onError } from '@/lib/onError';
 import { useSetAtom } from 'jotai';
-import { XIcon } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { onError } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
-import { formatMoney, toMajor, toMinor } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { Invoice } from '@/lib/types';
 import { currentPaymentTypeAtom } from '@/store/ui.store';
-import { Keys } from './Keys';
+import { SubmitPayment } from './PaymentEntry';
+import { AmountKeys, PaymentTypeInput, useAmountEntry } from './PaymentTypeInput';
 
-/** How often the till asks whether the payer paid. */
 const CHECK_EVERY_MS = 3000;
+
+const STATUS_LABEL: Record<Invoice['status'], string> = {
+  pending: 'Хүлээгдэж буй',
+  paid: 'Төлөгдсөн',
+  cancelled: 'Цуцлагдсан',
+  expired: 'Хугацаа дууссан',
+  failed: 'Амжилтгүй',
+  refunded: 'Буцаагдсан',
+};
 
 const STATUS_TEXT: Partial<Record<Invoice['status'], string>> = {
   cancelled: 'Нэхэмжлэх цуцлагдсан',
@@ -23,29 +30,29 @@ const STATUS_TEXT: Partial<Record<Invoice['status'], string>> = {
   failed: 'Төлбөр амжилтгүй боллоо',
 };
 
-/** What the payer scans or opens: the QR, the short link and each bank app's link. */
-const PayerView = ({ invoice }: { invoice: Invoice }) => {
-  const { currency } = useConfig();
-  const { qrText, qrImage, shortUrl, links } = invoice.payment;
+const QrCode = ({ invoice }: { invoice: Invoice }) => {
+  const { qrText, qrImage } = invoice.payment;
+
+  if (qrText) return <QRCodeSVG value={qrText} size={220} />;
+
+  if (qrImage) return <img src={qrImage} alt="Төлбөрийн QR код" className="size-55" />;
+
+  return <IconBan className="size-20 text-muted-foreground" stroke={1} />;
+};
+
+const PayerLinks = ({ invoice }: { invoice: Invoice }) => {
+  const { shortUrl, links } = invoice.payment;
 
   return (
-    <div className="flex flex-col items-center gap-3 py-2">
-      <div className="rounded-xl border bg-white p-3">
-        {qrText ? (
-          <QRCodeSVG value={qrText} size={220} />
-        ) : (
-          qrImage && <img src={qrImage} alt="Төлбөрийн QR код" className="size-[220px]" />
-        )}
-      </div>
-      <p className="text-xl font-black">{formatMoney(invoice.amount, currency)}</p>
-      {shortUrl && <p className="text-sm text-muted-foreground break-all">{shortUrl}</p>}
+    <>
+      {shortUrl && <p className="break-all text-sm text-muted-foreground">{shortUrl}</p>}
       {links.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-wrap gap-2">
           {links.map((link) => (
             <a
               key={link.link}
               href={link.link}
-              className="rounded-md border px-2 py-1 text-xs"
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
               target="_blank"
               rel="noreferrer"
             >
@@ -54,18 +61,14 @@ const PayerView = ({ invoice }: { invoice: Invoice }) => {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 };
 
-/**
- * The invoice waiting for the payer: the till asks after it until it is paid, then goes back to the
- * payment types with the payment on the order. Backing out cancels it.
- */
-const Waiting = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void }) => {
+const useInvoiceCheck = (invoice: Invoice, onDone: () => void) => {
   const queryClient = useQueryClient();
 
-  const { data: current = invoice } = useQuery({
+  const { data = invoice } = useQuery({
     queryKey: orpc.invoices.check.queryKey({ input: { id: invoice.id } }),
     queryFn: async () => {
       const checked = await orpc.invoices.check.call({ id: invoice.id });
@@ -81,6 +84,16 @@ const Waiting = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void }) 
       query.state.data?.status === 'pending' || !query.state.data ? CHECK_EVERY_MS : false,
   });
 
+  return data;
+};
+
+const Waiting = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void }) => {
+  const queryClient = useQueryClient();
+  const { currency } = useConfig();
+  const current = useInvoiceCheck(invoice, onDone);
+  const pending = current.status === 'pending';
+  const failure = STATUS_TEXT[current.status];
+
   const cancel = useMutation(
     orpc.invoices.cancel.mutationOptions({
       onSuccess: async () => {
@@ -92,37 +105,49 @@ const Waiting = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void }) 
   );
 
   return (
-    <>
-      <div className="flex items-center justify-between border-b pb-2 mb-2">
-        <span className="text-muted-foreground">
-          {STATUS_TEXT[current.status] ?? 'Төлбөр хүлээж байна…'}
-        </span>
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div>
+        <p className="mb-1 text-sm text-muted-foreground">QR код уншуулах</p>
+        <div className="flex aspect-square items-center justify-center rounded-lg border bg-background p-6">
+          {pending ? (
+            <QrCode invoice={current} />
+          ) : (
+            <IconBan className="size-20 text-muted-foreground" stroke={1} />
+          )}
+        </div>
+      </div>
+      <div className="flex flex-col justify-center gap-3">
+        <p className="text-sm font-medium text-muted-foreground">Захиалгийн дүн</p>
+        <div className="flex w-full items-center justify-between">
+          <p className="text-2xl font-bold tabular-nums">{formatMoney(current.amount, currency)}</p>
+          <Badge variant={pending ? 'warning' : 'muted'}>{STATUS_LABEL[current.status]}</Badge>
+        </div>
+        {failure && (
+          <Alert variant="destructive">
+            <IconAlertCircle />
+            <Alert.Title>{failure}</Alert.Title>
+          </Alert>
+        )}
+        {pending && <PayerLinks invoice={current} />}
         <Button
-          size="sm"
-          variant="ghost"
-
-          loading={cancel.isPending}
-          onClick={() =>
-            current.status === 'pending' ? cancel.mutate({ id: invoice.id }) : onDone()
-          }
+          variant="outline"
+          size="lg"
+          className="h-10 w-full"
+          disabled={cancel.isPending}
+          onClick={() => (pending ? cancel.mutate({ id: invoice.id }) : onDone())}
         >
-          <XIcon className="mr-1 h-4 w-4" />
-          {current.status === 'pending' ? 'Цуцлах' : 'Буцах'}
+          {cancel.isPending ? <Spinner size="sm" /> : <IconX />}
+          {pending ? 'Цуцлах' : 'Буцах'}
         </Button>
       </div>
-      {current.status === 'pending' && <PayerView invoice={current} />}
-    </>
+    </div>
   );
 };
 
-/** How much the invoice asks: what is left by default, never more. */
 const AskAmount = ({ gatewayId }: { gatewayId: string }) => {
   const queryClient = useQueryClient();
-  const setType = useSetAtom(currentPaymentTypeAtom);
   const { order, unpaid } = useActiveOrder();
-  const { currency } = useConfig();
-  const [text, setText] = useState(String(toMajor(unpaid, currency)));
-  const amount = Math.min(toMinor(Number(text.replace(/[^0-9.]/g, '')) || 0, currency), unpaid);
+  const entry = useAmountEntry(unpaid);
 
   const create = useMutation(
     orpc.invoices.create.mutationOptions({
@@ -134,48 +159,21 @@ const AskAmount = ({ gatewayId }: { gatewayId: string }) => {
   if (!order) return null;
 
   return (
-    <>
-      <div className="flex justify-between items-center p-1 pb-2 mb-4 border-b">
-        <div className="flex-auto">
-          <div className="flex items-center text-3xl font-black mb-2">
-            <span className="min-w-11 flex-none px-2">{currency === 'MNT' ? '₮' : currency}</span>
-            <Input
-              className="border-none px-2"
-              focus={false}
-              aria-label="Нэхэмжлэх дүн"
-              inputMode="decimal"
-              value={text}
-              onChange={(event) => setText(event.target.value.replace(/[^0-9.]/g, ''))}
-            />
-          </div>
-          <span className="text-muted-foreground">Интернэт холболт шаардлагатай</span>
-        </div>
-        <div className="flex flex-auto items-center justify-end space-x-2">
-          <Button
-            className="font-bold whitespace-nowrap"
-            loading={create.isPending}
-            onClick={() => create.mutate({ orderId: order.id, gatewayId, amount })}
-            disabled={amount <= 0}
-          >
-            QR үүсгэх
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Буцах"
-            className="px-2 h-8"
-            onClick={() => setType(null)}
-          >
-            <XIcon className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-      <Keys value={text} onChange={setText} />
-    </>
+    <div className="flex flex-col gap-4">
+      <PaymentTypeInput entry={entry} rest={unpaid - entry.amount} />
+      <p className="text-sm text-muted-foreground">Интернэт холболт шаардлагатай</p>
+      <AmountKeys entry={entry} />
+      <SubmitPayment
+        pending={create.isPending}
+        disabled={entry.amount <= 0}
+        onClick={() => create.mutate({ orderId: order.id, gatewayId, amount: entry.amount })}
+      >
+        QR үүсгэх
+      </SubmitPayment>
+    </div>
   );
 };
 
-/** An online payment through one of the POS's gateways: the amount, then the payer's QR. */
 export const GatewayEntry = ({ gatewayId }: { gatewayId: string }) => {
   const setType = useSetAtom(currentPaymentTypeAtom);
   const { order } = useActiveOrder();
@@ -185,7 +183,6 @@ export const GatewayEntry = ({ gatewayId }: { gatewayId: string }) => {
     enabled: Boolean(order),
   });
 
-  // The waiting invoice of this gateway, when the dialog was closed on it.
   const waiting = invoices.find(
     (invoice) => invoice.gatewayId === gatewayId && invoice.status === 'pending',
   );

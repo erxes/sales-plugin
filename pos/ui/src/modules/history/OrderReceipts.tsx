@@ -1,30 +1,24 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
-import { CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { onError } from '@/components/ui/use-toast';
+import { IconReceipt } from '@tabler/icons-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Badge, Button, Spinner, toast } from 'erxes-ui';
 import { useConfig } from '@/hooks/useConfig';
-import { formatNum, toMajor } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
 import { orpc } from '@/lib/orpc';
 import type { Receipt } from '@/lib/types';
+import type { BadgeTone } from './OrderBadges';
+import { PanelEmpty } from '@/modules/records/SidePanel';
 
-const STATUS: Record<Receipt['status'], string> = {
-  pending: 'Илгээж байна',
-  success: 'Амжилттай',
-  failed: 'Алдаатай',
-  unsent: 'Түр баримт',
-};
+const STATUS = {
+  pending: { label: 'Илгээж байна', tone: 'warning' },
+  success: { label: 'Амжилттай', tone: 'success' },
+  failed: { label: 'Алдаатай', tone: 'destructive' },
+  unsent: { label: 'Түр баримт', tone: 'secondary' },
+} as const satisfies Record<Receipt['status'], { label: string; tone: BadgeTone }>;
 
 const KIND: Record<Receipt['kind'], string> = { put: 'Баримт', return: 'Буцаалт' };
 
-/** Sends a failed receipt or return to PosAPI again. */
+const failed = (description: string) => toast({ variant: 'destructive', description });
+
 const Retry = ({ receipt }: { receipt: Receipt }) => {
   const queryClient = useQueryClient();
 
@@ -33,9 +27,9 @@ const Retry = ({ receipt }: { receipt: Receipt }) => {
       onSuccess: async (after) => {
         await queryClient.invalidateQueries({ queryKey: orpc.receipts.key() });
 
-        if (after.status === 'failed') onError(after.error ?? 'И-баримт дахин гарсангүй');
+        if (after.status === 'failed') failed(after.error ?? 'И-баримт дахин гарсангүй');
       },
-      onError: ({ message }) => onError(message),
+      onError: ({ message }) => failed(message),
     }),
   );
 
@@ -43,66 +37,54 @@ const Retry = ({ receipt }: { receipt: Receipt }) => {
     <Button
       size="sm"
       variant="outline"
-      className="h-7"
-      loading={retry.isPending}
+      disabled={retry.isPending}
       onClick={() => retry.mutate({ id: receipt.id })}
     >
+      {retry.isPending && <Spinner size="sm" />}
       Дахин илгээх
     </Button>
   );
 };
 
-/**
- * The order's eBarimt receipts and returns: each one's state, bill and amount, why it failed, and
- * a failed one sent again.
- */
-export const OrderReceipts = ({ orderId }: { orderId: string }) => {
+const ReceiptLine = ({ receipt }: { receipt: Receipt }) => {
   const { currency } = useConfig();
-
-  const { data: receipts = [] } = useQuery(
-    orpc.receipts.ofOrder.queryOptions({ input: { orderId } }),
-  );
-
-  if (!receipts.length) return null;
+  const inactive = Boolean(receipt.inactiveAt) && receipt.kind === 'put';
+  const status = STATUS[receipt.status];
 
   return (
-    <div>
-      <CardTitle className="pb-1">И-баримт</CardTitle>
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader className="border-b">
-            <TableRow>
-              <TableHead className="h-8">Төрөл</TableHead>
-              <TableHead className="h-8">Төлөв</TableHead>
-              <TableHead className="h-8">ДДТД</TableHead>
-              <TableHead className="h-8">Дүн</TableHead>
-              <TableHead className="h-8" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {receipts.map((receipt) => (
-              <TableRow className="border-b" key={receipt.id}>
-                <TableCell className="h-8">{KIND[receipt.kind]}</TableCell>
-                <TableCell className="h-8">
-                  {receipt.inactiveAt && receipt.kind === 'put'
-                    ? 'Идэвхгүй'
-                    : STATUS[receipt.status]}
-                  {receipt.error && <p className="text-xs text-destructive">{receipt.error}</p>}
-                </TableCell>
-                <TableCell className="h-8 break-all">{receipt.billId ?? '-'}</TableCell>
-                <TableCell className="h-8">
-                  {formatNum(toMajor(receipt.totalAmount, currency))}
-                </TableCell>
-                <TableCell className="h-8 text-right">
-                  {receipt.status === 'failed' && !receipt.inactiveAt && (
-                    <Retry receipt={receipt} />
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+    <div className="flex items-start gap-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+          {KIND[receipt.kind]}
+          {inactive ? (
+            <Badge variant="secondary">Идэвхгүй</Badge>
+          ) : (
+            <Badge variant={status.tone}>{status.label}</Badge>
+          )}
+        </div>
+        <div className="mt-1 break-all text-xs tabular-nums text-muted-foreground">
+          ДДТД: {receipt.billId ?? '—'}
+        </div>
+        {receipt.error && <p className="mt-1 text-xs text-destructive-text">{receipt.error}</p>}
       </div>
+      <div className="flex flex-col items-end gap-1.5">
+        <span className="text-sm font-semibold tabular-nums">
+          {formatMoney(receipt.totalAmount, currency)}
+        </span>
+        {receipt.status === 'failed' && !receipt.inactiveAt && <Retry receipt={receipt} />}
+      </div>
+    </div>
+  );
+};
+
+export const OrderReceipts = ({ receipts }: { receipts: Receipt[] }) => {
+  if (!receipts.length) return <PanelEmpty icon={IconReceipt}>И-баримт алга</PanelEmpty>;
+
+  return (
+    <div className="divide-y px-4 pb-3">
+      {receipts.map((receipt) => (
+        <ReceiptLine key={receipt.id} receipt={receipt} />
+      ))}
     </div>
   );
 };

@@ -1,26 +1,23 @@
+import { IconChevronDown, IconCircleCheck, IconPrinter } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, DropdownMenu, Spinner, toast } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { CheckCircleIcon, PrinterIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { SplitButton } from '@/components/ui/split-button';
-import { onError, toast } from '@/components/ui/use-toast';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useCartPrices } from '@/hooks/useCartPrices';
 import { useConfig } from '@/hooks/useConfig';
-import { formatMoney } from '@/lib/money';
 import { useSaveOrder } from '@/hooks/useSaveOrder';
 import { OUT_TYPES, SALE_TYPES } from '@/lib/constants';
+import { formatMoney } from '@/lib/money';
 import { orpc, refreshOrders } from '@/lib/orpc';
+import { PrintReceipt } from '@/modules/receipt/Receipt';
 import { cartAtom, cartChangedAtom } from '@/store/cart.store';
 import { orderTypeAtom, setInitialAtom } from '@/store/order.store';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom } from '@/store/ui.store';
-import { PrintReceipt } from '@/modules/receipt/Receipt';
 import { useKitchenTicket } from './KitchenTicket';
-import { OrderSettings } from './OrderSettings';
+import { SettingsTrigger } from './SettingsTrigger';
+import { shortNumber } from '@/lib/utils';
 
-/** Closes a stock-out order (spend, loss, reject): saved and closed with nothing paid. */
 const OrderFinish = ({ disabled }: { disabled: boolean }) => {
   const queryClient = useQueryClient();
   const setInitial = useSetAtom(setInitialAtom);
@@ -32,26 +29,71 @@ const OrderFinish = ({ disabled }: { disabled: boolean }) => {
         setInitial(config.pos.allowTypes[0]);
         await refreshOrders(queryClient);
       },
-      onError: ({ message }) => onError(message),
+      onError: ({ message }) => toast({ variant: 'destructive', description: message }),
     }),
   );
 
   const { save, loading } = useSaveOrder((order) => finish.mutate({ id: order.id }));
+  const pending = loading || finish.isPending;
 
   return (
     <Button
       size="lg"
-      className="col-span-2 h-14 w-full rounded-lg text-base"
-      loading={loading || finish.isPending}
-      disabled={disabled}
+      className="h-9 min-w-0 flex-1"
+      disabled={disabled || pending}
       onClick={() => save('finish')}
     >
+      {pending && <Spinner size="sm" />}
       Бүртгэж хаах
     </Button>
   );
 };
 
-/** Order (to the kitchen), print a bill for the customer, or pay. */
+const OrderButton = ({
+  loading,
+  disabled,
+  onOrder,
+  onBill,
+}: {
+  loading: boolean;
+  disabled: boolean;
+  onOrder: () => void;
+  onBill: () => void;
+}) => (
+  <div className="flex flex-none items-center gap-px">
+    <Button variant="outline" className="h-9" disabled={disabled} onClick={onOrder}>
+      {loading && <Spinner size="sm" />}
+      Захиалах
+    </Button>
+    <DropdownMenu>
+      <DropdownMenu.Trigger
+        disabled={disabled}
+        render={
+          <Button
+            variant="outline"
+            size="icon"
+            tone="muted"
+            aria-label="Захиалгын сонголт"
+            className="h-9 w-8"
+          />
+        }
+      >
+        <IconChevronDown />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end">
+        <DropdownMenu.Item onClick={onOrder}>
+          <IconCircleCheck />
+          Захиалах
+        </DropdownMenu.Item>
+        <DropdownMenu.Item onClick={onBill}>
+          <IconPrinter />
+          Түр баримт хэвлэх
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  </div>
+);
+
 export const BuyAction = () => {
   const [printing, setPrinting] = useState<string | null>(null);
   const cart = useAtomValue(cartAtom);
@@ -76,54 +118,39 @@ export const BuyAction = () => {
 
     if (pressed === 'customer') setPrinting(saved.id);
 
-    // Ordered, it goes to the kitchen and waits in the header and on its table: the till clears
-    // for the next order.
     if (pressed === 'order') {
       kitchen.printFor(saved);
       setInitial(config.pos.allowTypes[0]);
-      toast({ description: `#${saved.number.split('_')[1] ?? saved.number} захиалга бүртгэгдлээ` });
+      toast({
+        variant: 'success',
+        description: `${shortNumber(saved.number)} захиалга бүртгэгдлээ`,
+      });
     }
   });
 
   const disabled = loading || !cart.length;
 
   return (
-    <>
-      <div className="col-span-2 flex gap-2">
-        <OrderSettings />
-        <SplitButton
-          size="lg"
-          variant="outline"
-          className="flex-auto"
-          onClick={() => save('order')}
-          loading={loading && button !== 'pay'}
-          disabled={disabled || OUT_TYPES.includes(type)}
-          options={
-            <>
-              <DropdownMenuItem onClick={() => save('order')}>
-                <CheckCircleIcon size={16} className="mr-2" />
-                Захиалах
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => save('customer')}>
-                <PrinterIcon size={16} className="mr-2" />
-                Түр баримт хэвлэх
-              </DropdownMenuItem>
-            </>
-          }
-        >
-          Захиалах
-        </SplitButton>
-      </div>
+    <div className="col-span-2 flex items-center gap-2">
+      <SettingsTrigger />
+      <OrderButton
+        loading={loading && button !== 'pay'}
+        disabled={disabled || OUT_TYPES.includes(type)}
+        onOrder={() => save('order')}
+        onBill={() => save('customer')}
+      />
       {SALE_TYPES.includes(type) ? (
         <Button
           size="lg"
-          className="col-span-2 h-14 w-full justify-between rounded-lg px-5 text-base"
-          loading={loading && button === 'pay'}
+          className="h-9 min-w-0 flex-1 justify-between"
           disabled={disabled}
           onClick={() => (order && !changed ? openPayment() : save('pay'))}
         >
-          <span>Төлбөр авах</span>
-          <span className="tabular-nums">{formatMoney(total, currency)}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {loading && button === 'pay' && <Spinner size="sm" />}
+            <span className="truncate">Төлбөр төлөх</span>
+          </span>
+          <span className="flex-none tabular-nums">{formatMoney(total, currency)}</span>
         </Button>
       ) : (
         <OrderFinish disabled={disabled} />
@@ -132,6 +159,6 @@ export const BuyAction = () => {
         <PrintReceipt orderId={printing} kind="customer" onDone={() => setPrinting(null)} />
       )}
       {kitchen.element}
-    </>
+    </div>
   );
 };
