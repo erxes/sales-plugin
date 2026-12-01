@@ -1,7 +1,13 @@
 import type { Product } from '@erxes/core-contract';
 import { core } from '#/core.ts';
 import { logger } from '#/logger.ts';
-import { lookupProducts, withSubcategories } from '#/modules/deals/catalog.ts';
+import {
+  allPages,
+  lookupProducts,
+  productsInView,
+  productViews,
+  withSubcategories,
+} from '#/modules/deals/catalog.ts';
 
 // What pricing reads from core while it prices one purchase, each asked once. Pricing fails
 // closed: what core can't answer matches no plan, and the purchase sells at its own price.
@@ -15,23 +21,6 @@ const failClosed =
 
     return fallback;
   };
-
-type ProductPage = {
-  data: Product[];
-  pageInfo: { hasNextPage: boolean; endCursor: string | null };
-};
-
-/** Every page of a product list, from `cursor` on. */
-const allPages = async (
-  fetchPage: (cursor?: string) => Promise<ProductPage>,
-  cursor?: string,
-): Promise<Product[]> => {
-  const page = await fetchPage(cursor);
-
-  if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return page.data;
-
-  return [...page.data, ...(await allPages(fetchPage, page.pageInfo.endCursor))];
-};
 
 /** Each key's value, loaded once. */
 const memo = <V>() => {
@@ -72,30 +61,15 @@ export const pricingLookups = (orgId: string) => {
         : new Set<string>(),
     );
 
-  const productViews = () =>
-    client.views
-      .list({ recordType: 'product' })
-      .then((result) => result.data)
-      .catch(failClosed(orgId, 'product views', []));
-
   /** The products a shared product view holds now. */
   const segment = (viewId: string) =>
     segmentMemo(viewId, async () => {
-      const view = (await productViews()).find((each) => each.id === viewId);
+      const views = await productViews(orgId).catch(failClosed(orgId, 'product views', []));
+      const view = views.find((each) => each.id === viewId);
 
-      if (!view) return new Set<string>();
-
-      const found = await allPages((cursor) =>
-        client.products.list({
-          all: true,
-          limit: 100,
-          cursor,
-          ...(view.filter && { filter: JSON.stringify(view.filter) }),
-          ...(view.search && { search: view.search }),
-        }),
-      ).catch(failClosed(orgId, 'product view', []));
-
-      return new Set(found.map((product) => product.id));
+      return view
+        ? productsInView(orgId, view).catch(failClosed(orgId, 'product view', new Set<string>()))
+        : new Set<string>();
     });
 
   /** Active products of core's catalog: in a category, with tags, or every one. */

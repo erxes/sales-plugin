@@ -8,7 +8,8 @@ import { PlainField, SettingField } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { AUDIENCE, type AudienceField, type AudienceList, type Party } from './audience.ts';
 import type { PlanDraft } from './draft.ts';
-import { ContactsPicker, TagsPicker, ViewsPicker } from './fields.tsx';
+import { TagsPicker, ViewsPicker } from '~/components/groupPickers.tsx';
+import { ContactsPicker } from './fields.tsx';
 
 /** What a list asks of the buyer or broker, in words. */
 const useListLabel = () => {

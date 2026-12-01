@@ -4,29 +4,18 @@ import { Button, Input, Label, Select, useItemKeys } from 'erxes-ui';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
 import { ProductSelect } from '~/components/catalogPickers.tsx';
 import { Picker } from '~/components/Picker.tsx';
 import { CompanyPicker, CustomerPicker } from '~/components/pickers.tsx';
 import { FieldGrid, PlainField } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useMe } from '~/lib/me.ts';
+import { refusalOf } from '~/lib/refusal.ts';
 import { client, orpc } from '~/orpc.ts';
 import { type PlanDraft, planInputOf } from './draft.ts';
 import { TryResult } from './TryResult.tsx';
 
 type Item = { productId: string | null; quantity: number };
-
-/** A refused input: what the API said of each field. */
-const Refusal = z.object({
-  data: z.object({ issues: z.array(z.object({ message: z.string() })).min(1) }),
-});
-
-/** Each problem the API named in the plan as typed, or its message. */
-const refusalOf = (error: Error) =>
-  Refusal.safeParse(error)
-    .data?.data.issues.map((issue) => issue.message)
-    .join(' · ') ?? error.message;
 
 type BuyerKind = 'none' | 'customer' | 'company';
 

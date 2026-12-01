@@ -3,11 +3,17 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { stagePlaces } from '#/db/schema/places.ts';
 import { stages } from '#/db/schema/pipelines.ts';
-import { reads, writes } from '#/orpc.ts';
-import { dealFor } from '#/modules/deals/deals.service.ts';
+import { reads, readsCore, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, notFound, Removed } from '#/modules/shared.ts';
 import { assertTeams } from '#/modules/teams/teams.service.ts';
-import { Slip, StagePlacesInput, StagePlacesRow } from './schemas.ts';
+import { previewPlaces } from './preview.ts';
+import {
+  PlacedLine,
+  PlacesPreviewInput,
+  Slip,
+  StagePlacesInput,
+  StagePlacesRow,
+} from './schemas.ts';
 import { slipsFor } from './slips.ts';
 
 const manage = permission('pipeline.manage');
@@ -79,22 +85,23 @@ const remove = writes(manage)
     ),
   );
 
+/** What a stage set up this way would do to a deal's lines, before it is saved; read like `list`. */
+const preview = readsCore(permission('deal.view'), manage)
+  .route({
+    summary:
+      "Try a stage's split and place rules on products (amounts in smallest unit); nothing is kept",
+  })
+  .input(PlacesPreviewInput)
+  .output(z.array(PlacedLine))
+  .handler(({ input, context: { member } }) => previewPlaces(member.orgId, input));
+
 /** The slips the deal prints in its stage: none when the stage prints nothing. */
-const slips = reads(permission('deal.view'))
+const slips = readsCore(permission('deal.view'))
   .route({
     summary: 'Get the slips a deal prints per branch and department; amounts in smallest unit',
   })
   .input(z.object({ dealId: Id }))
   .output(z.array(Slip))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const { deal } = await dealFor(tx, member, input.dealId);
+  .handler(({ input, context: { member, inOrg } }) => slipsFor(member, inOrg, input.dealId));
 
-    const [config] = await tx
-      .select({ print: stagePlaces.print })
-      .from(stagePlaces)
-      .where(eq(stagePlaces.stageId, deal.stageId));
-
-    return config?.print ? slipsFor(tx, deal, config.print) : [];
-  });
-
-export const placeProcedures = { list, save, remove, slips };
+export const placeProcedures = { list, save, remove, preview, slips };

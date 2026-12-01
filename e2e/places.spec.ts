@@ -1,6 +1,6 @@
 import { expect, expectAccessible, pageAction, test, unique, unitIn } from './fixtures.ts';
 
-test('a stage places lines in a branch and prints its slip', async ({
+test('a stage places lines in a branch, tries its rule and prints its slip', async ({
   page,
   api,
   sales,
@@ -36,10 +36,30 @@ test('a stage places lines in a branch and prints its slip', async ({
   await expect(page.getByPlaceholder('Search')).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Stage', exact: true }).click();
   await page.getByRole('option', { name: 'Cooking' }).click();
+  await page.getByRole('tab', { name: 'Places' }).click();
   await page.getByRole('button', { name: 'Add rule' }).click();
   await page.getByRole('button', { name: /^Branch:/ }).click();
-  await page.getByPlaceholder('Search').fill(branch.name);
+  await page.getByRole('dialog', { name: 'Branch' }).getByPlaceholder('Search').fill(branch.name);
   await page.getByRole('option', { name: branch.name }).click();
+  // The rule folds to what it takes and where it goes.
+  await expect(page.getByRole('button', { name: /^Rule 1/ })).toContainText(
+    `Every product → ${branch.name}`,
+  );
+
+  // Trying the rule before saving: the soup would go to the kitchen, by rule 1.
+  await page.getByRole('tab', { name: 'Try it' }).click();
+  await page.getByRole('button', { name: /^Product:/ }).click();
+  await page.getByRole('dialog', { name: 'Product' }).getByPlaceholder('Search').fill(product.name);
+  await page.getByRole('option', { name: product.name }).click();
+  await page.getByRole('button', { name: 'Try', exact: true }).click();
+
+  const tried = page.getByRole('list', { name: 'Where the lines go' });
+
+  await expect(tried).toContainText(branch.name);
+  await expect(tried).toContainText('Rule 1');
+  await expectAccessible(page);
+
+  await page.getByRole('tab', { name: 'Slips' }).click();
   await page.getByRole('switch', { name: 'Print slips for deals in this stage' }).click();
   await page.getByLabel('Header').fill('Kitchen order');
   await expectAccessible(page);
@@ -72,6 +92,8 @@ test('a stage places lines in a branch and prints its slip', async ({
   // with no request in flight (trace of a dark run): the slips are asked for only after it.
   await expect(slip.getByText(branch.name)).toBeVisible({ timeout: 20_000 });
   await expect(slip.getByRole('cell', { name: product.name })).toBeVisible();
+  // Each line with its unit price: ₮80.00 for the soup.
+  await expect(slip.getByRole('cell', { name: /80\.00/ }).first()).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);
 });

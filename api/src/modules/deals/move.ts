@@ -16,6 +16,7 @@ import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, assertStageExit, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
 import { applyDefaultTick, dealColumns, dealFor } from './deals.service.ts';
+import { followLines } from './follow-lines.ts';
 import { refreshTotals, withoutOffers } from './lines.service.ts';
 import { keepRates, ratesOf } from './rates.service.ts';
 import { found } from '#/modules/shared.ts';
@@ -44,8 +45,8 @@ export const convertWhenWon = async (
 /**
  * Moves a deal to `stageId`, just before `beforeId` or last without it. Entering another
  * stage publishes moved, won or lost, splits and places its lines when the stage has product
- * places, issues or returns eBarimt receipts when the stage is set up for it, and settles the
- * deal's coupon and vouchers as it is won, lost or reopened.
+ * places (and prices them again), issues or returns eBarimt receipts when the stage is set up
+ * for it, and settles the deal's coupon and vouchers as it is won, lost or reopened.
  */
 export const moveDeal = async (
   tx: Tx,
@@ -78,7 +79,12 @@ export const moveDeal = async (
   if (changesStage) {
     await recordStageEntry(tx, member, moved, from, to);
     await applyDefaultTick(tx, moved.id, to);
-    await applyPlaces(tx, moved);
+
+    // Placed lines are priced where they now sell, before the receipt reads them.
+    if (await applyPlaces(tx, moved)) {
+      afterCommit(() => followLines(member.orgId, moved.id, member.userId));
+    }
+
     await publishStageEntry(tx, member, moved, from, to);
     await queueDealReceipt(tx, member, moved, afterCommit);
     await queueDealErkhet(tx, member, moved, afterCommit, 'moved');

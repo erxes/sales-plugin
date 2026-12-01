@@ -172,27 +172,46 @@ test('labels save at once, and keep what the form holds', async ({ page, sales, 
   expect(errors).toEqual([]);
 });
 
-test('a stage’s product places are edited and removed', async ({ page, sales, errors }) => {
+test('a stage’s product places are edited and removed', async ({ page, api, sales, errors }) => {
   const board = await sales.boards.create({ name: `Board ${unique()}` });
   const stages = [{ name: 'Cooking' }];
   const { id } = await sales.pipelines.create({ boardId: board.id, name: 'Orders', stages });
   const [stage] = (await sales.pipelines.get({ id })).stages;
   const title = `${board.name} / Orders / Cooking`;
 
-  await sales.places.save({ stageId: stage?.id ?? '', packageField: 'pack' });
+  const pack = await api.dataFields.create({
+    recordType: 'core.product',
+    key: `pack${unique()}`,
+    label: `Pack ${unique()}`,
+    type: 'number',
+  });
+
+  await sales.places.save({ stageId: stage?.id ?? '' });
   await page.goto('/sales/settings/places');
   await openRow(page, title);
-  await textbox(page, 'Package size field').fill('case');
+  await page.getByRole('tab', { name: 'Packages' }).click();
+  await page.getByRole('button', { name: /^Package size field:/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Package size field' })
+    .getByPlaceholder('Search')
+    .fill(pack.label);
+  await page.getByRole('option', { name: pack.label }).click();
+  await page.getByRole('tab', { name: 'Slips' }).click();
   await page.getByRole('switch', { name: 'Print slips for deals in this stage' }).click();
   await textbox(page, 'Header').fill('Kitchen');
   await button(page, 'Save').click();
   await expect(page.getByRole('row', { name: title })).toContainText('Prints');
   await openRow(page, title);
-  await expect(textbox(page, 'Package size field')).toHaveValue('case');
+  await page.getByRole('tab', { name: 'Packages' }).click();
+  await expect(page.getByRole('button', { name: /^Package size field:/ })).toContainText(
+    pack.label,
+  );
+  await page.getByRole('tab', { name: 'Slips' }).click();
   await expect(textbox(page, 'Header')).toHaveValue('Kitchen');
-  await page.goBack();
-  await menu(page, title, 'Delete');
+  // Each tab is in the address, so the page's own Delete leads back to the list.
+  await button(page, 'Delete').click();
   await button(page, 'Confirm').click();
+  await expect(page).toHaveURL(/\/sales\/settings\/places$/);
   await expect(page.getByRole('row', { name: title })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
