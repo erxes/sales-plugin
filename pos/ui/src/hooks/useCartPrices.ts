@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import { orpc } from '@/lib/orpc';
 import type { OrderItem } from '@/lib/types';
 import { cartAtom, cartChangedAtom, cartTotalAtom } from '@/store/cart.store';
+import { pulledAtAtom } from '@/store/config.store';
 import { useActiveOrder } from './useActiveOrder';
 import { useSettledOrderInput } from './useOrderInput';
 
@@ -32,9 +33,14 @@ export const useCartPrices = () => {
   const { order } = useActiveOrder();
   const input = useSettledOrderInput();
   const saved = order && !changed ? order : null;
+  const pulledAt = useAtomValue(pulledAtAtom);
 
   const { data: preview } = useQuery({
-    ...orpc.orders.preview.queryOptions({ input }),
+    ...orpc.orders.preview.queryOptions({
+      input,
+      // The hub prices it at the config it has: a config it pulls prices the cart again.
+      queryKey: [...orpc.orders.preview.queryKey({ input }), pulledAt],
+    }),
     enabled: !saved && input.items.length > 0,
     placeholderData: keepPreviousData,
     retry: false,

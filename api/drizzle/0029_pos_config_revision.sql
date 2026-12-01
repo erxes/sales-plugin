@@ -1,0 +1,1 @@
+ALTER TABLE "sales_pos" ADD COLUMN "config_revision" integer DEFAULT 0 NOT NULL;

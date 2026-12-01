@@ -57,6 +57,7 @@ const posOf = (fields: Partial<PosDetail> = {}): PosDetail => ({
   paymentGatewayIds: [],
   ebarimtId: null,
   lastSyncedAt: null,
+  configRevision: 0,
   createdBy: 'user-1',
   createdAt: now,
   updatedAt: now,

@@ -67,6 +67,12 @@ export const ClientConfig = z.object({
 
 export type ClientConfig = z.infer<typeof ClientConfig>;
 
+/**
+ * `GET /pos-client/config/revision`: counts the changes to the POS's config. The config carries
+ * the one it was built at (`pos.configRevision`); the hub pulls again when the two differ.
+ */
+export const ConfigRevision = z.object({ revision: z.int().min(0) });
+
 /** `POST /pos-client/orders`: each pushed order's id in sales, or why it was refused. */
 export const PushOrdersAnswer = z.object({
   orders: z.array(

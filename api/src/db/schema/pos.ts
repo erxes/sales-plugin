@@ -147,6 +147,12 @@ export const pos = table(
     ...paymentChoice(),
     /** When the POS client last pulled its settings. */
     lastSyncedAt: timestamp({ withTimezone: true }),
+    /**
+     * Counts the changes to what its till pulls: its settings, menu, tables and till passwords,
+     * and the organisation's products, pricing plans and receipt rules
+     * (`modules/pos/client/revision.ts`). Its hub pulls the config again when this moves.
+     */
+    configRevision: integer().notNull().default(0),
     createdBy: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

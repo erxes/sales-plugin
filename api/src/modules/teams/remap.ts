@@ -5,6 +5,7 @@ import { erkhetStageConfigs } from '#/db/schema/erkhet.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { stagePlaces } from '#/db/schema/places.ts';
 import { pos, posOrders } from '#/db/schema/pos.ts';
+import { nextRevision } from '#/modules/pos/client/revision.ts';
 
 /** Old team id → the core unit it became. */
 type Moves = Map<string, string>;
@@ -104,6 +105,8 @@ export const remapTeams = async (tx: Tx, moves: Moves) => {
       allowBranchIds: many(pos.allowBranchIds),
       branchId: one(pos.branchId),
       departmentId: one(pos.departmentId),
+      // Its till's config names them.
+      ...nextRevision,
     })
     .where(or(arrayOverlaps(pos.allowBranchIds, moved), eitherOne(pos.branchId, pos.departmentId)));
   await tx

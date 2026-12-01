@@ -3,8 +3,11 @@ import { atomWithQuery } from 'jotai-tanstack-query';
 import { orpc } from '@/lib/orpc';
 import { posIdAtom, sessionTokenAtom } from './session.store';
 
-/** The POSes the hub sells for. */
-const configsQueryAtom = atomWithQuery(() => orpc.configs.list.queryOptions());
+/** The POSes the hub sells for, asked every 10 s: a config the hub pulled shows as a new `pulledAt`. */
+const configsQueryAtom = atomWithQuery(() => ({
+  ...orpc.configs.list.queryOptions(),
+  refetchInterval: 10_000,
+}));
 
 /** The hub's POSes, or null while they load or when the hub is out of reach. */
 export const configsAtom = atom((get) => get(configsQueryAtom).data ?? null);
@@ -24,12 +27,29 @@ export const currentPosIdAtom = atom((get) => {
   return poses.some((pos) => pos.id === picked) ? picked : (poses[0]?.id ?? null);
 });
 
-const configQueryAtom = atomWithQuery((get) => {
+/** When the hub last pulled the device's POS config; null until the hub says. */
+export const pulledAtAtom = atom((get) => {
   const posId = get(currentPosIdAtom);
 
+  return (
+    get(configsAtom)
+      ?.find((pos) => pos.id === posId)
+      ?.pulledAt.getTime() ?? null
+  );
+});
+
+const configQueryAtom = atomWithQuery((get) => {
+  const input = { posId: get(currentPosIdAtom) ?? '' };
+
   return {
-    ...orpc.configs.current.queryOptions({ input: { posId: posId ?? '' } }),
-    enabled: Boolean(posId),
+    ...orpc.configs.current.queryOptions({
+      input,
+      // Each pull on the hub is a config to read again: what erxes saved reaches the till.
+      queryKey: [...orpc.configs.current.queryKey({ input }), get(pulledAtAtom)],
+      // The POS's last config shows until the new one comes, so selling goes on meanwhile.
+      placeholderData: (previous) => (previous?.pos.id === input.posId ? previous : undefined),
+    }),
+    enabled: Boolean(input.posId),
   };
 });
 

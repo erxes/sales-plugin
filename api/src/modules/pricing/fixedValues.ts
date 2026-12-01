@@ -8,6 +8,7 @@ import { pricingFixedValues, pricingPlans } from '#/db/schema/pricing.ts';
 import { lookupProducts } from '#/modules/deals/catalog.ts';
 import { callsCore, readsCore, writes } from '#/orpc.ts';
 import { columnsOf, CountedPage, found, Id, Removed } from '#/modules/shared.ts';
+import { configChanged } from '#/modules/pos/client/revision.ts';
 import { pricingLookups } from './lookups.ts';
 import { productsOfPlan } from './products.ts';
 import { FixedValueInput, FixedValueRow } from './schemas.ts';
@@ -107,14 +108,17 @@ const valuesOf = (product: Product | undefined) => ({
   unitPrice: product?.price ?? 0,
 });
 
-/** Writes the fixed prices, each replacing the product's one on the plan. */
-const upsert = (
+/**
+ * Writes the fixed prices, each replacing the product's one on the plan. A POS base plan's are in
+ * the prices its tills pull.
+ */
+const upsert = async (
   tx: Tx,
   member: PluginMember,
   planId: string,
   values: (z.infer<typeof FixedValueInput> & ReturnType<typeof valuesOf>)[],
-) =>
-  tx
+) => {
+  const saved = await tx
     .insert(pricingFixedValues)
     .values(
       values.map((value) => ({ ...value, orgId: member.orgId, planId, createdBy: member.userId })),
@@ -130,6 +134,11 @@ const upsert = (
       },
     })
     .returning(columns);
+
+  await configChanged(tx);
+
+  return saved;
+};
 
 /** Sets products' fixed prices on the plan, each replacing the one it had. */
 const save = callsCore(manage)
@@ -165,14 +174,18 @@ const remove = writes(manage)
   .route({ summary: "Remove a product's fixed price from a pricing plan" })
   .input(z.object({ id: Id }))
   .output(Removed)
-  .handler(async ({ input, context: { tx } }) =>
-    found('fixed price')(
+  .handler(async ({ input, context: { tx } }) => {
+    const removed = found('fixed price')(
       await tx
         .delete(pricingFixedValues)
         .where(eq(pricingFixedValues.id, input.id))
         .returning({ id: pricingFixedValues.id }),
-    ),
-  );
+    );
+
+    await configChanged(tx);
+
+    return removed;
+  });
 
 /** The product with exactly this code, or none. */
 const productByCode = async (orgId: string, code: string) => {

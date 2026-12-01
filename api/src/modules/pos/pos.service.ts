@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { pos, posOrders, posSlots, productGroups } from '#/db/schema/pos.ts';
 import { columnsOf, found } from '#/modules/shared.ts';
+import { configChanged } from './client/revision.ts';
 import type { GroupInput, SlotInput } from './schemas.ts';
 
 const columns = columnsOf(pos);
@@ -57,6 +58,8 @@ export const saveGroups = async (
       .values(groups.map((group, order) => ({ ...group, id: ids[order], order, orgId, posId })));
   }
 
+  await configChanged(tx, eq(pos.id, posId));
+
   return tx
     .select(columnsOf(productGroups))
     .from(productGroups)
@@ -81,6 +84,8 @@ export const saveSlots = async (
       .insert(posSlots)
       .values(slots.map((slot, index) => ({ ...slot, id: ids[index], orgId, posId })));
   }
+
+  await configChanged(tx, eq(pos.id, posId));
 
   return tx
     .select(columnsOf(posSlots))
