@@ -1728,5 +1728,7 @@
   "pos-delivery-product": "Хүргэлтийн бараа",
   "pos-delivery-location-field": "Байршлыг хадгалах талбар",
   "pos-delivery-location-field-hint": "Хүргэх байршлыг өргөрөг,уртраг хэлбэрээр авах хэлцлийн талбар.",
-  "stage-not-shown": "Таны харах эрхгүй урсгалын үе шат"
+  "stage-not-shown": "Таны харах эрхгүй урсгалын үе шат",
+  "fold-stage": "{{stage}} үе шатыг хураах",
+  "unfold-stage": "{{stage}} үе шатыг дэлгэх"
 }

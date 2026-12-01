@@ -1,5 +1,5 @@
 import { useDroppable } from '@dnd-kit/core';
-import { IconLock, IconPlus } from '@tabler/icons-react';
+import { IconChevronsLeft, IconChevronsRight, IconLock, IconPlus } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, cn, Skeleton, useMoney } from 'erxes-ui';
 import { memo } from 'react';
@@ -12,8 +12,18 @@ import { DealCard } from './DealCard.tsx';
 
 const PAGE = 30;
 
-/** The stage's name, its deals' count and totals, and adding a deal to it. */
-const ColumnHeader = ({ stage, onAdd }: { stage: Stage; onAdd?: (stageId: string) => void }) => {
+const COUNT = 'rounded-full bg-background px-1.5 text-xs tabular-nums text-muted-foreground';
+
+/** The stage's name, its deals' count and totals, folding it, and adding a deal to it. */
+const ColumnHeader = ({
+  stage,
+  onFold,
+  onAdd,
+}: {
+  stage: Stage;
+  onFold: (stageId: string) => void;
+  onAdd?: (stageId: string) => void;
+}) => {
   const { t } = useTranslation('sales');
   const money = useMoney();
 
@@ -22,20 +32,30 @@ const ColumnHeader = ({ stage, onAdd }: { stage: Stage; onAdd?: (stageId: string
       <span className="flex items-center gap-2">
         <StageDot color={stage.color} />
         <span className="truncate text-sm font-semibold">{stage.name}</span>
-        <span className="rounded-full bg-background px-1.5 text-xs tabular-nums text-muted-foreground">
-          {stage.dealCount}
-        </span>
-        {onAdd && (
+        <span className={COUNT}>{stage.dealCount}</span>
+        <span className="ml-auto flex shrink-0 items-center">
           <Button
             variant="ghost"
             size="icon"
-            className="ml-auto size-7"
-            aria-label={t('add-deal-to', 'Add a deal to {{stage}}', { stage: stage.name })}
-            onClick={() => onAdd(stage.id)}
+            className="size-7"
+            aria-expanded
+            aria-label={t('fold-stage', 'Fold {{stage}}', { stage: stage.name })}
+            onClick={() => onFold(stage.id)}
           >
-            <IconPlus className="size-4" />
+            <IconChevronsLeft className="size-4" />
           </Button>
-        )}
+          {onAdd && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t('add-deal-to', 'Add a deal to {{stage}}', { stage: stage.name })}
+              onClick={() => onAdd(stage.id)}
+            >
+              <IconPlus className="size-4" />
+            </Button>
+          )}
+        </span>
       </span>
       <span className="text-xs tabular-nums text-muted-foreground">
         {stage.amounts.map((total) => money(total.amount, total.currency)).join(' · ') || ' '}
@@ -44,12 +64,60 @@ const ColumnHeader = ({ stage, onAdd }: { stage: Stage; onAdd?: (stageId: string
   );
 };
 
+const COLUMN =
+  'flex h-full shrink-0 flex-col overflow-hidden rounded-xl border-t-3 border-t-(--stage-color) bg-muted/40 transition duration-150';
+
+const TARGET = 'bg-primary/5 inset-ring-2 inset-ring-primary/30';
+
+/**
+ * A folded stage: a narrow strip with its name and count, which unfolds on a click. It loads no
+ * deals; a card dropped on it still moves there.
+ */
+export const FoldedColumn = memo(function FoldedColumn({
+  stage,
+  locked,
+  onFold,
+}: {
+  stage: Stage;
+  locked: string | null;
+  onFold: (stageId: string) => void;
+}) {
+  const { t } = useTranslation('sales');
+  const { setNodeRef, isOver } = useDroppable({ id: stage.id, disabled: Boolean(locked) });
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={stage.name}
+      className={cn(COLUMN, 'w-11', isOver && TARGET, locked && 'opacity-60')}
+      style={{ '--stage-color': stage.color }}
+    >
+      <button
+        type="button"
+        aria-expanded={false}
+        aria-label={t('unfold-stage', 'Unfold {{stage}}', { stage: stage.name })}
+        title={stage.name}
+        onClick={() => onFold(stage.id)}
+        className="flex min-h-0 flex-1 flex-col items-center gap-2 px-1 pt-2.5 pb-2 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <IconChevronsRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className={COUNT}>{stage.dealCount}</span>
+        <span className="text-vertical flex min-h-0 items-center gap-2 text-sm font-semibold">
+          <StageDot color={stage.color} />
+          <span className="truncate">{stage.name}</span>
+        </span>
+      </button>
+    </section>
+  );
+});
+
 export const StageColumn = memo(function StageColumn({
   stage,
   locked,
   labels,
   filters,
   onOpen,
+  onFold,
   onAdd,
 }: {
   stage: Stage;
@@ -58,6 +126,7 @@ export const StageColumn = memo(function StageColumn({
   labels: Label[];
   filters: DealListInput;
   onOpen: (id: string) => void;
+  onFold: (stageId: string) => void;
   onAdd?: (stageId: string) => void;
 }) {
   const { t } = useTranslation('sales');
@@ -80,14 +149,10 @@ export const StageColumn = memo(function StageColumn({
     <section
       ref={setNodeRef}
       aria-label={stage.name}
-      className={cn(
-        'flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-xl border-t-3 border-t-(--stage-color) bg-muted/40 transition duration-150',
-        target && 'bg-primary/5 inset-ring-2 inset-ring-primary/30',
-        locked && 'opacity-60',
-      )}
+      className={cn(COLUMN, 'w-72', target && TARGET, locked && 'opacity-60')}
       style={{ '--stage-color': stage.color }}
     >
-      <ColumnHeader stage={stage} onAdd={onAdd} />
+      <ColumnHeader stage={stage} onFold={onFold} onAdd={onAdd} />
       <div className="styled-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {/* Said, not a tooltip: a pointer that is dragging a card hovers nothing. */}
         {locked && (

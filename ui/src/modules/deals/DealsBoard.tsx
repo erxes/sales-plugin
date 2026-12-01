@@ -10,17 +10,41 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { cn, Skeleton } from 'erxes-ui';
-import { useState } from 'react';
+import { cn, Skeleton, storedFamily } from 'erxes-ui';
+import { useAtom } from 'jotai';
+import { useCallback, useState } from 'react';
+import { z } from 'zod';
 import { ErrorState } from '~/components/States.tsx';
 import type { Deal, DealListInput, Label } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { CARD, CardBody, CardContacts } from './DealCard.tsx';
 import { glideToCard, pointerSlot } from './boardDrag.ts';
 import { useBoardSortList } from './boardSpeech.ts';
-import { StageColumn } from './StageColumn.tsx';
+import { FoldedColumn, StageColumn } from './StageColumn.tsx';
 import { useMoveLock } from './stageMoves.tsx';
 import { findCachedDeal, orderFor, useBoardMove } from './useBoardMove.ts';
+
+/** The stages folded on each pipeline's board, kept in this browser. */
+const foldedStages = storedFamily({
+  key: 'erxes:sales:folded-stages',
+  schema: z.array(z.string().max(200)).max(500),
+  initial: [],
+});
+
+/** The stages folded on the pipeline's board, and folding or unfolding one. */
+const useFoldedStages = (pipelineId: string) => {
+  const [folded, setFolded] = useAtom(foldedStages(pipelineId));
+
+  const toggle = useCallback(
+    (stageId: string) =>
+      setFolded((now) =>
+        now.includes(stageId) ? now.filter((id) => id !== stageId) : [...now, stageId],
+      ),
+    [setFolded],
+  );
+
+  return { folded, toggle };
+};
 
 const useBoardSensors = () =>
   useSensors(
@@ -85,7 +109,8 @@ const useCardDrag = () => {
 
 /**
  * A pipeline's deals as a board, one column per stage: drag a card to where it
- * goes, in its own stage or another. The card lands at once.
+ * goes, in its own stage or another. The card lands at once. A stage folds to a narrow strip
+ * and stays folded in this browser.
  */
 export const DealsBoard = ({
   pipelineId,
@@ -105,6 +130,7 @@ export const DealsBoard = ({
   const { dragging, dropAnimation, ...handlers } = useCardDrag();
   const sortList = useBoardSortList(stages.data ?? []);
   const lockOf = useMoveLock();
+  const { folded, toggle } = useFoldedStages(pipelineId);
   // While a card drags, the stages it may not go to refuse it.
   const from = stages.data?.find((stage) => stage.id === dragging?.stageId);
 
@@ -128,17 +154,27 @@ export const DealsBoard = ({
           dragging && 'cursor-grabbing',
         )}
       >
-        {stages.data.map((stage) => (
-          <StageColumn
-            key={stage.id}
-            stage={stage}
-            locked={lockOf(from, stage)}
-            labels={labels}
-            filters={filters}
-            onOpen={onOpen}
-            onAdd={onAdd}
-          />
-        ))}
+        {stages.data.map((stage) =>
+          folded.includes(stage.id) ? (
+            <FoldedColumn
+              key={stage.id}
+              stage={stage}
+              locked={lockOf(from, stage)}
+              onFold={toggle}
+            />
+          ) : (
+            <StageColumn
+              key={stage.id}
+              stage={stage}
+              locked={lockOf(from, stage)}
+              labels={labels}
+              filters={filters}
+              onOpen={onOpen}
+              onFold={toggle}
+              onAdd={onAdd}
+            />
+          ),
+        )}
       </div>
       <DragOverlay dropAnimation={dropAnimation}>
         {dragging && (

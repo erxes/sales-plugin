@@ -302,4 +302,33 @@ describe('DealsBoard', () => {
     await vi.waitFor(() => expect(column('Won')?.textContent).toContain(why));
     expect(column('Lead')?.textContent).not.toContain(why);
   });
+
+  it('folds a stage to a strip that loads no deals, and keeps it folded until it unfolds', async () => {
+    const board = (
+      <DealsBoard pipelineId="pipe-fold" labels={[]} filters={{}} onOpen={() => undefined} />
+    );
+
+    await render(board);
+    await vi.waitFor(() => expect(buttonNamed('Acme renewal')).toBeDefined());
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Fold Lead"]')?.click();
+    });
+
+    const unfold = document.querySelector<HTMLButtonElement>('button[aria-label="Unfold Lead"]');
+
+    expect(unfold?.getAttribute('aria-expanded')).toBe('false');
+    expect(column('Lead')?.textContent).toContain('1');
+    expect(buttonNamed('Acme renewal')).toBeUndefined();
+
+    // The board drawn again (another visit) keeps the stage folded.
+    await render(board);
+    expect(document.querySelector('button[aria-label="Unfold Lead"]')).not.toBeNull();
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Unfold Lead"]')?.click();
+    });
+
+    await vi.waitFor(() => expect(buttonNamed('Acme renewal')).toBeDefined());
+  });
 });

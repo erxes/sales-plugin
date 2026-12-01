@@ -13,13 +13,16 @@ import { DEAL_TYPE } from './record/dealRecord.ts';
 /** The deals' Display menu and `useListDisplay`: a board, a table or a timeline. */
 export const DEALS_DISPLAY = 'sales-deals';
 
-/** The displays deals offer, in erxes-ui's default order; the timeline is old erxes' Gantt view. */
+/**
+ * The displays deals offer; the first, the board, shows until the member picks another. The
+ * timeline is old erxes' Gantt view.
+ */
 export const useDealDisplays = () => {
   const { t } = useTranslation('sales');
 
   return [
-    'table',
     'board',
+    'table',
     { key: 'timeline', label: t('timeline', 'Timeline'), icon: IconTimelineEvent },
   ] as const;
 };

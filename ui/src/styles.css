@@ -6,3 +6,8 @@
 @import 'erxes-ui/theme.css' theme(inline);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source '.';
+
+/* A folded board column's stage name, read top to bottom (StageColumn's FoldedColumn). */
+@utility text-vertical {
+  writing-mode: vertical-rl;
+}
