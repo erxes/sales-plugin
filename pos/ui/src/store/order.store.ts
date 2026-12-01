@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 import type { Order, OrderType } from '@/lib/types';
@@ -66,7 +67,9 @@ export const openOrderAtom = atom(null, (get, set, order: Order) => {
   set(slotCodeAtom, order.slotCode);
   set(descriptionAtom, order.description ?? '');
   set(isPreAtom, order.isPre);
-  set(dueAtAtom, order.dueAt ? order.dueAt.toISOString().slice(0, 16) : '');
+  // The field keeps the local time it shows, as `new Date(dueAt)` reads it back on save; an ISO
+  // string is UTC and moved the time by the offset each time the order opened.
+  set(dueAtAtom, order.dueAt ? format(order.dueAt, "yyyy-MM-dd'T'HH:mm") : '');
   set(directDiscountAtom, order.directDiscount);
 
   if (order.directDiscount) set(directIsAmountAtom, order.directIsAmount);
