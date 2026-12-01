@@ -7,7 +7,13 @@ import { menuOf } from './catalog';
 
 const SCAN_GAP = 50;
 
-const dialogOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+// A dialog the cashier has open takes the keys. A toast doesn't: erxes-ui's are non-modal
+// dialogs (`aria-modal="false"`), and one shows after every order, so the next customer's
+// scans would be lost while it does.
+const dialogOpen = () =>
+  document.querySelector(
+    '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])',
+  ) !== null;
 
 export const BarcodeListener = ({ children }: { children: ReactNode }) => {
   const { config } = useConfig();
