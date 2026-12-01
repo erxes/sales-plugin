@@ -54,6 +54,17 @@ const Answer = ({ check: { asked, isFetching, error, company } }: { check: Compa
   );
 };
 
+/**
+ * A company's number as the tax office knows it, typed: a registration number (7 digits, or two
+ * Cyrillic letters and 8 digits, УБ99112233) or a taxpayer number of up to 14 digits, as the API
+ * takes them (`api/src/modules/ebarimt/posapi.ts`). Spaces and other marks go; letters stay.
+ */
+const registerOf = (typed: string) =>
+  typed
+    .replace(/[^\dА-ЯЁӨҮ]/giu, '')
+    .toUpperCase()
+    .slice(0, 14);
+
 export const CheckRegister = ({ check }: { check: CompanyCheck }) => {
   const [current, setCurrent] = useState(check.asked ?? '');
 
@@ -74,11 +85,10 @@ export const CheckRegister = ({ check }: { check: CompanyCheck }) => {
           variant="bordered"
           className="h-9 flex-auto"
           id="registerNumber"
-          placeholder="Жишээ: 1234567"
+          placeholder="Жишээ: 1234567, УБ99112233"
           disabled={check.isFetching}
-          inputMode="numeric"
           value={current}
-          onChange={(event) => setCurrent(event.target.value.replace(/\D/g, '').slice(0, 12))}
+          onChange={(event) => setCurrent(registerOf(event.target.value))}
         />
         <Button
           className="h-9 flex-none"
