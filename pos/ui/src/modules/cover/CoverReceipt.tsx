@@ -3,6 +3,7 @@ import { formatDate } from '@/lib/dates';
 import { formatNum, toMajor } from '@/lib/money';
 import type { Cover, CoverDetail } from '@/lib/types';
 import { paymentLabel } from '@/modules/payment/labels';
+import { differenceText } from './coverUi';
 
 const Row = ({ cells }: { cells: [string, string, string] }) => (
   <div className="flex items-center receipt-print__row">
@@ -47,7 +48,7 @@ const DetailSection = ({ detail }: { detail: CoverDetail }) => {
       <Row
         cells={[
           money(detail.expected),
-          money(detail.expected - detail.counted),
+          differenceText(toMajor(detail.expected - detail.counted, currency)),
           money(detail.counted),
         ]}
       />

@@ -35,13 +35,15 @@ export const AmountInput = ({
   />
 );
 
+/**
+ * A payment's count against what the system expected, as the cashier reads it on screen and on
+ * the cover's receipt: −5,000 short, +3,000 over. `short` is the expected less the counted.
+ */
+export const differenceText = (short: number) =>
+  `${short > 0 ? '−' : short < 0 ? '+' : ''}${formatNum(Math.abs(short))}`;
+
 export const Difference = ({ value, pending = false }: { value: number; pending?: boolean }) => {
   if (pending) return <span className="text-muted-foreground">Тоолоогүй</span>;
-
-  let sign = '';
-
-  if (value > 0) sign = '−';
-  else if (value < 0) sign = '+';
 
   return (
     <span
@@ -52,8 +54,7 @@ export const Difference = ({ value, pending = false }: { value: number; pending?
         value < 0 && 'text-warning-text',
       )}
     >
-      {sign}
-      {formatNum(Math.abs(value))}
+      {differenceText(value)}
     </span>
   );
 };
