@@ -1,56 +1,76 @@
+import {
+  type Icon,
+  IconBuildingBank,
+  IconChevronRight,
+  IconCoins,
+  IconGift,
+  IconQrcode,
+  IconWallet,
+} from '@tabler/icons-react';
+import { Button } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
-import { CoinsIcon, GiftIcon, type LucideIcon, QrCodeIcon, Wallet } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
 import { OFFLINE_HINT, useOnline } from '@/hooks/useSyncStatus';
 import { currentPaymentTypeAtom } from '@/store/ui.store';
-import { GATEWAY_PREFIX } from './labels';
+import { GATEWAY_PREFIX, isBank, paymentLabel } from './labels';
 import { usePointsLimit } from './usePointsLimit';
 
 const Term = ({
-  Icon,
+  icon: TermIcon,
   title,
   hint,
   type,
   disabled,
 }: {
-  Icon: LucideIcon;
+  icon: Icon;
   title: string;
-  hint: string;
+  hint?: string;
   type: string;
   disabled: boolean;
 }) => {
   const setType = useSetAtom(currentPaymentTypeAtom);
 
   return (
-    <button
-      type="button"
-      className="flex h-20 items-center gap-3 rounded-xl border bg-background px-4 text-left transition-[border-color,transform] hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+    <Button
+      variant="outline"
+      size="lg"
+      className="h-auto w-full justify-between"
       onClick={() => setType(type)}
       disabled={disabled}
     >
-      <span className="flex size-11 flex-none items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Icon className="size-5" aria-hidden />
+      <span className="flex min-w-0 items-center gap-3 py-1.5">
+        <span className="flex size-10 flex-none items-center justify-center rounded-md bg-primary/10 text-primary-text">
+          <TermIcon className="size-5" />
+        </span>
+        <span className="min-w-0 text-left">
+          <span className="block truncate">{title}</span>
+          {hint && (
+            <span className="block truncate text-xs font-normal text-muted-foreground">{hint}</span>
+          )}
+        </span>
       </span>
-      <span className="min-w-0">
-        <span className="block truncate font-semibold">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
-      </span>
-    </button>
+      <IconChevronRight className="text-muted-foreground" />
+    </Button>
   );
 };
 
-/** A points payment type: what the buyer's points may still pay, or why they can't. */
 const PointsTerm = ({ title, type }: { title: string; type: string }) => {
   const { maxAmount, hint } = usePointsLimit(type);
 
-  return <Term Icon={GiftIcon} title={title} hint={hint} type={type} disabled={maxAmount <= 0} />;
+  return <Term icon={IconGift} title={title} hint={hint} type={type} disabled={maxAmount <= 0} />;
 };
 
-/**
- * Cash, the POS's payment types, the buyer's points and its online gateways (QPay and others);
- * points and gateways need the internet.
- */
+const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+  <>
+    <p className="pb-2 pt-6 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      {title}
+    </p>
+    <div className="grid grid-cols-2 gap-3">{children}</div>
+  </>
+);
+
 export const SelectPaymentType = () => {
   const { config } = useConfig();
   const { unpaid } = useActiveOrder();
@@ -61,18 +81,11 @@ export const SelectPaymentType = () => {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <Term
-          Icon={Wallet}
-          title="Бэлнээр"
-          hint="Хариулт тооцно"
-          type="cash"
-          disabled={unpaid <= 0}
-        />
+        <Term icon={IconWallet} title="Бэлнээр" type="cash" disabled={unpaid <= 0} />
         {types.map((one) => (
           <Term
-            Icon={CoinsIcon}
-            title={one.title || one.type}
-            hint="Карт, терминал"
+            icon={isBank(one.type) ? IconBuildingBank : IconCoins}
+            title={paymentLabel(config, one.type)}
             type={one.type}
             key={one.type}
             disabled={unpaid <= 0}
@@ -80,35 +93,25 @@ export const SelectPaymentType = () => {
         ))}
       </div>
       {wallets.length > 0 && (
-        <>
-          <p className="pb-2 pt-6 text-sm font-semibold text-muted-foreground">
-            Оноогоор · интернэт шаардлагатай
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            {wallets.map((one) => (
-              <PointsTerm key={one.type} title={one.title || one.type} type={one.type} />
-            ))}
-          </div>
-        </>
+        <Group title="Оноогоор · интернэт шаардлагатай">
+          {wallets.map((one) => (
+            <PointsTerm key={one.type} title={one.title || one.type} type={one.type} />
+          ))}
+        </Group>
       )}
       {config.paymentGateways.length > 0 && (
-        <>
-          <p className="pb-2 pt-6 text-sm font-semibold text-muted-foreground">
-            Онлайн төлбөр · интернэт шаардлагатай
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            {config.paymentGateways.map((gateway) => (
-              <Term
-                Icon={QrCodeIcon}
-                title={gateway.name}
-                hint={online ? 'QR код уншуулна' : OFFLINE_HINT}
-                type={`${GATEWAY_PREFIX}${gateway.id}`}
-                key={gateway.id}
-                disabled={unpaid <= 0 || !online}
-              />
-            ))}
-          </div>
-        </>
+        <Group title="Онлайн төлбөр · интернэт шаардлагатай">
+          {config.paymentGateways.map((gateway) => (
+            <Term
+              icon={IconQrcode}
+              title={gateway.name}
+              hint={online ? 'QR код уншуулна' : OFFLINE_HINT}
+              type={`${GATEWAY_PREFIX}${gateway.id}`}
+              key={gateway.id}
+              disabled={unpaid <= 0 || !online}
+            />
+          ))}
+        </Group>
       )}
     </>
   );

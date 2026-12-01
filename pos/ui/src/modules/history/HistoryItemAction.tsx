@@ -1,79 +1,116 @@
-import { MoreHorizontalIcon } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Button } from '@/components/ui/button';
+import type { Icon } from '@tabler/icons-react';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  IconArrowBackUp,
+  IconLayoutSidebarRightExpand,
+  IconPrinter,
+  IconShoppingCart,
+  IconTrash,
+} from '@tabler/icons-react';
+import { DropdownMenu, RecordTable } from 'erxes-ui';
+import { Fragment, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useConfig } from '@/hooks/useConfig';
 import type { OrderRow } from '@/lib/types';
 import { useOpenOrder } from '@/modules/orders/ActiveOrders';
 import { PrintReceipt } from '@/modules/receipt/Receipt';
 import { OrderCancel } from './OrderCancel';
-import { OrderReturn } from './OrderReturn';
+import { useHistoryPanel } from './useHistoryPanel';
 
-/**
- * An order's actions: open it in the till while unpaid, print its receipt once paid, show its
- * detail, return it once paid (an admin's to do), or delete it while unpaid.
- */
-export const HistoryItemAction = ({
-  order,
-  onDetail,
-}: {
-  order: OrderRow;
-  onDetail: () => void;
-}) => {
+type Action = {
+  value: string;
+  label: string;
+  icon: Icon;
+  disabled?: boolean;
+  destructive?: boolean;
+  onSelect: () => void;
+};
+
+const useOrderActions = (order: OrderRow) => {
   const navigate = useNavigate();
   const { choose, dialog } = useOpenOrder(() => void navigate('/'));
-  const [printing, setPrinting] = useState(false);
-  const [returning, setReturning] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
   const { isAdmin } = useConfig();
+  const [, setPanel] = useHistoryPanel();
+  const [printing, setPrinting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const paid = Boolean(order.paidAt);
 
-  return (
+  const actions: Action[] = [
+    {
+      value: 'detail',
+      label: 'Дэлгэрэнгүй',
+      icon: IconLayoutSidebarRightExpand,
+      onSelect: () => setPanel({ view: 'detail', id: order.id }),
+    },
+    {
+      value: 'active-order',
+      label: 'Идэвхтэй захиалга',
+      icon: IconShoppingCart,
+      disabled: paid,
+      onSelect: () => choose(order.id),
+    },
+    {
+      value: 'print-receipt',
+      label: 'Баримт хэвлэх',
+      icon: IconPrinter,
+      disabled: !paid,
+      onSelect: () => setPrinting(true),
+    },
+    {
+      value: 'return',
+      label: 'Буцаах',
+      icon: IconArrowBackUp,
+      disabled: !isAdmin || !paid || order.status === 'return',
+      onSelect: () => setPanel({ view: 'return', id: order.id }),
+    },
+    {
+      value: 'cancel',
+      label: 'Устгах',
+      icon: IconTrash,
+      disabled: paid,
+      destructive: true,
+      onSelect: () => setCancelling(true),
+    },
+  ];
+
+  const dialogs = (
     <>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
-            <span className="sr-only">Open menu</span>
-            <MoreHorizontalIcon className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Үйлдэлүүд</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => choose(order.id)} disabled={paid}>
-            Идэвхтэй захиалга
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setPrinting(true)} disabled={!paid}>
-            Баримт хэвлэх
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onDetail}>Дэлгэрэнгүй</DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => setReturning(true)}
-            disabled={!isAdmin || !paid || order.status === 'return'}
-          >
-            Буцааx
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="text-destructive focus:text-destructive"
-            onClick={() => setCancelling(true)}
-            disabled={paid}
-          >
-            Устгах
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
       {dialog}
       {printing && (
         <PrintReceipt orderId={order.id} kind="ebarimt" onDone={() => setPrinting(false)} />
       )}
-      <OrderReturn order={order} open={returning} onOpenChange={setReturning} />
       <OrderCancel order={order} open={cancelling} onOpenChange={setCancelling} />
+    </>
+  );
+
+  return { actions, dialogs };
+};
+
+export const HistoryItemAction = ({ order }: { order: OrderRow }) => {
+  const { actions, dialogs } = useOrderActions(order);
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenu.Trigger
+          render={<RecordTable.MoreButton className="h-full w-full" aria-label="Үйлдэл" />}
+        />
+        <DropdownMenu.Content align="start">
+          {actions.map(({ value, label, icon: ActionIcon, disabled, destructive, onSelect }) => (
+            <Fragment key={value}>
+              {value === 'return' && <DropdownMenu.Separator />}
+              <DropdownMenu.Item
+                disabled={disabled}
+                variant={destructive ? 'destructive' : 'default'}
+                onClick={onSelect}
+              >
+                <ActionIcon />
+                {label}
+              </DropdownMenu.Item>
+            </Fragment>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu>
+      {dialogs}
     </>
   );
 };

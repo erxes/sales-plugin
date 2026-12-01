@@ -1,51 +1,80 @@
-import { useQuery } from '@tanstack/react-query';
-import { HistoryIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { IconHistory, IconShoppingCart } from '@tabler/icons-react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Skeleton } from 'erxes-ui';
+import { useConfig } from '@/hooks/useConfig';
 import { orpc } from '@/lib/orpc';
-import { HeaderLayout } from '@/modules/header/HeaderLayout';
-import { defaultFilter, HistoryFilter } from './HistoryFilter';
-import { HistoryPagination } from './HistoryPagination';
-import { HistoryTable } from './HistoryTable';
+import { TillPageHeader } from '@/modules/header/TillPageHeader';
+import { historyColumns } from './historyColumns';
 import { OrderDetail } from './OrderDetail';
+import { OrderReturn } from './OrderReturn';
+import { OrdersFilter } from './OrdersFilter';
+import { useOrdersFilterInput } from './ordersFilterQuery';
+import { ListEmpty, PagedTable, uniqueRows } from '@/modules/records/PagedTable';
+import { RecordSplit } from '@/modules/records/SidePanel';
+import { useHistoryPanel } from './useHistoryPanel';
 
-/** The POS's orders by the old client's filters, a page at a time, each with its actions. */
+const PER_PAGE = 30;
+
+const useHistoryOrders = () => {
+  const filter = useOrdersFilterInput();
+
+  const query = useInfiniteQuery(
+    orpc.orders.list.infiniteOptions({
+      input: (page: number) => ({ ...filter, page, perPage: PER_PAGE }),
+      initialPageParam: 1,
+      getNextPageParam: (last, pages) =>
+        pages.length * PER_PAGE < last.total ? pages.length + 1 : undefined,
+    }),
+  );
+
+  const orders = uniqueRows((query.data?.pages ?? []).map((page) => page.orders));
+
+  return { query, orders, total: query.data?.pages[0]?.total ?? 0 };
+};
+
+const HistorySidePanel = () => {
+  const { isAdmin } = useConfig();
+  const [panel, setPanel] = useHistoryPanel();
+  const close = () => setPanel(null);
+
+  if (!panel) return null;
+
+  if (panel.view === 'return' && isAdmin)
+    return <OrderReturn key={panel.id} id={panel.id} onClose={close} />;
+
+  return <OrderDetail key={panel.id} id={panel.id} onClose={close} />;
+};
+
 export const HistoryPage = () => {
-  const [filter, setFilter] = useState(defaultFilter);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const page = filter.page ?? 1;
-  const perPage = filter.perPage ?? 10;
-  const { data, isLoading } = useQuery(orpc.orders.list.queryOptions({ input: filter }));
+  const { query, orders, total } = useHistoryOrders();
+  const [panel] = useHistoryPanel();
 
   return (
     <>
-      <HeaderLayout>
-        <Link className="inline-flex items-end text-sm font-semibold" to="/history">
-          <HistoryIcon className="mr-1" />
-          Захиалгын түүх
-        </Link>
-      </HeaderLayout>
-      <div className="flex-auto overflow-hidden">
-        <ScrollArea className="h-full max-h-full">
-          <div className="px-3 pb-2 pt-3 text-sm font-semibold">Талбараар шүүх</div>
-          <HistoryFilter loading={isLoading} perPage={perPage} onFilter={setFilter} />
-          <HistoryTable
-            orders={data?.orders ?? []}
-            loading={isLoading}
-            perPage={perPage}
-            onDetail={setDetailId}
-          />
-          <HistoryPagination
-            total={data?.total ?? 0}
-            page={page}
-            perPage={perPage}
-            loading={isLoading}
-            onPage={(next, size) => setFilter({ ...filter, page: next, perPage: size })}
-          />
-          <OrderDetail id={detailId} onClose={() => setDetailId(null)} />
-        </ScrollArea>
-      </div>
+      <TillPageHeader items={[{ label: 'Захиалгын түүх', icon: IconHistory, to: '/history' }]} />
+      <RecordSplit panel={panel && <HistorySidePanel />}>
+        <div className="flex h-10 flex-none items-center border-b px-4">
+          <OrdersFilter id="orders-history">
+            <div className="whitespace-nowrap text-sm text-muted-foreground">
+              {query.isLoading ? <Skeleton className="h-4 w-20" /> : `${total} захиалга олдлоо`}
+            </div>
+          </OrdersFilter>
+        </div>
+        <PagedTable
+          tableId="pos_orders_history"
+          columns={historyColumns}
+          rows={orders}
+          paging={query}
+          stickyColumns={['more', 'number']}
+          empty={
+            <ListEmpty
+              icon={IconShoppingCart}
+              title="Захиалга олдсонгүй"
+              description="Шүүлтүүрээ өөрчлөөд дахин хайна уу"
+            />
+          }
+        />
+      </RecordSplit>
     </>
   );
 };

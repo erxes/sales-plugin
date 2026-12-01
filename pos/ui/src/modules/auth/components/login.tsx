@@ -1,163 +1,171 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { Eye, EyeOff } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { IconAlertCircle, IconEye, IconEyeOff } from '@tabler/icons-react';
+import { Alert, Button, buttonVariants, cn, Form, Input, InputGroup, Spinner } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
+import { type ComponentProps, useEffect, useState } from 'react';
+import { type ControllerRenderProps, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { onError } from '@/components/ui/use-toast';
-import { orpc } from '@/lib/orpc';
 import { SyncConfig } from '@/modules/settings/SyncConfig';
-import { configAtom, currentPosIdAtom } from '@/store/config.store';
-import { sessionTokenAtom } from '@/store/session.store';
+import { configAtom } from '@/store/config.store';
 import { AddPos } from '../addPos';
-import { ChooseConfig } from '../chooseConfig';
 
 const PASSWORD_REVEAL_TIMEOUT = 10_000;
 
 const FormSchema = z.object({
-  email: z.email({ error: 'Нэвтрэхийн тулд имэйл оруулна уу.' }),
-  password: z
-    .string({ error: 'Нэвтрэхийн тулд нууц үг оруулна уу' })
-    .min(8, { message: 'Нууц үг хамгийн багадаа 8 тэмдэгт байх ёстой' }),
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Enter your email address.')
+    .pipe(z.email('Enter a valid email address.')),
+  password: z.string().min(1, 'Enter your password.').min(8, 'Use at least 8 characters.'),
 });
 
-type Credentials = z.infer<typeof FormSchema>;
+export type LoginValues = z.infer<typeof FormSchema>;
 
 const PasswordInput = ({
   field,
-}: {
-  field: { value?: string; onChange: (value: string) => void };
-}) => {
-  const [showPassword, setShowPassword] = useState(false);
+  ...controlProps
+}: { field: ControllerRenderProps<LoginValues, 'password'> } & Pick<
+  ComponentProps<'input'>,
+  'id' | 'aria-describedby' | 'aria-invalid'
+>) => {
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
-    if (!showPassword) return;
+    if (!shown) return undefined;
 
-    const timer = setTimeout(() => setShowPassword(false), PASSWORD_REVEAL_TIMEOUT);
+    const timer = setTimeout(() => setShown(false), PASSWORD_REVEAL_TIMEOUT);
 
     return () => clearTimeout(timer);
-  }, [showPassword]);
+  }, [shown]);
 
   return (
-    <div className="relative">
-      <Input
-        type={showPassword ? 'text' : 'password'}
-        className="pr-10"
-        value={field.value ?? ''}
-        onChange={(event) => field.onChange(event.target.value)}
+    <InputGroup>
+      <InputGroup.Input
+        {...controlProps}
+        {...field}
+        type={shown ? 'text' : 'password'}
+        autoComplete="current-password"
+        required
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => setShowPassword((prev) => !prev)}
-        aria-label={showPassword ? 'Нууц үг нуух' : 'Нууц үг харах'}
-        className="absolute inset-y-0 right-1 my-auto h-8 w-8 text-muted-foreground hover:text-foreground"
-      >
-        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-      </Button>
-    </div>
+      <InputGroup.Addon align="end">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          tone="muted"
+          onClick={() => setShown((value) => !value)}
+          aria-label={shown ? 'Hide password' : 'Show password'}
+          className="size-6"
+        >
+          {shown ? <IconEyeOff /> : <IconEye />}
+        </Button>
+      </InputGroup.Addon>
+    </InputGroup>
   );
 };
 
-/** Under the form: pull the POS's settings again, add another POS, or open them in erxes. */
-const LoginLinks = ({ settingsUrl }: { settingsUrl: string }) => (
-  <div className="flex flex-wrap items-center justify-center gap-x-1 border-t pt-4">
-    <SyncConfig variant="ghost" size="sm" className="text-muted-foreground">
-      Тохиргоо татах
-    </SyncConfig>
-    <AddPos />
-    <Button
-      Component="a"
-      variant="ghost"
-      size="sm"
-      className="text-muted-foreground"
-      href={settingsUrl}
-      target="_blank"
-    >
-      erxes тохиргоо
-    </Button>
+const LoginActions = ({ settingsUrl }: { settingsUrl?: string }) => (
+  <div className="flex flex-wrap justify-center gap-2">
+    {settingsUrl && (
+      <>
+        <SyncConfig variant="ghost" tone="muted" className="min-w-28 flex-1">
+          Sync config
+        </SyncConfig>
+        <a
+          className={cn(buttonVariants({ variant: 'ghost', tone: 'muted' }), 'min-w-28 flex-1')}
+          href={settingsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          POS settings
+        </a>
+      </>
+    )}
+    <AddPos className="min-w-28 flex-1" />
   </div>
 );
 
-/** Email and till password; the hub checks them against the POS's cashiers. */
-export const Login = () => {
+export const LoginForm = ({
+  loading = false,
+  error,
+  login,
+}: {
+  loading?: boolean;
+  error?: string;
+  login: (values: LoginValues) => void;
+}) => {
   const config = useAtomValue(configAtom);
-  const posId = useAtomValue(currentPosIdAtom);
-  const setToken = useSetAtom(sessionTokenAtom);
-  const queryClient = useQueryClient();
-  const form = useForm<Credentials>({ resolver: zodResolver(FormSchema) });
 
-  const login = useMutation(
-    orpc.auth.login.mutationOptions({
-      onError: ({ message }) => onError(message),
-      onSuccess: async ({ token }) => {
-        setToken(token);
-        await queryClient.invalidateQueries({ queryKey: orpc.auth.key() });
-      },
-    }),
-  );
+  const form = useForm<LoginValues>({
+    resolver: zodResolver(FormSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  const onSubmit = (values: LoginValues) => {
+    if (!loading) login(values);
+  };
 
   return (
-    <>
-      <ChooseConfig />
-      {config && posId && (
+    <div className="grid gap-5">
+      {config ? (
         <Form {...form}>
           <form
-            onSubmit={(event) =>
-              void form.handleSubmit((data) => login.mutate({ ...data, posId }))(event)
-            }
-            className="space-y-4"
+            noValidate
+            onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
+            className="grid gap-6"
           >
-            <FormField
+            <Form.Field
               control={form.control}
               name="email"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Имэйл</FormLabel>
-                  <FormControl>
-                    <Input placeholder="cashier@erxes.io" {...field} value={field.value ?? ''} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                <Form.Item>
+                  <Form.Label variant="plain">Email</Form.Label>
+                  <Form.Control>
+                    <Input
+                      {...field}
+                      type="email"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required
+                    />
+                  </Form.Control>
+                  <Form.Message />
+                </Form.Item>
               )}
             />
-            <FormField
+            <Form.Field
               control={form.control}
               name="password"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Нууц үг</FormLabel>
-                  <FormControl>
+                <Form.Item>
+                  <Form.Label variant="plain">Password</Form.Label>
+                  <Form.Control>
                     <PasswordInput field={field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                  </Form.Control>
+                  <Form.Message />
+                </Form.Item>
               )}
             />
-            <Button
-              type="submit"
-              className="h-12 w-full rounded-lg text-base font-bold"
-              loading={login.isPending}
-            >
-              Нэвтрэх
+            {error && (
+              <Alert variant="destructive">
+                <IconAlertCircle aria-hidden />
+                <Alert.Description>{error}</Alert.Description>
+              </Alert>
+            )}
+            <Button type="submit" size="lg" disabled={loading}>
+              {loading && <Spinner size="sm" />}
+              {loading ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
-
-          <LoginLinks settingsUrl={config.settingsUrl} />
         </Form>
+      ) : (
+        <Alert>
+          <Alert.Description>Select a point of sale to sign in.</Alert.Description>
+        </Alert>
       )}
-    </>
+      <LoginActions settingsUrl={config?.settingsUrl} />
+    </div>
   );
 };

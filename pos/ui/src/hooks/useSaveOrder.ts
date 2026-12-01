@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
-import { onError } from '@/components/ui/use-toast';
+import { onError } from '@/lib/onError';
 import { orpc, refreshOrders } from '@/lib/orpc';
 import type { Order } from '@/lib/types';
 import { forgetOrderAtom, openOrderAtom } from '@/store/order.store';
@@ -9,7 +9,6 @@ import { useOrderInput } from './useOrderInput';
 
 type Button = 'order' | 'pay' | 'customer' | 'kitchen' | 'finish';
 
-/** Saves the cart as the open order (a new one when none is open). */
 export const useSaveOrder = (onSaved?: (order: Order, button: Button) => void) => {
   const queryClient = useQueryClient();
   const input = useOrderInput();

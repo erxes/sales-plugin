@@ -1,48 +1,33 @@
+import { Button, Dialog, toast } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { toast } from '@/components/ui/use-toast';
 import { posIdAtom } from '@/store/session.store';
-import { TokenForm } from './configsFetch';
+import { INIT_HINT, TokenForm } from './configsFetch';
 
-/**
- * Sets the hub up for one more POS, by the token erxes showed for it in the POS's Sign-in
- * settings. The login screen's picker then offers every POS the hub has, the new one picked.
- */
-export const AddPos = () => {
+export const AddPos = ({ className }: { className?: string }) => {
   const [open, setOpen] = useState(false);
   const setPosId = useSetAtom(posIdAtom);
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="text-muted-foreground"
-        onClick={() => setOpen(true)}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger
+        render={<Button type="button" variant="ghost" tone="muted" className={className} />}
       >
-        POS нэмэх
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>POS нэмэх</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            erxes-ийн POS тохиргооны «Нэвтрэлт» хэсэгт гаргасан token-ыг оруулна уу.
-          </p>
-          <TokenForm
-            submit="Нэмэх"
-            onAdded={(pos) => {
-              setPosId(pos.id);
-              setOpen(false);
-              toast({ description: `${pos.name} нэмэгдлээ` });
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
+        Add POS
+      </Dialog.Trigger>
+      <Dialog.Content className="max-w-sm">
+        <Dialog.Header>
+          <Dialog.Title>Add POS</Dialog.Title>
+          <Dialog.Description>{INIT_HINT}</Dialog.Description>
+        </Dialog.Header>
+        <TokenForm
+          onAdded={(pos) => {
+            setPosId(pos.id);
+            setOpen(false);
+            toast({ variant: 'success', description: `${pos.name} added` });
+          }}
+        />
+      </Dialog.Content>
+    </Dialog>
   );
 };

@@ -1,56 +1,17 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAtom, useAtomValue } from 'jotai';
-import { CheckCircle2Icon, CircleIcon, XIcon } from 'lucide-react';
-import { Dialog as DialogPrimitive } from 'radix-ui';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { onError } from '@/components/ui/use-toast';
+import { IconArrowLeft, IconCircleCheck, IconPrinter } from '@tabler/icons-react';
+import { Button, Dialog, ScrollArea } from 'erxes-ui';
+import { useAtom } from 'jotai';
+import { useState } from 'react';
 import { useActiveOrder } from '@/hooks/useActiveOrder';
 import { useConfig } from '@/hooks/useConfig';
-import { cn } from '@/lib/utils';
-import { formatMoney } from '@/lib/money';
-import { orpc } from '@/lib/orpc';
 import { checkoutDialogOpenAtom, currentPaymentTypeAtom } from '@/store/ui.store';
-import { Ebarimt } from './Ebarimt';
 import { GatewayEntry } from './GatewayEntry';
 import { GATEWAY_PREFIX, paymentLabel } from './labels';
+import { PaymentDetail } from './PaymentDetail';
 import { PaymentEntry } from './PaymentEntry';
 import { PointsEntry } from './PointsEntry';
 import { SelectPaymentType } from './SelectPaymentType';
 
-const PaidType = ({ type, amount }: { type: string; amount: number }) => {
-  const { currency } = useConfig();
-
-  return (
-    <div className="flex w-full items-center justify-between py-1.5 text-sm">
-      <div className="text-muted-foreground">{type}</div>
-      <div className="font-semibold tabular-nums">{formatMoney(amount, currency)}</div>
-    </div>
-  );
-};
-
-/** The order before discounts, and what pricing plans, a coupon and the cashier took off, when anything. */
-const OrderDiscount = ({
-  items,
-}: {
-  items: { unitPrice: number; quantity: number; discount: number }[];
-}) => {
-  const discount = items.reduce((sum, item) => sum + item.discount, 0);
-
-  if (!discount) return null;
-
-  const gross = items.reduce((sum, item) => sum + Math.round(item.unitPrice * item.quantity), 0);
-
-  return (
-    <>
-      <PaidType type="Нийт дүн" amount={gross} />
-      <PaidType type="Хөнгөлөлт" amount={discount} />
-    </>
-  );
-};
-
-/** How the chosen type is taken: an online gateway's invoice, the buyer's points, or an amount. */
 const EntryOf = ({ type }: { type: string }) => {
   const { config } = useConfig();
 
@@ -65,120 +26,87 @@ const EntryOf = ({ type }: { type: string }) => {
   return <PaymentEntry />;
 };
 
-const PaymentSection = () => {
-  const type = useAtomValue(currentPaymentTypeAtom);
-  const { config } = useConfig();
-
-  return (
-    <div className="flex min-w-0 flex-auto flex-col overflow-hidden bg-surface p-6">
-      <h2 className="mb-4 text-lg font-bold">
-        {type ? paymentLabel(config, type) : 'Төлбөрийн хэлбэр сонгох'}
-      </h2>
-      <ScrollArea className="flex-1">
-        {type ? <EntryOf key={type} type={type} /> : <SelectPaymentType />}
-      </ScrollArea>
+const Paid = ({ onPrint }: { onPrint: () => void }) => (
+  <div className="flex flex-col items-center gap-3 py-16 text-center">
+    <span className="flex size-14 items-center justify-center rounded-full bg-success/10 text-success-text">
+      <IconCircleCheck className="size-7" />
+    </span>
+    <div>
+      <p className="text-base font-semibold">Төлбөр бүрэн төлөгдлөө</p>
+      <p className="mt-1 text-sm text-muted-foreground">Баримтаа хэвлэж захиалгаа дуусгана уу</p>
     </div>
-  );
-};
+    <Button size="lg" className="mt-2 h-11" onClick={onPrint}>
+      <IconPrinter />
+      Баримт хэвлэх
+    </Button>
+  </div>
+);
 
-const DetailSection = () => {
-  const queryClient = useQueryClient();
-  const { order, unpaid, paid } = useActiveOrder();
+const PaymentSection = ({ isPaid, onPrint }: { isPaid: boolean; onPrint: () => void }) => {
+  const [type, setType] = useAtom(currentPaymentTypeAtom);
   const { config } = useConfig();
+  const term = isPaid ? null : type;
 
-  const clear = useMutation(
-    orpc.orders.clearPayments.mutationOptions({
-      onSuccess: (saved) =>
-        queryClient.setQueryData(orpc.orders.detail.queryKey({ input: { id: saved.id } }), saved),
-      onError: ({ message }) => onError(message),
-    }),
-  );
-
-  if (!order) return null;
-
-  const others = new Map<string, number>();
-
-  for (const one of order.paidAmounts)
-    others.set(one.type, (others.get(one.type) ?? 0) + one.amount);
-
-  const done = unpaid === 0;
+  const description = isPaid
+    ? 'Төлбөр төлөгдсөн'
+    : term
+      ? 'Төлөх дүнгээ оруулаад гүйлгээ хийнэ үү'
+      : 'Төлбөрийн нөхцөлөө сонгоно уу';
 
   return (
-    <div className="flex flex-auto flex-col">
-      <p className="text-sm font-semibold text-muted-foreground">
-        Захиалга <span className="tabular-nums text-foreground">#{order.number.split('_')[1]}</span>
-      </p>
-      <div className="mt-4 rounded-xl border bg-surface p-4">
-        <p className="text-xs font-semibold text-muted-foreground">Нийт төлөх</p>
-        <p className="text-4xl font-black leading-tight tracking-tight tabular-nums">
-          {formatMoney(order.totalAmount, config.currency)}
-        </p>
-        <div
-          className={cn(
-            'mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-bold',
-            done ? 'bg-success text-success-foreground' : 'bg-background',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            {done ? (
-              <CheckCircle2Icon className="size-5" aria-hidden />
-            ) : (
-              <CircleIcon className="size-5 text-muted-foreground" aria-hidden />
-            )}
-            {done ? 'Бүрэн төлөгдсөн' : 'Үлдэгдэл'}
-          </span>
-          {!done && <span className="tabular-nums">{formatMoney(unpaid, config.currency)}</span>}
-        </div>
-      </div>
-      <div className="mt-4 divide-y">
-        {order.cashAmount > 0 && <PaidType type="Бэлнээр" amount={order.cashAmount} />}
-        {order.mobileAmount > 0 && <PaidType type="Цахимаар" amount={order.mobileAmount} />}
-        {[...others].map(([type, amount]) => (
-          <PaidType key={type} type={paymentLabel(config, type)} amount={amount} />
-        ))}
-        <OrderDiscount items={order.items} />
-      </div>
-      {paid > 0 && (
-        <Button
-          variant="link"
-          size="sm"
-          className="self-start px-0 text-destructive"
-          loading={clear.isPending}
-          onClick={() => clear.mutate({ id: order.id })}
-        >
-          Төлбөр цуцлах
-        </Button>
-      )}
-    </div>
-  );
-};
-
-/** The payment dialog over the till: payment types on the left, the order and receipt on the right. */
-export const CheckoutDialog = () => {
-  const [open, setOpen] = useAtom(checkoutDialogOpenAtom);
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="h-[min(720px,92vh)] w-[94vw] max-w-[1080px] md:w-[94vw] overflow-hidden rounded-2xl p-0 [&>button]:hidden">
-        <DialogTitle className="sr-only">Төлбөр</DialogTitle>
-        <DialogPrimitive.Close asChild>
+    <section className="flex min-w-0 flex-auto flex-col md:overflow-hidden">
+      <header className="flex h-16 flex-none items-center gap-3 border-b px-6">
+        {term && (
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Хаах"
-            className="absolute top-4 right-4 z-50 rounded-full"
+            className="-ml-2"
+            aria-label="Буцах"
+            onClick={() => setType(null)}
           >
-            <XIcon className="size-5" />
+            <IconArrowLeft />
           </Button>
-        </DialogPrimitive.Close>
-        <div className="flex h-full items-stretch overflow-hidden">
-          <PaymentSection />
-          <div className="flex w-[380px] flex-none flex-col border-l bg-background p-6 pt-14">
-            <DetailSection />
-            <Ebarimt />
-          </div>
+        )}
+        <div className="flex min-w-0 flex-col gap-1">
+          <Dialog.Title className="truncate">
+            {term ? paymentLabel(config, term) : 'Төлбөр төлөх'}
+          </Dialog.Title>
+          <Dialog.Description>{description}</Dialog.Description>
         </div>
-      </DialogContent>
+      </header>
+      <ScrollArea className="md:min-h-0 md:flex-1" fitWidth>
+        <div className="p-6">
+          {isPaid ? (
+            <Paid onPrint={onPrint} />
+          ) : term ? (
+            <EntryOf key={term} type={term} />
+          ) : (
+            <SelectPaymentType />
+          )}
+        </div>
+      </ScrollArea>
+    </section>
+  );
+};
+
+export const CheckoutDialog = () => {
+  const [open, setOpen] = useAtom(checkoutDialogOpenAtom);
+  const [ebarimtOpen, setEbarimtOpen] = useState(false);
+  const { paidUp } = useActiveOrder();
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog.Content
+        variant="bare"
+        className="h-155 max-h-[calc(100dvh-2rem)] w-240 max-w-[calc(100vw-2rem)]"
+      >
+        <div className="flex size-full flex-col overflow-y-auto rounded-lg border bg-background shadow-lg md:flex-row md:overflow-hidden">
+          <PaymentSection isPaid={paidUp} onPrint={() => setEbarimtOpen(true)} />
+          <aside className="flex flex-none flex-col border-t bg-muted md:w-80 md:border-t-0 md:border-l">
+            <PaymentDetail ebarimtOpen={ebarimtOpen} onEbarimtOpen={setEbarimtOpen} />
+          </aside>
+        </div>
+      </Dialog.Content>
     </Dialog>
   );
 };

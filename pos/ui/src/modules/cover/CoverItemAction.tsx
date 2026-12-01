@@ -1,166 +1,170 @@
+import {
+  type Icon,
+  IconCircleCheck,
+  IconCloudUpload,
+  IconPencil,
+  IconPrinter,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { MoreHorizontalIcon } from 'lucide-react';
+import { Combobox, Command, Popover, RecordTable, toast, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
-import { Link } from 'react-router';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { onError, toast } from '@/components/ui/use-toast';
 import { orpc } from '@/lib/orpc';
 import type { Cover } from '@/lib/types';
-import { PrintPortal } from '@/modules/receipt/PrintPortal';
-import { CoverReceipt } from './CoverReceipt';
+import { onError } from '@/lib/onError';
 
-/** The confirmed cash-up's receipt in a side sheet, printed from there. */
-const ReceiptSheet = ({
-  cover,
-  open,
-  onOpenChange,
-}: {
-  cover: Cover;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) => {
-  const [printing, setPrinting] = useState(false);
+type Sure = 'confirm' | 'delete';
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent closable className="flex flex-col overflow-hidden p-4 sm:max-w-xs">
-        <SheetTitle className="sr-only">Хаалтын баримт</SheetTitle>
-        <div className="flex-auto overflow-hidden">
-          <ScrollArea className="h-full">
-            <CoverReceipt cover={cover} />
-            <Button onClick={() => setPrinting(true)} className="mt-2 w-full text-xs" size="sm">
-              Хэвлэх
-            </Button>
-          </ScrollArea>
-        </div>
-        {printing && (
-          <PrintPortal onDone={() => setPrinting(false)}>
-            <CoverReceipt cover={cover} />
-          </PrintPortal>
-        )}
-      </SheetContent>
-    </Sheet>
-  );
+const SURE_TEXT: Record<Sure, { title: string; description: string; ok: string; done: string }> = {
+  confirm: {
+    title: 'Хаалтыг баталгаажуулах уу?',
+    description: 'Баталгаажуулсан хаалтыг дахин өөрчлөх боломжгүй.',
+    ok: 'Баталгаажуулах',
+    done: 'Хаалт баталгаажлаа',
+  },
+  delete: {
+    title: 'Хаалтыг устгах уу?',
+    description: 'Энэ үйлдлийг буцаах боломжгүй. Хаалт бүрмөсөн устгагдана.',
+    ok: 'Устгах',
+    done: 'Хаалт устлаа',
+  },
 };
 
-/** Asks before a cash-up is confirmed or deleted: neither can be undone on the till. */
-const Sure = ({ deleting, onSure }: { deleting: boolean; onSure: () => void }) => (
-  <AlertDialogContent>
-    <AlertDialogHeader>
-      <AlertDialogTitle>Та үнэхээр итгэлтэй байна уу?</AlertDialogTitle>
-      <AlertDialogDescription>
-        Энэ үйлдлийг буцаах боломжгүй. Энэ нь таны хаалтыг бүрмөсөн{' '}
-        {deleting ? 'устгана' : 'баталгаажуулна'}
-      </AlertDialogDescription>
-    </AlertDialogHeader>
-    <AlertDialogFooter>
-      <AlertDialogCancel>Цуцлах</AlertDialogCancel>
-      <AlertDialogAction variant={deleting ? 'destructive' : 'default'} onClick={onSure}>
-        Үргэлжлүүлэх
-      </AlertDialogAction>
-    </AlertDialogFooter>
-  </AlertDialogContent>
-);
-
-/**
- * A cash-up's actions: print it once confirmed; change, confirm or delete it until then. One
- * still waiting on a terminal it asked to settle can't be confirmed. A confirmed one erxes hasn't
- * taken yet can be sent again.
- */
-export const CoverItemAction = ({ cover }: { cover: Cover }) => {
+const useSure = (cover: Cover) => {
   const queryClient = useQueryClient();
-  const [actionType, setActionType] = useState<'confirm' | 'delete'>('confirm');
-  const [openSheet, setOpenSheet] = useState(false);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.covers.key() });
-  const options = { onSuccess: refresh, onError: ({ message }: Error) => onError(message) };
-  const confirm = useMutation(orpc.covers.confirm.mutationOptions(options));
-  // Sends what waits for erxes now, a confirmed cash-up it hasn't taken among it.
-  const resend = useMutation(orpc.sync.now.mutationOptions(options));
+  const { confirm } = useConfirm();
 
-  const remove = useMutation(
-    orpc.covers.remove.mutationOptions({
-      ...options,
-      onSuccess: async () => {
-        toast({ description: 'Амжилттай устлаа' });
-        await refresh();
+  const options = (sure: Sure) => ({
+    onSuccess: async () => {
+      toast({ variant: 'success', description: SURE_TEXT[sure].done });
+      await queryClient.invalidateQueries({ queryKey: orpc.covers.key() });
+    },
+    onError: ({ message }: Error) => onError(message),
+  });
+
+  const confirmCover = useMutation(orpc.covers.confirm.mutationOptions(options('confirm')));
+  const remove = useMutation(orpc.covers.remove.mutationOptions(options('delete')));
+
+  return (sure: Sure) =>
+    void confirm({
+      message: SURE_TEXT[sure].title,
+      options: {
+        description: SURE_TEXT[sure].description,
+        okLabel: SURE_TEXT[sure].ok,
+        cancelLabel: 'Болих',
+        variants: { ok: sure === 'delete' ? 'destructive' : 'default' },
       },
-    }),
-  );
+    }).then(() => (sure === 'delete' ? remove : confirmCover).mutate({ id: cover.id }));
+};
 
+type Action = 'print' | 'edit' | 'resend' | Sure;
+
+const ActionList = ({
+  cover,
+  resending,
+  onAction,
+}: {
+  cover: Cover;
+  resending: boolean;
+  onAction: (action: Action) => void;
+}) => {
   const confirmed = cover.status === 'confirm';
 
   const waiting = cover.details.some((detail) =>
     detail.terminalResults.some((result) => result.response === undefined),
   );
 
+  const items: { action: Action; icon: Icon; label: string; disabled: boolean }[] = [
+    { action: 'print', icon: IconPrinter, label: 'Хэвлэх', disabled: !confirmed },
+    { action: 'edit', icon: IconPencil, label: 'Өөрчлөх', disabled: confirmed },
+    {
+      action: 'confirm',
+      icon: IconCircleCheck,
+      label: cover.status === 'reconf' ? 'Дахин баталгаажуулах' : 'Баталгаажуулах',
+      disabled: confirmed || waiting,
+    },
+    {
+      action: 'resend',
+      icon: IconCloudUpload,
+      label: 'erxes рүү дахин илгээх',
+      disabled: !confirmed || cover.syncState === 'synced' || resending,
+    },
+  ];
+
   return (
-    <>
-      <AlertDialog>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontalIcon className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Үйлдэлүүд</DropdownMenuLabel>
-            <DropdownMenuItem disabled={!confirmed} onClick={() => setOpenSheet(true)}>
-              Хэвлэх
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild={!confirmed} disabled={confirmed}>
-              {confirmed ? 'Өөрчлөх' : <Link to={`/cover/detail?id=${cover.id}`}>Өөрчлөх</Link>}
-            </DropdownMenuItem>
-            <AlertDialogTrigger
-              asChild
-              onClick={() => setActionType('confirm')}
-              disabled={confirmed || waiting}
-            >
-              <DropdownMenuItem>Баталгаажуулах</DropdownMenuItem>
-            </AlertDialogTrigger>
-            <DropdownMenuItem
-              disabled={!confirmed || cover.syncState === 'synced' || resend.isPending}
-              onClick={() => resend.mutate({})}
-            >
-              erxes рүү дахин илгээх
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <AlertDialogTrigger
-              asChild
-              onClick={() => setActionType('delete')}
-              disabled={confirmed}
-            >
-              <DropdownMenuItem className="text-destructive">Устгах</DropdownMenuItem>
-            </AlertDialogTrigger>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Sure
-          deleting={actionType === 'delete'}
-          onSure={() => (actionType === 'delete' ? remove : confirm).mutate({ id: cover.id })}
-        />
-      </AlertDialog>
-      <ReceiptSheet cover={cover} open={openSheet} onOpenChange={setOpenSheet} />
-    </>
+    <Command.List>
+      {items.map((item) => (
+        <Command.Item
+          key={item.action}
+          value={item.action}
+          disabled={item.disabled}
+          onSelect={() => onAction(item.action)}
+        >
+          <item.icon />
+          {item.label}
+        </Command.Item>
+      ))}
+      <Command.Separator />
+      <Command.Item
+        value="delete"
+        variant="destructive"
+        disabled={confirmed}
+        onSelect={() => onAction('delete')}
+      >
+        <IconTrash />
+        Устгах
+      </Command.Item>
+    </Command.List>
+  );
+};
+
+export const CoverItemAction = ({
+  cover,
+  onOpen,
+  onPrint,
+}: {
+  cover: Cover;
+  onOpen: (id: string) => void;
+  onPrint: (id: string) => void;
+}) => {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const askSure = useSure(cover);
+
+  const resend = useMutation(
+    orpc.sync.now.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({ queryKey: orpc.covers.key() });
+
+        const after = await queryClient.query(
+          orpc.covers.detail.queryOptions({ input: { id: cover.id } }),
+        );
+
+        if (after.syncState === 'synced')
+          toast({ variant: 'success', description: 'Хаалт erxes рүү илгээгдлээ' });
+        else onError(after.syncError ?? 'Хаалт erxes рүү илгээгдсэнгүй, дараа дахин оролдоно уу');
+      },
+      onError: ({ message }) => onError(message),
+    }),
+  );
+
+  const onAction = (action: Action) => {
+    setOpen(false);
+
+    if (action === 'print') onPrint(cover.id);
+    else if (action === 'edit') onOpen(cover.id);
+    else if (action === 'resend') resend.mutate({});
+    else askSure(action);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Popover.Trigger render={<RecordTable.MoreButton className="h-full w-full" />} />
+      <Combobox.Content aria-label="Хаалтын үйлдэл">
+        <Command shouldFilter={false}>
+          <ActionList cover={cover} resending={resend.isPending} onAction={onAction} />
+        </Command>
+      </Combobox.Content>
+    </Popover>
   );
 };

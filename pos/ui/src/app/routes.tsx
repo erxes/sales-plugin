@@ -10,22 +10,11 @@ import { ProgressPage } from '@/modules/progress/ProgressPage';
 import { ReceiptPage } from '@/modules/receipt/Receipt';
 import { ReportPage } from '@/modules/report/ReportPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
+import { TillLayout } from '@/modules/sidebar/TillLayout';
 import { WaitingPage } from '@/modules/waiting/WaitingPage';
 import { IndexPage } from './IndexPage';
 
-/** The till's own pages: every one needs the hub set up and a cashier signed in. */
-const MainLayout = () => (
-  <Configs>
-    <CheckAuth>
-      <div className="relative flex h-screen flex-col">
-        <Outlet />
-      </div>
-    </CheckAuth>
-  </Configs>
-);
-
-/** Printouts: the bare receipt, in the frame the till prints. */
-const ReceiptLayout = () => (
+const SignedIn = () => (
   <Configs>
     <CheckAuth>
       <Outlet />
@@ -33,23 +22,38 @@ const ReceiptLayout = () => (
   </Configs>
 );
 
+const TillPages = () => (
+  <TillLayout>
+    <Outlet />
+  </TillLayout>
+);
+
 export const AppRoutes = () => (
   <Routes>
-    <Route element={<MainLayout />}>
-      <Route index element={<IndexPage />} />
-      <Route path="history" element={<HistoryPage />} />
-      <Route path="progress" element={<ProgressPage />} />
-      <Route path="waiting" element={<WaitingPage />} />
-      <Route path="extended" element={<ExtendedPage />} />
-      <Route path="order-logs" element={<OrderLogsPage />} />
-      <Route path="cover" element={<CoverPage />} />
-      <Route path="cover/detail" element={<CoverDetailPage />} />
-      <Route path="report" element={<ReportPage />} />
-      <Route path="settings" element={<SettingsPage />} />
-    </Route>
-    <Route path="reciept" element={<ReceiptLayout />}>
-      <Route path="ebarimt" element={<ReceiptPage kind="ebarimt" />} />
-      <Route path="progress" element={<ReceiptPage kind="progress" />} />
+    <Route element={<SignedIn />}>
+      <Route element={<TillPages />}>
+        <Route index element={<IndexPage />} />
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="progress" element={<ProgressPage />} />
+        <Route path="waiting" element={<WaitingPage />} />
+        <Route path="extended" element={<ExtendedPage />} />
+        <Route path="order-logs" element={<OrderLogsPage />} />
+        <Route path="cover" element={<CoverPage />} />
+        <Route path="cover/detail" element={<CoverDetailPage />} />
+        <Route path="report" element={<ReportPage />} />
+      </Route>
+      <Route
+        path="settings"
+        element={
+          <div className="flex h-screen flex-col">
+            <SettingsPage />
+          </div>
+        }
+      />
+      <Route path="reciept">
+        <Route path="ebarimt" element={<ReceiptPage kind="ebarimt" />} />
+        <Route path="progress" element={<ReceiptPage kind="progress" />} />
+      </Route>
     </Route>
   </Routes>
 );

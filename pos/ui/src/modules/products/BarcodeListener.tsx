@@ -1,14 +1,20 @@
+import { toast } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
 import { type ReactNode, useEffect } from 'react';
-import { toast } from '@/components/ui/use-toast';
 import { useConfig } from '@/hooks/useConfig';
 import { addToCartAtom } from '@/store/cart.store';
 import { menuOf } from './catalog';
 
-/** A scanner types faster than this between keys. */
 const SCAN_GAP = 50;
 
-/** Adds the product a barcode scanner reads, unless the cashier is typing in a field. */
+// A dialog the cashier has open takes the keys. A toast doesn't: erxes-ui's are non-modal
+// dialogs (`aria-modal="false"`), and one shows after every order, so the next customer's
+// scans would be lost while it does.
+const dialogOpen = () =>
+  document.querySelector(
+    '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])',
+  ) !== null;
+
 export const BarcodeListener = ({ children }: { children: ReactNode }) => {
   const { config } = useConfig();
   const addToCart = useSetAtom(addToCartAtom);
@@ -20,6 +26,12 @@ export const BarcodeListener = ({ children }: { children: ReactNode }) => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
         return;
+
+      if (dialogOpen()) {
+        code = '';
+
+        return;
+      }
 
       const now = Date.now();
 

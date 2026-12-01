@@ -23,12 +23,14 @@ ported.
   pushed unchanged, so erxes shows what the cashier saw. Returns and the cleanup of sent orders
   are admins', because either can change what a cash-up counts.
 - `ui/` is the till, a single-page app the hub serves (`UI_DIR`), ported from the old POS client
-  to React Router, oRPC and Tailwind v4. The selling flow (sign-in, the till, payment) has its own
-  design: products on the tinted `surface`, white cards, one accent (`primary`) for the next step,
-  `success` for money taken, Mongolian copy. Other screens keep the old client's look until they
-  are redesigned the same way; don't redesign one while porting it. Its components live in `ui/src/components/ui`
-  (Radix through `radix-ui`); data goes through `ui/src/lib/orpc.ts` and the atoms in
-  `ui/src/store`.
+  to React Router, oRPC and Tailwind v4. Every screen is built on erxes-ui (`erxes-ui`, erxes's
+  design system), as erxes web and the plugin UI are: its components, `PageHeader`, `AppLayout`,
+  `RecordTable`, `Filter` and the `Panel*` rows, `toast`, `@tabler/icons-react`, and its theme
+  (`ui/src/styles.css` imports `erxes-ui/styles.css` and adds only the till's big text sizes and
+  the thermal print CSS). Style the erxes-ui way (its `AGENTS.md`: a component owns its colour and
+  type, `className` carries layout). The till runs without web, so it mounts erxes-ui's
+  translations itself (`ui/src/i18n`, copies of web's) and `NuqsAdapter` for URL state. Data goes
+  through `ui/src/lib/orpc.ts` and the atoms in `ui/src/store`.
 - Lint: every preset rule for `api/` holds for `pos/server/`; `pos/ui/` gets every React rule of
   `ui/`, but not the ones that keep a plugin page on erxes-ui (`vite.config.ts`).
 - Schema: edit `server/src/db/schema.ts`, then run `pnpm db:generate` in `pos/server`. The hub
