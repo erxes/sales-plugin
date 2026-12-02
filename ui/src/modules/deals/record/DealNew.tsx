@@ -7,6 +7,8 @@ import {
   PanelFormRow,
   type TDataValue,
   type TRecordDraftProps,
+  type TRecordExtensionContacts,
+  useDraftExtensions,
 } from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,8 +22,8 @@ import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { Deal } from '~/lib/types.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { FieldRows } from '~/modules/fields/FieldRows.tsx';
-import { orpc } from '~/orpc.ts';
-import { DEAL_TIMELINE } from './dealRecord.ts';
+import { client, orpc } from '~/orpc.ts';
+import { DEAL_TIMELINE, DEAL_TYPE } from './dealRecord.ts';
 
 /** What an opener may start a deal with: the board's column, or a contact's panel. */
 const Defaults = z
@@ -213,8 +215,33 @@ const PlacementRows = ({
 };
 
 /**
+ * Creates the deal, then saves other plugins' sections on it (`recordExtensions`), so the panel
+ * shows the deal with them; Save stays busy until both are done.
+ */
+const useCreateDeal = (defaults: Record<string, unknown>, contacts: TRecordExtensionContacts) => {
+  const extensions = useDraftExtensions(DEAL_TYPE, defaults, contacts);
+
+  const create = useMutation({
+    ...orpc.deals.create.mutationOptions(
+      useMutationHandlers([orpc.deals.key(), orpc.stages.key()]),
+    ),
+    mutationFn: async (input: Parameters<typeof client.deals.create>[0]) => {
+      const deal = await client.deals.create(input);
+
+      await extensions.save(deal.id);
+
+      return deal;
+    },
+  });
+
+  return { create, sections: extensions.sections };
+};
+
+/**
  * A new deal in core's side panel, under its "New deal" header: from a stage's add (that stage),
- * from a customer's or company's Deals tab (that contact), or the page's Add deal.
+ * from a customer's or company's Deals tab (that contact), the page's Add deal, or another
+ * plugin's page (a car's). Other plugins' sections (`recordExtensions`) sit among its rows and
+ * save once the deal exists, before the panel shows it.
  */
 export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('sales');
@@ -232,16 +259,21 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
     properties: {},
   });
 
+  const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
+
+  // Other plugins' sections see the customer and company as they are picked, and may pick them:
+  // a repair shop's car brings its driver.
+  const { create, sections } = useCreateDeal(defaults, {
+    customerId: draft.customerId,
+    companyId: draft.companyId,
+    onChange: set,
+  });
+
   const [submitted, setSubmitted] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
-  const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
   const stageId = draft.stageId ?? placement.firstStage;
 
   const errors = submitted ? draftErrors(t, draft.name, placement, stageId) : {};
-
-  const create = useMutation(
-    orpc.deals.create.mutationOptions(useMutationHandlers([orpc.deals.key(), orpc.stages.key()])),
-  );
 
   return (
     <form
@@ -295,6 +327,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
           values={draft.properties}
           onChange={(properties) => set({ properties })}
         />
+        {sections}
         <DescriptionRow value={draft.description} set={(description) => set({ description })} />
       </PanelFormLayout>
     </form>

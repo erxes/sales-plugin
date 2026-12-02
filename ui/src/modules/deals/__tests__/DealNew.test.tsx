@@ -1,5 +1,11 @@
 import { STANDARD_RPC_JSON_SERIALIZER_BUILT_IN_TYPES } from '@orpc/client/standard';
-import { setPluginRuntime, toIsoDay } from 'erxes-ui';
+import {
+  type DraftExtensionsProps,
+  setDraftExtensions,
+  setPluginRuntime,
+  toIsoDay,
+} from 'erxes-ui';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { calendarDay, click, dateField, render, typeInto } from '~/test/render.ts';
@@ -13,6 +19,20 @@ const CreateBody = z.object({
 
 let sent: z.infer<typeof CreateBody>[] = [];
 
+/** What happened after Create deal, in order. */
+let happened: string[] = [];
+
+/** web's draft sections, as a repair shop's plugin fills one: the car its page opened with. */
+const VehicleSection = ({ defaults, onSave }: DraftExtensionsProps) => {
+  useEffect(() => {
+    onSave('garage:vehicle', async (dealId) => {
+      happened.push(`car ${String(defaults.carId)} saved on ${dealId}`);
+    });
+  }, [defaults, onSave]);
+
+  return <p>Vehicle {String(defaults.carId)}</p>;
+};
+
 const hrefOf = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
 
@@ -21,6 +41,7 @@ const hrefOf = (input: RequestInfo | URL) => {
 
 beforeEach(() => {
   sent = [];
+  happened = [];
   setPluginRuntime({
     session: async () => ({
       token: 't',
@@ -52,6 +73,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   setPluginRuntime(null);
+  setDraftExtensions(null);
 });
 
 describe('DealNew', () => {
@@ -87,5 +109,27 @@ describe('DealNew', () => {
       'closeDate',
     ]);
     expect(toIsoDay(picked)).toBe(toIsoDay(new Date(today.getFullYear(), today.getMonth(), 14)));
+  });
+
+  it('saves other plugins’ sections once the deal exists, before the panel shows it', async () => {
+    setDraftExtensions(VehicleSection);
+
+    await render(
+      <DealNew
+        defaults={{ pipelineId: 'pipeline-1', stageId: 'stage-1', carId: 'car-7' }}
+        onCancel={vi.fn<() => void>()}
+        onCreated={(id) => happened.push(`deal ${id} shown`)}
+      />,
+    );
+
+    expect(document.body.textContent).toContain('Vehicle car-7');
+
+    await typeInto(document.querySelector('#deal-name'), 'Brake pads');
+    await click(document.querySelector('button[type="submit"]'));
+
+    await vi.waitFor(() =>
+      expect(happened).toEqual(['car car-7 saved on deal-1', 'deal deal-1 shown']),
+    );
+    expect(sent[0]?.json.name).toBe('Brake pads');
   });
 });

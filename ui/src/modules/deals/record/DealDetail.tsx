@@ -5,6 +5,7 @@ import {
   PanelDescriptionField,
   PanelField,
   PanelSection,
+  RecordExtensions,
   Spinner,
   type TRecordSlotProps,
   useMoney,
@@ -249,7 +250,10 @@ const LabelsSection = ({
   );
 };
 
-/** The Detail tab: the deal's fields as core draws a customer's. */
+/**
+ * The Detail tab: other plugins' sections on the deal first (`recordExtensions`, a repair shop's
+ * vehicle), given its customer and company, then the deal's fields as core draws a customer's.
+ */
 export const DealDetail = ({ contentType, contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const me = useMe();
@@ -277,6 +281,17 @@ export const DealDetail = ({ contentType, contentId }: TRecordSlotProps) => {
   return (
     <>
       <DealSummary contentType={contentType} contentId={contentId} />
+      {/* The deal's customer and company go with it: a repair shop offers their cars, and a car
+          picked for a deal with no customer gives it the car's driver. */}
+      <RecordExtensions
+        contentType={contentType}
+        contentId={contentId}
+        contacts={{
+          customerId: deal.data.customerId,
+          companyId: deal.data.companyId,
+          onChange: disabled ? undefined : rows.update,
+        }}
+      />
       <div className="border-b px-3 pb-2">
         <GeneralRows {...rows} pipeline={pipeline.data} />
         <ContactRows {...rows} />
