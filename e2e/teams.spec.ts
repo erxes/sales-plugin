@@ -1,3 +1,4 @@
+import { openIn } from './deals.ts';
 import { answerTo, expect, expectAccessible, test, unique, unitIn } from './fixtures.ts';
 
 test('departments come from core, and one moves up when its parent goes there', async ({
@@ -62,7 +63,9 @@ test('a pipeline is kept to a department, and its deals filtered by one', async 
 
   const listed = answerTo(page, 'deals/list');
 
-  await page.goto(`/sales/deals/${pipeline.id}?view=list`);
+  // Deals open on the board until another display is picked; the filter is read off the table.
+  await page.goto(`/sales/deals/${pipeline.id}`);
+  await openIn(page, pipeline.id, 'Table');
   await listed;
   await expect(page.getByRole('cell', { name: theirs })).toBeVisible();
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
