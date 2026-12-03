@@ -18,6 +18,7 @@ export interface EventInput {
   notify?: { userIds: string[]; title: string; body?: string; link?: string };
   dedupeKey?: string;
   actorUserId?: string;
+  agentKeyId?: string;
   /** The record it is about: `deal` and its id. */
   entityType?: string;
   entityId?: string;
@@ -46,7 +47,8 @@ export const publishEvents = async (tx: Tx, events: EventInput[]) => {
       p_dedupe_key => e->>'dedupeKey',
       p_actor_user_id => e->>'actorUserId',
       p_entity_type => e->>'entityType',
-      p_entity_id => e->>'entityId'
+      p_entity_id => e->>'entityId',
+      p_agent_key_id => e->>'agentKeyId'
     )
     from jsonb_array_elements(${JSON.stringify(rows)}::jsonb) with ordinality as events(e, n)
     order by n

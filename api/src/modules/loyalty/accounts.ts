@@ -1,3 +1,4 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,7 +11,7 @@ import { columnsOf, CountedCursorPage, CursorPage, found, Id } from '#/modules/s
 import { accountConditions, searchCondition } from './accountList.ts';
 import { accountColumns, accountFor, ownerAccount } from './accounts.service.ts';
 import { accountBalances, withBalances } from './balances.ts';
-import { publishAbout } from './events.ts';
+import { publishAbout, viaMember } from './events.ts';
 import { applyScoreChange, entryColumns } from './ledger.ts';
 import { requalifyEarners } from './qualify/run.ts';
 import {
@@ -192,19 +193,17 @@ const freeze = writes(freezeAccount)
     }),
   )
   .output(AccountDetail)
-  .handler(({ input, context: { tx, member } }) =>
-    setFrozen(tx, member.userId, input.id, input.reason),
-  );
+  .handler(({ input, context: { tx, member } }) => setFrozen(tx, member, input.id, input.reason));
 
 const unfreeze = writes(freezeAccount)
   .route({ summary: 'Unfreeze a frozen loyalty account so it is active again' })
   .input(z.object({ id: Id }))
   .output(AccountDetail)
-  .handler(({ input, context: { tx, member } }) => setFrozen(tx, member.userId, input.id, null));
+  .handler(({ input, context: { tx, member } }) => setFrozen(tx, member, input.id, null));
 
 const setFrozen = async (
   tx: Parameters<typeof accountFor>[0],
-  userId: string,
+  { userId, agentKeyId }: PluginMember,
   id: string,
   reason: string | null,
 ) => {
@@ -232,6 +231,7 @@ const setFrozen = async (
       ? `froze loyalty account ${account.number}: ${reason}`
       : `unfroze loyalty account ${account.number}`,
     actorUserId: userId,
+    agentKeyId,
     payload: { accountId: account.id, number: account.number, reason },
   });
   await audit(tx, userId, {
@@ -264,7 +264,7 @@ const setTier = writes(permission('loyalty_account.set_tier'))
       account,
       wallet,
       tier: input.tier,
-      via: { createdBy: member.userId },
+      via: viaMember(member),
     });
 
     return withBalances(tx, account);
@@ -279,7 +279,7 @@ const adjust = writes(permission('loyalty_account.adjust'))
   .output(AccountDetail)
   .handler(async ({ input, context: { tx, member, afterCommit } }) => {
     const owner = { ownerType: input.ownerType, ownerId: input.ownerId };
-    const via = { createdBy: member.userId };
+    const via = viaMember(member);
 
     const { account } = await applyScoreChange(tx, member.orgId, {
       walletId: input.walletId,

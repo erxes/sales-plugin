@@ -1,3 +1,4 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { TIMELINE_OF, TIMELINES } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { type EventInput, publishEvents } from '#/db/core-functions.ts';
@@ -11,12 +12,18 @@ import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
 export interface Via {
   /** The member; an automation's owner; for a period run, the wallet's maker. */
   createdBy: string | null;
+  agentKeyId?: string;
   /** `qualification`: a wallet's tier thresholds (`viaId`), with why in `viaName`. */
   viaType?: 'automation' | 'period_run' | 'assignment' | 'qualification' | null;
   viaId?: string | null;
   viaName?: string | null;
   runId?: string | null;
 }
+
+export const viaMember = ({ userId, agentKeyId }: PluginMember): Via => ({
+  createdBy: userId,
+  agentKeyId,
+});
 
 export const viaColumns = (via: Via) => ({
   createdBy: via.createdBy,
@@ -120,6 +127,7 @@ export interface PointsChange {
   previous: number;
   next: number;
   createdBy: string | null;
+  agentKeyId?: string;
   targetType: string | null;
   targetId: string | null;
   /** The assignment that gave the points, which the timeline names. */
@@ -140,6 +148,7 @@ export const publishPoints = (tx: Tx, account: AccountRef, change: PointsChange)
         change.next,
       )}${change.assignment ? ` from ${change.assignment}` : ''}`,
       actorUserId: change.createdBy ?? undefined,
+      agentKeyId: change.agentKeyId,
       payload: {
         accountId: account.id,
         entryId: change.entryId,

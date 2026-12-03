@@ -176,6 +176,7 @@ const replaceEntry = async (
     previous: moved.previous,
     next: moved.next,
     createdBy: change.via.createdBy,
+    agentKeyId: change.via.agentKeyId,
     targetType: change.targetType,
     targetId: change.targetId,
   });

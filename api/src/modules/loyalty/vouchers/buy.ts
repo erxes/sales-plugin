@@ -5,6 +5,7 @@ import { audit } from '#/db/core-functions.ts';
 import { voucherCampaigns, vouchers } from '#/db/schema/vouchers.ts';
 import { writes } from '#/orpc.ts';
 import { found, Id } from '#/modules/shared.ts';
+import { viaMember } from '../events.ts';
 import { applyScoreChange } from '../ledger.ts';
 import { Owner } from '../schemas.ts';
 import { issueVouchers, refuse } from './lifecycle.ts';
@@ -43,7 +44,7 @@ export const buy = writes(permission('voucher.issue'))
       owner,
       action: 'subtract',
       points: -campaign.buyScore,
-      via: { createdBy: member.userId },
+      via: viaMember(member),
       targetType: 'voucher',
       targetId: voucher.id,
       description: `Bought voucher ${campaign.title}`,

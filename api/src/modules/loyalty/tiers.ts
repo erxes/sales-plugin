@@ -93,6 +93,7 @@ export const setAccountTier = async (
       type: change.notify === false ? LOYALTY_EVENTS.tierReset : LOYALTY_EVENTS.tierChanged,
       summary: `moved ${wallet.name} tier ${direction} from ${fromName ?? 'no tier'} to ${toName ?? 'no tier'}${by}`,
       actorUserId: via.createdBy ?? undefined,
+      agentKeyId: via.agentKeyId,
       payload: {
         accountId: account.id,
         walletId: wallet.id,

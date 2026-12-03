@@ -29,6 +29,7 @@ const aboutDeal = (
   { payload, ...event }: DealEvent,
 ): EventInput => ({
   actorUserId: member.userId,
+  agentKeyId: member.agentKeyId,
   entityType: TIMELINES.deal,
   entityId: deal.id,
   link: dealLink(deal.id),
