@@ -6,6 +6,7 @@ import { audit } from '#/db/core-functions.ts';
 import { couponCampaigns } from '#/db/schema/coupons.ts';
 import { writes } from '#/orpc.ts';
 import { found, Id } from '#/modules/shared.ts';
+import { viaMember } from '../events.ts';
 import { applyScoreChange } from '../ledger.ts';
 import { Owner } from '../schemas.ts';
 import { issueCodes } from './issue.ts';
@@ -46,7 +47,7 @@ export const buy = writes(permission('coupon.manage'))
       owner: { ownerType: input.ownerType, ownerId: input.ownerId },
       action: 'subtract',
       points: -campaign.buyScore,
-      via: { createdBy: member.userId },
+      via: viaMember(member),
       targetType: 'coupon',
       targetId: coupon.id,
       description: `Bought coupon ${coupon.code}`,

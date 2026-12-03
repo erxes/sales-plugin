@@ -1,3 +1,4 @@
+import { viaMember } from '#/modules/loyalty/events.ts';
 import { spendOrderPoints, syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { ORPCError } from '@orpc/server';
 import { and, asc, count, desc, eq, isNotNull, max, sql, sum } from 'drizzle-orm';
@@ -239,7 +240,7 @@ const changePayments = writes(permission('pos_order.change_payments'))
 
     // Paying with points is checked here, so payments the rules refuse never save; what the
     // order earns follows the money it paid.
-    await spendOrderPoints(tx, member.orgId, id, { createdBy: member.userId });
+    await spendOrderPoints(tx, member.orgId, id, viaMember(member));
     afterCommit(() => syncOrderPoints(member.orgId, id));
 
     await publishEvent(tx, {
@@ -254,6 +255,7 @@ const changePayments = writes(permission('pos_order.change_payments'))
       },
       summary: `Payments of POS order ${order.number} changed`,
       actorUserId: member.userId,
+      agentKeyId: member.agentKeyId,
     });
     await audit(tx, member.userId, {
       action: 'pos_order.payments_changed',

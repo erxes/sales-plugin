@@ -10,6 +10,7 @@ import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, visibleDeals } from '#/modules/pipelines/visibility.ts';
 import { CursorPage, found, Id, Removed } from '#/modules/shared.ts';
+import { viaMember } from '#/modules/loyalty/events.ts';
 import { refundRemovedDeal, syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
 import { archiveProcedures } from './archive.ts';
@@ -187,7 +188,7 @@ const update = callsCore(manage)
       );
 
       await publishChanges(tx, member, deal, updated);
-      await syncDealPoints(tx, member.orgId, { createdBy: member.userId }, id, deal, afterCommit);
+      await syncDealPoints(tx, member.orgId, viaMember(member), id, deal, afterCommit);
 
       // Pricing, the coupon and the vouchers follow who the deal is for, as they follow its lines.
       if (updated.customerId !== deal.customerId || updated.companyId !== deal.companyId) {
@@ -208,14 +209,7 @@ const move = writes(manage)
     const { deal: before } = await dealFor(tx, member, input.id);
     const moved = await moveDeal(tx, member, input, afterCommit);
 
-    await syncDealPoints(
-      tx,
-      member.orgId,
-      { createdBy: member.userId },
-      input.id,
-      before,
-      afterCommit,
-    );
+    await syncDealPoints(tx, member.orgId, viaMember(member), input.id, before, afterCommit);
 
     return moved;
   });
@@ -262,7 +256,7 @@ const remove = writes(permission('deal.remove'))
     await refundRemovedDeal(
       tx,
       member.orgId,
-      { dealId: deal.id, via: { createdBy: member.userId } },
+      { dealId: deal.id, via: viaMember(member) },
       afterCommit,
     );
     await removeDealVouchers(tx, deal.id, member.userId);

@@ -22,6 +22,7 @@ import { lastOrder } from './ranking.ts';
 import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
 import { assertPayments, typedPayments } from './payments.ts';
+import { viaMember } from '#/modules/loyalty/events.ts';
 import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
 import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
@@ -179,14 +180,7 @@ export const createDeal = async (
     await queueDealReceipt(tx, member, deal, afterCommit);
     await queueDealErkhet(tx, member, deal, afterCommit, 'created');
     await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
-    await syncDealPoints(
-      tx,
-      member.orgId,
-      { createdBy: member.userId },
-      deal.id,
-      undefined,
-      afterCommit,
-    );
+    await syncDealPoints(tx, member.orgId, viaMember(member), deal.id, undefined, afterCommit);
 
     return deal;
   });

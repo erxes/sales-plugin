@@ -12,8 +12,10 @@ export const memberOf = (
   orgId: string,
   permissions: string[] = ALL_PERMISSIONS,
   userId = `user-${orgId}`,
+  agentKeyId?: string,
 ): PluginMember => ({
   userId,
+  agentKeyId,
   orgId,
   role: 'member',
   permissions,
@@ -40,9 +42,12 @@ export const eventsOf = async (orgId: string) => {
       subjectId: string | null;
       entityType: string | null;
       entityId: string | null;
+      actorUserId: string | null;
+      agentKeyId: string | null;
     }>(
       sql`select type, payload, notify, summary, subject_id as "subjectId",
-        entity_type as "entityType", entity_id as "entityId" from test_core_events order by id`,
+        entity_type as "entityType", entity_id as "entityId", actor_user_id as "actorUserId",
+        agent_key_id as "agentKeyId" from test_core_events order by id`,
     ),
   );
 
