@@ -14,6 +14,7 @@ import {
   writeVoucherLines,
 } from './dealLines.ts';
 import { dealTarget, pickedOf, restateDealVouchersQuietly, standingOf } from './dealRestate.ts';
+import type { Actor } from './history.ts';
 import { refuse } from './lifecycle.ts';
 import { checkVoucher } from './sales.ts';
 import { redeemTarget, releaseTarget, returnTarget, vouchersOn } from './settle.ts';
@@ -38,7 +39,7 @@ const clearLines = async (tx: Tx, dealId: string) =>
  * whose spend the deal doesn't meet, or that takes nothing refuses the move. Winning again uses
  * nothing more.
  */
-const redeemDealVouchers = async (tx: Tx, deal: Deal, by: string) => {
+const redeemDealVouchers = async (tx: Tx, deal: Deal, by: Actor) => {
   const target = dealTarget(deal.id);
   const uses = await vouchersOn(tx, target);
   const lines = await linesOf(tx, deal.id);
@@ -74,7 +75,7 @@ const redeemDealVouchers = async (tx: Tx, deal: Deal, by: string) => {
 export const moveDealVouchers = async (
   tx: Tx,
   deal: Deal,
-  move: { from: Stage; to: Stage; by: string },
+  move: { from: Stage; to: Stage; by: Actor },
   afterCommit: (work: FollowUp) => void,
 ) => {
   const was = standingOf({ probability: move.from.probability, archivedAt: deal.archivedAt });
@@ -99,7 +100,7 @@ export const moveDealVouchers = async (
 };
 
 /** An open deal archived lets go of what it holds, and their discount comes off its lines. */
-export const archiveDealVouchers = async (tx: Tx, dealId: string, stage: Stage, by: string) => {
+export const archiveDealVouchers = async (tx: Tx, dealId: string, stage: Stage, by: Actor) => {
   // A won deal keeps what it used, as it keeps its points.
   if (stage.probability === 'won') return;
 
@@ -108,7 +109,7 @@ export const archiveDealVouchers = async (tx: Tx, dealId: string, stage: Stage, 
 };
 
 /** A deal about to be removed gives back what it used and lets go of what it holds. */
-export const removeDealVouchers = async (tx: Tx, dealId: string, by: string) => {
+export const removeDealVouchers = async (tx: Tx, dealId: string, by: Actor) => {
   const target = dealTarget(dealId);
 
   await returnTarget(tx, target, by);

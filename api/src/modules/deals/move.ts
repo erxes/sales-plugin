@@ -82,7 +82,7 @@ export const moveDeal = async (
 
     // Placed lines are priced where they now sell, before the receipt reads them.
     if (await applyPlaces(tx, moved)) {
-      afterCommit(() => followLines(member.orgId, moved.id, member.userId));
+      afterCommit(() => followLines(member.orgId, moved.id, member));
     }
 
     await publishStageEntry(tx, member, moved, from, to);
@@ -90,7 +90,7 @@ export const moveDeal = async (
     await queueDealErkhet(tx, member, moved, afterCommit, 'moved');
     await convertWhenWon(tx, member.orgId, moved.id, to, afterCommit);
     await redeemDealCoupon(tx, moved, to);
-    await moveDealVouchers(tx, moved, { from, to, by: member.userId }, afterCommit);
+    await moveDealVouchers(tx, moved, { from, to, by: member }, afterCommit);
   }
 
   return found('deal')(await tx.select(dealColumns).from(deals).where(eq(deals.id, moved.id)));
@@ -158,7 +158,7 @@ export const copyDeal = async (
       })),
     );
     await refreshTotals(tx, copy.id);
-    afterCommit(() => restateDealVouchersQuietly(member.orgId, copy.id, member.userId));
+    afterCommit(() => restateDealVouchersQuietly(member.orgId, copy.id, member));
   }
 
   const lists = await tx.select().from(checklists).where(eq(checklists.dealId, deal.id));

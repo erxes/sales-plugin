@@ -42,7 +42,9 @@ const targetOf = (orderId: string): VoucherTarget => ({
 });
 
 /** Who the voucher history names: the cashier, else the POS. */
-const actorOf = (ref: PosRef, userId: string | null | undefined) => userId ?? `pos:${ref.posId}`;
+const actorOf = (ref: PosRef, userId: string | null | undefined) => ({
+  userId: userId ?? `pos:${ref.posId}`,
+});
 
 /**
  * The products the voucher a paid push picks covers, for checking the order's prices. Read before

@@ -33,7 +33,7 @@ export const buy = writes(permission('voucher.issue'))
       issued: [voucher],
       refused: [limited],
     } = await issueVouchers(tx, member.orgId, campaign, [owner], {
-      by: member.userId,
+      by: member,
       source: 'purchase',
     });
 

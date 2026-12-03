@@ -4,7 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import { voucherCampaigns, vouchers, voucherUses } from '#/db/schema/vouchers.ts';
 import { assertHolder, assertSpend, type Spend } from '../coupons/check.ts';
-import { record, units } from './history.ts';
+import { type Actor, record, units } from './history.ts';
 import { moveVoucher, refuse, voucherOf } from './lifecycle.ts';
 import {
   type Campaign,
@@ -108,7 +108,7 @@ export const holdVoucher = async (
     holders: Holder[];
     target: VoucherTarget;
     spend?: Spend;
-    by: string;
+    by: Actor;
   },
 ) => {
   const found = await checkVoucher(tx, { ...input, lock: true });
@@ -133,7 +133,7 @@ export const holdVoucher = async (
 };
 
 /** Deletes the open uses: a discount voucher is new again, a bonus one keeps its units for others. */
-export const releaseUses = async (tx: Tx, rows: OnSale[], by: string) => {
+export const releaseUses = async (tx: Tx, rows: OnSale[], by: Actor) => {
   if (!rows.length) return;
 
   await tx.delete(voucherUses).where(
@@ -168,7 +168,7 @@ export const releaseUses = async (tx: Tx, rows: OnSale[], by: string) => {
 /** Takes the voucher off the open sale; nothing if it isn't there, CONFLICT if the sale used it. */
 export const releaseVoucher = async (
   tx: Tx,
-  input: { voucherId: string; target: VoucherTarget; by: string },
+  input: { voucherId: string; target: VoucherTarget; by: Actor },
 ) => {
   const { voucher, campaign } = await voucherOf(tx, input.voucherId, true);
   const use = await useOn(tx, voucher.id, input.target);
@@ -279,7 +279,7 @@ export const holdBonus = async (
     holders: Holder[];
     target: VoucherTarget;
     quantity: number;
-    by: string;
+    by: Actor;
   },
 ) => {
   if (!Number.isInteger(input.quantity) || input.quantity < 0) {

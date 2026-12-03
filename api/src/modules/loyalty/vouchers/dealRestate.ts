@@ -23,6 +23,7 @@ import {
   totalBeforeOffers,
   writeVoucherLines,
 } from './dealLines.ts';
+import type { Actor } from './history.ts';
 import { refuse } from './lifecycle.ts';
 import { checkVoucher, holdVoucher, type OnSale, onTarget, releaseVoucher } from './sales.ts';
 import { releaseTarget, vouchersOn } from './settle.ts';
@@ -117,7 +118,7 @@ interface OpenDeal {
   holders: ReturnType<typeof dealHolders>;
   spend: Spend;
   picked: OnSale | undefined;
-  by: string;
+  by: Actor;
 }
 
 /**
@@ -216,7 +217,7 @@ const settleEnded = async (
     deal: Awaited<ReturnType<typeof dealStanding>>;
     lines: Line[];
     uses: OnSale[];
-    by: string;
+    by: Actor;
   },
   covered: Set<string>,
 ) => {
@@ -253,7 +254,7 @@ export const settleOnDeal = async (
   tx: Tx,
   dealId: string,
   plan: Plan,
-  { mode, by }: { mode: 'pick' | 'restate'; by: string },
+  { mode, by }: { mode: 'pick' | 'restate'; by: Actor },
 ) => {
   await lockDeal(tx, dealId);
 
@@ -310,7 +311,7 @@ export const ATTEMPTS = 3;
 export const restateDealVouchers = async (
   orgId: string,
   dealId: string,
-  by: string,
+  by: Actor,
   attempt = 1,
 ): Promise<void> => {
   const read = await withOrg(orgId, async (tx) => {
@@ -339,7 +340,7 @@ export const restateDealVouchers = async (
 };
 
 /** For a change's follow-up: a failure is logged, and the next change restates again. */
-export const restateDealVouchersQuietly = (orgId: string, dealId: string, by: string) =>
+export const restateDealVouchersQuietly = (orgId: string, dealId: string, by: Actor) =>
   restateDealVouchers(orgId, dealId, by).catch((error: unknown) => {
     logger.warn({ err: error, orgId, dealId }, 'deal vouchers not restated');
   });

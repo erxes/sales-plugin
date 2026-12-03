@@ -1,3 +1,4 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { inArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { publishEvents } from '#/db/core-functions.ts';
@@ -13,13 +14,15 @@ import { type Campaign, expiresAt, type Voucher, type VoucherTarget } from './te
 
 type Action = (typeof VOUCHER_ACTIONS)[number];
 
+export type Actor = Pick<PluginMember, 'userId' | 'agentKeyId'>;
+
 /** One step of one voucher, as it is after the step. */
 export interface Step {
   voucher: Voucher;
   campaign: Pick<Campaign, 'title' | 'endDate' | 'finishDateOfUse'>;
   action: Action;
   /** The member, or `plugin:<name>` for another plugin's call. */
-  by: string;
+  by: Actor;
   target?: VoucherTarget;
   note?: string;
   /** The free units a bonus voucher's use took or gave back. */
@@ -105,7 +108,7 @@ export const record = async (tx: Tx, steps: Step[]) => {
       targetType: step.target?.targetType ?? null,
       targetId: step.target?.targetId ?? null,
       note: noteOf(step),
-      createdBy: step.by,
+      createdBy: step.by.userId,
     })),
   );
 
@@ -132,7 +135,8 @@ export const record = async (tx: Tx, steps: Step[]) => {
         {
           type,
           summary: summaryOf(step),
-          actorUserId: step.by,
+          actorUserId: step.by.userId,
+          agentKeyId: step.by.agentKeyId,
           payload: payloadOf(step, accountId),
         },
         step.target,

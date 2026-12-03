@@ -144,7 +144,7 @@ const giveVoucher = async (
   via: AssignmentVia,
 ) => {
   const { issued, refused } = await issueVouchers(tx, orgId, reward.campaign, [owner], {
-    by: via.createdBy,
+    by: { userId: via.createdBy },
     source: 'assignment',
     sourceId: via.viaId,
   });

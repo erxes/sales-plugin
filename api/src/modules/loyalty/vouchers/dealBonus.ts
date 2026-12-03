@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import { vouchers } from '#/db/schema/vouchers.ts';
 import { inSequence } from '#/modules/shared.ts';
 import { type BonusOffer, type Line, productsSold, spreadUnits } from './dealLines.ts';
+import type { Actor } from './history.ts';
 import { bonusVouchersFor, holdBonus, type OnSale } from './sales.ts';
 import { type Holder, stateOf, type VoucherTarget } from './terms.ts';
 
@@ -42,7 +43,7 @@ const lockInOrder = (tx: Tx, ids: string[]) =>
  */
 export const holdBonusUnits = async (
   tx: Tx,
-  deal: { lines: Line[]; holders: Holder[]; target: VoucherTarget; uses: OnSale[]; by: string },
+  deal: { lines: Line[]; holders: Holder[]; target: VoucherTarget; uses: OnSale[]; by: Actor },
 ) => {
   const { lines, holders, target, by } = deal;
   const used = usedOffers(deal.uses);

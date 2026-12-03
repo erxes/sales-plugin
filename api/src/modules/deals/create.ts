@@ -173,7 +173,7 @@ export const createDeal = async (
     if (prepared.length) {
       afterCommit(async () => {
         await repriceDeal(member.orgId, deal.id);
-        await restateDealVouchersQuietly(member.orgId, deal.id, member.userId);
+        await restateDealVouchersQuietly(member.orgId, deal.id, member);
       });
     }
 
