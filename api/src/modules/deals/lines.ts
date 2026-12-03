@@ -124,7 +124,7 @@ const add = callsCore(manage)
       if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
     });
 
-    await followLines(member.orgId, deal.id, member.userId);
+    await followLines(member.orgId, deal.id, member);
 
     return withOrg(member.orgId, (tx) => linesOf(tx, deal.id));
   });
@@ -181,7 +181,7 @@ const update = callsCore(manage)
       await assignLineMembers(tx, member, current, [line]);
     });
 
-    await followLines(member.orgId, saved.dealId, member.userId);
+    await followLines(member.orgId, saved.dealId, member);
 
     return withOrg(member.orgId, async (tx) =>
       one(await tx.select(columns).from(dealLines).where(eq(dealLines.id, input.id))),
@@ -216,7 +216,7 @@ const remove = writes(permission('deal.remove_products'))
 
     await refreshTotals(tx, deal.id);
     await publishLines(tx, member, deal, 'removed', removed);
-    afterCommit(() => followLines(member.orgId, deal.id, member.userId));
+    afterCommit(() => followLines(member.orgId, deal.id, member));
 
     return { removed: removed.map((line) => line.id) };
   });

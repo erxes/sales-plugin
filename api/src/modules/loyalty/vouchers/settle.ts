@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Tx } from '#/db/client.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import { voucherCampaigns, vouchers, voucherUses } from '#/db/schema/vouchers.ts';
-import { record } from './history.ts';
+import { type Actor, record } from './history.ts';
 import { moveVoucher } from './lifecycle.ts';
 import { onTarget, type OnSale, releaseUses } from './sales.ts';
 import type { VoucherTarget } from './terms.ts';
@@ -63,7 +63,7 @@ const take = (tx: Tx, { use, voucher }: OnSale, now: Date) => {
 };
 
 /** A sale won or paid redeems what it holds; the count of uses it redeemed. */
-export const redeemTarget = async (tx: Tx, target: VoucherTarget, by: string) => {
+export const redeemTarget = async (tx: Tx, target: VoucherTarget, by: Actor) => {
   const rows = await lockedOn(tx, target, false);
 
   if (!rows.length) return 0;
@@ -101,7 +101,7 @@ export const redeemTarget = async (tx: Tx, target: VoucherTarget, by: string) =>
 };
 
 /** A sale cancelled or removed while open releases what it holds; the count of uses released. */
-export const releaseTarget = async (tx: Tx, target: VoucherTarget, by: string) => {
+export const releaseTarget = async (tx: Tx, target: VoucherTarget, by: Actor) => {
   const rows = await lockedOn(tx, target, false);
 
   await releaseUses(tx, rows, by);
@@ -131,7 +131,7 @@ const giveBack = (tx: Tx, { use, voucher }: OnSale) => {
  * A won deal moved back out of won, or a paid order returned, gives back what it used, each
  * voucher keeping its own end; the count of uses given back.
  */
-export const returnTarget = async (tx: Tx, target: VoucherTarget, by: string) => {
+export const returnTarget = async (tx: Tx, target: VoucherTarget, by: Actor) => {
   const rows = await lockedOn(tx, target, true);
 
   if (!rows.length) return 0;

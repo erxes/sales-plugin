@@ -281,7 +281,7 @@ const giveVoucher: Handler = async (caller, once, input, subject) => {
     if (why) return { voucherId: null, skipped: why };
 
     const { issued, refused } = await issueVouchers(tx, caller.orgId, campaign, [owner], {
-      by: caller.userId,
+      by: { userId: caller.userId },
       source: 'automation',
       sourceId: caller.runId ?? null,
       endsAt: stepEnd(campaign, fields, now),

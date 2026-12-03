@@ -10,7 +10,7 @@ import {
 } from '#/db/schema/vouchers.ts';
 import { notFound } from '#/modules/shared.ts';
 import { periodStart } from '../periods.ts';
-import { record } from './history.ts';
+import { type Actor, record } from './history.ts';
 import {
   addValidity,
   type Campaign,
@@ -110,7 +110,7 @@ const endOf = (campaign: Campaign, given: Date | null, now: Date) => {
 /** How a voucher came to its owners, and who gave it. */
 export interface Issue {
   /** The member, or `plugin:<name>`. */
-  by: string;
+  by: Actor;
   source: (typeof VOUCHER_SOURCES)[number];
   /** The assignment, automation run or ledger entry it came from. */
   sourceId?: string | null;
@@ -164,7 +164,7 @@ export const issueVouchers = async (
         endsAt,
         source: via.source,
         sourceId: via.sourceId ?? null,
-        createdBy: via.by,
+        createdBy: via.by.userId,
         createdAt: now,
       })),
     )
@@ -227,7 +227,7 @@ export const moveVoucher = async (
 /** Cancels an unused voucher, saying why: it can no longer be used, and no longer counts to a limit. */
 export const cancelVoucher = async (
   tx: Tx,
-  input: { voucherId: string; reason: string; by: string },
+  input: { voucherId: string; reason: string; by: Actor },
 ) => {
   const reason = input.reason.trim();
 
@@ -240,7 +240,7 @@ export const cancelVoucher = async (
   const cancelled = await moveVoucher(tx, voucher, ['new'], {
     status: 'cancelled',
     cancelledAt: new Date(),
-    cancelledBy: input.by,
+    cancelledBy: input.by.userId,
     cancelReason: reason,
   });
 
@@ -254,7 +254,7 @@ export const cancelVoucher = async (
 /** Marks an unused voucher used outside sales, saying where. */
 export const markVoucherUsed = async (
   tx: Tx,
-  input: { voucherId: string; note: string; by: string },
+  input: { voucherId: string; note: string; by: Actor },
 ) => {
   const note = input.note.trim();
 
@@ -281,7 +281,7 @@ export const markVoucherUsed = async (
  */
 export const extendVoucher = async (
   tx: Tx,
-  input: { voucherId: string; endsAt: Date; by: string },
+  input: { voucherId: string; endsAt: Date; by: Actor },
 ) => {
   const { voucher, campaign } = await voucherOf(tx, input.voucherId, true);
 

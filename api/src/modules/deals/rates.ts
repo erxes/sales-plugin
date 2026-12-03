@@ -150,7 +150,7 @@ const refresh = callsCore(permission('deal.change_prices'))
       await publishRates(tx, member, current, before, rates);
     });
 
-    await followLines(member.orgId, deal.id, member.userId);
+    await followLines(member.orgId, deal.id, member);
 
     return withOrg(member.orgId, (tx) => ratesOf(tx, deal.id));
   });

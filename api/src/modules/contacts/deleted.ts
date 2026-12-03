@@ -17,7 +17,7 @@ const isContactDeleted = (type: string): type is keyof typeof CONTACT_DELETED =>
   type in CONTACT_DELETED;
 
 /** Who restates a deal's vouchers when core deletes its contact, as their history names it. */
-const CORE = 'core';
+const CORE = { userId: 'core' };
 
 /** Of the deals that lost their contact, those still open: neither won, lost nor archived. */
 const openOf = async (

@@ -251,7 +251,7 @@ const setDealVoucher = async (
   };
 
   const settled = await withOrg(member.orgId, (tx) =>
-    settleOnDeal(tx, dealId, plan, { mode: 'pick', by: member.userId }),
+    settleOnDeal(tx, dealId, plan, { mode: 'pick', by: member }),
   );
 
   if (settled) return vouchersOfDeal(member, dealId);

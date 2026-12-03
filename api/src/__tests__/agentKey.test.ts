@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { ALL_PERMISSIONS } from '#/core.ts';
 import { customerIn, walletIn } from '#/modules/loyalty/__tests__/helpers.ts';
+import { discountCampaign, issueTo } from '#/modules/loyalty/vouchers/__tests__/helpers.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 
 const ORG = 'org-agent-key';
@@ -28,6 +29,29 @@ describe('an agent acting for a member', () => {
       ['sales.deal.created', 'ann', KEY],
       ['sales.loyalty.points_added', 'ann', null],
       ['sales.loyalty.points_added', 'ann', KEY],
+    ]);
+  });
+
+  it("names its key on the vouchers it gives and cancels, and the member's own give names none", async () => {
+    const org = `${ORG}-vouchers`;
+    const person = clientAs(org, ALL_PERMISSIONS, 'ann');
+    const agent = clientAs(org, ALL_PERMISSIONS, 'ann', KEY);
+    const campaign = await person.voucherCampaigns.create(discountCampaign());
+
+    await issueTo(person, campaign.id, [customerIn(org).id]);
+    const { issued } = await issueTo(agent, campaign.id, [customerIn(org).id]);
+    await agent.vouchers.cancel({ id: issued[0] ?? '', reason: 'Given twice' });
+
+    const events = await eventsOf(org);
+
+    expect(
+      events
+        .filter((event) => event.type.startsWith('sales.loyalty.voucher_'))
+        .map((event) => [event.type, event.actorUserId, event.agentKeyId]),
+    ).toEqual([
+      ['sales.loyalty.voucher_issued', 'ann', null],
+      ['sales.loyalty.voucher_issued', 'ann', KEY],
+      ['sales.loyalty.voucher_cancelled', 'ann', KEY],
     ]);
   });
 });

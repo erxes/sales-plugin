@@ -192,7 +192,7 @@ const update = callsCore(manage)
 
       // Pricing, the coupon and the vouchers follow who the deal is for, as they follow its lines.
       if (updated.customerId !== deal.customerId || updated.companyId !== deal.companyId) {
-        afterCommit(() => followLines(member.orgId, id, member.userId));
+        afterCommit(() => followLines(member.orgId, id, member));
       }
 
       return updated;
@@ -259,7 +259,7 @@ const remove = writes(permission('deal.remove'))
       { dealId: deal.id, via: viaMember(member) },
       afterCommit,
     );
-    await removeDealVouchers(tx, deal.id, member.userId);
+    await removeDealVouchers(tx, deal.id, member);
     await tx.update(deals).set({ parentId: null }).where(eq(deals.parentId, deal.id));
     await tx.delete(deals).where(eq(deals.id, deal.id));
     await audit(tx, member.userId, {

@@ -40,8 +40,8 @@ const setArchived = (archived: boolean) =>
       if (Boolean(deal.archivedAt) !== archived) {
         await publishArchived(tx, member, [updated], archived);
 
-        if (archived) await archiveDealVouchers(tx, deal.id, stage, member.userId);
-        else afterCommit(() => restateDealVouchersQuietly(member.orgId, deal.id, member.userId));
+        if (archived) await archiveDealVouchers(tx, deal.id, stage, member);
+        else afterCommit(() => restateDealVouchersQuietly(member.orgId, deal.id, member));
       }
 
       return updated;
@@ -62,7 +62,7 @@ const archiveStage = writes(permission('deal.archive'))
       .returning({ id: deals.id, name: deals.name });
 
     await publishArchived(tx, member, archived, true);
-    await inSequence(archived, (deal) => archiveDealVouchers(tx, deal.id, stage, member.userId));
+    await inSequence(archived, (deal) => archiveDealVouchers(tx, deal.id, stage, member));
 
     return { archived: archived.length };
   });

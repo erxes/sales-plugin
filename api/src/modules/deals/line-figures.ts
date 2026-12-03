@@ -79,7 +79,7 @@ const changeLines = async (
     }
   });
 
-  await followLines(member.orgId, dealId, member.userId);
+  await followLines(member.orgId, dealId, member);
 
   return withOrg(member.orgId, (tx) => linesOf(tx, dealId));
 };

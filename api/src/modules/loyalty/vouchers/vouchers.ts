@@ -99,7 +99,7 @@ const issue = writes(give)
     const owners = input.ownerIds.map((ownerId) => ({ ownerType: input.ownerType, ownerId }));
 
     const { issued, refused } = await issueVouchers(tx, member.orgId, campaign, owners, {
-      by: member.userId,
+      by: member,
       source: 'manual',
       endsAt: input.endsAt,
     });
@@ -131,7 +131,7 @@ const cancel = writes(give)
   .input(z.object({ id: Id, reason: Note }))
   .output(VoucherRow)
   .handler(async ({ input, context: { tx, member } }) => {
-    await cancelVoucher(tx, { voucherId: input.id, reason: input.reason, by: member.userId });
+    await cancelVoucher(tx, { voucherId: input.id, reason: input.reason, by: member });
 
     const row = await rowOf(tx, input.id);
 
@@ -152,7 +152,7 @@ const markUsed = writes(give)
   .input(z.object({ id: Id, note: Note }))
   .output(VoucherRow)
   .handler(async ({ input, context: { tx, member } }) => {
-    await markVoucherUsed(tx, { voucherId: input.id, note: input.note, by: member.userId });
+    await markVoucherUsed(tx, { voucherId: input.id, note: input.note, by: member });
 
     const row = await rowOf(tx, input.id);
 
@@ -175,7 +175,7 @@ const extend = writes(give)
   .handler(async ({ input, context: { tx, member } }) => {
     const before = await rowOf(tx, input.id);
 
-    await extendVoucher(tx, { voucherId: input.id, endsAt: input.endsAt, by: member.userId });
+    await extendVoucher(tx, { voucherId: input.id, endsAt: input.endsAt, by: member });
 
     const row = await rowOf(tx, input.id);
 
