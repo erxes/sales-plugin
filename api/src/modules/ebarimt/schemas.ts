@@ -34,8 +34,11 @@ export const RuleRow = createSelectSchema(ebarimtProductRules).omit({ orgId: tru
 export const GroupRow = createSelectSchema(ebarimtProductGroups).omit({ orgId: true });
 export const ReceiptRow = createSelectSchema(ebarimtReceipts).omit({ orgId: true });
 
-/** The tax office's taxpayer lookup. */
-export const TAXPAYER_URL = 'https://api.ebarimt.mn/api/info/check';
+/**
+ * The taxpayer lookup (`getTinInfo`, `getInfo`): Erkhet's bridge to the tax office, which also
+ * answers servers outside Mongolia.
+ */
+export const TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
 
 /** A company's registration or tax number, to look it up at the tax office. */
 export const CompanyLookup = z.object({ no: z.string().trim().min(7).max(20) });

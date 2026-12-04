@@ -15,7 +15,7 @@ describe('ebarimt settings', () => {
 
     await expect(client.ebarimt.settings()).resolves.toMatchObject({
       ...SETTINGS,
-      checkTaxpayerUrl: 'https://api.ebarimt.mn/api/info/check',
+      checkTaxpayerUrl: 'https://ebarimt-bridge.erkhet.biz',
     });
 
     await client.ebarimt.saveSettings({ checkTaxpayerUrl: 'https://tax.example.com/check' });
