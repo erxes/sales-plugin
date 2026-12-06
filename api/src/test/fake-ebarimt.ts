@@ -31,6 +31,8 @@ export const addEbarimtConfig = (
     vatPercent: 10,
     cityTaxPercent: 0,
     classificationCode: '1234567',
+    taxpayerUrl: 'https://ebarimt-bridge.erkhet.biz',
+    pointsAs: 'payment',
     rules: [],
     createdAt: now,
     updatedAt: now,

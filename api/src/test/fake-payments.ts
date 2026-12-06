@@ -69,6 +69,7 @@ export const fakePayments = (orgId: string) => ({
       // None asked for: the organisation's default.
       gatewayId: input.gatewayId ?? 'gateway-test',
       method: 'gateway',
+      methodSplit: null,
       source: 'sales',
       referenceType: input.referenceType,
       referenceId: input.referenceId,
