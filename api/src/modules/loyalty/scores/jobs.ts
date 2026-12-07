@@ -52,8 +52,8 @@ export const runSettleJob = async (job: PluginJobDelivery) => {
 /** How far back the healing pass looks: three hourly runs see each change. */
 const WINDOW_MS = 3 * 60 * 60_000;
 
-/** The most records one pass restates; the next runs pick up the rest. */
-const PASS_LIMIT = 500;
+/** The records the pass reads at a time, in order, until a page comes back short. */
+const PAGE = 500;
 
 const Row = z.object({
   targetType: z.enum(SETTLED_TARGETS),
@@ -61,12 +61,14 @@ const Row = z.object({
   forced: z.boolean(),
 });
 
+type Due = z.infer<typeof Row>;
+
 /**
- * What the pass restates: deals and paid POS orders changed lately that can move points, the
- * records a save leased payments for and never finished (`forced`), and the records that are
- * gone while core still holds points for them.
+ * What the pass restates, a page at a time after `after`: deals and paid POS orders changed lately
+ * that can move points, the records a save leased payments for and never finished (`forced`), and
+ * the records that are gone while core still holds points for them. Each record once, in order.
  */
-const dueTargets = (orgId: string, now: Date) =>
+const dueTargets = (orgId: string, now: Date, after: Due | null) =>
   withOrg(orgId, async (tx) => {
     const since = new Date(now.getTime() - WINDOW_MS);
     const stale = new Date(now.getTime() - LEASE_MS);
@@ -74,6 +76,7 @@ const dueTargets = (orgId: string, now: Date) =>
     const s = loyaltySettlements;
 
     const { rows } = await tx.execute(sql`
+      select "targetType", "targetId", bool_or(forced) as forced from (
       select 'deal' as "targetType", ${deals.id} as "targetId", false as forced
       from ${deals}
       where ${deals.updatedAt} > ${since}
@@ -92,7 +95,11 @@ const dueTargets = (orgId: string, now: Date) =>
         or (${s.targetType} = 'pos_order'
           and not exists (select 1 from ${posOrders} where ${posOrders.id} = ${s.targetId}))
       group by ${s.targetType}, ${s.targetId}
-      limit ${PASS_LIMIT}
+      ) due
+      where ${after ? sql`("targetType", "targetId") > (${after.targetType}, ${after.targetId})` : sql`true`}
+      group by "targetType", "targetId"
+      order by "targetType", "targetId"
+      limit ${PAGE}
     `);
 
     return z.array(Row).parse(rows);
@@ -102,23 +109,11 @@ const dueTargets = (orgId: string, now: Date) =>
 const unreachable = (error: unknown) =>
   error instanceof ORPCError && (error.status >= 500 || error.code === 'SERVICE_UNAVAILABLE');
 
-/**
- * `loyalty.heal`, hourly per organisation: restates what is due. Core out of reach ends the pass,
- * which the next hour runs again; a record that fails otherwise is logged and the pass goes on.
- */
-export const heal = async (orgId: string, now = new Date()) => {
-  const targets = await dueTargets(orgId, now);
+/** Restates what is due after `after`, a page at a time, until a page comes back short. */
+const healFrom = async (orgId: string, now: Date, after: Due | null): Promise<void> => {
+  const page = await dueTargets(orgId, now, after);
 
-  // A record named twice (changed lately and leased) is restated once, forced.
-  const merged = new Map<string, z.infer<typeof Row>>();
-
-  for (const row of targets) {
-    const key = `${row.targetType}:${row.targetId}`;
-
-    merged.set(key, { ...row, forced: row.forced || Boolean(merged.get(key)?.forced) });
-  }
-
-  await mapInSequence([...merged.values()], async ({ forced, ...target }) => {
+  await mapInSequence(page, async ({ forced, ...target }) => {
     try {
       await restate(orgId, target, { force: forced });
     } catch (error) {
@@ -127,7 +122,18 @@ export const heal = async (orgId: string, now = new Date()) => {
       logger.error({ err: error, orgId, ...target }, 'loyalty healing pass skipped a record');
     }
   });
+
+  const last = page.at(-1);
+
+  if (page.length === PAGE && last) await healFrom(orgId, now, last);
 };
+
+/**
+ * `loyalty.heal`, hourly per organisation: restates every record that is due, a record named
+ * twice (changed lately and leased) once, forced. Core out of reach ends the pass, which the next
+ * hour runs again; a record that fails otherwise is logged and the pass goes on.
+ */
+export const heal = (orgId: string, now = new Date()) => healFrom(orgId, now, null);
 
 /** `loyalty.heal` as core delivers it. */
 export const runHealJob = (job: PluginJobDelivery) => heal(job.orgId);

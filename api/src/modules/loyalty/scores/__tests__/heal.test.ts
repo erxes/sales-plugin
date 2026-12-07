@@ -1,10 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
+import { loyaltySettlements } from '#/db/schema/loyalty.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
-import { setLoyaltyDown } from '#/test/fake-loyalty-reads.ts';
+import { addWallet, loyaltyCalls, setLoyaltyDown } from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
-import { pointsOf } from '../../__tests__/helpers.ts';
+import { customerIn, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, dealIn } from './helpers.ts';
 
 // The record is the source of truth: the hourly healing pass restates the deals and POS orders
@@ -82,5 +85,37 @@ describe('the loyalty healing pass', () => {
     setLoyaltyDown(org, false);
     expect(await heal(org)).toBe(204);
     expect(pointsOf(org, customer, wallet.id)).toBe(20);
+  });
+
+  it('reaches every record that is due in one pass, however many', async () => {
+    const org = 'org-heal-all';
+    const wallet = addWallet(org);
+    const customer = customerIn(org);
+
+    // More deals than a page are gone from sales while core still holds what each earned.
+    const gone = Array.from({ length: 501 }, () => randomUUID());
+
+    await withOrg(org, (tx) =>
+      tx.insert(loyaltySettlements).values(
+        gone.map((targetId) => ({
+          orgId: org,
+          targetType: 'deal' as const,
+          targetId,
+          walletId: wallet.id,
+          ...ownerOf(customer),
+          direction: 'earn' as const,
+          ruleRef: 'campaign',
+          points: 1,
+          amount: 100,
+        })),
+      ),
+    );
+
+    expect(await heal(org)).toBe(204);
+
+    // Core is asked to take back what each of them earned.
+    const asked = new Set(loyaltyCalls(org, 'settle').map((call) => call.input.targetId));
+
+    expect(gone.filter((id) => !asked.has(id))).toEqual([]);
   });
 });
