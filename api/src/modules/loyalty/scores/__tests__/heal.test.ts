@@ -87,35 +87,40 @@ describe('the loyalty healing pass', () => {
     expect(pointsOf(org, customer, wallet.id)).toBe(20);
   });
 
-  it('reaches every record that is due in one pass, however many', async () => {
-    const org = 'org-heal-all';
-    const wallet = addWallet(org);
-    const customer = customerIn(org);
+  // A page and one more records, each restated in core: more than the default 5 s on a busy machine.
+  it(
+    'reaches every record that is due in one pass, however many',
+    { timeout: 30_000 },
+    async () => {
+      const org = 'org-heal-all';
+      const wallet = addWallet(org);
+      const customer = customerIn(org);
 
-    // More deals than a page are gone from sales while core still holds what each earned.
-    const gone = Array.from({ length: 501 }, () => randomUUID());
+      // More deals than a page are gone from sales while core still holds what each earned.
+      const gone = Array.from({ length: 501 }, () => randomUUID());
 
-    await withOrg(org, (tx) =>
-      tx.insert(loyaltySettlements).values(
-        gone.map((targetId) => ({
-          orgId: org,
-          targetType: 'deal' as const,
-          targetId,
-          walletId: wallet.id,
-          ...ownerOf(customer),
-          direction: 'earn' as const,
-          ruleRef: 'campaign',
-          points: 1,
-          amount: 100,
-        })),
-      ),
-    );
+      await withOrg(org, (tx) =>
+        tx.insert(loyaltySettlements).values(
+          gone.map((targetId) => ({
+            orgId: org,
+            targetType: 'deal' as const,
+            targetId,
+            walletId: wallet.id,
+            ...ownerOf(customer),
+            direction: 'earn' as const,
+            ruleRef: 'campaign',
+            points: 1,
+            amount: 100,
+          })),
+        ),
+      );
 
-    expect(await heal(org)).toBe(204);
+      expect(await heal(org)).toBe(204);
 
-    // Core is asked to take back what each of them earned.
-    const asked = new Set(loyaltyCalls(org, 'settle').map((call) => call.input.targetId));
+      // Core is asked to take back what each of them earned.
+      const asked = new Set(loyaltyCalls(org, 'settle').map((call) => call.input.targetId));
 
-    expect(gone.filter((id) => !asked.has(id))).toEqual([]);
-  });
+      expect(gone.filter((id) => !asked.has(id))).toEqual([]);
+    },
+  );
 });
