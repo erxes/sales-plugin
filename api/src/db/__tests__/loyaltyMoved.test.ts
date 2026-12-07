@@ -28,7 +28,8 @@ const beforeTheMove = async () => {
   return db;
 };
 
-describe('the migration that drops the sales ledger', () => {
+// Each test makes a database and walks every migration up to the ledger's last, as startup does.
+describe('the migration that drops the sales ledger', { timeout: 30_000 }, () => {
   it('drops the empty ledger tables and keeps campaigns naming core wallets', async () => {
     const db = await beforeTheMove();
 
