@@ -252,7 +252,7 @@ export const addWallet = (orgId: string, fields: Partial<LoyaltyWallet> = {}): L
     resetPeriod: 'never',
     resetTierTo: 'keep',
     resetSince: null,
-    resetLastBoundary: null,
+    resetLastPeriod: null,
     tiers: [],
     tierMeasure: null,
     tierWindow: 'lifetime',

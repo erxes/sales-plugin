@@ -51,6 +51,8 @@ export interface Entry {
   kind: EntryOut['kind'];
   availableDelta: number;
   pendingDelta: number;
+  /** A reversal's part that had expired already: counted as taken back, moving no points. */
+  expiredDelta: number;
   availableAfter: number;
   source: string;
   dedupeKey: string | null;
@@ -282,6 +284,7 @@ export const entryOut = (entry: Entry): EntryOut => ({
   availableDelta: centiToPoints(entry.availableDelta),
   heldDelta: 0,
   pendingDelta: centiToPoints(entry.pendingDelta),
+  expiredDelta: centiToPoints(entry.expiredDelta),
   availableAfter: centiToPoints(entry.availableAfter),
   source: entry.source,
   dedupeKey: entry.dedupeKey,
@@ -304,12 +307,16 @@ export const entryOut = (entry: Entry): EntryOut => ({
   createdAt: entry.createdAt,
 });
 
+/** What a reversal or refund took back of its entry, positive: expired points included. */
+const takenBack = (back: Entry) =>
+  Math.abs(back.availableDelta + back.pendingDelta + back.expiredDelta);
+
 /** What is left of an earn or spend after the reversals and refunds that name it. */
 export const leftOf = (data: LoyaltyData, entry: Entry) =>
   Math.abs(entry.availableDelta + entry.pendingDelta) -
   data.entries
     .filter((other) => other.sourceEntryId === entry.id)
-    .reduce((sum, other) => sum + Math.abs(other.availableDelta + other.pendingDelta), 0);
+    .reduce((sum, other) => sum + takenBack(other), 0);
 
 /** Waits while a gate holds the call: a test lets it through when the other flow got far enough. */
 export const passGates = async (data: LoyaltyData, call: LoyaltyCall) => {

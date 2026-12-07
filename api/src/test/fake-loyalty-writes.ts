@@ -116,6 +116,7 @@ export const write = (
 
 export const blank = {
   pendingDelta: 0,
+  expiredDelta: 0,
   dedupeKey: null,
   targetType: null,
   targetId: null,
