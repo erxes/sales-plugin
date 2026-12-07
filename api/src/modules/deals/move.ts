@@ -11,6 +11,7 @@ import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/conver
 import { redeemDealCoupon } from '#/modules/loyalty/coupons/deals.ts';
 import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { moveDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
 import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, assertStageExit, stageFor } from '#/modules/pipelines/visibility.ts';
@@ -186,6 +187,8 @@ export const copyDeal = async (
   );
 
   await publishCopied(tx, member, deal, copy);
+  // Where it stands may earn: its own points follow in a job, as a new deal's do.
+  await queueRestate(tx, member.orgId, { targetType: 'deal', targetId: copy.id });
 
   return copy;
 };

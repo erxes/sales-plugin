@@ -42,6 +42,27 @@ const settleJobs = (orgId: string, attempt = 1) =>
   deliverQueued(app, orgId, 'loyalty.settle', attempt);
 
 describe('deal points in core', () => {
+  it('earns for a copy standing where deals earn, apart from the original', async () => {
+    const org = 'org-sd-copy';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+
+    const copy = await client.deals.copy({ id: deal.id });
+
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(40);
+    expect(
+      loyaltyCalls(org, 'settle')
+        .map((call) => call.input.targetId)
+        .filter((id) => id === copy.id),
+    ).toEqual([copy.id]);
+  });
+
   it('earns once a move commits, restates an edit, and gives back in a refund stage', async () => {
     const org = 'org-sd1';
     const client = clientAs(org);
