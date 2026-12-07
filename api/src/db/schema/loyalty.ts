@@ -89,3 +89,35 @@ export const loyaltySettlements = table(
       .where(sql`${t.wantedAt} is not null`),
   ],
 );
+
+/**
+ * The tier a deal's or POS order's tier rule last set its owner in a wallet: a restate sets it
+ * again only once the record sets another, so a tier a member set by hand since stands.
+ */
+export const loyaltyTierSets = table(
+  'loyalty_tier_sets',
+  {
+    id: id(),
+    orgId: orgId(),
+    targetType: text({ enum: SETTLED_TARGETS }).notNull(),
+    targetId: text().notNull(),
+    /** Core's wallet. */
+    walletId: text().notNull(),
+    ownerType: text({ enum: OWNER_TYPES }).notNull(),
+    ownerId: text().notNull(),
+    /** The tier's key; null: the rule cleared the tier. */
+    tier: text(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('sales_loyalty_tier_sets_org_key').on(
+      t.orgId,
+      t.targetType,
+      t.targetId,
+      t.walletId,
+      t.ownerType,
+      t.ownerId,
+    ),
+    index('sales_loyalty_tier_sets_org_owner_idx').on(t.orgId, t.ownerType, t.ownerId),
+  ],
+);

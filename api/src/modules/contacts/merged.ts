@@ -5,7 +5,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { loyaltyAssignmentAwards } from '#/db/schema/assignments.ts';
 import { couponUses, coupons } from '#/db/schema/coupons.ts';
 import { deals } from '#/db/schema/deals.ts';
-import { loyaltySettlements } from '#/db/schema/loyalty.ts';
+import { loyaltySettlements, loyaltyTierSets } from '#/db/schema/loyalty.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { pricingPlans } from '#/db/schema/pricing.ts';
 import { vouchers } from '#/db/schema/vouchers.ts';
@@ -81,6 +81,23 @@ const moveAwards = async (tx: Tx, kind: Kind, from: string, into: string) => {
   await tx.delete(a).where(and(eq(a.ownerType, kind), eq(a.ownerId, from)));
 };
 
+/** The tier a record's rule set the merged-away contact counts as set for the kept one. */
+const moveTierSets = async (tx: Tx, kind: Kind, from: string, into: string) => {
+  const t = loyaltyTierSets;
+
+  await tx.execute(sql`
+    update ${t} set owner_id = ${into}, updated_at = now()
+    where owner_type = ${kind} and owner_id = ${from}
+      and not exists (
+        select 1 from ${t} kept
+        where kept.target_type = ${t}.target_type and kept.target_id = ${t}.target_id
+          and kept.wallet_id = ${t}.wallet_id
+          and kept.owner_type = ${kind} and kept.owner_id = ${into})
+  `);
+
+  await tx.delete(t).where(and(eq(t.ownerType, kind), eq(t.ownerId, from)));
+};
+
 /** A pricing plan for the merged-away contact holds for the kept one. */
 const movePricing = (tx: Tx, kind: Kind, from: string, into: string) => {
   const p = pricingPlans;
@@ -130,6 +147,7 @@ const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
     .where(and(eq(couponUses.ownerType, kind), eq(couponUses.ownerId, from)));
 
   await moveAwards(tx, kind, from, into);
+  await moveTierSets(tx, kind, from, into);
   await movePricing(tx, kind, from, into);
 
   return [

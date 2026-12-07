@@ -1,13 +1,12 @@
-import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { inArray } from 'drizzle-orm';
-import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
-import { pointsFor, salesWallets, tierOrder, type Wallet } from '../wallets.ts';
+import { keepRuleTier, lastRuleTier, setOwnerTier } from '../tiers.ts';
+import { pointsFor, salesWallets, type Wallet } from '../wallets.ts';
 import { tierForPurchase } from './bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
 import { type Plan, planOf, spendsOf } from './plan.ts';
@@ -202,7 +201,10 @@ const rank = (want: Want, known: Settlement | undefined) => {
   return spend ? (up ? 1 : 0) : up ? 2 : 3;
 };
 
-/** The tier the record's amount sets, keeping a higher one where the rule says so. */
+/**
+ * The tier the record's amount sets, keeping a higher one where the rule says so. Set once per
+ * tier the record sets: a restate that sets the same again leaves a tier a member set by hand.
+ */
 const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wallet[]) => {
   const rule = plan.tier;
   const wallet = wallets.find((candidate) => candidate.id === rule?.walletId);
@@ -214,20 +216,21 @@ const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wal
 
   if ('skip' in outcome) return;
 
-  const client = core.forOrg(orgId).loyalty;
+  const key = { ...target, walletId: wallet.id, ...owner };
+  const last = await lastRuleTier(orgId, key);
+
+  if (last && last.tier === outcome.tier) return;
 
   try {
-    if (rule.onlyUpgrade) {
-      const { data } = await client
-        .balance({ ...owner, walletId: wallet.id })
-        .catch(passCoreError('loyalty'));
+    await setOwnerTier(orgId, {
+      wallet,
+      owner,
+      tier: outcome.tier,
+      onlyUp: rule.onlyUpgrade,
+      target,
+    });
 
-      if (tierOrder(wallet, outcome.tier) < tierOrder(wallet, data[0]?.tier ?? null)) return;
-    }
-
-    await client
-      .setTier({ walletId: wallet.id, ...owner, tier: outcome.tier, ...target })
-      .catch(passCoreError('loyalty'));
+    await keepRuleTier(orgId, key, outcome.tier);
   } catch (error) {
     if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 

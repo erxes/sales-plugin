@@ -8,7 +8,8 @@ import { issueCodes } from '../coupons/issue.ts';
 import type { Owner } from '../schemas.ts';
 import { issueVouchers } from '../vouchers/lifecycle.ts';
 import type { Campaign } from '../vouchers/terms.ts';
-import { assertTiersByHand, tierName, tierOrder, type Wallet } from '../wallets.ts';
+import { setOwnerTier } from '../tiers.ts';
+import { assertTiersByHand, tierName, type Wallet } from '../wallets.ts';
 import {
   type LoyaltyAssignment,
   liveTier,
@@ -128,31 +129,20 @@ const giveTier = async (
   assignment: LoyaltyAssignment,
 ) => {
   const { wallet, tier } = reward;
-  const loyalty = core.forOrg(orgId).loyalty;
 
-  const { data } = await loyalty
-    .balance({ ...owner, walletId: wallet.id })
-    .catch(passCoreError('loyalty'));
+  const { held, set } = await setOwnerTier(orgId, {
+    wallet,
+    owner,
+    tier,
+    onlyUp: true,
+    target: { targetType: 'assignment', targetId: assignment.id },
+  });
 
-  const current = data[0]?.tier ?? null;
+  if (set) return awarded({ tier });
 
-  if (current === tier) return skipped(`Already in ${tierName(wallet, tier) ?? tier}`);
-
-  if (tierOrder(wallet, current) > tierOrder(wallet, tier)) {
-    return skipped(`Keeps the higher tier ${tierName(wallet, current) ?? ''}`);
-  }
-
-  await loyalty
-    .setTier({
-      walletId: wallet.id,
-      ...owner,
-      tier,
-      targetType: 'assignment',
-      targetId: assignment.id,
-    })
-    .catch(passCoreError('loyalty'));
-
-  return awarded({ tier });
+  return held === tier
+    ? skipped(`Already in ${tierName(wallet, tier) ?? tier}`)
+    : skipped(`Keeps the higher tier ${tierName(wallet, held) ?? ''}`);
 };
 
 /** The points, keyed by the assignment and the owner: an owner gets an assignment once. */
