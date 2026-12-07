@@ -9,6 +9,7 @@ import { ownerIn } from './purchases.ts';
 import { GONE_WALLET, restate } from './restate.ts';
 import {
   lease,
+  lockRecord,
   releaseLeases,
   type SettleKey,
   settleKey,
@@ -46,6 +47,10 @@ export class PointsFirst extends Error {
  */
 export const checkPointsPaid = async (tx: Tx, target: Target) => {
   const plan = await planOf(tx, target);
+
+  // What core holds is read after the record's running restate, and none starts until this commits.
+  if (spendsOf(plan).length) await lockRecord(tx, target);
+
   const known = await settlementsOf(tx, target);
 
   const raised = spendsOf(plan).flatMap((spend): Paying[] => {

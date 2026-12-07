@@ -15,6 +15,7 @@ import {
   dropLeases,
   keyOf,
   LEASE_MS,
+  lockRecord,
   noteRefusal,
   type Settlement,
   type SettleKey,
@@ -261,11 +262,8 @@ const standingOf = async (tx: Tx, target: Target) => {
 
 type Standing = Awaited<ReturnType<typeof standingOf>>;
 
-/**
- * Makes core match the record. A refusal stays on its key (`error`) and the rest go on; core out
- * of reach throws, so the job that called it runs again. Call it outside a transaction.
- */
-export const restate = async (orgId: string, target: Target, options: RestateOptions = {}) => {
+/** `restate` under the record's lock. */
+const restateLocked = async (orgId: string, target: Target, options: RestateOptions) => {
   const standing = await withOrg(orgId, (tx) => standingOf(tx, target));
   const { plan, known } = standing;
 
@@ -321,3 +319,14 @@ export const restate = async (orgId: string, target: Target, options: RestateOpt
 
   if (!options.spendsOnly) await applyTier(orgId, target, plan, wallets);
 };
+
+/**
+ * Makes core match the record. A refusal stays on its key (`error`) and the rest go on; core out
+ * of reach throws, so the job that called it runs again. One at a time per record (`lockRecord`):
+ * the transaction holds only the lock. Call it outside a transaction.
+ */
+export const restate = (orgId: string, target: Target, options: RestateOptions = {}) =>
+  withOrg(orgId, async (tx) => {
+    await lockRecord(tx, target);
+    await restateLocked(orgId, target, options);
+  });

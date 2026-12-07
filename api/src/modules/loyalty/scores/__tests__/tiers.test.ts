@@ -35,21 +35,8 @@ const settleJobs = (orgId: string) => deliverQueued(app, orgId, 'loyalty.settle'
 const heal = (orgId: string) => deliverScheduled(app, orgId, 'loyalty.heal');
 
 /** Core delivers one deal's restate job now, as it would beside another; its status. */
-const settleNow = async (orgId: string, dealId: string) => {
-  const response = await fetch(`${app.url}/api/jobs/loyalty.settle`, {
-    method: 'POST',
-    headers: { authorization: 'Bearer core', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      jobId: `loyalty.settle:${dealId}`,
-      orgId,
-      name: 'loyalty.settle',
-      attempt: 1,
-      payload: { targetType: 'deal', targetId: dealId },
-    }),
-  });
-
-  return response.status;
-};
+const settleNow = (orgId: string, dealId: string) =>
+  deliverScheduled(app, orgId, 'loyalty.settle', { targetType: 'deal', targetId: dealId });
 
 /** A deal of 20_000 in a wallet of Silver and Gold, whose won stage sets the tier by `bands`. */
 const tieredDeal = async (

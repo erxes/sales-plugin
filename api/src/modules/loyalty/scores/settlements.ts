@@ -1,6 +1,6 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import {
@@ -47,6 +47,16 @@ const keyIs = (key: SettleKey): SQL | undefined =>
     eq(s.ownerId, key.ownerId),
     eq(s.direction, key.direction),
     eq(s.ruleRef, key.ruleRef),
+  );
+
+/**
+ * One restate, or paying save, of a record at a time: a job never settles over a payment a save
+ * is committing, nor an older state of the record after a newer job. A restate holds it for its
+ * whole run; a save that pays with points, from reading what core holds to its commit.
+ */
+export const lockRecord = (tx: Tx, target: Target) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`sales.loyalty_record:${target.targetType}:${target.targetId}`}, 0))`,
   );
 
 /** Every key the record stands at, in core's last answer. */

@@ -68,16 +68,21 @@ export const deliverJobs = async (
 };
 
 /**
- * Core delivering a job of the manifest's schedule to the organisation, as its cron does; the
- * status it got back.
+ * Core delivering a job to the organisation now, as its cron does a scheduled one (no payload),
+ * or its queue one beside another; the status it got back.
  */
-export const deliverScheduled = async (app: App, orgId: string, name: string) => {
+export const deliverScheduled = async (
+  app: App,
+  orgId: string,
+  name: string,
+  payload: Record<string, unknown> = {},
+) => {
   const delivery = PluginJobDelivery.parse({
-    jobId: `${name}:${Date.now()}`,
+    jobId: `${name}:${Date.now()}:${crypto.randomUUID()}`,
     orgId,
     name,
     attempt: 1,
-    payload: {},
+    payload,
   });
 
   const response = await fetch(`${app.url}/api/jobs/${name}`, {
