@@ -4,7 +4,7 @@ import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { mergeContacts, removeContact } from '#/test/fake-core.ts';
-import { givePoints } from '#/test/fake-loyalty-reads.ts';
+import { accountStatus, givePoints } from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, dealIn } from './helpers.ts';
@@ -120,5 +120,45 @@ describe('points when core changes a deal’s contact', () => {
     expect((await client.deals.get({ id: deal.id })).customerId).toBe(kept.id);
     expect((await client.loyaltyPoints.ofDeal({ dealId: deal.id })).standing).toEqual([]);
     expect(pointsOf(org, kept, wallet.id)).toBe(50);
+  });
+
+  it('pays with no points of a customer core froze by merging a frozen one into them', async () => {
+    const org = 'org-cn-frozen';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org, 10);
+    const { deal, won, customer, points } = await dealIn(client, org, campaign);
+    const frozen = customerIn(org, 'Frozen');
+
+    givePoints(org, ownerOf(customer), wallet.id, 50);
+    givePoints(org, ownerOf(frozen), wallet.id, 10);
+    accountStatus(org, ownerOf(frozen), 'frozen');
+
+    // Core merges the frozen customer into the deal's: the kept account is frozen now.
+    mergeContacts(org, 'customer', customer.id, [frozen.id]);
+
+    const merged = await deliverEvent(
+      app,
+      org,
+      'core.customer.merged',
+      { subjectId: customer.id },
+      { mergedIds: [frozen.id] },
+    );
+
+    expect(merged.status).toBe(204);
+
+    await expect(
+      client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } }),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_FROZEN' });
+
+    // It still earns, as frozen accounts do in a wallet that blocks spending only.
+    await client.deals.update({ id: deal.id, payments: { cash: 20_000 } });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(80);
+
+    // A member unfreezes it in core; then points pay again.
+    accountStatus(org, ownerOf(customer), 'active');
+    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
+    expect(pointsOf(org, customer, wallet.id)).toBe(50);
   });
 });

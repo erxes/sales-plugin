@@ -89,6 +89,12 @@ export const mergeAccounts = (
 
   const into = openAccount(data, { ownerType, ownerId: keepId }, false);
 
+  // A frozen account merged away freezes the kept one, so a merge frees no points a member froze;
+  // a kept account frozen already stays as it was.
+  if (into.status === 'active' && merging.some((account) => account.status === 'frozen')) {
+    into.status = 'frozen';
+  }
+
   for (const from of merging) {
     const walletIds = [...data.balances.keys()]
       .filter((key) => key.startsWith(`${from.id}:`))
