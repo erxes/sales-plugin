@@ -12,6 +12,7 @@ import {
   entryOut,
   type LoyaltyCall,
   type LoyaltyData,
+  loseAnswer,
   loyaltyOf,
   openAccount,
   type Owner,
@@ -191,9 +192,15 @@ export const fakeLoyalty = (orgId: string, ownerExists: (owner: Owner) => boolea
   const at =
     <I extends Record<string, unknown>, O>(procedure: string, work: (input: I) => O) =>
     async (input: I) => {
-      await passGates(data, { procedure, input: { ...input } });
+      const call = { procedure, input: { ...input } };
 
-      return work(input);
+      await passGates(data, call);
+
+      const answer = work(input);
+
+      loseAnswer(data, call);
+
+      return answer;
     };
 
   return {
@@ -363,4 +370,12 @@ export const gateLoyalty = (orgId: string, matches: (call: LoyaltyCall) => boole
   });
 
   return { arrived: arrived.promise, release: () => released.resolve(undefined) };
+};
+
+/**
+ * The next call `matches` picks is applied in core, then its answer never reaches sales (a proxy
+ * timeout, a dropped connection, sales restarting): what core did stands, sales sees a 503.
+ */
+export const loseLoyaltyAnswer = (orgId: string, matches: (call: LoyaltyCall) => boolean) => {
+  loyaltyOf(orgId).losing = matches;
 };

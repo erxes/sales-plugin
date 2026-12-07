@@ -99,6 +99,8 @@ export interface LoyaltyData {
   /** Whether core has the owner: an account opens only for one it has. */
   ownerExists: (owner: Owner) => boolean;
   gates: Gate[];
+  /** The next call it picks is applied, then its answer is lost on the way back. */
+  losing: ((call: LoyaltyCall) => boolean) | null;
 }
 
 const orgs = new Map<string, LoyaltyData>();
@@ -118,6 +120,7 @@ export const loyaltyOf = (orgId: string) => {
       failing: null,
       ownerExists: () => true,
       gates: [],
+      losing: null,
     };
     orgs.set(orgId, data);
   }
@@ -319,17 +322,24 @@ export const passGates = async (data: LoyaltyData, call: LoyaltyCall) => {
   await gate.released;
 };
 
+/** Core out of reach, as sales' client reports it. */
+export const unreachable = () =>
+  fail('SERVICE_UNAVAILABLE', 503, 'erxes loyalty could not be reached. Try again shortly.');
+
+/** After core applied the call: its answer is lost when the test said so, once. */
+export const loseAnswer = (data: LoyaltyData, call: LoyaltyCall) => {
+  if (!data.losing?.(call)) return;
+
+  data.losing = null;
+
+  throw unreachable();
+};
+
 /** Records the call, and fails it while core is out of reach. */
 export const called = (data: LoyaltyData, procedure: string, input: Record<string, unknown>) => {
   const call = { procedure, input: { ...input } };
 
   data.calls.push(call);
 
-  if (data.down || data.failing?.(call)) {
-    throw fail(
-      'SERVICE_UNAVAILABLE',
-      503,
-      'erxes loyalty could not be reached. Try again shortly.',
-    );
-  }
+  if (data.down || data.failing?.(call)) throw unreachable();
 };

@@ -223,6 +223,11 @@ export const restate = async (orgId: string, target: Target, options: RestateOpt
 
       if (leased(row)) return false;
 
+      // A leased key may stand in core at more than its row says: a save paid it, and core's
+      // answer was lost. Forced, core is asked again; settling is state based, so it moves only
+      // what differs.
+      if (options.force && row?.wantedAt) return true;
+
       return !row || row.points !== want.points || row.amount !== want.amount || row.error !== null;
     })
     .toSorted((a, b) => rank(a, knownOf(a.key)) - rank(b, knownOf(b.key)));
