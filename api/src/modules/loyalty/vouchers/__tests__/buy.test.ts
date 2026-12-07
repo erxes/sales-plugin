@@ -7,7 +7,8 @@ import { addCompany } from '#/test/fake-core.ts';
 import { addWallet, givePoints, loyaltyCalls } from '#/test/fake-loyalty-reads.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 import { movesOf, pointsOf } from '../../__tests__/helpers.ts';
-import { type Client, customerIn, discountCampaign } from './helpers.ts';
+import { dealOf, productsIn, voucherNow } from './dealHelpers.ts';
+import { bonusCampaign, type Client, customerIn, discountCampaign } from './helpers.ts';
 
 // Core signs each job; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -162,5 +163,44 @@ describe('buying a voucher with points', () => {
       code: 'OWNER_TYPE_MISMATCH',
     });
     expect((await client.vouchers.list({ ownerType: 'company' })).totalCount).toBe(0);
+  });
+
+  it('gives back no points for a bonus voucher some of whose units were used', async () => {
+    const org = 'org-vb-bonus';
+    const client = clientAs(org);
+    const { coffee } = await productsIn(org);
+    const wallet = addWallet(org);
+    const ann = customerIn(org);
+    const owner = { ownerType: 'customer' as const, ownerId: ann.id };
+
+    givePoints(org, owner, wallet.id, 30);
+
+    // Two free coffees for 20 points.
+    const campaign = await client.voucherCampaigns.create(
+      bonusCampaign({
+        bonusProductId: coffee.id,
+        bonusCount: 2,
+        buyScore: 20,
+        buyWalletId: wallet.id,
+      }),
+    );
+
+    const { voucherId } = await client.vouchers.buy({ ...owner, campaignId: campaign.id });
+
+    expect(pointsOf(org, ann, wallet.id)).toBe(10);
+
+    // One free coffee on a won deal.
+    const { deal, won } = await dealOf(client, ann.id, [{ productId: coffee.id, quantity: 1 }]);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    expect(await voucherNow(client, voucherId)).toMatchObject({ status: 'new', bonusUsed: 1 });
+
+    // A member cancels what is left of it.
+    await client.vouchers.cancel({ id: voucherId, reason: 'Customer asked' });
+    await refundJobs(org);
+
+    // One of its two units was used: none of the price comes back.
+    expect(movesOf(org, ann)).toEqual([['spend', -20]]);
+    expect(pointsOf(org, ann, wallet.id)).toBe(10);
   });
 });

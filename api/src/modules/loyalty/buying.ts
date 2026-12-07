@@ -7,7 +7,7 @@ import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { coupons } from '#/db/schema/coupons.ts';
-import { vouchers } from '#/db/schema/vouchers.ts';
+import { voucherUses, vouchers } from '#/db/schema/vouchers.ts';
 import { LOYALTY_REFUND_JOB } from '#/loyalty-manifest.ts';
 import { logger } from '#/logger.ts';
 import { Id, mapInSequence } from '#/modules/shared.ts';
@@ -35,8 +35,12 @@ const CHECK_AFTER_MS = 10 * 60_000;
 export const queueRefund = (tx: Tx, orgId: string, bought: Bought, runAt?: Date) =>
   enqueueJob(tx, { orgId, name: LOYALTY_REFUND_JOB, payload: { ...bought }, runAt });
 
-/** What the points bought is still the owner's: a voucher not cancelled, or a code. */
-const stillHeld = (orgId: string, bought: Bought) =>
+/**
+ * The points bought something the owner keeps or had the use of: a code that was made, a voucher
+ * not cancelled, or one some of whose units were used before it was cancelled. Only a purchase
+ * that gave nothing is refunded.
+ */
+const gaveSomething = (orgId: string, bought: Bought) =>
   withOrg(orgId, async (tx) => {
     if (bought.targetType === 'coupon') {
       const [coupon] = await tx
@@ -48,19 +52,29 @@ const stillHeld = (orgId: string, bought: Bought) =>
     }
 
     const [voucher] = await tx
-      .select({ status: vouchers.status })
+      .select({ status: vouchers.status, bonusUsed: vouchers.bonusUsed })
       .from(vouchers)
       .where(eq(vouchers.id, bought.targetId));
 
-    return voucher !== undefined && voucher.status !== 'cancelled';
+    if (!voucher) return false;
+
+    if (voucher.status !== 'cancelled' || voucher.bonusUsed > 0) return true;
+
+    const [use] = await tx
+      .select({ id: voucherUses.id })
+      .from(voucherUses)
+      .where(eq(voucherUses.voucherId, bought.targetId))
+      .limit(1);
+
+    return Boolean(use);
   });
 
 /**
- * Gives back what bought it, once it is gone; nothing while the owner holds it. Each refund is
- * keyed by the spend it gives back, so running it again moves nothing.
+ * Gives back what bought it once it gave nothing; nothing while the owner holds it or used part
+ * of it. Each refund is keyed by the spend it gives back, so running it again moves nothing.
  */
 export const refundBought = async (orgId: string, bought: Bought) => {
-  if (await stillHeld(orgId, bought)) return;
+  if (await gaveSomething(orgId, bought)) return;
 
   const owner = { ownerType: bought.ownerType, ownerId: bought.ownerId };
   const loyalty = core.forOrg(orgId).loyalty;
