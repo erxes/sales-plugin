@@ -3,14 +3,15 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
-import { removeContact } from '#/test/fake-core.ts';
+import { mergeContacts, removeContact } from '#/test/fake-core.ts';
 import { givePoints } from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
-import { movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
+import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, dealIn } from './helpers.ts';
 
 // What core's contact events do to the points deals and POS orders stand at: a deleted contact
-// leaves them as they are. A deal of 20_000 on a wallet of ₮1 a point earning 10%.
+// leaves them as they are; merged ones follow the kept contact. A deal of 20_000 on a wallet of
+// ₮1 a point earning 10%.
 
 // Core signs its jobs and events; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -72,5 +73,52 @@ describe('points when core changes a deal’s contact', () => {
 
     // Core keeps the account; a customer restored from the trash gets it back as it is.
     expect(movesOf(org, customer).filter(([kind]) => kind === 'refund_spend')).toEqual([]);
+  });
+
+  it('takes back what a merged-away customer’s deal earned from the kept one when it is lost', async () => {
+    const org = 'org-cn-merged';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org, 10);
+    const { deal, won, lost, customer, points } = await dealIn(client, org, campaign);
+
+    givePoints(org, ownerOf(customer), wallet.id, 50);
+
+    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(50 - 30 + 17);
+
+    // Core merges the customer into another: its points move there, and its account closes.
+    const kept = customerIn(org, 'Kept');
+
+    mergeContacts(org, 'customer', kept.id, [customer.id]);
+    expect(pointsOf(org, kept, wallet.id)).toBe(37);
+
+    // The sale is lost before sales hears of the merge: core refuses the closed account.
+    await client.deals.move({ id: deal.id, stageId: lost });
+    await settleJobs(org);
+
+    const refused = await client.loyaltyPoints.ofDeal({ dealId: deal.id });
+
+    expect(refused.standing.map((row) => row.error)).toEqual([
+      expect.stringContaining('closed'),
+      expect.stringContaining('closed'),
+    ]);
+
+    const merged = await deliverEvent(
+      app,
+      org,
+      'core.customer.merged',
+      { subjectId: kept.id },
+      { mergedIds: [customer.id] },
+    );
+
+    expect(merged.status).toBe(204);
+    await settleJobs(org);
+
+    // Its points payment comes back and its earning goes, from the kept customer.
+    expect((await client.deals.get({ id: deal.id })).customerId).toBe(kept.id);
+    expect((await client.loyaltyPoints.ofDeal({ dealId: deal.id })).standing).toEqual([]);
+    expect(pointsOf(org, kept, wallet.id)).toBe(50);
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '#/loyalty-manifest.ts';
 import { keepAccountingResponse } from '#/modules/accounting/responses.ts';
 import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
+import { followMergedContact } from '#/modules/contacts/merged.ts';
 import { applyInvoiceEvent } from '#/modules/deals/invoices.ts';
 import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
 import { runRecordJob } from '#/modules/ebarimt/register.ts';
@@ -115,6 +116,9 @@ export const deliveryRouter = (): Router => {
 
       // A deleted customer or company: deals and POS orders drop the link.
       await forgetDeletedContact(event);
+
+      // Merged customers or companies: what named the others names the kept one.
+      await followMergedContact(event);
 
       // An online invoice paid, refunded or ended: its deal's payment follows.
       if (event.type.startsWith(PAYMENT_EVENTS)) await applyInvoiceEvent(event);
