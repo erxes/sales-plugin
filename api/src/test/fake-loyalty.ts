@@ -9,6 +9,7 @@ import {
 import { ORPCError } from '@orpc/server';
 import type { z } from 'zod';
 import type { OwnerType } from '#/db/schema/loyalty.ts';
+import { type Lot, type LotMove, lapsedOf } from './fake-loyalty-lots.ts';
 
 // Core's loyalty ledger in memory, per organisation, as sales calls it through
 // `core.forOrg(orgId).loyalty` and `.loyaltyWallets`: wallets that list sales, accounts opened on
@@ -16,7 +17,8 @@ import type { OwnerType } from '#/db/schema/loyalty.ts';
 // entries behind them. Accounts merge as core merges contacts: the merged-away one closes into
 // the kept one, whose settles count both. Calls can be held at a gate, so a test runs two flows
 // interleaved as concurrent requests to core would. `fake-loyalty-writes.ts` and
-// `fake-loyalty-settle.ts` hold the writes, `fake-loyalty-merge.ts` the merges.
+// `fake-loyalty-settle.ts` hold the writes, `fake-loyalty-merge.ts` the merges, and
+// `fake-loyalty-lots.ts` the lots behind the points, which expire.
 
 /** A balance and an entry as core's client hands them over: points, dates as ISO text. */
 export type BalanceOut = z.output<typeof LoyaltyBalance>;
@@ -64,6 +66,8 @@ export interface Entry {
   purchaseAmount: number | null;
   reason: string | null;
   createdAt: string;
+  /** What it took off lots or put back on them. */
+  lotMoves: LotMove[];
 }
 
 /** What a keyed write answers: its entry, and the balance after it. */
@@ -91,6 +95,7 @@ export interface LoyaltyData {
   accounts: Map<string, Account>;
   balances: Map<string, Balance>;
   entries: Entry[];
+  lots: Lot[];
   /** By source and key: what the request was, and the entry it wrote. */
   dedupe: Map<string, { request: string; entry: EntryResult['entry'] }>;
   calls: LoyaltyCall[];
@@ -116,6 +121,7 @@ export const loyaltyOf = (orgId: string) => {
       accounts: new Map(),
       balances: new Map(),
       entries: [],
+      lots: [],
       dedupe: new Map(),
       calls: [],
       down: false,
@@ -265,6 +271,7 @@ export const centiOf = (points: number, wallet: LoyaltyWallet) => {
 export const balanceOut = (data: LoyaltyData, wallet: LoyaltyWallet, owner: Owner): BalanceOut => {
   const account = accountOf(data, owner);
   const row = account ? data.balances.get(balanceKey(account.id, wallet.id)) : undefined;
+  const lapsed = account ? lapsedOf(data, { accountId: account.id, walletId: wallet.id }) : 0;
   const available = row?.available ?? 0;
 
   return {
@@ -275,7 +282,7 @@ export const balanceOut = (data: LoyaltyData, wallet: LoyaltyWallet, owner: Owne
     accountId: account?.id ?? null,
     accountNumber: account?.number ?? null,
     accountStatus: account?.status ?? null,
-    available: centiToPoints(available),
+    available: centiToPoints(available - lapsed),
     held: 0,
     pending: centiToPoints(row?.pending ?? 0),
     debt: centiToPoints(Math.max(0, -available)),

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CORE_LEDGER_KEY,
   centiToPoints,
   EarnInput,
   type LoyaltyWallet,
@@ -29,6 +30,7 @@ import {
   PLUGIN,
   writableWallet,
 } from './fake-loyalty.ts';
+import { dueLots, lapsedOf, type LotPolicy, moveLots, refundLots } from './fake-loyalty-lots.ts';
 
 // Core's loyalty writes, as `apps/api/src/modules/loyalty` makes them: a key answers its first
 // request again (409 DEDUPE_MISMATCH for another), spending never takes the balance below zero
@@ -84,35 +86,71 @@ export const checkAvailable = (available: number, centi: number) => {
   }
 };
 
-/** Moves the balance by the entry and keeps it. */
+/** Moves the balance and its lots by the entry, and keeps it. */
 export const write = (
   data: LoyaltyData,
   account: Account,
   wallet: LoyaltyWallet,
   entry: Omit<
     Entry,
-    'id' | 'availableAfter' | 'createdAt' | 'walletId' | 'accountId' | keyof Owner
+    'id' | 'availableAfter' | 'createdAt' | 'walletId' | 'accountId' | 'lotMoves' | keyof Owner
   >,
+  lots: LotPolicy = {},
 ) => {
   const row = balanceRow(data, account.id, wallet.id);
+  const id = randomUUID();
+  const ref = { accountId: account.id, walletId: wallet.id, entryId: id, before: row.available };
+  const lotMoves = moveLots(data, ref, entry.availableDelta, lots);
 
   row.available += entry.availableDelta;
   row.pending += entry.pendingDelta;
 
   const written: Entry = {
     ...entry,
-    id: randomUUID(),
+    id,
     walletId: wallet.id,
     accountId: account.id,
     ownerType: account.ownerType,
     ownerId: account.ownerId,
     availableAfter: row.available,
     createdAt: new Date().toISOString(),
+    lotMoves,
   };
 
   data.entries.push(written);
 
   return written;
+};
+
+/** What the owner's balance may use: its available points less those past their expiry. */
+export const spendable = (data: LoyaltyData, account: Account | undefined, walletId: string) =>
+  account
+    ? balanceRow(data, account.id, walletId).available -
+      lapsedOf(data, { accountId: account.id, walletId })
+    : 0;
+
+/**
+ * Expires the balance's points past their expiry, the soonest lot first, as core does before any
+ * write on it: as core, each with its own key, `core:expire:<lot>:<n>`.
+ */
+export const expireDue = (data: LoyaltyData, account: Account, wallet: LoyaltyWallet) => {
+  for (const lot of dueLots(data, { accountId: account.id, walletId: wallet.id })) {
+    const centi = Math.min(
+      lot.remaining,
+      Math.max(0, balanceRow(data, account.id, wallet.id).available),
+    );
+
+    const n = data.entries.filter(
+      (entry) => entry.kind === 'expire' && entry.lotMoves.some((move) => move.lotId === lot.id),
+    ).length;
+
+    if (centi > 0) {
+      const dedupeKey = `${CORE_LEDGER_KEY}expire:${lot.id}:${String(n + 1)}`;
+      const expiry = { ...blank, kind: 'expire' as const, availableDelta: -centi, dedupeKey };
+
+      write(data, account, wallet, { ...expiry, source: 'core' }, { only: lot.id });
+    }
+  }
 };
 
 export const blank = {
@@ -180,6 +218,7 @@ export const earn = (data: LoyaltyData, raw: z.input<typeof EarnInput>) => {
 
     checkOpen(account);
     checkCan(wallet, account, 'earn');
+    expireDue(data, account, wallet);
 
     const entry = write(data, account, wallet, {
       ...blank,
@@ -216,8 +255,7 @@ export const spend = (data: LoyaltyData, raw: z.input<typeof SpendInput>) => {
         ? costOf(input.amount ?? 0, wallet)
         : centiOf(input.points, wallet);
 
-    const existing = accountOf(data, input);
-    const available = existing ? balanceRow(data, existing.id, wallet.id).available : 0;
+    const available = spendable(data, accountOf(data, input), wallet.id);
 
     checkSpendRules(wallet, centi, {
       available,
@@ -230,6 +268,7 @@ export const spend = (data: LoyaltyData, raw: z.input<typeof SpendInput>) => {
 
     checkOpen(account);
     checkCan(wallet, account, 'spend');
+    expireDue(data, account, wallet);
 
     const entry = write(data, account, wallet, {
       ...blank,
@@ -266,10 +305,11 @@ export const refundSpend = (data: LoyaltyData, raw: z.input<typeof RefundSpendIn
     const account = openAccount(data, input);
 
     checkOpen(account);
+    expireDue(data, account, wallet);
 
-    const entry = write(data, account, wallet, {
+    const refund = {
       ...blank,
-      kind: 'refund_spend',
+      kind: 'refund_spend' as const,
       availableDelta: centi,
       source: PLUGIN,
       dedupeKey: input.dedupeKey,
@@ -277,7 +317,9 @@ export const refundSpend = (data: LoyaltyData, raw: z.input<typeof RefundSpendIn
       targetId: spent.targetId,
       sourceEntryId: spent.id,
       reason: input.reason ?? null,
-    });
+    };
+
+    const entry = write(data, account, wallet, refund, { restore: refundLots(data, spent) });
 
     return { entry: entryOut(entry), balance: balanceOut(data, wallet, input) };
   });
@@ -304,6 +346,7 @@ export const setTier = (data: LoyaltyData, raw: z.input<typeof SetTierInput>) =>
 
   checkOpen(account);
   checkCan(wallet, account, 'tier');
+  expireDue(data, account, wallet);
 
   const row = balanceRow(data, account.id, wallet.id);
 

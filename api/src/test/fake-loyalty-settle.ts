@@ -4,7 +4,6 @@ import {
   type Account,
   accountOf,
   balanceOut,
-  balanceRow,
   called,
   centiOf,
   checkOpen,
@@ -17,18 +16,23 @@ import {
   parsedInput,
   PLUGIN,
 } from './fake-loyalty.ts';
+import { heldOn, lapsedOfEarn, refundLots } from './fake-loyalty-lots.ts';
 import {
   blank,
   checkAvailable,
   checkCan,
   checkSpendRules,
+  expireDue,
+  spendable,
   write,
   writing,
 } from './fake-loyalty-writes.ts';
 
 // Core's `loyalty.settle` in memory: what stands for a record's key (its earns or spends, less
 // what was taken back) is compared with what the record asks for, and only the difference is
-// written: more earns or spends it, less takes it back from the newest entries first.
+// written, after the balance's points past their expiry expire: more earns or spends it, less
+// takes it back from the newest entries first. Spending uses no expired points, and taking back
+// an earn whose points expired makes debt only of what the owner spent.
 
 type Settle = z.output<typeof SettleInput>;
 
@@ -55,11 +59,54 @@ const standingOf = (data: LoyaltyData, account: Account, input: Settle) => {
     .map((entry) => ({ entry, left: leftOf(data, entry) }));
 };
 
-/** Takes `centi` back from the record's entries, newest first: reversals may leave debt. */
+/**
+ * Takes back `part` of an earn: what is left on its lots, then what of it expired (gone already,
+ * so it moves nothing), then the rest, which the owner spent, from other points or as debt.
+ */
+const reverseEarn = (data: LoyaltyData, locked: Locked, earn: Entry, part: number) => {
+  const beyondLots = Math.max(0, part - heldOn(data, earn));
+  const expired = beyondLots > 0 ? Math.min(beyondLots, lapsedOfEarn(data, earn)) : 0;
+
+  const entry = {
+    ...blank,
+    kind: 'reverse' as const,
+    availableDelta: expired - part,
+    expiredDelta: expired ? -expired : 0,
+    source: PLUGIN,
+    targetType: earn.targetType,
+    targetId: earn.targetId,
+    ruleRef: earn.ruleRef,
+    sourceEntryId: earn.id,
+  };
+
+  return write(data, locked.account, locked.wallet, entry, { prefer: earn.id });
+};
+
+/** Gives `part` of a spend back, onto the lots it took that earlier refunds didn't. */
+const refundSpent = (data: LoyaltyData, locked: Locked, spent: Entry, part: number) => {
+  const entry = {
+    ...blank,
+    kind: 'refund_spend' as const,
+    availableDelta: part,
+    source: PLUGIN,
+    targetType: spent.targetType,
+    targetId: spent.targetId,
+    ruleRef: spent.ruleRef,
+    sourceEntryId: spent.id,
+  };
+
+  return write(data, locked.account, locked.wallet, entry, { restore: refundLots(data, spent) });
+};
+
+interface Locked {
+  wallet: LoyaltyWallet;
+  account: Account;
+}
+
+/** Takes `centi` back from the record's entries, newest first. */
 const settleLess = (
   data: LoyaltyData,
-  wallet: LoyaltyWallet,
-  account: Account,
+  locked: Locked,
   standing: ReturnType<typeof standingOf>,
   centi: number,
 ) => {
@@ -72,16 +119,9 @@ const settleLess = (
     if (part > 0) {
       left -= part;
       written.push(
-        write(data, account, wallet, {
-          ...blank,
-          kind: entry.kind === 'earn' ? 'reverse' : 'refund_spend',
-          availableDelta: entry.kind === 'earn' ? -part : part,
-          source: PLUGIN,
-          targetType: entry.targetType,
-          targetId: entry.targetId,
-          ruleRef: entry.ruleRef,
-          sourceEntryId: entry.id,
-        }),
+        entry.kind === 'earn'
+          ? reverseEarn(data, locked, entry, part)
+          : refundSpent(data, locked, entry, part),
       );
     }
   }
@@ -107,7 +147,7 @@ export const settle = (data: LoyaltyData, raw: z.input<typeof SettleInput>) => {
 
   const standing = standingOf(data, account, input);
   const diff = target - standing.reduce((sum, item) => sum + item.left, 0);
-  const row = balanceRow(data, account.id, wallet.id);
+  const available = spendable(data, account, wallet.id);
   const record = { targetType: input.targetType, targetId: input.targetId };
 
   if (diff > 0) {
@@ -117,11 +157,13 @@ export const settle = (data: LoyaltyData, raw: z.input<typeof SettleInput>) => {
       const already = target - diff;
 
       checkSpendRules(wallet, target, {
-        available: row.available + already,
+        available: available + already,
         totalAmount: input.totalAmount,
       });
-      checkAvailable(row.available, diff);
+      checkAvailable(available, diff);
     }
+
+    expireDue(data, account, wallet);
 
     const entry = write(data, account, wallet, {
       ...blank,
@@ -141,7 +183,9 @@ export const settle = (data: LoyaltyData, raw: z.input<typeof SettleInput>) => {
     };
   }
 
-  const entries = diff < 0 ? settleLess(data, wallet, account, standing, -diff) : [];
+  expireDue(data, account, wallet);
+
+  const entries = diff < 0 ? settleLess(data, { wallet, account }, standing, -diff) : [];
 
   return {
     entries: entries.map(entryOut),

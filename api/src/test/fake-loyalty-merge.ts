@@ -7,14 +7,15 @@ import {
   loyaltyOf,
   openAccount,
 } from './fake-loyalty.ts';
-import { blank, write } from './fake-loyalty-writes.ts';
+import { carryLots, takeLots } from './fake-loyalty-lots.ts';
+import { blank, expireDue, write } from './fake-loyalty-writes.ts';
 
-// Core merging contacts, in memory (`apps/api/src/modules/loyalty/merge.ts`): per wallet, the
-// merged-away owner's points (debt too) and pending points move to the kept owner's balance with
-// a transfer entry on each side, the kept balance keeps the higher tier, and the merged-away
-// account closes into the kept one. Settles on the kept owner then count both accounts' entries;
-// a write naming the merged-away owner gets 409 ACCOUNT_CLOSED. The move is keyed as core keys it
-// (`core:merge:<from>:<to>:<wallet>`).
+// Core merging contacts, in memory (`apps/api/src/modules/loyalty/merge.ts`): per wallet, both
+// balances' points past their expiry expire, then the merged-away owner's points (debt too), lots
+// and pending points move to the kept owner's balance with a transfer entry on each side, the kept
+// balance keeps the higher tier, and the merged-away account closes into the kept one. Settles on
+// the kept owner then count both accounts' entries; a write naming the merged-away owner gets 409
+// ACCOUNT_CLOSED. The move is keyed as core keys it (`core:merge:<from>:<to>:<wallet>`).
 
 const tierRank = (data: LoyaltyData, walletId: string, tier: string | null) =>
   data.wallets.get(walletId)?.tiers.find((each) => each.key === tier)?.order ?? -1;
@@ -25,26 +26,45 @@ const moveBalance = (data: LoyaltyData, from: Account, into: Account, walletId: 
 
   if (!wallet) throw new Error(`no wallet ${walletId}`);
 
+  // Neither side brings points past their expiry.
+  expireDue(data, from, wallet);
+  expireDue(data, into, wallet);
+
   const moving = balanceRow(data, from.id, walletId);
   const kept = balanceRow(data, into.id, walletId);
   const { available, pending, tier } = moving;
   const moved = { ...blank, source: 'core', targetType: 'loyalty_account' };
 
-  write(data, from, wallet, {
-    ...moved,
-    kind: 'transfer_out',
-    availableDelta: -available,
-    pendingDelta: -pending,
-    dedupeKey: `${CORE_LEDGER_KEY}merge:${from.ownerId}:${into.ownerId}:${walletId}`,
-    targetId: into.id,
-  });
-  write(data, into, wallet, {
-    ...moved,
-    kind: 'transfer_in',
-    availableDelta: available,
-    pendingDelta: pending,
-    targetId: from.id,
-  });
+  // Points on one side repay debt on the other: those lots go.
+  const debt =
+    Math.max(0, available) + Math.max(0, kept.available) - Math.max(0, available + kept.available);
+
+  carryLots(data, { accountId: from.id, walletId }, into.id);
+
+  const repaid = takeLots(data, { accountId: into.id, walletId }, debt, {});
+  const out = { ...moved, kind: 'transfer_out' as const, targetId: into.id };
+  const dedupeKey = `${CORE_LEDGER_KEY}merge:${from.ownerId}:${into.ownerId}:${walletId}`;
+
+  write(
+    data,
+    from,
+    wallet,
+    { ...out, availableDelta: -available, pendingDelta: -pending, dedupeKey },
+    { moved: [] },
+  );
+  write(
+    data,
+    into,
+    wallet,
+    {
+      ...moved,
+      kind: 'transfer_in',
+      availableDelta: available,
+      pendingDelta: pending,
+      targetId: from.id,
+    },
+    { moved: repaid },
+  );
 
   if (tierRank(data, walletId, tier) > tierRank(data, walletId, kept.tier)) {
     kept.tier = tier;

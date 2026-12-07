@@ -20,6 +20,7 @@ import {
   PLUGIN,
   visibleWallet,
 } from './fake-loyalty.ts';
+import { lapsedOf, lapseLots, moveLots } from './fake-loyalty-lots.ts';
 import { settle } from './fake-loyalty-settle.ts';
 import { earn, refundSpend, setTier, spend } from './fake-loyalty-writes.ts';
 
@@ -125,7 +126,8 @@ const quote = (data: LoyaltyData, input: Owner & { walletId: string; amount: num
 
   const account = accountOf(data, input);
   const row = account ? data.balances.get(balanceKey(account.id, wallet.id)) : undefined;
-  const available = Math.max(0, row?.available ?? 0);
+  const lapsed = account ? lapsedOf(data, { accountId: account.id, walletId: wallet.id }) : 0;
+  const available = Math.max(0, (row?.available ?? 0) - lapsed);
   const unit = precisionUnit(wallet);
   const earned = Math.floor((input.amount * 100) / (wallet.currencyRatio * unit)) * unit;
   const answer = { available: centiToPoints(available), pointValue: wallet.pointValue };
@@ -302,18 +304,32 @@ export const givePoints = (orgId: string, owner: Owner, walletId: string, points
 
   const account = openAccount(data, owner, false);
   const row = balanceRow(data, account.id, walletId);
+  const centi = centiOf(points, wallet);
+  const ref = { accountId: account.id, walletId, entryId: randomUUID(), before: row.available };
 
-  row.available += centiOf(points, wallet);
+  moveLots(data, ref, centi, {});
+  row.available += centi;
 };
 
-/** What the owner holds in the wallet, in points; zeros before any write. */
+/**
+ * Every point the owner holds in the wallet passes its expiry now, and so do the lots spends took
+ * them from: points a refund puts back there expire too. Points given later don't.
+ */
+export const lapsePoints = (orgId: string, owner: Owner, walletId: string) => {
+  const data = loyaltyOf(orgId);
+
+  lapseLots(data, { accountId: openAccount(data, owner, false).id, walletId });
+};
+
+/** What the owner holds in the wallet, in points, as core reads it; zeros before any write. */
 export const pointsIn = (orgId: string, owner: Owner, walletId: string) => {
   const data = loyaltyOf(orgId);
   const account = accountOf(data, owner);
   const row = account ? data.balances.get(balanceKey(account.id, walletId)) : undefined;
+  const lapsed = account ? lapsedOf(data, { accountId: account.id, walletId }) : 0;
 
   return {
-    available: centiToPoints(row?.available ?? 0),
+    available: centiToPoints((row?.available ?? 0) - lapsed),
     pending: centiToPoints(row?.pending ?? 0),
     tier: row?.tier ?? null,
   };
