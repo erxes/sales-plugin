@@ -5,7 +5,7 @@ import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
-import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
+import { walletPaymentRows } from '#/modules/loyalty/scores/paymentRows.ts';
 import { walletsNamed } from '#/modules/loyalty/wallets.ts';
 import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';

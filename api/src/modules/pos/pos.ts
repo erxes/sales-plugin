@@ -10,7 +10,7 @@ import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
 import { assertCampaigns, assertTierBands } from '#/modules/loyalty/scores/campaigns.service.ts';
-import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
+import { walletPaymentRows } from '#/modules/loyalty/scores/paymentRows.ts';
 import { type Wallet, walletsNamed } from '#/modules/loyalty/wallets.ts';
 import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
