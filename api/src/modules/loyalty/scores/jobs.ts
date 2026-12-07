@@ -82,7 +82,7 @@ const dueTargets = (orgId: string, now: Date, after: Due | null) =>
       select 'deal' as "targetType", ${deals.id} as "targetId"
       from ${deals}
       where ${deals.updatedAt} > ${since}
-        and (${deals.customerId} is not null or exists (
+        and (${deals.customerId} is not null or ${deals.companyId} is not null or exists (
           select 1 from ${s} where ${s.targetType} = 'deal' and ${s.targetId} = ${deals.id}))
       union
       select 'pos_order', ${posOrders.id}

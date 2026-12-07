@@ -5,10 +5,11 @@ import { withOrg } from '#/db/client.ts';
 import { loyaltySettlements } from '#/db/schema/loyalty.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
-import { addWallet, loyaltyCalls, setLoyaltyDown } from '#/test/fake-loyalty-reads.ts';
+import { addCompany } from '#/test/fake-core.ts';
+import { addWallet, loyaltyCalls, pointsIn, setLoyaltyDown } from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
-import { campaignIn, dealIn } from './helpers.ts';
+import { campaignIn, dealIn, earnRow, tableOf } from './helpers.ts';
 
 // The record is the source of truth: the hourly healing pass restates the deals and POS orders
 // changed lately, and the records gone while core still holds points for them, so a restate job
@@ -51,6 +52,43 @@ describe('the loyalty healing pass', () => {
     // Running it again moves nothing.
     expect(await heal(org)).toBe(204);
     expect(pointsOf(org, customer, wallet.id)).toBe(20);
+  });
+
+  it('earns a company’s deal its points when its jobs were lost', async () => {
+    const org = 'org-heal-company';
+    const client = clientAs(org);
+    const { campaign } = await campaignIn(client, org);
+    const wallet = addWallet(org, { ownerType: 'company' });
+
+    const companies = await client.scoreCampaigns.create({
+      title: 'Company points',
+      walletId: wallet.id,
+      earnTable: tableOf([earnRow('base', 'percent', { all: 10 })]),
+    });
+
+    const { deal, won, lost, board, pipeline } = await dealIn(client, org, campaign);
+
+    await client.scoreCampaigns.update({
+      ...companies,
+      dealRules: [
+        {
+          reach: 'specific_stages',
+          boardId: board.id,
+          pipelineId: pipeline.id,
+          earnStageIds: [won],
+          refundStageIds: [lost],
+        },
+      ],
+    });
+
+    const mono = addCompany(org, 'Mono LLC');
+
+    // A company's sale, with no customer, is won; its points jobs never get through.
+    await client.deals.update({ id: deal.id, customerId: null, companyId: mono.id });
+    await client.deals.move({ id: deal.id, stageId: won });
+
+    expect(await heal(org)).toBe(204);
+    expect(pointsIn(org, { ownerType: 'company', ownerId: mono.id }, wallet.id).available).toBe(20);
   });
 
   it('takes back what a removed deal still holds in core', async () => {
