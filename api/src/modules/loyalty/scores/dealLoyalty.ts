@@ -14,7 +14,7 @@ import { Id } from '#/modules/shared.ts';
 import { salesWallets, tierName, type Wallet } from '../wallets.ts';
 import { tierForPurchase } from './bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
-import { dealForPoints, dealOwner, dealPurchase, madeByOrder } from './purchases.ts';
+import { dealForPoints, dealOwners, dealPurchase, madeByOrder, ownerIn } from './purchases.ts';
 import { type DealRule, dealRules, pointsAt, type StagePlace, tierAt } from './rules.service.ts';
 import { Skip } from './schemas.ts';
 import { settlementsOf } from './settlements.ts';
@@ -181,11 +181,11 @@ const tiersAhead = (read: Read, wallets: Wallet[]) =>
 
 /**
  * What the deal earns under each campaign its stages earn, by the very evaluation a restate
- * runs; a campaign that can't earn for the customer says why instead of failing the rest.
+ * runs; a campaign that can't earn for the deal's owner says why instead of failing the rest.
  */
 const pointsAhead = (orgId: string, read: Read, wallets: Wallet[]) => {
-  const owner = dealOwner(read.deal);
-  const nameOf = (walletId: string) => wallets.find((wallet) => wallet.id === walletId)?.name;
+  const owners = dealOwners(read.deal);
+  const walletOf = (walletId: string) => wallets.find((wallet) => wallet.id === walletId);
 
   const earning = read.campaigns.flatMap(({ id, title, walletId }) => {
     const stageIds = read.byCampaign.get(id);
@@ -195,7 +195,11 @@ const pointsAhead = (orgId: string, read: Read, wallets: Wallet[]) => {
 
   return Promise.all(
     earning.map(async (campaign) => {
-      const base = { ...campaign, walletName: nameOf(campaign.walletId) ?? null };
+      const wallet = walletOf(campaign.walletId);
+      const base = { ...campaign, walletName: wallet?.name ?? null };
+      // The customer earns in a customer wallet, the company in a company one; a wallet core no
+      // longer lists fails in `prepareEarn`, which says why.
+      const owner = wallet ? ownerIn(owners, wallet) : (owners[0] ?? null);
 
       if (!owner) return { ...base, points: null, skips: [], error: null };
 

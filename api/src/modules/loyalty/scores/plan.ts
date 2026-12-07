@@ -3,11 +3,11 @@ import type { TierBand } from '#/db/schema/scores.ts';
 import type { Owner } from '../schemas.ts';
 import {
   dealOf,
-  dealOwner,
+  dealOwners,
   dealPurchase,
   madeByOrder,
   orderOf,
-  orderOwner,
+  orderOwners,
   orderPointPayments,
   orderPurchase,
 } from './purchases.ts';
@@ -21,8 +21,11 @@ import type { Target } from './settlements.ts';
 // record is the source of truth: a restate makes core match this.
 
 export interface Plan {
-  /** Whose points: a deal's customer, an order's buyer. */
-  owner: Owner | null;
+  /**
+   * Whose points, one per owner type: a deal's customer and company, an order's buyer. A key
+   * moves the points of the one its wallet holds (`ownerIn`).
+   */
+  owners: Owner[];
   /** It stands for nothing now: at a refund stage, returned, unpaid, or gone. */
   cleared: boolean;
   /** Money it pays from each wallet. */
@@ -37,7 +40,7 @@ export interface Plan {
 }
 
 const GONE: Plan = {
-  owner: null,
+  owners: [],
   cleared: true,
   spends: [],
   totalAmount: 0,
@@ -50,8 +53,9 @@ const amountsOf = (payments: Iterable<readonly [string, number]>) =>
   [...walletAmounts(payments)].map(([walletId, amount]) => ({ walletId, amount }));
 
 /**
- * A deal: its customer pays and earns; its stage's rules say what it earns or takes back. A deal
- * a POS order made earns nothing and sets no tier: the order earned for the purchase.
+ * A deal: its customer pays and earns, or its company in a company wallet; its stage's rules say
+ * what it earns or takes back. A deal a POS order made earns nothing and sets no tier: the order
+ * earned for the purchase.
  */
 const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const deal = await dealOf(tx, dealId);
@@ -64,7 +68,7 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const earning = !(await madeByOrder(tx, dealId));
 
   return {
-    owner: dealOwner(deal),
+    owners: dealOwners(deal),
     cleared: at.refunds,
     spends: amountsOf(Object.entries(deal.payments)),
     totalAmount: deal.totalAmount,
@@ -84,7 +88,7 @@ const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
   if (!order) return GONE;
 
   return {
-    owner: orderOwner(order),
+    owners: orderOwners(order),
     cleared: !order.paidAt || order.status === 'return',
     spends: orderPointPayments(order),
     totalAmount: order.totalAmount,
@@ -99,4 +103,4 @@ export const planOf = (tx: Tx, target: Target) =>
 
 /** What the record pays with points now: nothing without an owner, or once it stands cleared. */
 export const spendsOf = (plan: Plan) =>
-  plan.owner && !plan.cleared ? plan.spends.filter((spend) => spend.amount > 0) : [];
+  plan.owners.length && !plan.cleared ? plan.spends.filter((spend) => spend.amount > 0) : [];

@@ -2,11 +2,12 @@ import { ORPCError } from '@orpc/server';
 import type { Tx } from '#/db/client.ts';
 import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
+import type { Owner } from '../schemas.ts';
 import { pointsFor, salesWallets } from '../wallets.ts';
 import { planOf, spendsOf } from './plan.ts';
+import { ownerIn } from './purchases.ts';
 import { GONE_WALLET, restate } from './restate.ts';
 import {
-  keyOf,
   lease,
   releaseLeases,
   type SettleKey,
@@ -21,7 +22,9 @@ import {
 // that never finishes leaves its payments leased, and the healing pass gives them back.
 
 interface Paying {
-  key: SettleKey;
+  walletId: string;
+  /** The record's owners: the wallet's owner type picks whose points pay. */
+  owners: Owner[];
   amount: number;
   totalAmount: number;
 }
@@ -43,26 +46,23 @@ export class PointsFirst extends Error {
  */
 export const checkPointsPaid = async (tx: Tx, target: Target) => {
   const plan = await planOf(tx, target);
-  const owner = plan.owner;
   const known = await settlementsOf(tx, target);
 
-  const raised = owner
-    ? spendsOf(plan).flatMap((spend): Paying[] => {
-        const key: SettleKey = {
-          ...target,
-          walletId: spend.walletId,
-          ...owner,
-          direction: 'spend',
-          ruleRef: '',
-        };
+  const raised = spendsOf(plan).flatMap((spend): Paying[] => {
+    // Whichever of the record's owners the wallet's points are.
+    const stands = known.find(
+      (row) =>
+        row.direction === 'spend' &&
+        row.walletId === spend.walletId &&
+        plan.owners.some(
+          (owner) => owner.ownerType === row.ownerType && owner.ownerId === row.ownerId,
+        ),
+    );
 
-        const stands = known.find((row) => keyOf(row) === keyOf(key));
-
-        return stands && stands.error === null && stands.amount >= spend.amount
-          ? []
-          : [{ key, amount: spend.amount, totalAmount: plan.totalAmount }];
-      })
-    : [];
+    return stands && stands.error === null && stands.amount >= spend.amount
+      ? []
+      : [{ ...spend, owners: plan.owners, totalAmount: plan.totalAmount }];
+  });
 
   if (raised.length) throw new PointsFirst(raised);
 
@@ -75,18 +75,38 @@ const restoreQuietly = (orgId: string, target: Target) =>
     logger.error({ err: error, orgId, ...target }, 'points paid for a failed save not restored');
   });
 
-/** Leases the payments, then pays each in core; a refusal gives back what was paid and throws. */
-const payFirst = async (orgId: string, target: Target, paying: Paying[]) => {
-  await lease(orgId, paying);
+const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
+/** Each payment's key: the owner whose points its wallet holds; refused when it can't be paid. */
+const keysOf = async (orgId: string, target: Target, paying: Paying[]) => {
   const wallets = await salesWallets(orgId);
 
-  const refusals = await mapInSequence(paying, async ({ key, amount, totalAmount }) => {
-    const wallet = wallets.find((candidate) => candidate.id === key.walletId);
+  return paying.map(({ walletId, owners, amount, totalAmount }) => {
+    const wallet = wallets.find((candidate) => candidate.id === walletId);
 
-    if (!wallet) return new ORPCError('BAD_REQUEST', { message: GONE_WALLET });
+    if (!wallet) throw refuse(GONE_WALLET);
 
-    const points = pointsFor(amount, wallet);
+    const owner = ownerIn(owners, wallet);
+
+    if (!owner) {
+      throw refuse(
+        `"${wallet.name}" holds ${wallet.ownerType} points: give the sale its ${wallet.ownerType} to pay with them`,
+      );
+    }
+
+    const key: SettleKey = { ...target, walletId, ...owner, direction: 'spend', ruleRef: '' };
+
+    return { key, amount, totalAmount, points: pointsFor(amount, wallet) };
+  });
+};
+
+/** Leases the payments, then pays each in core; a refusal gives back what was paid and throws. */
+const payFirst = async (orgId: string, target: Target, paying: Paying[]) => {
+  const keyed = await keysOf(orgId, target, paying);
+
+  await lease(orgId, keyed);
+
+  const refusals = await mapInSequence(keyed, async ({ key, points, amount, totalAmount }) => {
     const { refused } = await settleKey(orgId, key, { points, amount, totalAmount });
 
     return refused;

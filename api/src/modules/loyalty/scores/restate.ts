@@ -1,7 +1,9 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
+import { inArray } from 'drizzle-orm';
 import { core } from '#/core.ts';
-import { withOrg } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
@@ -9,6 +11,7 @@ import { pointsFor, salesWallets, tierOrder, type Wallet } from '../wallets.ts';
 import { tierForPurchase } from './bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
 import { type Plan, planOf, spendsOf } from './plan.ts';
+import { ownerIn } from './purchases.ts';
 import {
   dropLeases,
   keyOf,
@@ -65,7 +68,18 @@ const keyOfRow = (row: Settlement): SettleKey => ({
 const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Settlement[]): Want[] =>
   spendsOf(plan).flatMap((spend) => {
     const wallet = wallets.find((candidate) => candidate.id === spend.walletId);
-    const owner = plan.owner;
+
+    const paidBy = known.find(
+      (row) => row.direction === 'spend' && row.walletId === spend.walletId,
+    );
+
+    // A wallet core no longer lists keeps the owner that paid from it. A record with no owner of
+    // the wallet's type now (core deleted the contact) leaves the payment as it stands.
+    const owner = wallet
+      ? ownerIn(plan.owners, wallet)
+      : paidBy
+        ? { ownerType: paidBy.ownerType, ownerId: paidBy.ownerId }
+        : (plan.owners[0] ?? null);
 
     if (!owner) return [];
 
@@ -96,15 +110,18 @@ const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Sett
 const wantedEarns = async (
   orgId: string,
   target: Target,
-  plan: Plan,
+  { plan, known, earnWallets }: Standing,
   wallets: Wallet[],
-  known: Settlement[],
 ) => {
-  const owner = plan.owner;
-
-  if (!owner || plan.cleared) return [];
+  if (plan.cleared) return [];
 
   const earned = await mapInSequence(plan.earns, async (campaignId) => {
+    const wallet = wallets.find((candidate) => candidate.id === earnWallets.get(campaignId));
+    // A wallet core no longer lists fails in `prepareEarn`, which says why.
+    const owner = wallet ? ownerIn(plan.owners, wallet) : (plan.owners[0] ?? null);
+
+    if (!owner) return [];
+
     const kept = known.find(
       (row) => row.direction === 'earn' && row.ruleRef === campaignId && sameOwner(row, owner),
     );
@@ -148,8 +165,8 @@ const wantedEarns = async (
 /**
  * The keys the record stands at that it no longer wants: they go to zero. An earning of the same
  * owner under a campaign its stage no longer names stands, as earned points stay until a refund
- * stage takes them back. A record that lost its owner (core deleted the contact) leaves all of
- * its keys as they stand until it is cleared: the sale still happened and was paid as it was.
+ * stage takes them back. A record that lost its owner of a key's type (core deleted the contact)
+ * leaves that key as it stands until it is cleared: the sale still happened and was paid as it was.
  */
 const leftBehind = (
   plan: Plan,
@@ -162,9 +179,11 @@ const leftBehind = (
 
     if (wanted.has(keyOf(key))) return [];
 
-    if (!plan.owner && !plan.cleared) return [];
+    const owner = ownerIn(plan.owners, row);
 
-    if (row.direction === 'earn' && (spendsOnly || (!plan.cleared && sameOwner(row, plan.owner)))) {
+    if (!owner && !plan.cleared) return [];
+
+    if (row.direction === 'earn' && (spendsOnly || (!plan.cleared && sameOwner(row, owner)))) {
       return [];
     }
 
@@ -185,9 +204,9 @@ const rank = (want: Want, known: Settlement | undefined) => {
 
 /** The tier the record's amount sets, keeping a higher one where the rule says so. */
 const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wallet[]) => {
-  const owner = plan.owner;
   const rule = plan.tier;
   const wallet = wallets.find((candidate) => candidate.id === rule?.walletId);
+  const owner = wallet ? ownerIn(plan.owners, wallet) : null;
 
   if (!owner || !rule || plan.cleared || !wallet || wallet.tierMeasure) return;
 
@@ -217,21 +236,40 @@ const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wal
 };
 
 /**
+ * What stands first, then the record: a save releases its leases in the transaction that changes
+ * the record, so a released lease is never read with the record from before it. With the wallet
+ * of each campaign the record earns under, whose owner type picks the owner.
+ */
+const standingOf = async (tx: Tx, target: Target) => {
+  const known = await settlementsOf(tx, target);
+  const plan = await planOf(tx, target);
+  const c = loyaltyScoreCampaigns;
+
+  const campaigns = plan.earns.length
+    ? await tx.select({ id: c.id, walletId: c.walletId }).from(c).where(inArray(c.id, plan.earns))
+    : [];
+
+  return {
+    plan,
+    known,
+    earnWallets: new Map(campaigns.map((campaign) => [campaign.id, campaign.walletId])),
+  };
+};
+
+type Standing = Awaited<ReturnType<typeof standingOf>>;
+
+/**
  * Makes core match the record. A refusal stays on its key (`error`) and the rest go on; core out
  * of reach throws, so the job that called it runs again. Call it outside a transaction.
  */
 export const restate = async (orgId: string, target: Target, options: RestateOptions = {}) => {
-  // What stands first, then the record: a save releases its leases in the transaction that
-  // changes the record, so a released lease is never read with the record from before it.
-  const { plan, known } = await withOrg(orgId, async (tx) => {
-    const standing = await settlementsOf(tx, target);
+  const standing = await withOrg(orgId, (tx) => standingOf(tx, target));
+  const { plan, known } = standing;
 
-    return { plan: await planOf(tx, target), known: standing };
-  });
+  const asks = plan.owners.length > 0 && (spendsOf(plan).length || plan.earns.length || plan.tier);
 
-  const asks = plan.owner && (spendsOf(plan).length || plan.earns.length || plan.tier);
   const wallets = asks ? await salesWallets(orgId) : [];
-  const earns = options.spendsOnly ? [] : await wantedEarns(orgId, target, plan, wallets, known);
+  const earns = options.spendsOnly ? [] : await wantedEarns(orgId, target, standing, wallets);
 
   const wanted = new Map<string, Want>(
     [...wantedSpends(target, plan, wallets, known), ...earns].map((want) => [
