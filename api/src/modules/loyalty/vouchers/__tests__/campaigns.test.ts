@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { auditOf, clientAs } from '#/test/client.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, editWallet } from '#/test/fake-loyalty-reads.ts';
 import {
   bonusCampaign,
   type CampaignInput,
@@ -122,7 +122,7 @@ describe('voucher campaigns', () => {
 
   it('sells vouchers for the points of a live wallet only', async () => {
     const client = clientAs('org-vc3');
-    const wallet = await walletIn(client, { name: 'Points' });
+    const wallet = addWallet('org-vc3', { name: 'Points' });
 
     expect(
       await client.voucherCampaigns.create(
@@ -135,7 +135,7 @@ describe('voucher campaigns', () => {
       await client.voucherCampaigns.create(discountCampaign({ buyWalletId: wallet.id })),
     ).toMatchObject({ buyScore: null, buyWalletId: null });
 
-    await client.loyaltyWallets.archive({ id: wallet.id });
+    editWallet('org-vc3', wallet.id, { archivedAt: new Date().toISOString() });
 
     await expect(
       client.voucherCampaigns.create(discountCampaign({ buyScore: 100, buyWalletId: wallet.id })),
@@ -143,6 +143,13 @@ describe('voucher campaigns', () => {
       code: 'BAD_REQUEST',
       message: 'Loyalty wallet "Points" is archived',
     });
+
+    // A wallet that no longer lists sales in core sells nothing either.
+    const shared = addWallet('org-vc3', { name: 'Shop points', plugins: ['ecommerce'] });
+
+    await expect(
+      client.voucherCampaigns.create(discountCampaign({ buyScore: 100, buyWalletId: shared.id })),
+    ).rejects.toThrow('no longer lists Sales');
   });
 
   it('changes only the fields sent and checks the campaign as it ends up', async () => {
@@ -219,15 +226,15 @@ describe('voucher campaigns', () => {
 
   it('keeps a wallet archived since it was chosen, and refuses moving the sale to an archived one', async () => {
     const client = clientAs('org-vc5');
-    const kept = await walletIn(client);
-    const archived = await walletIn(client, { name: 'Old points' });
+    const kept = addWallet('org-vc5');
+    const archived = addWallet('org-vc5', { name: 'Old points' });
 
     const sold = await client.voucherCampaigns.create(
       discountCampaign({ buyScore: 50, buyWalletId: kept.id }),
     );
 
-    await client.loyaltyWallets.archive({ id: kept.id });
-    await client.loyaltyWallets.archive({ id: archived.id });
+    editWallet('org-vc5', kept.id, { archivedAt: new Date().toISOString() });
+    editWallet('org-vc5', archived.id, { archivedAt: new Date().toISOString() });
 
     expect(
       await client.voucherCampaigns.update({ id: sold.id, title: 'Renamed', buyScore: 60 }),

@@ -1,12 +1,19 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
-import { LOYALTY_ASSIGN_JOB, LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
+import { LOYALTY_ASSIGN_JOB } from '#/loyalty-manifest.ts';
 import { startApp } from '#/test/app.ts';
-import { clientAs, eventsOf } from '#/test/client.ts';
-import { addSegment } from '#/test/fake-core.ts';
+import { clientAs } from '#/test/client.ts';
+import {
+  accountStatus,
+  addWallet,
+  entriesOf,
+  givePoints,
+  failLoyaltyCalls,
+  loyaltyCalls,
+} from '#/test/fake-loyalty-reads.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 import { campaign, couponOf } from '../../coupons/__tests__/helpers.ts';
-import { balanceOf, walletIn } from '../../__tests__/helpers.ts';
+import { ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { customersIn, drain, pointsTo, segmentOf } from './helpers.ts';
 
 // Core signs each job; here the token `core` stands for a valid signature.
@@ -40,7 +47,7 @@ describe('loyalty assignment runs', () => {
   it('gives each member of the segment the points once, in the assignment’s name', async () => {
     const org = 'org-ar1';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const customers = customersIn(org, 3);
     const segment = segmentOf(org, customers);
     const [first] = customers;
@@ -63,33 +70,20 @@ describe('loyalty assignment runs', () => {
     expect((await client.loyaltyAssignments.runs({ assignmentId: id })).items).toMatchObject([
       { status: 'done', awarded: 3, skipped: 0, failed: 0, cursor: null, error: null },
     ]);
-    expect(await balanceOf(client, first?.id ?? '', wallet.id)).toMatchObject({ balance: 500 });
+    expect(pointsOf(org, first ?? { id: '' }, wallet.id)).toBe(500);
 
-    const account = await client.loyaltyAccounts.ofOwner({
-      ownerType: 'customer',
-      ownerId: first?.id ?? '',
-    });
-
-    const { items: entries } = await client.loyaltyAccounts.entries({
-      accountId: account?.id ?? '',
-    });
+    // Core keeps the points under the assignment, keyed by it and the owner.
+    const entries = entriesOf(org, ownerOf(first ?? { id: '' }));
 
     expect(entries).toMatchObject([
       {
-        points: 500,
-        description: 'Thanks for joining',
-        viaType: 'assignment',
-        viaId: id,
-        viaName: 'Welcome bonus',
+        kind: 'earn',
+        availableDelta: 50_000,
+        dedupeKey: `assignment:${id}:customer:${first?.id ?? ''}`,
+        targetType: 'assignment',
+        targetId: id,
+        reason: 'Thanks for joining',
       },
-    ]);
-
-    const added = (await eventsOf(org)).filter(
-      (event) => event.type === LOYALTY_EVENTS.pointsAdded && event.subjectId === first?.id,
-    );
-
-    expect(added.map((event) => event.summary)).toEqual([
-      `added 500 points to ${wallet.name} (0 → 500) from Welcome bonus`,
     ]);
     expect(
       await client.loyaltyAssignments.ownerAwards({
@@ -111,7 +105,7 @@ describe('loyalty assignment runs', () => {
   it('runs again for newcomers only: owners awarded before are left alone', async () => {
     const org = 'org-ar2';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const [first, newcomer] = customersIn(org, 2);
     const segment = segmentOf(org, first ? [first] : []);
     const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
@@ -134,8 +128,8 @@ describe('loyalty assignment runs', () => {
       { id: again.id, status: 'done', awarded: 1, skipped: 0 },
       { status: 'done', awarded: 1 },
     ]);
-    expect(await balanceOf(client, first?.id ?? '', wallet.id)).toMatchObject({ balance: 500 });
-    expect(await balanceOf(client, newcomer?.id ?? '', wallet.id)).toMatchObject({ balance: 500 });
+    expect(pointsOf(org, first ?? { id: '' }, wallet.id)).toBe(500);
+    expect(pointsOf(org, newcomer ?? { id: '' }, wallet.id)).toBe(500);
 
     // Once the reward has reached owners, it stays.
     await expect(
@@ -181,30 +175,22 @@ describe('loyalty assignment runs', () => {
     expect(owners.every((coupon) => coupon?.ownerType === 'customer')).toBe(true);
   });
 
-  it('skips frozen accounts and owners the wallet does not let earn, and retries them later', async () => {
+  it('skips an owner core refuses, a frozen account, and retries them later', async () => {
     const org = 'org-ar5';
     const client = clientAs(org);
-    const [earner, frozen, outsider] = customersIn(org, 3);
+    const [earner, frozen] = customersIn(org, 2);
+    // A frozen account earns nothing in a wallet that blocks everything.
+    const wallet = addWallet(org, { frozenBlocks: 'all' });
+    const held = ownerOf(frozen ?? { id: '' });
 
-    addSegment(org, 'view-earners', [earner?.id ?? '', frozen?.id ?? '']);
-
-    const wallet = await walletIn(client, { earnSegmentId: 'view-earners' });
-
-    const account = await client.loyaltyAccounts.adjust({
-      ownerType: 'customer',
-      ownerId: frozen?.id ?? '',
-      walletId: wallet.id,
-      points: 1,
-      description: 'Start',
-    });
-
-    await client.loyaltyAccounts.freeze({ id: account.id, reason: 'Checking' });
+    givePoints(org, held, wallet.id, 1);
+    accountStatus(org, held, 'frozen');
 
     const { id } = await client.loyaltyAssignments.create({
       title: 'Hundred',
       ownerType: 'customer',
       audience: 'owners',
-      ownerIds: [earner?.id ?? '', frozen?.id ?? '', outsider?.id ?? ''],
+      ownerIds: [earner?.id ?? '', frozen?.id ?? ''],
       reward: 'points',
       walletId: wallet.id,
       points: 100,
@@ -215,11 +201,10 @@ describe('loyalty assignment runs', () => {
 
     const awards = await awardsOf(client, id);
 
-    expect(reasonOf(awards, frozen?.id ?? '')).toBe(`Loyalty account ${account.number} is frozen`);
-    expect(reasonOf(awards, outsider?.id ?? '')).toBe('Not in the wallet’s earning segment');
-    expect(await client.loyaltyAssignments.get({ id })).toMatchObject({ awarded: 1, skipped: 2 });
+    expect(reasonOf(awards, frozen?.id ?? '')).toMatch(/^Loyalty account \d{10} is frozen$/);
+    expect(await client.loyaltyAssignments.get({ id })).toMatchObject({ awarded: 1, skipped: 1 });
 
-    await client.loyaltyAccounts.unfreeze({ id: account.id });
+    accountStatus(org, held, 'active');
 
     const again = await client.loyaltyAssignments.runNow({ id });
 
@@ -228,19 +213,55 @@ describe('loyalty assignment runs', () => {
     expect((await client.loyaltyAssignments.runs({ assignmentId: id })).items[0]).toMatchObject({
       id: again.id,
       awarded: 1,
-      skipped: 1,
+      skipped: 0,
     });
-    expect(await balanceOf(client, frozen?.id ?? '', wallet.id)).toMatchObject({ balance: 101 });
-    expect(
-      await client.loyaltyAssignments.awards({ assignmentId: id, status: 'skipped' }),
-    ).toMatchObject({ items: [{ ownerId: outsider?.id, runId: again.id }], totalCount: 1 });
-    expect(await client.loyaltyAssignments.get({ id })).toMatchObject({ awarded: 2, skipped: 1 });
+    expect(pointsOf(org, frozen ?? { id: '' }, wallet.id)).toBe(101);
+    expect(await client.loyaltyAssignments.get({ id })).toMatchObject({ awarded: 2, skipped: 0 });
+  });
+
+  it('waits for core when it is out of reach, then gives each owner once', async () => {
+    const org = 'org-ar9';
+    const client = clientAs(org);
+    const wallet = addWallet(org);
+    const customers = customersIn(org, 3);
+    const segment = segmentOf(org, customers);
+    const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
+
+    await client.loyaltyAssignments.activate({ id });
+
+    // Core gives the first owner their points, then stops answering: the batch fails and
+    // records nothing, and core delivers it again.
+    let answered = 0;
+
+    failLoyaltyCalls(org, (call) => {
+      if (call.procedure !== 'earn') return false;
+
+      answered += 1;
+
+      return answered > 1;
+    });
+    expect(await deliverJobs(app, org, LOYALTY_ASSIGN_JOB)).toEqual([500]);
+    expect(await client.loyaltyAssignments.get({ id })).toMatchObject({ awarded: 0 });
+
+    failLoyaltyCalls(org, null);
+    await drain(app, org);
+
+    expect(await client.loyaltyAssignments.get({ id })).toMatchObject({
+      status: 'done',
+      awarded: 3,
+    });
+
+    // The first owner was asked for twice, under one key: they got the points once.
+    for (const customer of customers) {
+      expect(pointsOf(org, customer, wallet.id)).toBe(500);
+      expect(entriesOf(org, ownerOf(customer))).toHaveLength(1);
+    }
   });
 
   it('works through a large segment a page at a time, and a page delivered twice gives once', async () => {
     const org = 'org-ar6';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const customers = customersIn(org, 150);
     const segment = segmentOf(org, customers);
 
@@ -272,18 +293,16 @@ describe('loyalty assignment runs', () => {
       status: 'done',
       awarded: 150,
     });
-    expect(await balanceOf(client, customers[0]?.id ?? '', wallet.id)).toMatchObject({
-      balance: 10,
-    });
-    expect(await balanceOf(client, customers[149]?.id ?? '', wallet.id)).toMatchObject({
-      balance: 10,
-    });
+    expect(pointsOf(org, customers[0] ?? { id: '' }, wallet.id)).toBe(10);
+    expect(pointsOf(org, customers[149] ?? { id: '' }, wallet.id)).toBe(10);
+    // A page delivered again asked core again under the same keys: nobody got more.
+    expect(new Set(loyaltyCalls(org, 'earn').map((call) => call.input.dedupeKey)).size).toBe(150);
   });
 
   it('stops a run when archived, keeping what it gave', async () => {
     const org = 'org-ar7';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 120));
     const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
 

@@ -1,9 +1,35 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
+import type * as Sdk from '@erxes/plugin-sdk';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { LOYALTY_EVENTS, LOYALTY_REFUND_JOB } from '#/loyalty-manifest.ts';
+import { startApp } from '#/test/app.ts';
 import { auditOf, clientAs, eventsOf } from '#/test/client.ts';
 import { addCompany } from '#/test/fake-core.ts';
-import { balanceOf, walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, givePoints, loyaltyCalls } from '#/test/fake-loyalty-reads.ts';
+import { deliverJobs } from '#/test/jobs.ts';
+import { movesOf, pointsOf } from '../../__tests__/helpers.ts';
 import { type Client, customerIn, discountCampaign } from './helpers.ts';
+
+// Core signs each job; here the token `core` stands for a valid signature.
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof Sdk>();
+  const contract = await import('@erxes/core-contract');
+
+  return {
+    ...sdk,
+    verifyCoreJob: async (authorization: string | undefined, body: string) => {
+      if (authorization !== 'Bearer core') throw new Error('invalid signature');
+
+      return contract.PluginJobDelivery.parse(JSON.parse(body));
+    },
+  };
+});
+
+const app = await startApp();
+
+afterAll(app.close);
+
+/** Core delivering the refund jobs the plugin queued, each of them; the statuses it got back. */
+const refundJobs = (org: string) => deliverJobs(app, org, LOYALTY_REFUND_JOB);
 
 interface Shop {
   /** Points one voucher costs. */
@@ -14,28 +40,26 @@ interface Shop {
   limit?: number | null;
 }
 
-/** A customer with `points` in a new wallet, and a campaign selling vouchers for `price` of them. */
+/**
+ * A customer with `points` in a wallet of core's, and a campaign selling vouchers for `price` of
+ * them.
+ */
 const shop = async (client: Client, org: string, { price, points, limit = null }: Shop) => {
-  const wallet = await walletIn(client);
+  const wallet = addWallet(org);
   const ann = customerIn(org);
+  const owner = { ownerType: 'customer' as const, ownerId: ann.id };
 
-  await client.loyaltyAccounts.adjust({
-    ownerType: 'customer',
-    ownerId: ann.id,
-    walletId: wallet.id,
-    points,
-    description: 'Start',
-  });
+  givePoints(org, owner, wallet.id, points);
 
   const campaign = await client.voucherCampaigns.create(
     discountCampaign({ buyScore: price, buyWalletId: wallet.id, ownerLimit: limit }),
   );
 
-  return { wallet, ann, campaign, owner: { ownerType: 'customer' as const, ownerId: ann.id } };
+  return { wallet, ann, campaign, owner };
 };
 
 describe('buying a voucher with points', () => {
-  it('sells one voucher for its points, together or not at all', async () => {
+  it('sells one voucher for its points, spent in core under the voucher', async () => {
     const org = 'org-vb1';
     const client = clientAs(org);
     const { wallet, ann, campaign, owner } = await shop(client, org, { price: 20, points: 30 });
@@ -49,26 +73,32 @@ describe('buying a voucher with points', () => {
       sourceId: bought.entryId,
       state: 'new',
     });
-    expect((await balanceOf(client, ann.id, wallet.id)).balance).toBe(10);
+    expect(pointsOf(org, ann, wallet.id)).toBe(10);
+    expect(loyaltyCalls(org, 'spend').map((call) => call.input)).toEqual([
+      expect.objectContaining({
+        walletId: wallet.id,
+        points: 20,
+        targetType: 'voucher',
+        targetId: bought.voucherId,
+      }),
+    ]);
 
     await expect(client.vouchers.buy({ ...owner, campaignId: campaign.id })).rejects.toMatchObject({
-      code: 'CONFLICT',
+      code: 'INSUFFICIENT_POINTS',
       message: 'There are not enough points',
     });
     expect(
       (await client.vouchers.list({ ownerType: 'customer', ownerId: ann.id })).totalCount,
     ).toBe(1);
-    expect((await balanceOf(client, ann.id, wallet.id)).balance).toBe(10);
+    expect(pointsOf(org, ann, wallet.id)).toBe(10);
 
     const types = (await eventsOf(org)).map((event) => event.type);
 
-    expect(types).toEqual(
-      expect.arrayContaining([LOYALTY_EVENTS.pointsSpent, LOYALTY_EVENTS.voucherIssued]),
-    );
+    expect(types).toContain(LOYALTY_EVENTS.voucherIssued);
     expect(await auditOf(org)).toContain('sales.voucher.bought');
   });
 
-  it('holds the owner to the campaign’s limit, taking no points for a refused one', async () => {
+  it('gives back the points of a voucher the campaign’s limit refuses', async () => {
     const org = 'org-vb2';
     const client = clientAs(org);
 
@@ -83,7 +113,35 @@ describe('buying a voucher with points', () => {
     await expect(client.vouchers.buy({ ...owner, campaignId: campaign.id })).rejects.toThrow(
       'Already got 1 voucher of this campaign',
     );
-    expect((await balanceOf(client, ann.id, wallet.id)).balance).toBe(25);
+    expect(pointsOf(org, ann, wallet.id)).toBe(25);
+    expect(movesOf(org, ann)).toEqual([
+      ['spend', -5],
+      ['spend', -5],
+      ['refund_spend', 5],
+    ]);
+  });
+
+  it('gives back the points of a bought voucher once it is cancelled unused, once', async () => {
+    const org = 'org-vb4';
+    const client = clientAs(org);
+    const { wallet, ann, campaign, owner } = await shop(client, org, { price: 20, points: 30 });
+    const bought = await client.vouchers.buy({ ...owner, campaignId: campaign.id });
+
+    // The purchase's own check finds the voucher held, and gives nothing back.
+    expect(await refundJobs(org)).toEqual([204]);
+    expect(pointsOf(org, ann, wallet.id)).toBe(10);
+
+    await client.vouchers.cancel({ id: bought.voucherId, reason: 'Sold by mistake' });
+
+    // A job gives them back, so core out of reach loses nothing; delivered again, it moves nothing.
+    expect(pointsOf(org, ann, wallet.id)).toBe(10);
+    expect(await refundJobs(org)).toEqual([204, 204]);
+    expect(await refundJobs(org)).toEqual([204, 204]);
+    expect(pointsOf(org, ann, wallet.id)).toBe(30);
+    expect(movesOf(org, ann)).toEqual([
+      ['spend', -20],
+      ['refund_spend', 20],
+    ]);
   });
 
   it('refuses a campaign that sells none, or a buyer its wallet doesn’t hold', async () => {
@@ -100,9 +158,9 @@ describe('buying a voucher with points', () => {
     await expect(client.vouchers.buy({ ...ann, campaignId: 'no-such' })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    await expect(client.vouchers.buy({ ...mono, campaignId: campaign.id })).rejects.toThrow(
-      'holds customer balances, not company',
-    );
+    await expect(client.vouchers.buy({ ...mono, campaignId: campaign.id })).rejects.toMatchObject({
+      code: 'OWNER_TYPE_MISMATCH',
+    });
     expect((await client.vouchers.list({ ownerType: 'company' })).totalCount).toBe(0);
   });
 });

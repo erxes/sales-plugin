@@ -9,6 +9,7 @@ import {
   voucherUses,
 } from '#/db/schema/vouchers.ts';
 import { notFound } from '#/modules/shared.ts';
+import { queueRefund } from '../buying.ts';
 import { periodStart } from '../periods.ts';
 import { type Actor, record } from './history.ts';
 import {
@@ -112,8 +113,10 @@ export interface Issue {
   /** The member, or `plugin:<name>`. */
   by: Actor;
   source: (typeof VOUCHER_SOURCES)[number];
-  /** The assignment, automation run or ledger entry it came from. */
+  /** The assignment, automation run, or core's entry of the points that bought it. */
   sourceId?: string | null;
+  /** One owner's voucher id, known before it is given: points that buy it name it in core first. */
+  id?: string;
   /** Its own end; none: the campaign's validity from now, else the campaign's dates. */
   endsAt?: Date | null;
 }
@@ -156,6 +159,7 @@ export const issueVouchers = async (
     .insert(vouchers)
     .values(
       allowed.map((owner) => ({
+        ...(via.id && { id: via.id }),
         orgId,
         campaignId: locked.id,
         ownerType: owner.ownerType,
@@ -224,7 +228,10 @@ export const moveVoucher = async (
   return moved;
 };
 
-/** Cancels an unused voucher, saying why: it can no longer be used, and no longer counts to a limit. */
+/**
+ * Cancels an unused voucher, saying why: it can no longer be used, and no longer counts to a
+ * limit. Points that bought it go back to its owner (a job, so core being away loses nothing).
+ */
 export const cancelVoucher = async (
   tx: Tx,
   input: { voucherId: string; reason: string; by: Actor },
@@ -248,8 +255,24 @@ export const cancelVoucher = async (
     { voucher: cancelled, campaign, action: 'cancelled', by: input.by, note: reason },
   ]);
 
+  if (cancelled.source === 'purchase') await queueBoughtRefund(tx, cancelled, reason);
+
   return cancelled;
 };
+
+/** Queues the refund of the points that bought a voucher no longer held. */
+export const queueBoughtRefund = (
+  tx: Tx,
+  voucher: Pick<Voucher, 'id' | 'orgId' | 'ownerType' | 'ownerId'>,
+  why: string,
+) =>
+  queueRefund(tx, voucher.orgId, {
+    ownerType: voucher.ownerType,
+    ownerId: voucher.ownerId,
+    targetType: 'voucher',
+    targetId: voucher.id,
+    reason: `Voucher given back: ${why}`.slice(0, 500),
+  });
 
 /** Marks an unused voucher used outside sales, saying where. */
 export const markVoucherUsed = async (

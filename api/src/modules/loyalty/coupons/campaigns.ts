@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { couponCampaigns, coupons } from '#/db/schema/coupons.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, CursorPage, found, Id, Ids } from '#/modules/shared.ts';
-import type { Tx } from '#/db/client.ts';
-import { activeWallet } from '../wallets.service.ts';
+import { withOrg } from '#/db/client.ts';
+import { liveWallet, salesWallets, type Wallet } from '../wallets.ts';
 import { assertCodeRule } from './codes.ts';
 import {
   CampaignFilters,
@@ -59,9 +59,13 @@ const assertCampaign = (campaign: CampaignInput) => {
   assertCodeRule(campaign.codeRule);
 };
 
-/** The wallet that sells codes is a live one of this organisation. */
-const assertBuyWallet = async (tx: Tx, campaign: { buyWalletId: string | null }) => {
-  if (campaign.buyWalletId) await activeWallet(tx, campaign.buyWalletId);
+/** Core's wallets for sales when the campaign sells codes for points; asks core only then. */
+const walletsFor = (orgId: string, buyWalletId: string | null | undefined) =>
+  buyWalletId ? salesWallets(orgId) : Promise.resolve([]);
+
+/** The wallet that sells codes is a live one core lists for sales. */
+const assertBuyWallet = (wallets: Wallet[], campaign: { buyWalletId: string | null }) => {
+  if (campaign.buyWalletId) liveWallet(wallets, campaign.buyWalletId);
 };
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
@@ -102,67 +106,83 @@ const get = reads(view)
     one(await tx.select(columns).from(couponCampaigns).where(eq(couponCampaigns.id, input.id))),
   );
 
-const create = writes(manage)
+const create = callsCore(manage)
   .route({
     summary: 'Create a coupon campaign: percent or amount (smallest unit) off, dates, code rule',
   })
   .input(CampaignFields)
   .output(CampaignRow)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { member, inOrg } }) => {
     assertCampaign(input);
-    await assertBuyWallet(tx, input);
+    assertBuyWallet(await walletsFor(member.orgId, input.buyWalletId), input);
 
-    const campaign = one(
-      await tx
-        .insert(couponCampaigns)
-        .values({ ...input, orgId: member.orgId, createdBy: member.userId })
-        .returning(columns),
-    );
+    return inOrg(async (tx) => {
+      const campaign = one(
+        await tx
+          .insert(couponCampaigns)
+          .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+          .returning(columns),
+      );
 
-    await audit(tx, member.userId, {
-      action: 'coupon_campaign.created',
-      targetType: 'coupon_campaign',
-      targetId: campaign.id,
-      label: campaign.title,
+      await audit(tx, member.userId, {
+        action: 'coupon_campaign.created',
+        targetType: 'coupon_campaign',
+        targetId: campaign.id,
+        label: campaign.title,
+      });
+
+      return campaign;
     });
-
-    return campaign;
   });
 
 /** Changes the fields sent; the campaign as it ends up must still run. */
-const update = writes(manage)
+const update = callsCore(manage)
   .route({ summary: 'Change only the fields sent on a coupon campaign' })
   .input(CampaignUpdate)
   .output(CampaignRow)
-  .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
-    const before = one(
-      await tx
-        .select(columns)
+  .handler(async ({ input: { id, ...changes }, context: { member, inOrg } }) => {
+    const [current] = await withOrg(member.orgId, (tx) =>
+      tx
+        .select({ buyWalletId: couponCampaigns.buyWalletId })
         .from(couponCampaigns)
-        .where(eq(couponCampaigns.id, id))
-        .for('update'),
+        .where(eq(couponCampaigns.id, id)),
     );
 
-    assertCampaign({ ...before, ...changes });
-    await assertBuyWallet(tx, { ...before, ...changes });
-
-    const campaign = one(
-      await tx
-        .update(couponCampaigns)
-        .set({ ...changes, updatedBy: member.userId })
-        .where(eq(couponCampaigns.id, id))
-        .returning(columns),
+    const wallets = await walletsFor(
+      member.orgId,
+      changes.buyWalletId === undefined ? current?.buyWalletId : changes.buyWalletId,
     );
 
-    await audit(tx, member.userId, {
-      action: 'coupon_campaign.changed',
-      targetType: 'coupon_campaign',
-      targetId: id,
-      label: campaign.title,
-      changes,
+    return inOrg(async (tx) => {
+      const before = one(
+        await tx
+          .select(columns)
+          .from(couponCampaigns)
+          .where(eq(couponCampaigns.id, id))
+          .for('update'),
+      );
+
+      assertCampaign({ ...before, ...changes });
+      assertBuyWallet(wallets, { ...before, ...changes });
+
+      const campaign = one(
+        await tx
+          .update(couponCampaigns)
+          .set({ ...changes, updatedBy: member.userId })
+          .where(eq(couponCampaigns.id, id))
+          .returning(columns),
+      );
+
+      await audit(tx, member.userId, {
+        action: 'coupon_campaign.changed',
+        targetType: 'coupon_campaign',
+        targetId: id,
+        label: campaign.title,
+        changes,
+      });
+
+      return campaign;
     });
-
-    return campaign;
   });
 
 /** Deletes campaigns that made no codes; one with codes goes to the trash, keeping its codes' history. */

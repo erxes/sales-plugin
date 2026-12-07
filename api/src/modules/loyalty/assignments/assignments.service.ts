@@ -6,9 +6,8 @@ import { couponCampaigns } from '#/db/schema/coupons.ts';
 import type { OwnerType } from '#/db/schema/loyalty.ts';
 import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { columnsOf, notFound } from '#/modules/shared.ts';
-import type { Wallet } from '../schemas.ts';
 import { notIssuing } from '../vouchers/terms.ts';
-import { walletFor } from '../wallets.service.ts';
+import { assertTiersByHand, liveTiers, liveWallet, type Wallet } from '../wallets.ts';
 import type { Audience, AssignmentFields } from './schemas.ts';
 
 // What an assignment may hold and how its status moves: draft → active → done, paused back to
@@ -65,29 +64,14 @@ export const audienceValues = (fields: Audience) => {
 };
 
 export const liveTier = (wallet: Pick<Wallet, 'tiers'>, key: string) =>
-  wallet.tiers.find((tier) => tier.key === key && !tier.deprecated);
+  liveTiers(wallet).find((tier) => tier.key === key);
 
-/** Refuses a tier reward in a wallet whose tiers follow purchases: the next sale would undo it. */
-export const assertTierReward = (wallet: Pick<Wallet, 'name' | 'tierMeasure'>) => {
-  if (wallet.tierMeasure) {
-    throw badRequest(`${wallet.name}’s tiers follow purchases, so an assignment can’t give them`);
-  }
-};
-
-/** The wallet a points or tier reward goes into: not archived, and holding the owners' type. */
-export const rewardWallet = async (tx: Tx, walletId: string, ownerType: OwnerType) => {
-  const wallet = await walletFor(tx, walletId);
-
-  if (wallet.archivedAt) throw badRequest(`Loyalty wallet "${wallet.name}" is archived`);
-
-  if (wallet.ownerType !== ownerType) {
-    throw badRequest(
-      `Wallet "${wallet.name}" holds ${wallet.ownerType} balances, not ${ownerType}`,
-    );
-  }
-
-  return wallet;
-};
+/**
+ * The core wallet a points or tier reward goes into, from `wallets`: listed for sales, live,
+ * and holding the owners' type.
+ */
+export const rewardWallet = (wallets: Wallet[], walletId: string, ownerType: OwnerType) =>
+  liveWallet(wallets, walletId, ownerType);
 
 /**
  * The campaign a coupon reward draws from: one that makes a code for each owner. `live` also
@@ -142,7 +126,7 @@ export const rewardVoucherCampaign = async (tx: Tx, campaignId: string, at: Date
 };
 
 /** What each owner gets, as the row keeps it, checked against its wallet or campaign. */
-const rewardValues = async (tx: Tx, fields: AssignmentFields) => {
+const rewardValues = async (tx: Tx, fields: AssignmentFields, wallets: Wallet[]) => {
   const none = {
     walletId: null,
     points: null,
@@ -169,7 +153,7 @@ const rewardValues = async (tx: Tx, fields: AssignmentFields) => {
     return { ...none, reward: fields.reward, voucherCampaignId: campaign.id };
   }
 
-  const wallet = await rewardWallet(tx, need(fields.walletId, 'Pick a wallet'), fields.ownerType);
+  const wallet = rewardWallet(wallets, need(fields.walletId, 'Pick a wallet'), fields.ownerType);
 
   if (fields.reward === 'points') {
     const points = need(fields.points, 'Points must be more than zero');
@@ -177,7 +161,7 @@ const rewardValues = async (tx: Tx, fields: AssignmentFields) => {
     return { ...none, reward: fields.reward, walletId: wallet.id, points };
   }
 
-  assertTierReward(wallet);
+  assertTiersByHand(wallet);
 
   const tier = need(fields.tier, 'Pick a tier');
 
@@ -202,12 +186,12 @@ const scheduleValues = (fields: AssignmentFields) => {
   return { schedule: fields.schedule, runAt: fields.runAt, endsAt: fields.endsAt };
 };
 
-/** The columns a save writes. */
-export const assignmentValues = async (tx: Tx, fields: AssignmentFields) => ({
+/** The columns a save writes; `wallets` are core's for sales, for a points or tier reward. */
+export const assignmentValues = async (tx: Tx, fields: AssignmentFields, wallets: Wallet[]) => ({
   title: fields.title,
   description: fields.description,
   ...audienceValues(fields),
-  ...(await rewardValues(tx, fields)),
+  ...(await rewardValues(tx, fields, wallets)),
   ...scheduleValues(fields),
 });
 

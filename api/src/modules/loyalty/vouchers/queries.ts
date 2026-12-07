@@ -24,7 +24,7 @@ import {
 } from '#/db/schema/vouchers.ts';
 import { compileListFilter, type ListFields } from '#/modules/listFilter.ts';
 import { columnsOf, found, Id } from '#/modules/shared.ts';
-import { matchingOwners } from '../accountList.ts';
+import { matchingOwners } from '../owners.ts';
 import { VoucherState } from './schemas.ts';
 import { expiresAtSql, stateSql, voucherColumns } from './terms.ts';
 
@@ -191,6 +191,7 @@ export const removeUnused = async (tx: Tx, ids: string[]) => {
       title: voucherCampaigns.title,
       ownerType: vouchers.ownerType,
       ownerId: vouchers.ownerId,
+      source: vouchers.source,
     })
     .from(vouchers)
     .innerJoin(voucherCampaigns, withCampaign)

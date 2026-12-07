@@ -1,17 +1,15 @@
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
+import { core } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import type { couponCampaigns } from '#/db/schema/coupons.ts';
-import { ownerAccount } from '../accounts.service.ts';
+import { mapInSequence } from '#/modules/shared.ts';
 import { issueCodes } from '../coupons/issue.ts';
-import type { Via } from '../events.ts';
-import { applyScoreChange } from '../ledger.ts';
-import type { Owner, Wallet } from '../schemas.ts';
-import { applyOwnerTier } from '../tiers.ts';
+import type { Owner } from '../schemas.ts';
 import { issueVouchers } from '../vouchers/lifecycle.ts';
 import type { Campaign } from '../vouchers/terms.ts';
-import { tierName } from '../wallets.service.ts';
+import { assertTiersByHand, tierName, tierOrder, type Wallet } from '../wallets.ts';
 import {
-  assertTierReward,
   type LoyaltyAssignment,
   liveTier,
   rewardCampaign,
@@ -19,19 +17,23 @@ import {
   rewardWallet,
 } from './assignments.service.ts';
 
-// What an assignment gives one owner, inside the run's transaction: points into a wallet, a code
-// of a coupon campaign that only their sales use, a voucher of a campaign within its owner limit,
-// or a wallet's tier, keeping a higher one.
+// What an assignment gives one owner. Points and a tier go into one of core's wallets: core is
+// asked before the batch's transaction, each owner's points keyed by the assignment and the owner,
+// so a batch delivered again gives nothing twice. A coupon code or a voucher is written in the
+// batch's transaction, within its campaign's limit.
 
 /** What each owner gets, checked once a batch: a wallet or campaign that can't give fails it whole. */
 export type Reward =
-  | { kind: 'points'; wallet: Wallet; points: number; description: string | null }
+  | { kind: 'points'; wallet: Wallet; points: number; reason: string }
   | { kind: 'tier'; wallet: Wallet; tier: string }
   | { kind: 'coupon'; campaign: typeof couponCampaigns.$inferSelect }
   | { kind: 'voucher'; campaign: Campaign };
 
-/** How an assignment's run names what it gives: by the member who started it, else its maker. */
-export type AssignmentVia = Via & { createdBy: string; viaId: string };
+/** Who started the run, else the assignment's maker: a voucher's history names them. */
+export interface AssignmentVia {
+  createdBy: string;
+  viaId: string;
+}
 
 /** An assignment's column its reward can't do without; the row's checks keep it set. */
 const column = <T>(value: T | null, what: string): T => {
@@ -42,10 +44,14 @@ const column = <T>(value: T | null, what: string): T => {
   return value;
 };
 
-/** The reward a run gives; its voucher campaign must give vouchers `at` the run: now, or later. */
+/**
+ * The reward a run gives, checked against core's `wallets` for sales; its voucher campaign must
+ * give vouchers `at` the run: now, or later.
+ */
 export const prepareReward = async (
   tx: Tx,
   assignment: LoyaltyAssignment,
+  wallets: Wallet[],
   at = new Date(),
 ): Promise<Reward> => {
   if (assignment.reward === 'coupon') {
@@ -60,19 +66,18 @@ export const prepareReward = async (
     return { kind: 'voucher', campaign: await rewardVoucherCampaign(tx, campaignId, at) };
   }
 
-  const walletId = column(assignment.walletId, 'wallet');
-  const wallet = await rewardWallet(tx, walletId, assignment.ownerType);
+  const wallet = rewardWallet(wallets, column(assignment.walletId, 'wallet'), assignment.ownerType);
 
   if (assignment.reward === 'points') {
     return {
       kind: 'points',
       wallet,
       points: column(assignment.points, 'points'),
-      description: assignment.description || null,
+      reason: (assignment.description || assignment.title).slice(0, 500),
     };
   }
 
-  assertTierReward(wallet);
+  assertTiersByHand(wallet);
 
   const tier = column(assignment.tier, 'tier');
 
@@ -105,36 +110,115 @@ const awarded = (given: Partial<Given>): Outcome => ({
   ...given,
 });
 
-export const skipped = (reason: string): Outcome => ({
+const skipped = (reason: string): Outcome => ({
   status: 'skipped',
   reason,
   ...nothingGiven,
 });
 
+/** Core said no for this owner (a frozen or closed account, an archived wallet): skipped with why. */
+const refusedBy = (error: unknown) =>
+  error instanceof ORPCError && error.status >= 400 && error.status < 500 ? error : null;
+
 /** The tier, unless the owner holds it or a higher one already. */
 const giveTier = async (
-  tx: Tx,
   orgId: string,
   reward: Extract<Reward, { kind: 'tier' }>,
   owner: Owner,
-  via: Via,
+  assignment: LoyaltyAssignment,
 ) => {
   const { wallet, tier } = reward;
+  const loyalty = core.forOrg(orgId).loyalty;
 
-  const result = await applyOwnerTier(tx, orgId, { wallet, owner, tier, keepHigher: true, via });
+  const { data } = await loyalty
+    .balance({ ...owner, walletId: wallet.id })
+    .catch(passCoreError('loyalty'));
 
-  if (result.changed) return awarded({ tier });
+  const current = data[0]?.tier ?? null;
 
-  return skipped(
-    result.to === tier
-      ? `Already in ${tierName(wallet, tier) ?? tier}`
-      : `Keeps the higher tier ${tierName(wallet, result.to) ?? ''}`,
-  );
+  if (current === tier) return skipped(`Already in ${tierName(wallet, tier) ?? tier}`);
+
+  if (tierOrder(wallet, current) > tierOrder(wallet, tier)) {
+    return skipped(`Keeps the higher tier ${tierName(wallet, current) ?? ''}`);
+  }
+
+  await loyalty
+    .setTier({
+      walletId: wallet.id,
+      ...owner,
+      tier,
+      targetType: 'assignment',
+      targetId: assignment.id,
+    })
+    .catch(passCoreError('loyalty'));
+
+  return awarded({ tier });
+};
+
+/** The points, keyed by the assignment and the owner: an owner gets an assignment once. */
+const givePoints = async (
+  orgId: string,
+  reward: Extract<Reward, { kind: 'points' }>,
+  owner: Owner,
+  assignment: LoyaltyAssignment,
+) => {
+  const { entry } = await core
+    .forOrg(orgId)
+    .loyalty.earn({
+      walletId: reward.wallet.id,
+      ...owner,
+      points: reward.points,
+      dedupeKey: `assignment:${assignment.id}:${owner.ownerType}:${owner.ownerId}`,
+      targetType: 'assignment',
+      targetId: assignment.id,
+      reason: reward.reason,
+    })
+    .catch(passCoreError('loyalty'));
+
+  return awarded({ entryId: entry.id });
+};
+
+/**
+ * What core gives each owner of a points or tier reward, asked before the batch's transaction.
+ * An owner core refuses is skipped with why; core out of reach throws, so the job runs the
+ * batch again.
+ */
+export const giveInCore = async (
+  orgId: string,
+  reward: Reward,
+  assignment: LoyaltyAssignment,
+  ownerIds: string[],
+) => {
+  if (reward.kind !== 'points' && reward.kind !== 'tier') return new Map<string, Outcome>();
+
+  const outcomes = await mapInSequence(ownerIds, async (ownerId) => {
+    const owner = { ownerType: assignment.ownerType, ownerId };
+
+    try {
+      const outcome =
+        reward.kind === 'points'
+          ? await givePoints(orgId, reward, owner, assignment)
+          : await giveTier(orgId, reward, owner, assignment);
+
+      return [ownerId, outcome] as const;
+    } catch (error) {
+      const refused = refusedBy(error);
+
+      if (!refused) throw error;
+
+      // The key was taken before: this assignment gave the owner its points already.
+      if (refused.code === 'DEDUPE_MISMATCH') return [ownerId, awarded({})] as const;
+
+      return [ownerId, skipped(refused.message)] as const;
+    }
+  });
+
+  return new Map(outcomes);
 };
 
 /**
  * One voucher of the campaign, in the assignment's name. An owner at the campaign's limit gets
- * none and is skipped with why, as a frozen account is.
+ * none and is skipped with why.
  */
 const giveVoucher = async (
   tx: Tx,
@@ -161,24 +245,16 @@ const giveVoucher = async (
 };
 
 /**
- * Gives the owner the reward. A frozen or closed account takes nothing: it is skipped with why,
- * and a later run tries again.
+ * Gives the owner the reward in the batch's transaction: a coupon code or a voucher; a points or
+ * tier reward core gave already (`given`).
  */
 export const giveReward = async (
   tx: Tx,
   orgId: string,
   reward: Reward,
   owner: Owner,
-  via: AssignmentVia,
+  via: AssignmentVia & { given: Outcome | undefined },
 ): Promise<Outcome> => {
-  const account = await ownerAccount(tx, owner);
-
-  if (account && account.status !== 'active') {
-    return skipped(`Loyalty account ${account.number} is ${account.status}`);
-  }
-
-  if (reward.kind === 'tier') return giveTier(tx, orgId, reward, owner, via);
-
   if (reward.kind === 'coupon') {
     const [coupon] = await issueCodes(tx, orgId, reward.campaign, 1, owner);
 
@@ -189,14 +265,7 @@ export const giveReward = async (
 
   if (reward.kind === 'voucher') return giveVoucher(tx, orgId, reward, owner, via);
 
-  const { entry } = await applyScoreChange(tx, orgId, {
-    walletId: reward.wallet.id,
-    owner,
-    action: 'add',
-    points: reward.points,
-    description: reward.description,
-    via,
-  });
+  if (!via.given) throw new Error('Core gave this owner nothing yet');
 
-  return awarded({ entryId: entry.id });
+  return via.given;
 };

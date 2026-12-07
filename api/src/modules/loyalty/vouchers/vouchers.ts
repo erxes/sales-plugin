@@ -12,6 +12,7 @@ import {
   extendVoucher,
   issueVouchers,
   markVoucherUsed,
+  queueBoughtRefund,
   refuse,
 } from './lifecycle.ts';
 import {
@@ -197,6 +198,12 @@ const remove = writes(give)
   .output(z.object({ removed: z.array(z.string()), kept: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member } }) => {
     const { removed, kept } = await removeUnused(tx, input.ids);
+
+    // Points that bought one come back to its owner.
+    await inSequence(
+      removed.filter((row) => row.source === 'purchase'),
+      (row) => queueBoughtRefund(tx, { ...row, orgId: member.orgId }, 'deleted unused'),
+    );
 
     await inSequence(removed, (row) =>
       audit(tx, member.userId, {

@@ -1,16 +1,14 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { inArray } from 'drizzle-orm';
+import { TIMELINE_OF } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { publishEvents } from '#/db/core-functions.ts';
-import { loyaltyAccounts } from '#/db/schema/loyalty.ts';
+import { type EventInput, publishEvents } from '#/db/core-functions.ts';
 import { type VOUCHER_ACTIONS, voucherHistory } from '#/db/schema/vouchers.ts';
 import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
-import { eventsAbout } from '../events.ts';
 import { type Campaign, expiresAt, type Voucher, type VoucherTarget } from './terms.ts';
 
 // What each step of a voucher leaves: a history row saying who took it, on which sale and why.
-// Giving, using, returning and cancelling one also tell core, on the owner (their loyalty
-// account's timeline when they have one) and on the sale, and automations start from them.
+// Giving, using, returning and cancelling one also tell core, on the owner's timeline and on the
+// sale's, and automations start from them.
 
 type Action = (typeof VOUCHER_ACTIONS)[number];
 
@@ -65,30 +63,36 @@ const summaryOf = (step: Step) => {
   }
 };
 
-const ownerKey = (row: { ownerType: string; ownerId: string }) => `${row.ownerType}:${row.ownerId}`;
+const isTimeline = (type: string | undefined): type is keyof typeof TIMELINE_OF =>
+  type !== undefined && type in TIMELINE_OF;
 
-/** The owners' loyalty accounts, by `ownerKey`. */
-const accountsOf = async (tx: Tx, owners: Voucher[]) => {
-  const rows = await tx
-    .select({
-      id: loyaltyAccounts.id,
-      ownerType: loyaltyAccounts.ownerType,
-      ownerId: loyaltyAccounts.ownerId,
-    })
-    .from(loyaltyAccounts)
-    .where(inArray(loyaltyAccounts.ownerId, [...new Set(owners.map((owner) => owner.ownerId))]));
+/** The event on the owner (a customer's or company's timeline), and a copy on the sale's. */
+const eventsOf = (step: Step, event: Omit<EventInput, 'entityType' | 'entityId'>): EventInput[] => {
+  const { ownerType, ownerId } = step.voucher;
+  const target = step.target;
 
-  return new Map(rows.map((row) => [ownerKey(row), row.id]));
+  return [
+    { ...event, ...(ownerType === 'user' ? {} : { subjectType: ownerType, subjectId: ownerId }) },
+    ...(target && isTimeline(target.targetType)
+      ? [
+          {
+            ...event,
+            summary: `${event.summary ?? ''} of the ${ownerType}`,
+            entityType: TIMELINE_OF[target.targetType],
+            entityId: target.targetId,
+          },
+        ]
+      : []),
+  ];
 };
 
-const payloadOf = (step: Step, accountId: string | null) => ({
+const payloadOf = (step: Step) => ({
   voucherId: step.voucher.id,
   campaignId: step.voucher.campaignId,
   campaignTitle: step.campaign.title,
   voucherType: step.voucher.voucherType,
   ownerType: step.voucher.ownerType,
   ownerId: step.voucher.ownerId,
-  accountId,
   expiresAt: expiresAt(step.voucher, step.campaign)?.toISOString() ?? null,
   targetType: step.target?.targetType ?? null,
   targetId: step.target?.targetId ?? null,
@@ -120,27 +124,16 @@ export const record = async (tx: Tx, steps: Step[]) => {
 
   if (!told.length) return;
 
-  const accounts = await accountsOf(
-    tx,
-    told.map(({ step }) => step.voucher),
-  );
-
   await publishEvents(
     tx,
-    told.flatMap(({ step, type }) => {
-      const accountId = accounts.get(ownerKey(step.voucher)) ?? null;
-
-      return eventsAbout(
-        { id: accountId, ownerType: step.voucher.ownerType, ownerId: step.voucher.ownerId },
-        {
-          type,
-          summary: summaryOf(step),
-          actorUserId: step.by.userId,
-          agentKeyId: step.by.agentKeyId,
-          payload: payloadOf(step, accountId),
-        },
-        step.target,
-      );
-    }),
+    told.flatMap(({ step, type }) =>
+      eventsOf(step, {
+        type,
+        summary: summaryOf(step),
+        actorUserId: step.by.userId,
+        agentKeyId: step.by.agentKeyId,
+        payload: payloadOf(step),
+      }),
+    ),
   );
 };

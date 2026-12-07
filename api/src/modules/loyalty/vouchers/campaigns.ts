@@ -3,14 +3,14 @@ import { ORPCError } from '@orpc/server';
 import { and, count, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
 import { loyaltyAssignments } from '#/db/schema/assignments.ts';
 import { VOUCHER_TYPES, voucherCampaigns, vouchers } from '#/db/schema/vouchers.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, CursorPage, found, Id, Ids, inSequence } from '#/modules/shared.ts';
 import { CampaignFilters, RestrictionsInput } from '../coupons/schemas.ts';
-import { activeWallet } from '../wallets.service.ts';
+import { liveWallet, listedWallet, salesWallets, type Wallet } from '../wallets.ts';
 import { refuse } from './lifecycle.ts';
 import { VoucherCampaignInput, VoucherCampaignRow, VoucherCampaignUpdate } from './schemas.ts';
 
@@ -79,8 +79,13 @@ export const normalised = <T extends VoucherCampaignInput>(campaign: T): T => {
 };
 
 /** The wallet that sells vouchers is a live one of this organisation. */
-export const assertBuyWallet = async (tx: Tx, campaign: { buyWalletId: string | null }) => {
-  if (campaign.buyWalletId) await activeWallet(tx, campaign.buyWalletId);
+/** Core's wallets for sales when the campaign sells for points; asks core only then. */
+const walletsFor = (orgId: string, buyWalletId: string | null | undefined) =>
+  buyWalletId ? salesWallets(orgId) : Promise.resolve([]);
+
+/** A wallet its points buy vouchers from: live when chosen, still listed for sales after. */
+const assertBuyWallet = (wallets: Wallet[], buyWalletId: string | null, chosen: boolean) => {
+  if (buyWalletId) (chosen ? liveWallet : listedWallet)(wallets, buyWalletId);
 };
 
 /** A campaign with how many vouchers it has given, cancelled ones too, and how many were used. */
@@ -173,33 +178,35 @@ const get = reads(view)
     ),
   );
 
-const create = writes(manage)
+const create = callsCore(manage)
   .route({
     summary: 'Create a voucher campaign: a discount or bonus product, its dates and limits',
   })
   .input(VoucherCampaignInput)
   .output(VoucherCampaignRow)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { member, inOrg } }) => {
     const values = normalised(input);
 
     assertCampaign(values);
-    await assertBuyWallet(tx, values);
+    assertBuyWallet(await walletsFor(member.orgId, values.buyWalletId), values.buyWalletId, true);
 
-    const campaign = one(
-      await tx
-        .insert(voucherCampaigns)
-        .values({ ...values, orgId: member.orgId, createdBy: member.userId })
-        .returning(columns),
-    );
+    return inOrg(async (tx) => {
+      const campaign = one(
+        await tx
+          .insert(voucherCampaigns)
+          .values({ ...values, orgId: member.orgId, createdBy: member.userId })
+          .returning(columns),
+      );
 
-    await audit(tx, member.userId, {
-      action: 'voucher_campaign.created',
-      targetType: 'voucher_campaign',
-      targetId: campaign.id,
-      label: campaign.title,
+      await audit(tx, member.userId, {
+        action: 'voucher_campaign.created',
+        targetType: 'voucher_campaign',
+        targetId: campaign.id,
+        label: campaign.title,
+      });
+
+      return campaign;
     });
-
-    return campaign;
   });
 
 const hasVouchers = async (tx: Tx, campaignId: string) =>
@@ -216,62 +223,76 @@ const hasVouchers = async (tx: Tx, campaignId: string) =>
  * campaign gave it, so the campaign can change freely but for its type, which stays once it has
  * given one. A wallet archived since it was chosen stays until the sale moves to another.
  */
-const update = writes(manage)
+const update = callsCore(manage)
   .route({
     summary: 'Change the fields sent on a voucher campaign; its type stays once it gave a voucher',
   })
   .input(VoucherCampaignUpdate)
   .output(VoucherCampaignRow)
-  .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
-    // Locked, as issuing locks it: no voucher is given while its type changes.
-    const before = one(
-      await tx
-        .select(columns)
+  .handler(async ({ input: { id, ...changes }, context: { member, inOrg } }) => {
+    const [current] = await withOrg(member.orgId, (tx) =>
+      tx
+        .select({ buyWalletId: voucherCampaigns.buyWalletId })
         .from(voucherCampaigns)
-        .where(eq(voucherCampaigns.id, id))
-        .for('update'),
+        .where(eq(voucherCampaigns.id, id)),
     );
 
-    const after = normalised({ ...before, ...changes });
+    const wallets = await walletsFor(
+      member.orgId,
+      changes.buyWalletId === undefined ? current?.buyWalletId : changes.buyWalletId,
+    );
 
-    if (after.voucherType !== before.voucherType && (await hasVouchers(tx, id))) {
-      throw new ORPCError('CONFLICT', {
-        message: `${before.title} has given vouchers, so it stays a ${before.voucherType} campaign`,
+    return inOrg(async (tx) => {
+      // Locked, as issuing locks it: no voucher is given while its type changes.
+      const before = one(
+        await tx
+          .select(columns)
+          .from(voucherCampaigns)
+          .where(eq(voucherCampaigns.id, id))
+          .for('update'),
+      );
+
+      const after = normalised({ ...before, ...changes });
+
+      if (after.voucherType !== before.voucherType && (await hasVouchers(tx, id))) {
+        throw new ORPCError('CONFLICT', {
+          message: `${before.title} has given vouchers, so it stays a ${before.voucherType} campaign`,
+        });
+      }
+
+      assertCampaign(after);
+
+      assertBuyWallet(wallets, after.buyWalletId, after.buyWalletId !== before.buyWalletId);
+
+      const { kind, value, restrictions, bonusProductId, bonusCount, buyWalletId } = after;
+
+      const campaign = one(
+        await tx
+          .update(voucherCampaigns)
+          .set({
+            ...changes,
+            kind,
+            value,
+            restrictions,
+            bonusProductId,
+            bonusCount,
+            buyWalletId,
+            updatedBy: member.userId,
+          })
+          .where(eq(voucherCampaigns.id, id))
+          .returning(columns),
+      );
+
+      await audit(tx, member.userId, {
+        action: 'voucher_campaign.changed',
+        targetType: 'voucher_campaign',
+        targetId: id,
+        label: campaign.title,
+        changes,
       });
-    }
 
-    assertCampaign(after);
-
-    if (after.buyWalletId !== before.buyWalletId) await assertBuyWallet(tx, after);
-
-    const { kind, value, restrictions, bonusProductId, bonusCount, buyWalletId } = after;
-
-    const campaign = one(
-      await tx
-        .update(voucherCampaigns)
-        .set({
-          ...changes,
-          kind,
-          value,
-          restrictions,
-          bonusProductId,
-          bonusCount,
-          buyWalletId,
-          updatedBy: member.userId,
-        })
-        .where(eq(voucherCampaigns.id, id))
-        .returning(columns),
-    );
-
-    await audit(tx, member.userId, {
-      action: 'voucher_campaign.changed',
-      targetType: 'voucher_campaign',
-      targetId: id,
-      label: campaign.title,
-      changes,
+      return campaign;
     });
-
-    return campaign;
   });
 
 /** The campaigns among `ids` that gave a voucher or that an assignment gives vouchers of. */

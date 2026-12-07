@@ -6,9 +6,6 @@ import {
   loyaltyAssignments,
 } from '#/db/schema/assignments.ts';
 import { logger } from '#/logger.ts';
-import type { FollowUp } from '#/orpc.ts';
-import { requalifyEarners } from '../qualify/run.ts';
-import type { Owner } from '../schemas.ts';
 import type { LoyaltyAssignment } from './assignments.service.ts';
 import type { AudiencePage } from './audience.ts';
 import { type AssignmentRun, queueBatch } from './queue.ts';
@@ -17,33 +14,30 @@ import {
   giveReward,
   nothingGiven,
   type Outcome,
-  prepareReward,
   type Reward,
-  skipped,
 } from './rewards.ts';
 
 // One batch of a run, in one transaction: each owner of the page not awarded yet gets the reward
 // in a savepoint, so one owner's failure undoes only theirs and is recorded with why; then the
-// batch adds its counts, moves the cursor on and queues the next. An owner gets an assignment
+// batch adds its counts, moves the cursor on and queues the next. Points and tiers core gave
+// before the transaction (`giveInCore`); the batch records them. An owner gets an assignment
 // once: the award row is unique, and a later run retries only those skipped or failed.
 
 export interface Batch {
   run: AssignmentRun;
   assignment: LoyaltyAssignment;
   page: AudiencePage;
-  /** The owners the wallet lets earn its points; every one for other rewards. */
-  earning: Set<string>;
+  reward: Reward;
+  /** What core gave each owner of a points or tier reward. */
+  given: Map<string, Outcome>;
 }
 
 type Status = 'awarded' | 'skipped' | 'failed';
 
-/** How the ledger, tier log, timeline and vouchers name an assignment's changes. */
+/** How vouchers' history names an assignment's gifts. */
 const viaOf = (assignment: LoyaltyAssignment, run: AssignmentRun): AssignmentVia => ({
   createdBy: run.startedBy ?? assignment.createdBy,
-  viaType: 'assignment',
   viaId: assignment.id,
-  viaName: assignment.title,
-  runId: run.id,
 });
 
 /** A savepoint undoes this owner's reward: they were awarded meanwhile. */
@@ -86,9 +80,8 @@ const awardOwner = async (
 
   try {
     return await tx.transaction(async (savepoint) => {
-      const outcome = batch.earning.has(ownerId)
-        ? await giveReward(savepoint, orgId, reward, owner, viaOf(batch.assignment, batch.run))
-        : skipped('Not in the wallet’s earning segment');
+      const via = { ...viaOf(batch.assignment, batch.run), given: batch.given.get(ownerId) };
+      const outcome = await giveReward(savepoint, orgId, reward, owner, via);
 
       const [saved] = await saveAward(savepoint, orgId, batch, ownerId, outcome);
 
@@ -114,7 +107,7 @@ const awardOwner = async (
 };
 
 /** The page's owners the assignment has awarded already. */
-const awardedOf = async (tx: Tx, batch: Batch) => {
+export const awardedOf = async (tx: Tx, batch: Pick<Batch, 'assignment' | 'page'>) => {
   if (!batch.page.ownerIds.length) return new Set<string>();
 
   const rows = await tx
@@ -169,15 +162,9 @@ const advance = async (tx: Tx, orgId: string, batch: Batch, counts: Record<Statu
 
 /**
  * The batch, under the run's lock: a second delivery of the same step waits, then finds the
- * cursor moved on and does nothing. Once it commits, the owners given points have their tiers
- * follow where earned points count.
+ * cursor moved on and does nothing.
  */
-export const awardBatch = async (
-  tx: Tx,
-  orgId: string,
-  batch: Batch,
-  afterCommit: (work: FollowUp) => void,
-) => {
+export const awardBatch = async (tx: Tx, orgId: string, batch: Batch) => {
   const [current] = await tx
     .select({ status: runs.status, cursor: runs.cursor })
     .from(runs)
@@ -186,11 +173,9 @@ export const awardBatch = async (
 
   if (current?.status !== 'running' || current.cursor !== batch.run.cursor) return;
 
-  const reward = await prepareReward(tx, batch.assignment);
+  const reward = batch.reward;
   const done = await awardedOf(tx, batch);
   const counts = { awarded: 0, skipped: 0, failed: 0 };
-  const ownerType = batch.assignment.ownerType;
-  const awardedOwners: Owner[] = [];
 
   await batch.page.ownerIds
     .filter((ownerId) => !done.has(ownerId))
@@ -201,22 +186,10 @@ export const awardBatch = async (
 
           if (status) counts[status] += 1;
 
-          if (status === 'awarded') awardedOwners.push({ ownerType, ownerId });
-
           return status;
         }),
       Promise.resolve(),
     );
 
   await advance(tx, orgId, batch, counts);
-
-  if (reward.kind === 'points' && awardedOwners.length) {
-    const change = {
-      walletId: reward.wallet.id,
-      owners: awardedOwners,
-      via: viaOf(batch.assignment, batch.run),
-    };
-
-    afterCommit(() => requalifyEarners(orgId, change));
-  }
 };

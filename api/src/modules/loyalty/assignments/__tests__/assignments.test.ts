@@ -3,7 +3,7 @@ import { ALL_PERMISSIONS, permission } from '#/core.ts';
 import { auditOf, clientAs } from '#/test/client.ts';
 import { addCompany } from '#/test/fake-core.ts';
 import { campaign, staticCoupon } from '../../coupons/__tests__/helpers.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, tiersOf } from '#/test/fake-loyalty-reads.ts';
 import { discountCampaign } from '../../vouchers/__tests__/helpers.ts';
 import { customersIn, pointsTo, segmentOf } from './helpers.ts';
 
@@ -11,7 +11,7 @@ describe('loyalty assignments', () => {
   it('saves a draft that gives what its audience, reward and schedule need, and nothing else', async () => {
     const org = 'org-as1';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 3));
 
     const created = await client.loyaltyAssignments.create(
@@ -60,7 +60,7 @@ describe('loyalty assignments', () => {
   it('says what is missing or wrong before saving', async () => {
     const org = 'org-as2';
     const client = clientAs(org);
-    const wallet = await walletIn(client, { tiers: [{ name: 'Silver' }] });
+    const wallet = addWallet(org, { tiers: tiersOf('Silver') });
     const segment = segmentOf(org, customersIn(org, 1));
     const shared = await staticCoupon(client, 'ALL');
 
@@ -74,9 +74,19 @@ describe('loyalty assignments', () => {
     );
     // A company can't hold a customer wallet's points.
     await expect(create({ ownerType: 'company' })).rejects.toThrow(
-      `Wallet "${wallet.name}" holds customer balances, not company`,
+      `"${wallet.name}" holds customer points, not company points`,
     );
     await expect(create({ walletId: null })).rejects.toThrow('Pick a wallet');
+    // Core's wallet must list sales, and its tiers be set by hand for a tier reward.
+    await expect(
+      create({ walletId: addWallet(org, { plugins: ['ecommerce'] }).id }),
+    ).rejects.toThrow('no longer lists Sales');
+
+    const measured = addWallet(org, { tiers: tiersOf('Silver'), tierMeasure: 'spent' });
+
+    await expect(create({ walletId: measured.id, reward: 'tier', tier: 'silver' })).rejects.toThrow(
+      `"${measured.name}" tiers follow what owners buy in core`,
+    );
     await expect(create({ points: null })).rejects.toThrow('Points must be more than zero');
     await expect(create({ points: 0 })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(create({ reward: 'tier', tier: 'gold' })).rejects.toThrow(
@@ -141,8 +151,8 @@ describe('loyalty assignments', () => {
   it('keeps a draft editable, and archived ones as they are', async () => {
     const org = 'org-as3';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
-    const companies = await walletIn(client, { ownerType: 'company' });
+    const wallet = addWallet(org);
+    const companies = addWallet(org, { ownerType: 'company' });
     const segment = segmentOf(org, customersIn(org, 2));
     const fields = pointsTo(segment.id, wallet.id);
     const draft = await client.loyaltyAssignments.create(fields);
@@ -179,7 +189,7 @@ describe('loyalty assignments', () => {
   it('lists the newest first, by title and status', async () => {
     const org = 'org-as4';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 1));
     const titles = ['Spring gift', 'Summer gift', 'Birthday points'];
 
@@ -259,7 +269,7 @@ describe('loyalty assignments', () => {
   it('lets members without the permission read but not change or run them', async () => {
     const org = 'org-as6';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 1));
     const draft = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
     const manage = permission('loyalty_assignment.manage');

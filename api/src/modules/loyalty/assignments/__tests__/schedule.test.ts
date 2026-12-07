@@ -3,7 +3,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { setContactsDown } from '#/test/fake-core.ts';
-import { balanceOf, walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, editWallet } from '#/test/fake-loyalty-reads.ts';
+import { pointsOf } from '../../__tests__/helpers.ts';
 import { customersIn, drain, pointsTo, segmentOf, tick } from './helpers.ts';
 
 // Core signs each job; here the token `core` stands for a valid signature.
@@ -56,7 +57,7 @@ describe('loyalty assignment schedules', () => {
   it('runs a daily one once a day for the segment’s newcomers, until its end', async () => {
     const org = 'org-asc1';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const [first, second, third] = customersIn(org, 3);
     const segment = segmentOf(org, first ? [first] : []);
 
@@ -93,17 +94,15 @@ describe('loyalty assignment schedules', () => {
       'Its end date has passed',
     );
 
-    const balances = await Promise.all(
-      [first, second, third].map((customer) => balanceOf(client, customer?.id ?? '', wallet.id)),
-    );
-
-    expect(balances.map((balance) => balance.balance)).toEqual([500, 500, 500]);
+    expect(
+      [first, second, third].map((customer) => pointsOf(org, customer ?? { id: '' }, wallet.id)),
+    ).toEqual([500, 500, 500]);
   });
 
   it('waits for its time, then runs once', async () => {
     const org = 'org-asc2';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 2));
 
     clockAt(0);
@@ -125,7 +124,7 @@ describe('loyalty assignment schedules', () => {
   it('ends a run with why when its reward can no longer be given', async () => {
     const org = 'org-asc3';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 2));
     const fields = pointsTo(segment.id, wallet.id, { runAt: new Date(start.getTime() + HOUR) });
 
@@ -135,7 +134,8 @@ describe('loyalty assignment schedules', () => {
     const later = await client.loyaltyAssignments.create(fields);
 
     await client.loyaltyAssignments.activate({ id });
-    await client.loyaltyWallets.archive({ id: wallet.id });
+    // A member archives the wallet in core.
+    editWallet(org, wallet.id, { archivedAt: new Date().toISOString() });
 
     const why = `Loyalty wallet "${wallet.name}" is archived`;
 
@@ -149,7 +149,7 @@ describe('loyalty assignment schedules', () => {
   it('carries on once core answers again, and ends the run when its segment is gone', async () => {
     const org = 'org-asc4';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const segment = segmentOf(org, customersIn(org, 2));
     const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
 

@@ -6,15 +6,16 @@ import { loyaltyAssignmentRuns as runs, loyaltyAssignments } from '#/db/schema/a
 import { logger } from '#/logger.ts';
 import { Id } from '#/modules/shared.ts';
 import { runInOrg } from '#/orpc.ts';
-import { earners } from '../eligibility.ts';
-import { walletFor } from '../wallets.service.ts';
+import { walletsNamed } from '../wallets.ts';
 import { assignmentColumns, assignmentFor } from './assignments.service.ts';
 import { audiencePage } from './audience.ts';
-import { awardBatch } from './batch.ts';
+import { awardBatch, awardedOf } from './batch.ts';
+import { giveInCore, prepareReward } from './rewards.ts';
 import { type AssignmentRun, isDue, queueBatch, runColumns, startRun, stopRun } from './queue.ts';
 
 // The `loyalty.assign` job: core's hourly delivery starts the assignments that are due, and each
-// batch of a run comes as one with the run's step. Core is asked outside any transaction.
+// batch of a run comes as one with the run's step. Core is asked outside any transaction: for
+// the page's owners, for the wallet, and for the points or tier it gives each of them.
 
 /** A run's next batch: the run, and the cursor the batch starts at. */
 const Step = z.object({ runId: Id, cursor: z.string().nullable() });
@@ -28,14 +29,7 @@ const loadStep = (orgId: string, step: Step) =>
 
     if (run?.status !== 'running' || run.cursor !== step.cursor) return null;
 
-    const assignment = await assignmentFor(tx, run.assignmentId);
-
-    const earnSegmentId =
-      assignment.reward === 'points' && assignment.walletId
-        ? (await walletFor(tx, assignment.walletId)).earnSegmentId
-        : null;
-
-    return { run, assignment, earnSegmentId };
+    return { run, assignment: await assignmentFor(tx, run.assignmentId) };
   });
 
 /**
@@ -54,15 +48,17 @@ const runStep = async (orgId: string, step: Step) => {
     if (assignment.status === 'archived') throw new Error('Archived before it finished');
 
     const page = await audiencePage(orgId, assignment, run.cursor);
+    const wallets = await walletsNamed(orgId, [assignment.walletId]);
 
-    const earning =
-      assignment.reward === 'points'
-        ? await earners(orgId, { earnSegmentId: loaded.earnSegmentId }, page.ownerIds)
-        : new Set(page.ownerIds);
+    const { reward, done } = await runInOrg(orgId, async (tx) => ({
+      reward: await prepareReward(tx, assignment, wallets),
+      done: await awardedOf(tx, { assignment, page }),
+    }));
 
-    await runInOrg(orgId, (tx, afterCommit) =>
-      awardBatch(tx, orgId, { run, assignment, page, earning }, afterCommit),
-    );
+    const owed = page.ownerIds.filter((ownerId) => !done.has(ownerId));
+    const given = await giveInCore(orgId, reward, assignment, owed);
+
+    await runInOrg(orgId, (tx) => awardBatch(tx, orgId, { run, assignment, page, reward, given }));
   } catch (error) {
     if (error instanceof ORPCError && error.code === 'SERVICE_UNAVAILABLE') throw error;
 
