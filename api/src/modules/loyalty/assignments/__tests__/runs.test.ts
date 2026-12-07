@@ -6,9 +6,11 @@ import { clientAs } from '#/test/client.ts';
 import {
   accountStatus,
   addWallet,
+  editWallet,
   entriesOf,
   givePoints,
   failLoyaltyCalls,
+  gateLoyalty,
   loyaltyCalls,
 } from '#/test/fake-loyalty-reads.ts';
 import { deliverJobs } from '#/test/jobs.ts';
@@ -256,6 +258,50 @@ describe('loyalty assignment runs', () => {
       expect(pointsOf(org, customer, wallet.id)).toBe(500);
       expect(entriesOf(org, ownerOf(customer))).toHaveLength(1);
     }
+  });
+
+  it('skips owners core refuses when their page comes again after the wallet left sales', async () => {
+    const org = 'org-ar13';
+    const client = clientAs(org);
+    const wallet = addWallet(org);
+    const customers = customersIn(org, 2);
+    const segment = segmentOf(org, customers);
+    const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
+
+    await client.loyaltyAssignments.activate({ id });
+
+    // Core gives the first owner asked their points, then stops answering: the page comes again.
+    failLoyaltyCalls(
+      org,
+      (call) => call.procedure === 'earn' && loyaltyCalls(org, 'earn').length > 1,
+    );
+    expect(await deliverJobs(app, org, LOYALTY_ASSIGN_JOB)).toEqual([500]);
+    failLoyaltyCalls(org, null);
+
+    const given = customers.find(
+      ({ id: ownerId }) => ownerId === loyaltyCalls(org, 'earn')[0]?.input.ownerId,
+    );
+
+    // A member takes sales off the wallet while the page asks core again for that owner.
+    const gate = gateLoyalty(org, (call) => call.procedure === 'earn');
+    const draining = drain(app, org);
+
+    await gate.arrived;
+    editWallet(org, wallet.id, { plugins: [] });
+    gate.release();
+    await draining;
+
+    // Core answers a repeat only while the wallet lists sales; what it gave stands, once.
+    const notListed = `${wallet.name} does not list sales`;
+
+    expect((await awardsOf(client, id)).map((award) => award.reason)).toEqual([
+      notListed,
+      notListed,
+    ]);
+    expect(entriesOf(org, ownerOf(given ?? { id: '' }))).toHaveLength(1);
+    expect(
+      customers.map((customer) => pointsOf(org, customer, wallet.id)).toSorted((a, b) => a - b),
+    ).toEqual([0, 500]);
   });
 
   it('works through a large segment a page at a time, and a page delivered twice gives once', async () => {

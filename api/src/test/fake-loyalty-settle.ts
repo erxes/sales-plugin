@@ -1,4 +1,4 @@
-import { centiToPoints, type LoyaltyWallet, type SettleInput } from '@erxes/core-contract';
+import { centiToPoints, type LoyaltyWallet, SettleInput } from '@erxes/core-contract';
 import type { z } from 'zod';
 import {
   type Account,
@@ -14,6 +14,7 @@ import {
   leftOf,
   type LoyaltyData,
   openAccount,
+  parsedInput,
   PLUGIN,
 } from './fake-loyalty.ts';
 import {
@@ -29,7 +30,7 @@ import {
 // what was taken back) is compared with what the record asks for, and only the difference is
 // written: more earns or spends it, less takes it back from the newest entries first.
 
-type Settle = z.input<typeof SettleInput>;
+type Settle = z.output<typeof SettleInput>;
 
 /**
  * The record's entries for the key, newest first, with what is left of each: those of accounts
@@ -88,9 +89,10 @@ const settleLess = (
   return written;
 };
 
-export const settle = (data: LoyaltyData, input: Settle) => {
-  called(data, 'settle', input);
+export const settle = (data: LoyaltyData, raw: z.input<typeof SettleInput>) => {
+  called(data, 'settle', raw);
 
+  const input = parsedInput(SettleInput, raw);
   const wallet = writing(data, input);
   const target = centiOf(input.points, wallet);
 

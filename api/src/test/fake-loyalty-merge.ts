@@ -1,3 +1,4 @@
+import { CORE_LEDGER_KEY } from '@erxes/core-contract';
 import type { OwnerType } from '#/db/schema/loyalty.ts';
 import {
   type Account,
@@ -12,7 +13,8 @@ import { blank, write } from './fake-loyalty-writes.ts';
 // merged-away owner's points (debt too) and pending points move to the kept owner's balance with
 // a transfer entry on each side, the kept balance keeps the higher tier, and the merged-away
 // account closes into the kept one. Settles on the kept owner then count both accounts' entries;
-// a write naming the merged-away owner gets 409 ACCOUNT_CLOSED.
+// a write naming the merged-away owner gets 409 ACCOUNT_CLOSED. The move is keyed as core keys it
+// (`core:merge:<from>:<to>:<wallet>`).
 
 const tierRank = (data: LoyaltyData, walletId: string, tier: string | null) =>
   data.wallets.get(walletId)?.tiers.find((each) => each.key === tier)?.order ?? -1;
@@ -33,6 +35,7 @@ const moveBalance = (data: LoyaltyData, from: Account, into: Account, walletId: 
     kind: 'transfer_out',
     availableDelta: -available,
     pendingDelta: -pending,
+    dedupeKey: `${CORE_LEDGER_KEY}merge:${from.ownerId}:${into.ownerId}:${walletId}`,
     targetId: into.id,
   });
   write(data, into, wallet, {

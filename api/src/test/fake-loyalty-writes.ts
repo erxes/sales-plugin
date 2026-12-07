@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   centiToPoints,
-  type EarnInput,
+  EarnInput,
   type LoyaltyWallet,
-  type RefundSpendInput,
-  type SetTierInput,
-  type SpendInput,
+  RefundSpendInput,
+  SetTierInput,
+  SpendInput,
 } from '@erxes/core-contract';
 import type { z } from 'zod';
 import {
@@ -25,6 +25,7 @@ import {
   type LoyaltyData,
   openAccount,
   type Owner,
+  parsedInput,
   PLUGIN,
   writableWallet,
 } from './fake-loyalty.ts';
@@ -127,25 +128,35 @@ export const blank = {
   reason: null,
 };
 
-/** A request's key: the same request answers what it answered; another one is 409. */
+/**
+ * A keyed write in core's order: the wallet first, so a repeat is answered only while the wallet
+ * lists sales (403 SOURCE_NOT_ALLOWED after); then the key: the same request answers its entry
+ * and the balance now, another one is 409 DEDUPE_MISMATCH; then the owner's kind and the write.
+ */
 const once = (
   data: LoyaltyData,
-  key: string,
+  input: Owner & { walletId: string; dedupeKey: string },
   request: Record<string, unknown>,
-  work: () => EntryResult,
+  work: (wallet: LoyaltyWallet) => EntryResult,
 ) => {
-  const stored = data.dedupe.get(`${PLUGIN}:${key}`);
+  const wallet = writableWallet(data, input.walletId);
+  const key = `${PLUGIN}:${input.dedupeKey}`;
+  const stored = data.dedupe.get(key);
   const text = JSON.stringify(request);
 
   if (stored) {
-    if (stored.request !== text) throw fail('DEDUPE_MISMATCH', 409, 'The key was used before');
+    if (stored.request !== text) {
+      throw fail('DEDUPE_MISMATCH', 409, `The key ${input.dedupeKey} was used for another request`);
+    }
 
-    return stored.result;
+    return { entry: stored.entry, balance: balanceOut(data, wallet, input) };
   }
 
-  const result = work();
+  checkOwnerType(wallet, input.ownerType);
 
-  data.dedupe.set(`${PLUGIN}:${key}`, { request: text, result });
+  const result = work(wallet);
+
+  data.dedupe.set(key, { request: text, entry: result.entry });
 
   return result;
 };
@@ -162,9 +173,10 @@ export const writing = (data: LoyaltyData, input: Owner & { walletId: string }) 
 export const earn = (data: LoyaltyData, raw: z.input<typeof EarnInput>) => {
   called(data, 'earn', raw);
 
-  return once(data, raw.dedupeKey, { earn: raw }, () => {
-    const wallet = writing(data, raw);
-    const account = openAccount(data, raw);
+  const input = parsedInput(EarnInput, raw);
+
+  return once(data, input, { earn: raw }, (wallet) => {
+    const account = openAccount(data, input);
 
     checkOpen(account);
     checkCan(wallet, account, 'earn');
@@ -172,17 +184,17 @@ export const earn = (data: LoyaltyData, raw: z.input<typeof EarnInput>) => {
     const entry = write(data, account, wallet, {
       ...blank,
       kind: 'earn',
-      availableDelta: centiOf(raw.points, wallet),
+      availableDelta: centiOf(input.points, wallet),
       source: PLUGIN,
-      dedupeKey: raw.dedupeKey,
-      targetType: raw.targetType ?? null,
-      targetId: raw.targetId ?? null,
-      ruleRef: raw.ruleRef ?? null,
-      purchaseAmount: raw.purchase?.amount ?? null,
-      reason: raw.reason ?? null,
+      dedupeKey: input.dedupeKey,
+      targetType: input.targetType ?? null,
+      targetId: input.targetId ?? null,
+      ruleRef: input.ruleRef ?? null,
+      purchaseAmount: input.purchase?.amount ?? null,
+      reason: input.reason ?? null,
     });
 
-    return { entry: entryOut(entry), balance: balanceOut(data, wallet, raw) };
+    return { entry: entryOut(entry), balance: balanceOut(data, wallet, input) };
   });
 };
 
@@ -196,19 +208,25 @@ const costOf = (amount: number, wallet: LoyaltyWallet) => {
 export const spend = (data: LoyaltyData, raw: z.input<typeof SpendInput>) => {
   called(data, 'spend', raw);
 
-  return once(data, raw.dedupeKey, { spend: raw }, () => {
-    const wallet = writing(data, raw);
+  const input = parsedInput(SpendInput, raw);
 
+  return once(data, input, { spend: raw }, (wallet) => {
     const centi =
-      raw.points === undefined ? costOf(raw.amount ?? 0, wallet) : centiOf(raw.points, wallet);
+      input.points === undefined
+        ? costOf(input.amount ?? 0, wallet)
+        : centiOf(input.points, wallet);
 
-    const existing = accountOf(data, raw);
+    const existing = accountOf(data, input);
     const available = existing ? balanceRow(data, existing.id, wallet.id).available : 0;
 
-    checkSpendRules(wallet, centi, { available, amount: raw.amount, totalAmount: raw.totalAmount });
+    checkSpendRules(wallet, centi, {
+      available,
+      amount: input.amount,
+      totalAmount: input.totalAmount,
+    });
     checkAvailable(available, centi);
 
-    const account = openAccount(data, raw);
+    const account = openAccount(data, input);
 
     checkOpen(account);
     checkCan(wallet, account, 'spend');
@@ -218,33 +236,34 @@ export const spend = (data: LoyaltyData, raw: z.input<typeof SpendInput>) => {
       kind: 'spend',
       availableDelta: -centi,
       source: PLUGIN,
-      dedupeKey: raw.dedupeKey,
-      targetType: raw.targetType ?? null,
-      targetId: raw.targetId ?? null,
-      reason: raw.reason ?? null,
+      dedupeKey: input.dedupeKey,
+      targetType: input.targetType ?? null,
+      targetId: input.targetId ?? null,
+      reason: input.reason ?? null,
     });
 
-    return { entry: entryOut(entry), balance: balanceOut(data, wallet, raw) };
+    return { entry: entryOut(entry), balance: balanceOut(data, wallet, input) };
   });
 };
 
 export const refundSpend = (data: LoyaltyData, raw: z.input<typeof RefundSpendInput>) => {
   called(data, 'refundSpend', raw);
 
-  return once(data, raw.dedupeKey, { refundSpend: raw }, () => {
-    const wallet = writing(data, raw);
-    const spent = data.entries.find((entry) => entry.id === raw.entryId);
+  const input = parsedInput(RefundSpendInput, raw);
+
+  return once(data, input, { refundSpend: raw }, (wallet) => {
+    const spent = data.entries.find((entry) => entry.id === input.entryId);
 
     if (!spent || spent.source !== PLUGIN || spent.kind !== 'spend') {
       throw fail('NOT_FOUND', 404, 'No such loyalty entry');
     }
 
     const left = leftOf(data, spent);
-    const centi = raw.points === undefined ? left : centiOf(raw.points, wallet);
+    const centi = input.points === undefined ? left : centiOf(input.points, wallet);
 
     if (centi > left) throw fail('REFUND_EXCEEDS', 409, 'Beyond what is left', { left });
 
-    const account = openAccount(data, raw);
+    const account = openAccount(data, input);
 
     checkOpen(account);
 
@@ -253,44 +272,45 @@ export const refundSpend = (data: LoyaltyData, raw: z.input<typeof RefundSpendIn
       kind: 'refund_spend',
       availableDelta: centi,
       source: PLUGIN,
-      dedupeKey: raw.dedupeKey,
+      dedupeKey: input.dedupeKey,
       targetType: spent.targetType,
       targetId: spent.targetId,
       sourceEntryId: spent.id,
-      reason: raw.reason ?? null,
+      reason: input.reason ?? null,
     });
 
-    return { entry: entryOut(entry), balance: balanceOut(data, wallet, raw) };
+    return { entry: entryOut(entry), balance: balanceOut(data, wallet, input) };
   });
 };
 
 export const setTier = (data: LoyaltyData, raw: z.input<typeof SetTierInput>) => {
   called(data, 'setTier', raw);
 
-  const wallet = writing(data, raw);
+  const input = parsedInput(SetTierInput, raw);
+  const wallet = writing(data, input);
 
   if (wallet.tierMeasure) {
     throw fail('TIER_BY_MEASURE', 409, `${wallet.name}'s tiers follow ${wallet.tierMeasure}`);
   }
 
   if (
-    raw.tier !== null &&
-    !wallet.tiers.some((tier) => tier.key === raw.tier && !tier.deprecated)
+    input.tier !== null &&
+    !wallet.tiers.some((tier) => tier.key === input.tier && !tier.deprecated)
   ) {
-    throw fail('INVALID_INPUT', 400, `"${raw.tier}" is not a tier of ${wallet.name}`);
+    throw fail('INVALID_INPUT', 400, `"${input.tier}" is not a tier of ${wallet.name}`);
   }
 
-  const account = openAccount(data, raw);
+  const account = openAccount(data, input);
 
   checkOpen(account);
   checkCan(wallet, account, 'tier');
 
   const row = balanceRow(data, account.id, wallet.id);
 
-  if (row.tier !== raw.tier) {
-    row.tier = raw.tier;
-    row.tierSince = raw.tier ? new Date().toISOString() : null;
+  if (row.tier !== input.tier) {
+    row.tier = input.tier;
+    row.tierSince = input.tier ? new Date().toISOString() : null;
   }
 
-  return { balance: balanceOut(data, wallet, raw) };
+  return { balance: balanceOut(data, wallet, input) };
 };

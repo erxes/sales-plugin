@@ -91,8 +91,8 @@ export interface LoyaltyData {
   accounts: Map<string, Account>;
   balances: Map<string, Balance>;
   entries: Entry[];
-  /** By source and key: what the request was, and what it answered. */
-  dedupe: Map<string, { request: string; result: EntryResult }>;
+  /** By source and key: what the request was, and the entry it wrote. */
+  dedupe: Map<string, { request: string; entry: EntryResult['entry'] }>;
   calls: LoyaltyCall[];
   /** While set, every call fails as core out of reach would. */
   down: boolean;
@@ -135,6 +135,22 @@ export const PLUGIN = 'sales';
 
 export const fail = (code: string, status: number, message: string, data?: unknown) =>
   new ORPCError(code, { status, message, data });
+
+/**
+ * The request as core's router reads it: 400 INVALID_INPUT for one the contract refuses, such as
+ * a key starting with `core:`, which core keeps for its own writes.
+ */
+export const parsedInput = <S extends z.ZodType>(schema: S, raw: unknown): z.output<S> => {
+  const parsed = schema.safeParse(raw);
+
+  if (!parsed.success) {
+    throw fail('INVALID_INPUT', 400, 'The request is not valid', {
+      issues: parsed.error.issues.map(({ path, message }) => ({ path, message })),
+    });
+  }
+
+  return parsed.data;
+};
 
 const ownerKey = (owner: Owner) => `${owner.ownerType}:${owner.ownerId}`;
 
