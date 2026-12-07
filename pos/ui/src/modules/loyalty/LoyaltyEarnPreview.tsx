@@ -11,8 +11,7 @@ const REASON_TEXT: Record<Skip['reason'], string> = {
   'conditions-not-met': 'нөхцөл хангагдаагүй',
   'no-amount': 'тооцох дүн алга',
   'rounded-to-zero': 'дүн бага тул 0 болсон',
-  'held-past-reset': 'хүлээгдэх хугацаа reset-ээс хойш дуусна',
-  'not-eligible': 'энэ wallet-д оноо авах шаардлага хангаагүй',
+  'not-eligible': 'худалдан авагч кампанит ажлын сегментэд ороогүй',
 };
 
 export const LoyaltyEarnPreview = ({ divided }: { divided: boolean }) => {

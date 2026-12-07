@@ -8,14 +8,25 @@ import { orpc } from '@/lib/orpc';
 
 type Limit = Outputs['loyalty']['spendLimit'];
 
+/** Why core's quote lets the wallet pay nothing of the order, after the buyer's points. */
+const BLOCKED: Record<NonNullable<Limit['blocked']>, string> = {
+  frozen: 'Онооны данс түр хаагдсан',
+  closed: 'Онооны данс хаагдсан',
+  archived: 'Хэтэвч архивлагдсан',
+  minBalance: 'ашиглах доод хэмжээнд хүрээгүй',
+  maxShare: 'энэ захиалгад оноогоор төлөх хувь хүрэлцэхгүй',
+  step: 'нэг алхамд хүрэхгүй',
+  empty: 'төлөхөд хүрэлцэхгүй',
+};
+
 const hintOf = (limit: Limit, currency: string) => {
   const points = `${formatNum(limit.balance)} оноо`;
 
-  if (limit.blocked === 'frozen') return 'Онооны данс түр хаагдсан';
+  if (limit.blocked === 'frozen' || limit.blocked === 'closed' || limit.blocked === 'archived') {
+    return BLOCKED[limit.blocked];
+  }
 
-  if (limit.blocked === 'belowMin') return `${points} · ашиглах доод хэмжээнд хүрээгүй`;
-
-  if (limit.maxAmount <= 0) return `${points} · төлөхөд хүрэлцэхгүй`;
+  if (limit.maxAmount <= 0) return `${points} · ${BLOCKED[limit.blocked ?? 'empty']}`;
 
   return `${formatMoney(limit.maxAmount, currency)} хүртэл · ${points}`;
 };
