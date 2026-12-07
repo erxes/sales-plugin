@@ -2,7 +2,7 @@ import { RecordOpenerProvider } from 'erxes-ui';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { click, render } from '~/test/render.ts';
-import { LoyaltyTab } from '@/loyalty/LoyaltyTab.tsx';
+import { VouchersTab } from '@/loyalty/vouchers/VouchersTab.tsx';
 import {
   button,
   inDays,
@@ -36,7 +36,6 @@ beforeEach(() => {
   permissions = meWith();
   sent = stubApi({
     '/rpc/me': () => permissions,
-    '/rpc/loyaltyAccounts/ofOwner': () => null,
     // The vouchers that still work are asked for apart from the rest.
     '/rpc/vouchers/list': (input) => ({
       items: Listed.parse(input).filter.includes('"held"') ? [RUNNING] : [USED],
@@ -49,7 +48,7 @@ beforeEach(() => {
 const tab = async (open: Open = vi.fn<Open>(), openNew: OpenNew = vi.fn<OpenNew>()) => {
   await render(
     <RecordOpenerProvider open={open} openNew={openNew}>
-      <LoyaltyTab
+      <VouchersTab
         contentType="core:customer"
         contentId="cust-bat"
         customerIds={['cust-bat']}
@@ -62,7 +61,7 @@ const tab = async (open: Open = vi.fn<Open>(), openNew: OpenNew = vi.fn<OpenNew>
 /** The voucher rows, as a member reads them top to bottom. */
 const rows = () => [...document.querySelectorAll('li button')].map((row) => row.textContent ?? '');
 
-describe('the vouchers on a customer’s Loyalty tab', () => {
+describe('the Vouchers tab on a customer', () => {
   it('lists theirs that still work first, with what each gives, its state and end', async () => {
     const open = vi.fn<Open>();
 
@@ -111,12 +110,12 @@ describe('the vouchers on a customer’s Loyalty tab', () => {
     expect(button('Give a voucher')).toBeUndefined();
   });
 
-  it('says so to a member who may see neither points nor vouchers', async () => {
+  it('says so to a member who may not see vouchers, and asks for none', async () => {
     permissions = meWith([]);
     await tab();
 
     await vi.waitFor(() =>
-      expect(document.body.textContent).toContain('You don’t have access to loyalty.'),
+      expect(document.body.textContent).toContain('You don’t have access to vouchers.'),
     );
     expect(inputsTo(sent, '/rpc/vouchers/list')).toEqual([]);
   });

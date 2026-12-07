@@ -30,6 +30,10 @@ export const paths = {
   coreIntegrations: '/settings/integrations',
   /** Core's eBarimt configs. */
   coreEbarimt: '/settings/integrations/ebarimt',
+  /** Core's loyalty wallets (Settings › Loyalty), each listing the plugins that use it. */
+  coreLoyalty: '/settings/loyalty',
+  /** One of core's wallets: its spending rules, tiers and plugins. */
+  coreLoyaltyWallet: (id: string) => `/settings/loyalty/wallets/${encodeURIComponent(id)}`,
   erkhetHistory: '/sales/erkhet/history',
   erkhetRemainders: '/sales/erkhet/remainders',
   settingsErkhet: '/sales/settings/erkhet/general',
@@ -43,11 +47,6 @@ export const paths = {
   settingsPapa: '/sales/settings/papa',
   settingsPlaces: '/sales/settings/places',
   settingsPlace: (id: string) => `/sales/settings/places/${id}`,
-  loyaltyOverview: '/sales/loyalty/overview',
-  loyaltyAccounts: '/sales/loyalty/accounts',
-  settingsLoyaltyWallets: '/sales/settings/loyalty/wallets',
-  settingsLoyaltyWallet: (id: string) => `/sales/settings/loyalty/wallets/${id}`,
-  settingsLoyaltyRuns: '/sales/settings/loyalty/runs',
   coupons: '/sales/loyalty/coupons',
   vouchers: '/sales/loyalty/vouchers',
   loyaltyAssignments: '/sales/loyalty/assignments',
@@ -61,8 +60,4 @@ export const paths = {
   settingsScoreCampaigns: '/sales/settings/loyalty/scores',
   settingsScoreCampaign: (id: string) => `/sales/settings/loyalty/scores/${id}`,
   settingsTierRules: '/sales/settings/loyalty/tier-rules',
-  dealPoints: '/sales/loyalty/points/deals',
-  posPoints: '/sales/loyalty/points/pos',
-  dealPointInsights: '/sales/loyalty/insights/deals',
-  posPointInsights: '/sales/loyalty/insights/pos',
 };

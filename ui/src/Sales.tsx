@@ -3,17 +3,12 @@ import { AppLayout, AppLayoutFooterLink, RecordPage } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { DealsPage } from '@/deals/DealsPage.tsx';
-import { AccountsPage } from '@/loyalty/accounts/AccountsPage.tsx';
-import { OverviewPage } from '@/loyalty/overview/OverviewPage.tsx';
-import { LOYALTY_ACCOUNT_TYPE } from '@/loyalty/record/accountRecord.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { CouponsPage } from '@/loyalty/coupons/CouponsPage.tsx';
 import { VOUCHER_TYPE } from '@/loyalty/vouchers/record/voucherRecord.ts';
 import { VouchersPage } from '@/loyalty/vouchers/VouchersPage.tsx';
 import { AssignmentPage } from '@/loyalty/assignments/AssignmentPage.tsx';
 import { AssignmentsPage } from '@/loyalty/assignments/AssignmentsPage.tsx';
-import { InsightsPage } from '@/loyalty/points/InsightsPage.tsx';
-import { PointsPage } from '@/loyalty/points/PointsPage.tsx';
 import { ReceiptsPage } from '@/ebarimt/receipts/ReceiptsPage.tsx';
 import { SyncHistoryPage } from '@/erkhet/history/SyncHistoryPage.tsx';
 import { RemaindersPage } from '@/erkhet/RemaindersPage.tsx';
@@ -81,12 +76,6 @@ const MainRoutes = () => {
         <Route path="ebarimt/receipts" element={<ReceiptsPage />} />
         <Route path="erkhet/history" element={<SyncHistoryPage />} />
         <Route path="erkhet/remainders" element={<RemaindersPage />} />
-        <Route path="loyalty/overview" element={<OverviewPage />} />
-        <Route path="loyalty/accounts" element={<AccountsPage />} />
-        <Route
-          path="loyalty/account/:id"
-          element={<RecordRoute contentType={LOYALTY_ACCOUNT_TYPE} />}
-        />
         <Route path="loyalty/coupons" element={<CouponsPage />} />
         <Route path="loyalty/vouchers" element={<VouchersPage />} />
         <Route
@@ -95,10 +84,6 @@ const MainRoutes = () => {
         />
         <Route path="loyalty/assignments" element={<AssignmentsPage />} />
         <Route path="loyalty/assignments/:id" element={<AssignmentPage />} />
-        <Route path="loyalty/points/deals" element={<PointsPage source="deal" />} />
-        <Route path="loyalty/points/pos" element={<PointsPage source="pos_order" />} />
-        <Route path="loyalty/insights/deals" element={<InsightsPage source="deal" />} />
-        <Route path="loyalty/insights/pos" element={<InsightsPage source="pos_order" />} />
         <Route path="*" element={<Navigate to={paths.deals} replace />} />
       </Routes>
     </AppLayout>
