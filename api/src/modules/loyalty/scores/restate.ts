@@ -17,6 +17,7 @@ import {
   dropLeases,
   keyOf,
   LEASE_MS,
+  lockOwners,
   noteRefusal,
   type Settlement,
   type SettleKey,
@@ -256,7 +257,8 @@ const applyTier = async (tx: Tx, orgId: string, target: Target, plan: Plan, wall
 /**
  * What stands first, then the record: a save releases its leases in the transaction that changes
  * the record, so a released lease is never read with the record from before it. With the wallet
- * of each campaign the record earns under, whose owner type picks the owner.
+ * of each campaign the record earns under, whose owner type picks the owner, and the campaigns
+ * that give a first purchase more.
  */
 const standingOf = async (tx: Tx, target: Target) => {
   const known = await settlementsOf(tx, target);
@@ -264,13 +266,19 @@ const standingOf = async (tx: Tx, target: Target) => {
   const c = loyaltyScoreCampaigns;
 
   const campaigns = plan.earns.length
-    ? await tx.select({ id: c.id, walletId: c.walletId }).from(c).where(inArray(c.id, plan.earns))
+    ? await tx
+        .select({ id: c.id, walletId: c.walletId, earnTable: c.earnTable })
+        .from(c)
+        .where(inArray(c.id, plan.earns))
     : [];
 
   return {
     plan,
     known,
     earnWallets: new Map(campaigns.map((campaign) => [campaign.id, campaign.walletId])),
+    firstPurchases: campaigns.flatMap(({ id, earnTable }) =>
+      earnTable.rows.some((row) => row.conditions.firstPurchase) ? [id] : [],
+    ),
   };
 };
 
@@ -317,10 +325,23 @@ const settleChange = async (
   }
 };
 
+/**
+ * Whether the record decides it is an owner's first purchase now: it earns under a campaign that
+ * gives one more, and hasn't earned there with the basis that decided it.
+ */
+const decidesFirstPurchase = ({ plan, known, firstPurchases }: Standing) =>
+  firstPurchases.some(
+    (campaignId) =>
+      !known.some((row) => row.direction === 'earn' && row.ruleRef === campaignId && row.earnBasis),
+  ) && !plan.cleared;
+
 /** `restate` under the record's lock, reading and writing on `tx`, which holds it. */
 const restateLocked = async (tx: Tx, orgId: string, target: Target, options: RestateOptions) => {
   const standing = await standingOf(tx, target);
   const { plan, known } = standing;
+
+  // Two first purchases of an owner restated at once: the second sees what the first earned.
+  if (!options.spendsOnly && decidesFirstPurchase(standing)) await lockOwners(tx, plan.owners);
 
   const asks = plan.owners.length > 0 && (spendsOf(plan).length || plan.earns.length || plan.tier);
 

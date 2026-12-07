@@ -6,7 +6,7 @@ import { clientAs } from '#/test/client.ts';
 import { gateLoyalty, givePoints } from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
-import { campaignIn, dealIn } from './helpers.ts';
+import { campaignIn, dealIn, earnRow, tableOf } from './helpers.ts';
 
 // A deal's restate job running while the deal changes again: the job and a save that pays with
 // points take turns, so core never ends up holding an older state of the deal than it stands at.
@@ -116,5 +116,47 @@ describe('a deal changed while its points job runs', () => {
       ['reverse', -20],
     ]);
     expect(pointsOf(org, customer, wallet.id)).toBe(0);
+  });
+
+  it('gives the first-purchase bonus once when two first purchases are restated at once', async () => {
+    const org = 'org-race-first';
+    const client = clientAs(org);
+
+    const { wallet, campaign } = await campaignIn(client, org, 10, {
+      earnTable: tableOf([
+        earnRow('base', 'percent', { all: 10 }),
+        earnRow('bonus', 'fixed', { all: 100 }, { conditions: { firstPurchase: true } }),
+      ]),
+    });
+
+    const { deal, won, customer, tea } = await dealIn(client, org, campaign);
+
+    const second = await client.deals.create({
+      stageId: won,
+      name: 'Second order',
+      customerId: customer.id,
+      lines: [{ productId: tea.id, quantity: 2 }],
+    });
+
+    await client.deals.move({ id: deal.id, stageId: won });
+
+    // The first deal's job is at core's door, earning the first purchase's bonus...
+    const gate = gateLoyalty(
+      org,
+      (call) => call.procedure === 'settle' && call.input.targetId === deal.id,
+    );
+
+    const first = settleNow(org, deal.id);
+
+    await gate.arrived;
+
+    // ...when the second deal's job runs.
+    const next = settleNow(org, second.id);
+
+    await whileHeld(gate.release, next);
+    expect(await Promise.all([first, next])).toEqual([204, 204]);
+
+    // 20 points each, and the bonus of 100 once: only one is the customer's first purchase.
+    expect(pointsOf(org, customer, wallet.id)).toBe(140);
   });
 });

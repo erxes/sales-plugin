@@ -11,6 +11,7 @@ import {
   type SettledTarget,
 } from '#/db/schema/loyalty.ts';
 import { columnsOf, inSequence } from '#/modules/shared.ts';
+import type { Owner } from '../schemas.ts';
 
 // What a record stands at in core, key by key, and the one call that changes it: core's
 // `loyalty.settle`, which writes only the difference to what stands. Sales keeps each key's
@@ -57,6 +58,17 @@ const keyIs = (key: SettleKey): SQL | undefined =>
 export const lockRecord = (tx: Tx, target: Target) =>
   tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`sales.loyalty_record:${target.targetType}:${target.targetId}`}, 0))`,
+  );
+
+/**
+ * After the record's lock, in a restate: one restate of these owners at a time until it commits,
+ * so a decision that reads the owner's other records (a first purchase) sees what the last one
+ * earned. Taken in one order, so two restates never wait for each other.
+ */
+export const lockOwners = (tx: Tx, owners: Owner[]) =>
+  inSequence(
+    owners.map((owner) => `sales.loyalty_owner:${owner.ownerType}:${owner.ownerId}`).toSorted(),
+    (name) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${name}, 0))`),
   );
 
 /**
