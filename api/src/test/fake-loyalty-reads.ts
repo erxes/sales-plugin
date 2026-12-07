@@ -22,7 +22,7 @@ import {
 } from './fake-loyalty.ts';
 import { lapsedOf, lapseLots, moveLots } from './fake-loyalty-lots.ts';
 import { settle } from './fake-loyalty-settle.ts';
-import { earn, refundSpend, setTier, spend } from './fake-loyalty-writes.ts';
+import { earn, refundSpend, setTier, shareLimit, spend, spendCost } from './fake-loyalty-writes.ts';
 
 // What sales reads of core's loyalty (wallets, balances, a quote), the client `fakeCore` hands
 // out, and what tests set up and read back: wallets, points given by core, balances, calls.
@@ -55,12 +55,6 @@ const balance = (data: LoyaltyData, input: Owner & { walletId?: string }) => {
 // and money minor units in integers, a spend's cost rounded up, what points pay rounded down.
 
 const precisionUnit = (wallet: LoyaltyWallet) => 10 ** (2 - wallet.decimals);
-
-const spendCost = (amount: number, wallet: LoyaltyWallet) => {
-  const unit = precisionUnit(wallet);
-
-  return Math.ceil((amount * 100) / (wallet.pointValue * unit)) * unit;
-};
 
 const moneyOf = (centi: number, wallet: LoyaltyWallet) =>
   Math.floor((centi * wallet.pointValue) / 100);
@@ -136,8 +130,8 @@ const quote = (data: LoyaltyData, input: Owner & { walletId: string; amount: num
 
   if (blocked) return { ...quoted, maxAmount: 0, points: 0, blocked };
 
-  const { maxShare } = rulesOf(wallet);
-  const share = maxShare === null ? input.amount : Math.floor((input.amount * maxShare) / 100);
+  // The share a spend or settle of this sale checks.
+  const share = shareLimit(wallet, input.amount)?.money ?? input.amount;
   const maxAmount = mostPaid(wallet, available, share);
 
   if (maxAmount <= 0) {

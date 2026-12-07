@@ -50,6 +50,27 @@ export const checkCan = (wallet: LoyaltyWallet, account: Account, kind: Spending
   if (frozen) throw fail('ACCOUNT_FROZEN', 403, `Loyalty account ${account.number} is frozen`);
 };
 
+/** What paying `amount` money costs in centipoints, rounded up to the wallet's smallest point. */
+export const spendCost = (amount: number, wallet: LoyaltyWallet) => {
+  const unit = 10 ** (2 - wallet.decimals);
+
+  return Math.ceil((amount * 100) / (wallet.pointValue * unit)) * unit;
+};
+
+/**
+ * The most points may pay of a sale of `total`, one rule for quote, spend and settle (core's
+ * `shareLimit`): `maxShare` of it in money, rounded down, and what paying that costs in points.
+ */
+export const shareLimit = (wallet: LoyaltyWallet, total: number | undefined) => {
+  const { maxShare } = wallet.spendRules;
+
+  if (maxShare === null || total === undefined) return null;
+
+  const money = Math.floor((total * maxShare) / 100);
+
+  return { money, centi: spendCost(money, wallet) };
+};
+
 /** 400 SPEND_RULE for a spend of `centi` the wallet's rules refuse. */
 export const checkSpendRules = (
   wallet: LoyaltyWallet,
@@ -57,7 +78,6 @@ export const checkSpendRules = (
   context: { available: number; amount?: number; totalAmount?: number },
 ) => {
   const { minBalance, maxShare, step } = wallet.spendRules;
-  const paid = context.amount === undefined ? centi * wallet.pointValue : context.amount * 100;
 
   if (minBalance !== null && context.available < centiOf(minBalance, wallet)) {
     throw fail('SPEND_RULE', 400, `Points can be spent once the balance reaches ${minBalance}`, {
@@ -69,9 +89,13 @@ export const checkSpendRules = (
     throw fail('SPEND_RULE', 400, `Points are spent in multiples of ${step}`, { rule: 'step' });
   }
 
-  const total = context.totalAmount;
+  const limit = shareLimit(wallet, context.totalAmount);
 
-  if (maxShare !== null && total !== undefined && paid > total * maxShare) {
+  const over =
+    limit !== null &&
+    (context.amount === undefined ? centi > limit.centi : context.amount > limit.money);
+
+  if (over) {
     throw fail('SPEND_RULE', 400, `Points can pay at most ${maxShare}% of a sale`, {
       rule: 'maxShare',
     });
@@ -237,13 +261,6 @@ export const earn = (data: LoyaltyData, raw: z.input<typeof EarnInput>) => {
   });
 };
 
-/** What paying `amount` costs, rounded up to the wallet's smallest point. */
-const costOf = (amount: number, wallet: LoyaltyWallet) => {
-  const unit = 10 ** (2 - wallet.decimals);
-
-  return Math.ceil((amount * 100) / (wallet.pointValue * unit)) * unit;
-};
-
 export const spend = (data: LoyaltyData, raw: z.input<typeof SpendInput>) => {
   called(data, 'spend', raw);
 
@@ -252,7 +269,7 @@ export const spend = (data: LoyaltyData, raw: z.input<typeof SpendInput>) => {
   return once(data, input, { spend: raw }, (wallet) => {
     const centi =
       input.points === undefined
-        ? costOf(input.amount ?? 0, wallet)
+        ? spendCost(input.amount ?? 0, wallet)
         : centiOf(input.points, wallet);
 
     const available = spendable(data, accountOf(data, input), wallet.id);

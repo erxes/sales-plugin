@@ -106,10 +106,10 @@ const tillWith = async (orgId: string, wallet: { id: string }) => {
 };
 
 describe('a till’s sale paid with points', () => {
-  it('offers no more than core takes when a point’s value doesn’t divide the share', async () => {
+  it('offers what core’s quote offers when a point’s value doesn’t divide the share', async () => {
     const org = 'org-tp-share';
 
-    // A point pays ₮3; points pay 20% of a sale at most: ₮2_000 would cost 7 points, worth ₮2_100.
+    // A point pays ₮3; points pay 20% of a sale at most: ₮2_000, which costs 7 points.
     const wallet = addWallet(org, {
       pointValue: 300,
       spendRules: { minBalance: null, maxShare: 20, step: null },
@@ -117,13 +117,16 @@ describe('a till’s sale paid with points', () => {
 
     const { customer, token, sale, order, push, take, refusal } = await tillWith(org, wallet);
 
-    const { maxAmount } = Limit.parse(await app.callPos(token, '/loyalty/spend-limit', sale)).json;
+    const limit = async (orderClientId?: string) =>
+      Limit.parse(await app.callPos(token, '/loyalty/spend-limit', { ...sale, orderClientId })).json
+        .maxAmount;
 
-    expect(maxAmount).toBe(1_800);
-    expect(await refusal('a', 2_000)).toContain('at most 20%');
-    expect(await take('a', maxAmount)).toEqual({ status: 200, json: { points: 6 } });
+    expect(await limit()).toBe(2_000);
+    // 8 points pay ₮2_400: past the share.
+    expect(await refusal('a', 2_400)).toContain('at most 20%');
+    expect(await take('a', 2_000)).toEqual({ status: 200, json: { points: 7 } });
 
-    const [saved] = await push(order('a', maxAmount));
+    const [saved] = await push(order('a', 2_000));
 
     expect(saved?.error).toBeUndefined();
     await settleJobs(org);
@@ -134,8 +137,36 @@ describe('a till’s sale paid with points', () => {
     );
 
     expect(kept).toEqual([{ error: null }]);
-    expect(movesOf(org, customer)).toEqual([['spend', -6]]);
-    expect(pointsOf(org, customer, wallet.id)).toBe(44);
+    expect(movesOf(org, customer)).toEqual([['spend', -7]]);
+    expect(pointsOf(org, customer, wallet.id)).toBe(43);
+
+    // The order keeps what it pays, and may pay no more than the share with it.
+    expect(await limit('a')).toBe(2_000);
+  });
+
+  it('keeps what an order pays within the share in whole steps', async () => {
+    const org = 'org-tp-steps';
+
+    // Points go in steps of 5 (₮1_500): the share of ₮2_000 takes one step, as 7 points aren't.
+    const wallet = addWallet(org, {
+      pointValue: 300,
+      spendRules: { minBalance: null, maxShare: 20, step: 5 },
+    });
+
+    const { token, sale, order, push, take, refusal } = await tillWith(org, wallet);
+
+    const limit = async (orderClientId?: string) =>
+      Limit.parse(await app.callPos(token, '/loyalty/spend-limit', { ...sale, orderClientId })).json
+        .maxAmount;
+
+    expect(await limit()).toBe(1_500);
+    expect(await refusal('a', 2_000)).toContain('multiples of 5');
+    expect(await take('a', 1_500)).toEqual({ status: 200, json: { points: 5 } });
+    await push(order('a', 1_500));
+    await settleJobs(org);
+
+    // The order keeps its 5 points; with them it may still pay one step, not the whole share.
+    expect(await limit('a')).toBe(1_500);
   });
 
   it('never lets two tills take the same points', async () => {

@@ -87,36 +87,40 @@ export const liveWallet = (wallets: Wallet[], id: string, ownerType?: OwnerType)
 /** Centipoints of the wallet's smallest point: 100 for whole points, 10 for tenths, 1. */
 const unitOf = (wallet: Pick<Wallet, 'decimals'>) => 10 ** (2 - wallet.decimals);
 
+type Rates = Pick<Wallet, 'decimals' | 'pointValue'>;
+
+/** What paying `amount` money costs in centipoints, rounded up to the wallet's smallest point. */
+const costOf = (amount: number, wallet: Rates) => {
+  const unit = BigInt(unitOf(wallet));
+  const per = BigInt(wallet.pointValue) * unit;
+
+  return Number(((BigInt(amount) * 100n + per - 1n) / per) * unit);
+};
+
 /**
  * What paying `amount` money costs in the wallet's points, rounded up to its smallest point, as
  * core charges a spend of that much. In integers: money is whole minor units.
  */
-export const pointsFor = (amount: number, wallet: Pick<Wallet, 'decimals' | 'pointValue'>) => {
-  const unit = BigInt(unitOf(wallet));
-  const per = BigInt(wallet.pointValue) * unit;
-
-  return centiToPoints(Number(((BigInt(amount) * 100n + per - 1n) / per) * unit));
-};
+export const pointsFor = (amount: number, wallet: Rates) => centiToPoints(costOf(amount, wallet));
 
 /**
- * The most money points may pay of a sale of `totalAmount` by the wallet's `maxShare`, as core's
- * settle checks a payment: the value of its points, which cost the money rounded up, in the
- * wallet's smallest point or its steps. All of it without a share rule.
+ * The most money points may pay of a sale of `totalAmount`, as core's quote counts it when the
+ * balance holds enough: the wallet's `maxShare` of it in money, rounded down (all of it without
+ * one), or what whole steps of its cost pay. Core's quote can't count what a sale already pays
+ * from the wallet, so a sale being edited is kept within this.
  */
-export const shareOf = (
-  totalAmount: number,
-  wallet: Pick<Wallet, 'decimals' | 'pointValue' | 'spendRules'>,
-) => {
+export const shareCap = (totalAmount: number, wallet: Rates & Pick<Wallet, 'spendRules'>) => {
   const { maxShare, step } = wallet.spendRules;
 
-  if (maxShare === null) return totalAmount;
+  const share =
+    maxShare === null ? totalAmount : Number((BigInt(totalAmount) * BigInt(maxShare)) / 100n);
 
-  const align = BigInt((step === null ? null : pointsToCenti(step)) ?? unitOf(wallet));
-  const value = BigInt(wallet.pointValue);
-  // The most centipoints worth no more than the share: money times 100 on both sides, as core.
-  const most = (BigInt(totalAmount) * BigInt(maxShare)) / value;
+  const steps = step === null ? null : pointsToCenti(step);
+  const cost = costOf(share, wallet);
 
-  return Number(((most - (most % align)) * value) / 100n);
+  if (!steps || cost % steps === 0) return share;
+
+  return Number((BigInt(cost - (cost % steps)) * BigInt(wallet.pointValue)) / 100n);
 };
 
 /** `points` rounded down to the wallet's precision, as core takes them (an earning floors). */
