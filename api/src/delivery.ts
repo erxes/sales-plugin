@@ -16,7 +16,12 @@ import {
   UNIT_EVENTS,
 } from '#/core.ts';
 import { logger } from '#/logger.ts';
-import { LOYALTY_ASSIGN_JOB, LOYALTY_PERIOD_JOB } from '#/loyalty-manifest.ts';
+import {
+  LOYALTY_ASSIGN_JOB,
+  LOYALTY_HEAL_JOB,
+  LOYALTY_REFUND_JOB,
+  LOYALTY_SETTLE_JOB,
+} from '#/loyalty-manifest.ts';
 import { keepAccountingResponse } from '#/modules/accounting/responses.ts';
 import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
 import { applyInvoiceEvent } from '#/modules/deals/invoices.ts';
@@ -26,7 +31,8 @@ import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
 import { runAssignJob } from '#/modules/loyalty/assignments/run.ts';
-import { runPeriodJob } from '#/modules/loyalty/runs.ts';
+import { runRefundJob } from '#/modules/loyalty/buying.ts';
+import { runHealJob, runSettleJob } from '#/modules/loyalty/scores/jobs.ts';
 import { runAutoSendJob } from '#/modules/papa/autoSend.ts';
 import { runRefreshJob } from '#/modules/papa/refresh.ts';
 import { productChanged } from '#/modules/pos/client/revision.ts';
@@ -41,7 +47,9 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [ERKHET_JOB, runErkhetJob],
   [EBARIMT_JOB, runEbarimtJob],
   [EBARIMT_RECORD_JOB, runRecordJob],
-  [LOYALTY_PERIOD_JOB, runPeriodJob],
+  [LOYALTY_SETTLE_JOB, runSettleJob],
+  [LOYALTY_HEAL_JOB, runHealJob],
+  [LOYALTY_REFUND_JOB, runRefundJob],
   [LOYALTY_ASSIGN_JOB, runAssignJob],
   [PAPA_SEND_JOB, runAutoSendJob],
   [PAPA_REFRESH_JOB, runRefreshJob],

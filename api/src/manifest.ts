@@ -31,7 +31,9 @@ import {
   LOYALTY_ACTIVITY_TYPES,
   LOYALTY_ASSIGN_JOB,
   LOYALTY_EVENT_TYPES,
-  LOYALTY_PERIOD_JOB,
+  LOYALTY_HEAL_JOB,
+  LOYALTY_REFUND_JOB,
+  LOYALTY_SETTLE_JOB,
 } from '#/loyalty-manifest.ts';
 import { RELATIONS } from '#/relations.ts';
 import { TRANSLATIONS } from '#/translations.ts';
@@ -63,8 +65,11 @@ export const manifest = {
   // customers:write: a won deal or a paid POS order makes its leads customers (`modules/leads`).
   // units:write: sales' own branches and departments go to core once (`modules/teams/sync.ts`).
   // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
-  // views:read: a loyalty wallet lets only a segment's members earn (`modules/loyalty/eligibility.ts`).
+  // views:read: a score campaign lets only a segment's members earn (`modules/loyalty/scores/earn.ts`).
   // views:read, customers:read: a loyalty assignment rewards a segment's members (`modules/loyalty/assignments`).
+  // loyalty:read, loyalty:write: points live in core's loyalty wallets that list sales; deals and
+  // POS orders earn and pay with them, assignments and purchases give and take them
+  // (`modules/loyalty`).
   // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
   // payments: online invoices pay a deal's online payment types (`modules/deals/invoices.ts`);
   // payments:read also lists the gateways and eBarimt configs a POS or pipeline picks
@@ -76,6 +81,8 @@ export const manifest = {
     'customers:read',
     'customers:write',
     'exchange_rates:read',
+    'loyalty:read',
+    'loyalty:write',
     'payments:read',
     'payments:write',
     'products:read',
@@ -99,8 +106,12 @@ export const manifest = {
     { name: ERKHET_JOB },
     { name: EBARIMT_JOB },
     { name: EBARIMT_RECORD_JOB },
-    // Hourly, so each organisation's day starts on time in any time zone (`modules/loyalty/runs.ts`).
-    { name: LOYALTY_PERIOD_JOB, cron: '5 * * * *' },
+    // A deal's or POS order's points, restated in core once it commits.
+    { name: LOYALTY_SETTLE_JOB },
+    // Hourly: restates what changed lately, so a lost job or an unfinished save fixes itself.
+    { name: LOYALTY_HEAL_JOB, cron: '15 * * * *' },
+    // Points that bought a voucher or a coupon code go back once it is gone.
+    { name: LOYALTY_REFUND_JOB },
     // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
     { name: LOYALTY_ASSIGN_JOB, cron: '35 * * * *' },
     { name: PAPA_SEND_JOB },
@@ -181,11 +192,6 @@ export const manifest = {
     { type: TIMELINES.deal, label: 'Deal', permission: permission('deal.view') },
     { type: TIMELINES.posOrder, label: 'POS order', permission: permission('pos_order.view') },
     { type: TIMELINES.posCover, label: 'Cash-up', permission: permission('pos_cover.view') },
-    {
-      type: TIMELINES.loyaltyAccount,
-      label: 'Loyalty account',
-      permission: permission('loyalty.view'),
-    },
   ],
   activityTypes: [
     { type: EVENTS.dealCreated, label: 'Deal created', icon: 'IconBriefcase', color: BLUE },

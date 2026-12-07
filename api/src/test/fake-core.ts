@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
 import { fakeEbarimt } from './fake-ebarimt.ts';
+import { fakeLoyalty } from './fake-loyalty-reads.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, productFieldsOf, products, renameFieldOf } from './fake-products.ts';
@@ -187,6 +188,7 @@ export const fakeCore = {
       exchangeRates: fakeExchangeRates(orgId),
       dataValues: fakeDataValues(orgId),
       dataFields: productFieldsOf(data),
+      ...fakeLoyalty(orgId),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
           assertListLimit(limit);

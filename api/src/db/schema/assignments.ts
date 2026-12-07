@@ -11,7 +11,7 @@ import {
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { couponCampaigns } from './coupons.ts';
-import { loyaltyWallets, OWNER_TYPES, points } from './loyalty.ts';
+import { OWNER_TYPES, points } from './loyalty.ts';
 import { voucherCampaigns } from './vouchers.ts';
 
 // Loyalty assignments: a reward given to an audience at once, such as welcome points to a
@@ -53,7 +53,7 @@ export const loyaltyAssignments = table(
     /** The owners it reaches when `audience` is `owners`. */
     ownerIds: text().array().notNull().default(emptyTextArray),
     reward: text({ enum: ASSIGNMENT_REWARDS }).notNull(),
-    /** The wallet a points or tier reward goes into. */
+    /** Core's wallet a points or tier reward goes into. */
     walletId: text(),
     points: points(),
     /** The campaign whose new code each owner gets. */
@@ -87,11 +87,6 @@ export const loyaltyAssignments = table(
         or (${t.reward} = 'voucher' and ${t.voucherCampaignId} is not null)
         or (${t.reward} = 'tier' and ${t.walletId} is not null and ${t.tier} is not null)`,
     ),
-    foreignKey({
-      columns: [t.orgId, t.walletId],
-      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
-      name: 'sales_loyalty_assignments_wallet_fk',
-    }),
     foreignKey({
       columns: [t.orgId, t.couponCampaignId],
       foreignColumns: [couponCampaigns.orgId, couponCampaigns.id],
@@ -152,7 +147,7 @@ export const loyaltyAssignmentAwards = table(
     status: text({ enum: AWARD_STATUSES }).notNull(),
     /** Why it was skipped or failed. */
     reason: text(),
-    /** The ledger entry of a points reward. */
+    /** Core's entry of a points reward. */
     entryId: text(),
     /** The code a coupon reward gave. */
     couponId: text(),

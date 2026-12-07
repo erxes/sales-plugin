@@ -13,7 +13,7 @@ import {
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { CAMPAIGN_STATUSES, COUPON_KINDS, type CouponRestrictions } from './coupons.ts';
-import { loyaltyWallets, OWNER_TYPES } from './loyalty.ts';
+import { OWNER_TYPES } from './loyalty.ts';
 
 // Loyalty vouchers: a campaign says what each of its vouchers gives, and every voucher belongs to
 // one customer, company or team member. A discount voucher is picked on one sale, held for it while
@@ -86,7 +86,7 @@ export const voucherCampaigns = table(
     validityUnit: text({ enum: VALIDITY_UNITS }).notNull().default('month'),
     /** Points an owner pays for one voucher; null: not for sale. */
     buyScore: integer(),
-    /** The wallet whose points buy a voucher. */
+    /** Core's wallet whose points buy a voucher. */
     buyWalletId: text(),
     createdBy: text().notNull(),
     updatedBy: text(),
@@ -106,11 +106,6 @@ export const voucherCampaigns = table(
       sql`(${t.ownerLimit} is null or ${t.ownerLimit} >= 1)
         and (${t.validityCount} is null or ${t.validityCount} >= 1)`,
     ),
-    foreignKey({
-      columns: [t.orgId, t.buyWalletId],
-      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
-      name: 'sales_loyalty_voucher_campaigns_buy_wallet_fk',
-    }),
   ],
 );
 
@@ -136,7 +131,7 @@ export const vouchers = table(
     /** Its own end; null: it follows its campaign's. The campaign's finish date of use closes it too. */
     endsAt: timestamp({ withTimezone: true }),
     source: text({ enum: VOUCHER_SOURCES }).notNull().default('manual'),
-    /** The assignment, automation run or ledger entry it came from. */
+    /** The assignment, automation run, or core's entry of the points that bought it. */
     sourceId: text(),
     usedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),

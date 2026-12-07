@@ -11,7 +11,6 @@ import {
 import { sql } from 'drizzle-orm';
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
-import { loyaltyWallets } from './loyalty.ts';
 import { PROBABILITIES } from './pipelines.ts';
 
 // Score campaigns: how purchases earn points into a wallet, and the deal rules that say at which
@@ -91,8 +90,10 @@ export const loyaltyScoreCampaigns = table(
     description: text().notNull().default(''),
     order: integer().notNull().default(0),
     status: text({ enum: SCORE_CAMPAIGN_STATUSES }).notNull().default('active'),
-    /** The wallet it earns into; its owner type is the campaign's. */
+    /** Core's wallet it earns into, one that lists sales; its owner type is the campaign's. */
     walletId: text().notNull(),
+    /** Only members of this core segment (a shared view) earn; null lets everyone. */
+    earnSegmentId: text(),
     earnTable: jsonb()
       .$type<EarnTable>()
       .notNull()
@@ -112,11 +113,6 @@ export const loyaltyScoreCampaigns = table(
   (t) => [
     uniqueIndex('sales_loyalty_score_campaigns_org_id_key').on(t.orgId, t.id),
     index('sales_loyalty_score_campaigns_org_order_idx').on(t.orgId, t.order, t.createdAt),
-    foreignKey({
-      columns: [t.orgId, t.walletId],
-      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
-      name: 'sales_loyalty_score_campaigns_wallet_fk',
-    }),
   ],
 );
 
@@ -142,6 +138,7 @@ export const loyaltyDealRules = table(
     refundProbability: text({ enum: PROBABILITIES }),
     refundStageIds: text().array().notNull().default(emptyTextArray),
     campaignId: text(),
+    /** Core's wallet whose tier the rule sets. */
     walletId: text(),
     bands: jsonb().$type<TierBand[]>().notNull().default([]),
     /** A purchase never moves the tier down. */
@@ -161,11 +158,6 @@ export const loyaltyDealRules = table(
       columns: [t.orgId, t.campaignId],
       foreignColumns: [loyaltyScoreCampaigns.orgId, loyaltyScoreCampaigns.id],
       name: 'sales_loyalty_deal_rules_campaign_fk',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [t.orgId, t.walletId],
-      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
-      name: 'sales_loyalty_deal_rules_wallet_fk',
     }).onDelete('cascade'),
   ],
 );

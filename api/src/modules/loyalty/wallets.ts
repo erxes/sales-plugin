@@ -1,238 +1,149 @@
+import { centiToPoints, LoyaltyWallet as CoreWallet } from '@erxes/core-contract';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { permission } from '#/core.ts';
-import { audit } from '#/db/core-functions.ts';
-import { loyaltyBalances, loyaltyWallets } from '#/db/schema/loyalty.ts';
-import { reads, writes } from '#/orpc.ts';
-import { found, Id } from '#/modules/shared.ts';
-import {
-  previewTiers,
-  TierPreview,
-  TierPreviewInput,
-  TierProgress,
-  tierProgress,
-} from './qualify/preview.ts';
-import { queueRecalculation } from './qualify/run.ts';
-import { assertNoTierRules, requalifies } from './qualify/settings.ts';
-import { CreateWallet, UpdateWallet, Wallet } from './schemas.ts';
-import { periodPreview, PeriodPreview, PreviewInput, runStatus, RunStatus } from './status.ts';
-import { retimeLots, walletColumns, walletFor, walletValues } from './wallets.service.ts';
+import { core, permission } from '#/core.ts';
+import type { OwnerType } from '#/db/schema/loyalty.ts';
+import { readsCore } from '#/orpc.ts';
 
-const view = permission('loyalty.view');
-const manage = permission('loyalty_wallet.manage');
+// Loyalty wallets are core's. Sales reads the ones that list it in their plugins (Settings ›
+// Loyalty in core): its campaigns, rules, payment types and rewards name them by id. A wallet
+// that core no longer lists for sales is gone or no longer shared, and a save naming it is refused.
 
-const one = found('loyalty wallet');
+/** A wallet as sales reads it from core: points as numbers, `archived` for core's date. */
+export const Wallet = CoreWallet.pick({
+  id: true,
+  name: true,
+  ownerType: true,
+  decimals: true,
+  pointValue: true,
+  currencyRatio: true,
+  pendingDays: true,
+  tiers: true,
+  tierMeasure: true,
+}).extend({
+  spendRules: z.object({
+    minBalance: z.number().nullable(),
+    maxShare: z.int().nullable(),
+    step: z.number().nullable(),
+  }),
+  archived: z.boolean(),
+});
 
-const ListedWallet = Wallet.extend({ accounts: z.number() });
+export type Wallet = z.infer<typeof Wallet>;
 
-/** Every wallet, archived ones last, with how many accounts hold a balance in it. */
-const list = reads(view, manage)
-  .route({
-    summary: 'List loyalty wallets, archived last, each with how many accounts hold a balance',
-  })
-  .input(z.object({ archived: z.boolean().optional() }).default({}))
-  .output(z.array(ListedWallet))
-  .handler(({ input, context: { tx } }) =>
-    tx
-      .select({
-        ...walletColumns,
-        // `$count` keeps the wallet's own id named: in a select from one table, drizzle writes a
-        // column of a raw subquery bare, and "id" there would be the balance's.
-        accounts: tx.$count(loyaltyBalances, eq(loyaltyBalances.walletId, loyaltyWallets.id)),
-      })
-      .from(loyaltyWallets)
-      .where(
-        input.archived === undefined
-          ? undefined
-          : input.archived
-            ? isNotNull(loyaltyWallets.archivedAt)
-            : isNull(loyaltyWallets.archivedAt),
-      )
-      .orderBy(sql`${loyaltyWallets.archivedAt} is not null`, asc(loyaltyWallets.createdAt)),
-  );
+const ofCore = ({ archivedAt, ...wallet }: z.output<typeof CoreWallet>): Wallet => ({
+  ...Wallet.omit({ archived: true }).parse(wallet),
+  archived: archivedAt !== null,
+});
 
-const get = reads(view, manage)
-  .route({ summary: 'Get one loyalty wallet with its tiers, earn rate, expiry and spend rules' })
-  .input(z.object({ id: Id }))
-  .output(Wallet)
-  .handler(({ input, context: { tx } }) => walletFor(tx, input.id));
+/** Core's wallets that list sales, archived ones too, oldest first. Call it outside a transaction. */
+export const salesWallets = async (orgId: string) => {
+  const { data } = await core
+    .forOrg(orgId)
+    .loyaltyWallets.list({ includeArchived: true })
+    .catch(passCoreError('loyalty'));
 
-const create = writes(manage)
-  .route({
-    summary: 'Create a points wallet for customers, companies or team members, with its tiers',
-  })
-  .input(CreateWallet)
-  .output(Wallet)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const wallet = one(
-      await tx
-        .insert(loyaltyWallets)
-        .values({
-          ...walletValues(input, input.ownerType),
-          ownerType: input.ownerType,
-          orgId: member.orgId,
-          createdBy: member.userId,
-        })
-        .returning(walletColumns),
-    );
-
-    await audit(tx, member.userId, {
-      action: 'loyalty_wallet.created',
-      targetType: 'loyalty_wallet',
-      targetId: wallet.id,
-      label: wallet.name,
-    });
-
-    // Owners may have bought before the wallet existed.
-    if (requalifies(undefined, wallet)) {
-      await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
-    }
-
-    return wallet;
-  });
-
-const update = writes(manage)
-  .route({
-    summary: "Change a wallet's settings; tier changes requalify its owners in the background",
-  })
-  .input(UpdateWallet)
-  .output(Wallet)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
-    const previous = await walletFor(tx, id);
-
-    if (fields.tierMeasure) await assertNoTierRules(tx, id);
-
-    const wallet = one(
-      await tx
-        .update(loyaltyWallets)
-        .set(walletValues(fields, previous.ownerType, previous))
-        .where(eq(loyaltyWallets.id, id))
-        .returning(walletColumns),
-    );
-
-    if ((previous.expiryMode === 'rolling') !== (wallet.expiryMode === 'rolling')) {
-      await retimeLots(tx, wallet);
-    }
-
-    if (requalifies(previous, wallet)) {
-      await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
-    }
-
-    await audit(tx, member.userId, {
-      action: 'loyalty_wallet.changed',
-      targetType: 'loyalty_wallet',
-      targetId: id,
-      label: wallet.name,
-    });
-
-    return wallet;
-  });
-
-/** Wallets are never deleted: the ledger keeps pointing at them. Archived, they take no writes. */
-const setArchived = (archived: boolean) =>
-  writes(manage)
-    .route({
-      summary: archived
-        ? 'Archive a wallet so it takes no more points; its ledger stays'
-        : 'Restore an archived wallet so it takes points again',
-    })
-    .input(z.object({ id: Id }))
-    .output(Wallet)
-    .handler(async ({ input, context: { tx, member } }) => {
-      const wallet = one(
-        await tx
-          .update(loyaltyWallets)
-          .set({ archivedAt: archived ? new Date() : null })
-          .where(eq(loyaltyWallets.id, input.id))
-          .returning(walletColumns),
-      );
-
-      await audit(tx, member.userId, {
-        action: archived ? 'loyalty_wallet.archived' : 'loyalty_wallet.restored',
-        targetType: 'loyalty_wallet',
-        targetId: wallet.id,
-        label: wallet.name,
-      });
-
-      // Sales while it was archived left its tiers alone.
-      if (requalifies(undefined, wallet)) {
-        await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
-      }
-
-      return wallet;
-    });
-
-/** What a wallet's time settings, saved or not, mean in dates, and what its next reset does. */
-const preview = reads(view, manage)
-  .route({
-    summary: "Preview a wallet's reset, expiry and pending dates under time settings, saved or not",
-  })
-  .input(PreviewInput)
-  .output(PeriodPreview)
-  .handler(({ input, context: { tx, member } }) => periodPreview(tx, member.orgId, input));
-
-/** When the next period run is, what it will do, and how the last ones went. */
-const runs = reads(view, manage)
-  .route({
-    summary: 'Get when the next points release, expiry and reset run is and how the last ones went',
-  })
-  .output(RunStatus)
-  .handler(({ context: { tx } }) => runStatus(tx));
-
-/** How many owners each tier would hold now under tier settings, saved or not, and the window's dates. */
-const previewTiersOf = reads(view, manage)
-  .route({
-    summary: 'Preview how many owners each tier would hold under tier settings, saved or not',
-  })
-  .input(TierPreviewInput)
-  .output(TierPreview)
-  .handler(({ input, context: { tx } }) => previewTiers(tx, input));
-
-/** Requalifies every owner of the wallet now, in the background, a batch at a time. */
-const recalculateTiers = writes(manage)
-  .route({ summary: "Requalify every owner's tier in a wallet now, in the background" })
-  .input(z.object({ id: Id }))
-  .output(z.object({ queued: z.literal(true) }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const wallet = await walletFor(tx, input.id);
-
-    if (!requalifies(undefined, wallet)) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `${wallet.name}’s tiers don’t follow purchases`,
-      });
-    }
-
-    await queueRecalculation(tx, member.orgId, wallet.id, member.userId);
-    await audit(tx, member.userId, {
-      action: 'loyalty_wallet.tiers_recalculated',
-      targetType: 'loyalty_wallet',
-      targetId: wallet.id,
-      label: wallet.name,
-    });
-
-    return { queued: true as const };
-  });
-
-/** Where an account stands in each wallet whose tiers follow purchases: its measure and the next tier. */
-const tierProgressOf = reads(view)
-  .route({
-    summary: "Get an account's progress to the next tier in wallets whose tiers follow purchases",
-  })
-  .input(z.object({ accountId: Id }))
-  .output(TierProgress)
-  .handler(({ input, context: { tx } }) => tierProgress(tx, input.accountId));
-
-export const loyaltyWalletProcedures = {
-  list,
-  get,
-  create,
-  update,
-  archive: setArchived(true),
-  restore: setArchived(false),
-  preview,
-  runs,
-  previewTiers: previewTiersOf,
-  recalculateTiers,
-  tierProgress: tierProgressOf,
+  return data.map(ofCore);
 };
+
+/** Core's wallets for sales when `walletIds` names any; asks core only then. */
+export const walletsNamed = (orgId: string, walletIds: (string | null | undefined)[]) =>
+  walletIds.some(Boolean) ? salesWallets(orgId) : Promise.resolve([]);
+
+const refuse = (message: string, walletId: string) =>
+  new ORPCError('BAD_REQUEST', { message, data: { walletId } });
+
+/** A setting's wallet core still lists for sales, archived or not; refused with what to do. */
+export const listedWallet = (wallets: Wallet[], id: string) => {
+  const wallet = wallets.find((candidate) => candidate.id === id);
+
+  if (!wallet) {
+    throw refuse(
+      'This loyalty wallet is gone from erxes, or no longer lists Sales in its plugins: pick another, or add Sales to it in Settings › Loyalty',
+      id,
+    );
+  }
+
+  return wallet;
+};
+
+/**
+ * The wallet a save names, from `wallets`: one core still lists for sales, live, holding
+ * `ownerType`'s points when given. Anything else is refused with what to do.
+ */
+export const liveWallet = (wallets: Wallet[], id: string, ownerType?: OwnerType) => {
+  const wallet = listedWallet(wallets, id);
+
+  if (wallet.archived) throw refuse(`Loyalty wallet "${wallet.name}" is archived`, id);
+
+  if (ownerType && wallet.ownerType !== ownerType) {
+    throw refuse(`"${wallet.name}" holds ${wallet.ownerType} points, not ${ownerType} points`, id);
+  }
+
+  return wallet;
+};
+
+/** Centipoints of the wallet's smallest point: 100 for whole points, 10 for tenths, 1. */
+const unitOf = (wallet: Pick<Wallet, 'decimals'>) => 10 ** (2 - wallet.decimals);
+
+/**
+ * What paying `amount` money costs in the wallet's points, rounded up to its smallest point, as
+ * core charges a spend of that much. In integers: money is whole minor units.
+ */
+export const pointsFor = (amount: number, wallet: Pick<Wallet, 'decimals' | 'pointValue'>) => {
+  const unit = BigInt(unitOf(wallet));
+  const per = BigInt(wallet.pointValue) * unit;
+
+  return centiToPoints(Number(((BigInt(amount) * 100n + per - 1n) / per) * unit));
+};
+
+/** `points` rounded down to the wallet's precision, as core takes them (an earning floors). */
+export const walletPoints = (points: number, wallet: Pick<Wallet, 'decimals'>) => {
+  // Hundredths read from the number's own digits first: 0.29 is 29, never 28.99….
+  const centi = Math.floor(Math.round(points * 1_000_000) / 10_000);
+
+  return centiToPoints(centi - (centi % unitOf(wallet)));
+};
+
+/** The wallet's tiers members can still pick, lowest first. */
+export const liveTiers = (wallet: Pick<Wallet, 'tiers'>) =>
+  wallet.tiers.filter((tier) => !tier.deprecated).toSorted((a, b) => a.order - b.order);
+
+/** A tier's name, or its key when the wallet no longer has it. */
+export const tierName = (wallet: Pick<Wallet, 'tiers'>, key: string | null) =>
+  key ? (wallet.tiers.find((tier) => tier.key === key)?.name ?? key) : null;
+
+/** Where a tier sits; none sits below every tier. */
+export const tierOrder = (wallet: Pick<Wallet, 'tiers'>, key: string | null) =>
+  key ? (wallet.tiers.find((tier) => tier.key === key)?.order ?? -1) : -1;
+
+/** Refuses tier rules and rewards in a wallet whose tiers follow a measure in core. */
+export const assertTiersByHand = (wallet: Pick<Wallet, 'name' | 'tierMeasure'>) => {
+  if (wallet.tierMeasure) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: `"${wallet.name}" tiers follow what owners buy in core, so sales can’t set them`,
+    });
+  }
+};
+
+/** Members who pick wallets: on campaigns, rules, rewards, payment types and POS. */
+const picking = [
+  permission('loyalty.view'),
+  permission('loyalty_campaign.manage'),
+  permission('loyalty_assignment.manage'),
+  permission('voucher.manage'),
+  permission('coupon.manage'),
+  permission('pipeline.manage'),
+  permission('pos.manage'),
+] as const;
+
+/** Core's wallets that list sales, archived ones marked, for the forms that pick them. */
+const list = readsCore(...picking)
+  .route({
+    summary: "List core's loyalty wallets that list sales in their plugins, archived ones marked",
+  })
+  .output(z.array(Wallet))
+  .handler(({ context: { member } }) => salesWallets(member.orgId));
+
+export const loyaltyWalletProcedures = { list };

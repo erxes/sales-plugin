@@ -312,6 +312,8 @@ export const posOrders = table(
     index('sales_pos_orders_org_paid_idx').on(t.orgId, t.paidAt),
     index('sales_pos_orders_org_buyer_idx').on(t.orgId, t.buyerId),
     index('sales_pos_orders_org_number_idx').on(t.orgId, t.number),
+    // Loyalty's healing pass restates the orders changed lately (`modules/loyalty/scores/heal.ts`).
+    index('sales_pos_orders_org_updated_idx').on(t.orgId, t.updatedAt),
     foreignKey({
       columns: [t.orgId, t.posId],
       foreignColumns: [pos.orgId, pos.id],
