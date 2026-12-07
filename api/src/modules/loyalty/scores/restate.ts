@@ -89,18 +89,37 @@ const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Sett
     return [wallet ? { key, wanted } : { key, wanted, unpayable: GONE_WALLET }];
   });
 
-/** What the record earns under each campaign where it stands; a campaign that can't, is skipped. */
-const wantedEarns = async (orgId: string, target: Target, plan: Plan, wallets: Wallet[]) => {
+/**
+ * What the record earns under each campaign where it stands, on the basis each key first earned
+ * with; a campaign that can't, is skipped.
+ */
+const wantedEarns = async (
+  orgId: string,
+  target: Target,
+  plan: Plan,
+  wallets: Wallet[],
+  known: Settlement[],
+) => {
   const owner = plan.owner;
 
   if (!owner || plan.cleared) return [];
 
   const earned = await mapInSequence(plan.earns, async (campaignId) => {
-    const request: EarnRequest = { campaignId, owner, purchase: plan.purchase, target };
+    const kept = known.find(
+      (row) => row.direction === 'earn' && row.ruleRef === campaignId && sameOwner(row, owner),
+    );
+
+    const request: EarnRequest = {
+      campaignId,
+      owner,
+      purchase: plan.purchase,
+      target,
+      basis: kept?.earnBasis ?? null,
+    };
 
     try {
       const prepared = await prepareEarn(orgId, request, wallets);
-      const { points, amount } = await previewEarn(orgId, request, prepared);
+      const { points, amount, basis } = await previewEarn(orgId, request, prepared);
 
       const key: SettleKey = {
         ...target,
@@ -110,7 +129,7 @@ const wantedEarns = async (orgId: string, target: Target, plan: Plan, wallets: W
         ruleRef: campaignId,
       };
 
-      return [{ key, wanted: { points, amount: points ? amount : 0 } }];
+      return [{ key, wanted: { points, amount: points ? amount : 0, basis } }];
     } catch (error) {
       if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 
@@ -212,7 +231,7 @@ export const restate = async (orgId: string, target: Target, options: RestateOpt
 
   const asks = plan.owner && (spendsOf(plan).length || plan.earns.length || plan.tier);
   const wallets = asks ? await salesWallets(orgId) : [];
-  const earns = options.spendsOnly ? [] : await wantedEarns(orgId, target, plan, wallets);
+  const earns = options.spendsOnly ? [] : await wantedEarns(orgId, target, plan, wallets, known);
 
   const wanted = new Map<string, Want>(
     [...wantedSpends(target, plan, wallets, known), ...earns].map((want) => [

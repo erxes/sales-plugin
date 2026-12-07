@@ -2,7 +2,7 @@ import { passCoreError } from '@erxes/plugin-sdk';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { loyaltySettlements } from '#/db/schema/loyalty.ts';
+import { type EarnBasis, loyaltySettlements } from '#/db/schema/loyalty.ts';
 import { coveredProducts } from '#/modules/loyalty/coupons/check.ts';
 import type { Owner } from '../schemas.ts';
 import { liveWallet, salesWallets, type Wallet, walletPoints } from '../wallets.ts';
@@ -29,6 +29,8 @@ export interface EarnRequest {
   rowKeys?: string[] | null;
   /** None: points given on their own (an automation without a sale). */
   target: EarnTarget | null;
+  /** What the key first earned with: kept, so the purchase earns what it earned. */
+  basis?: EarnBasis | null;
 }
 
 /** The owner's tier in the wallet, as core holds it. */
@@ -131,7 +133,7 @@ const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) =>
   const { campaign, wallet } = prepared;
   const table = campaign.earnTable;
   const { items, totalAmount, paidAmount } = request.purchase;
-  const nothing = { points: 0, amount: totalAmount, breakdown: [] };
+  const nothing = { points: 0, amount: totalAmount, breakdown: [], basis: null };
 
   if (!table.rows.length) return { ...nothing, skips: NO_ROWS };
 
@@ -162,10 +164,15 @@ const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) =>
       [...prepared.rows].map(([key, set]) => [key, sumOf(set)] as const),
     ),
     source: request.target?.targetType ?? null,
-    firstPurchase: table.rows.some((row) => row.conditions.firstPurchase)
-      ? await isFirstPurchase(tx, request)
-      : false,
+    // Decided when the key first earns, and kept: a later purchase never makes this one later.
+    firstPurchase:
+      request.basis?.firstPurchase ??
+      (table.rows.some((row) => row.conditions.firstPurchase)
+        ? await isFirstPurchase(tx, request)
+        : false),
   };
+
+  const basis: EarnBasis = { firstPurchase: ctx.firstPurchase };
 
   const earned = evaluateEarnTable(table, ctx, request.rowKeys);
   const points = walletPoints(earned.total, wallet);
@@ -177,10 +184,11 @@ const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) =>
       amount,
       breakdown: [],
       skips: explainEmptyEarn(table, ctx, request.rowKeys),
+      basis,
     };
   }
 
-  return { points, amount, breakdown: earned.breakdown, skips: [] };
+  return { points, amount, breakdown: earned.breakdown, skips: [], basis };
 };
 
 /** `evaluateEarn` in its own transaction: what a purchase would earn, saving nothing. */

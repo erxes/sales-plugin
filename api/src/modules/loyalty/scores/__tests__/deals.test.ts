@@ -10,9 +10,9 @@ import {
   tierIn,
   tiersOf,
 } from '#/test/fake-loyalty-reads.ts';
-import { deliverQueued } from '#/test/jobs.ts';
+import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
-import { campaignIn, dealIn } from './helpers.ts';
+import { campaignIn, dealIn, earnRow, tableOf } from './helpers.ts';
 
 // A deal's points follow it into core: a job, queued with the change, restates what the deal
 // earns with core's settle once the change commits, and core retries it until it lands. A deal
@@ -40,6 +40,8 @@ afterAll(app.close);
 /** Core's queue delivering the restate jobs sales queued that never got through; their statuses. */
 const settleJobs = (orgId: string, attempt = 1) =>
   deliverQueued(app, orgId, 'loyalty.settle', attempt);
+
+const heal = (orgId: string) => deliverScheduled(app, orgId, 'loyalty.heal');
 
 describe('deal points in core', () => {
   it('earns for a copy standing where deals earn, apart from the original', async () => {
@@ -250,5 +252,45 @@ describe('deal points in core', () => {
       code: 'BAD_REQUEST',
       message: notListed,
     });
+  });
+
+  it('keeps a first purchase’s bonus once a later deal of the customer earns', async () => {
+    const org = 'org-sd-first';
+    const client = clientAs(org);
+
+    const { wallet, campaign } = await campaignIn(client, org, 10, {
+      earnTable: tableOf([
+        earnRow('base', 'percent', { all: 10 }),
+        earnRow('bonus', 'fixed', { all: 100 }, { conditions: { firstPurchase: true } }),
+      ]),
+    });
+
+    const { deal, open, won, customer, tea } = await dealIn(client, org, campaign);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+
+    // 10% of 20_000 is 20 points, and the first purchase's 100.
+    expect(pointsOf(org, customer, wallet.id)).toBe(120);
+
+    const second = await client.deals.create({
+      stageId: open,
+      name: 'Second order',
+      customerId: customer.id,
+      lines: [{ productId: tea.id, quantity: 2 }],
+    });
+
+    await client.deals.move({ id: second.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(140);
+
+    // The hourly pass restates both deals (changed within 3 hours); nothing about them changed.
+    expect(await heal(org)).toBe(204);
+
+    expect(movesOf(org, customer)).toEqual([
+      ['earn', 120],
+      ['earn', 20],
+    ]);
+    expect(pointsOf(org, customer, wallet.id)).toBe(140);
   });
 });

@@ -199,11 +199,21 @@ const pointsAhead = (orgId: string, read: Read, wallets: Wallet[]) => {
 
       if (!owner) return { ...base, points: null, skips: [], error: null };
 
+      // What the key first earned with, as a restate reads it.
+      const kept = read.standing.find(
+        (row) =>
+          row.direction === 'earn' &&
+          row.ruleRef === campaign.campaignId &&
+          row.ownerType === owner.ownerType &&
+          row.ownerId === owner.ownerId,
+      );
+
       const request: EarnRequest = {
         campaignId: campaign.campaignId,
         owner,
         purchase: read.purchase,
         target: { targetType: 'deal', targetId: read.deal.id },
+        basis: kept?.earnBasis ?? null,
       };
 
       try {

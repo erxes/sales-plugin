@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, numeric, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { index, jsonb, numeric, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { id, money, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 
@@ -24,6 +24,14 @@ export type SettledTarget = (typeof SETTLED_TARGETS)[number];
 export const SETTLE_DIRECTIONS = ['earn', 'spend'] as const;
 
 export type SettleDirection = (typeof SETTLE_DIRECTIONS)[number];
+
+/**
+ * What an earning key was first worked out with, kept so a restate earns the purchase what it
+ * earned: whether it was the owner's first purchase under the campaign.
+ */
+export interface EarnBasis {
+  firstPurchase: boolean;
+}
 
 /**
  * What a deal or POS order stands at in core, per key of core's `loyalty.settle`: the wallet,
@@ -56,6 +64,8 @@ export const loyaltySettlements = table(
     wantedAt: timestamp({ withTimezone: true }),
     /** Why core refused the last change of the key; null once it took one. */
     error: text(),
+    /** An earning's basis, decided when the key first earned; null for a payment. */
+    earnBasis: jsonb().$type<EarnBasis>(),
     updatedAt: updatedAt(),
   },
   (t) => [

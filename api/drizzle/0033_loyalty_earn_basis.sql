@@ -1,0 +1,1 @@
+ALTER TABLE "sales_loyalty_settlements" ADD COLUMN "earn_basis" jsonb;

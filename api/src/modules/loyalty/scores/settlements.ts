@@ -4,6 +4,7 @@ import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import {
+  type EarnBasis,
   loyaltySettlements,
   type OwnerType,
   type SettleDirection,
@@ -73,7 +74,10 @@ const keep = (
   orgId: string,
   key: SettleKey,
   values: Partial<
-    Pick<typeof s.$inferInsert, 'points' | 'amount' | 'wantedAmount' | 'wantedAt' | 'error'>
+    Pick<
+      typeof s.$inferInsert,
+      'points' | 'amount' | 'wantedAmount' | 'wantedAt' | 'error' | 'earnBasis'
+    >
   >,
 ) =>
   withOrg(orgId, async (tx) => {
@@ -132,6 +136,8 @@ export interface Wanted {
   amount: number;
   /** A payment's sale total, which the wallet's share rule reads. */
   totalAmount?: number;
+  /** An earning's basis, kept with the key once it earns. */
+  basis?: EarnBasis | null;
 }
 
 /** Keeps why the key could not be set, without asking core. */
@@ -165,7 +171,13 @@ export const settleKey = async (orgId: string, key: SettleKey, wanted: Wanted) =
       })
       .catch(passCoreError('loyalty'));
 
-    await keep(orgId, key, { points: result.points, amount: wanted.amount, error: null });
+    await keep(orgId, key, {
+      points: result.points,
+      amount: wanted.amount,
+      error: null,
+      // The basis a key first earned with stays; a key that earns nothing keeps none.
+      ...(wanted.basis !== undefined && { earnBasis: result.points ? wanted.basis : null }),
+    });
 
     return { refused: null, points: result.points };
   } catch (error) {
