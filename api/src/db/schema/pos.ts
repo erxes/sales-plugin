@@ -322,6 +322,32 @@ export const posOrders = table(
   ],
 );
 
+/**
+ * The id a till's order takes in sales, given before the till pushes it: the till took the
+ * order's points in core under it while the cashier took the payment
+ * (`modules/loyalty/scores/tillPaying.ts`). The push saves the new order with it.
+ */
+export const posOrderIds = table(
+  'pos_order_ids',
+  {
+    /** The id the order takes once pushed. */
+    id: id(),
+    orgId: orgId(),
+    posId: text().notNull(),
+    /** The order's id on the till. */
+    clientId: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('sales_pos_order_ids_org_client_key').on(t.orgId, t.posId, t.clientId),
+    foreignKey({
+      columns: [t.orgId, t.posId],
+      foreignColumns: [pos.orgId, pos.id],
+      name: 'sales_pos_order_ids_pos_fk',
+    }).onDelete('cascade'),
+  ],
+);
+
 /** A product on an order. */
 export const posOrderLines = table(
   'pos_order_lines',

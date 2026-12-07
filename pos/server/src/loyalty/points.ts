@@ -1,20 +1,21 @@
 import { ORPCError } from '@orpc/server';
 import {
   paymentWallet,
-  type PosSpendCheck,
-  PosSpendCheckAnswer,
+  type PosSpend,
+  PosSpendAnswer,
   type PosSpendLimit,
   PosSpendLimitAnswer,
 } from '@sales/api/pos-client';
 import type { z } from 'zod';
 import { callSales, needsInternet } from '#/configs/cloud.ts';
+import { logger } from '#/logger.ts';
 import { type OrderDetail, paidSum } from '#/orders/queries.ts';
 import type { Till } from '#/orders/save.ts';
 import type { PaidAmount } from '#/orders/shapes.ts';
 
 // Paying with the buyer's points. Erxes keeps the balances and each wallet's spending rules, so
-// the till asks the sales API what an order may pay and checks a payment before it takes it;
-// erxes takes the points once the paid order is pushed. Needs the internet.
+// the till asks the sales API what an order may pay, and erxes takes the points as the cashier
+// takes the payment: two tills never spend the same points. Needs the internet.
 
 /** Whether the payment pays with a wallet's points rather than money. */
 export const paysWithPoints = (payment: Pick<PaidAmount, 'type'>) =>
@@ -57,24 +58,44 @@ export const pointsLimit = async (till: Till, order: OrderDetail, type: string) 
   return { ...limit, maxAmount: Math.max(0, Math.min(more, left)) };
 };
 
-/**
- * Refuses points payments the wallet's rules or the buyer's balance don't allow, checking all the
- * order would pay with each wallet by the check its push runs, so erxes takes what the till took.
- */
-export const checkPointsPayments = async (till: Till, order: OrderDetail, adding: PaidAmount[]) => {
-  const types = [...new Set(adding.filter(paysWithPoints).map((paid) => paid.type))];
+/** Sets what erxes holds for the order's payments with the type: all of them, `amount`. */
+const spend = (till: Till, order: OrderDetail, type: string, amount: number) => {
+  const body: z.input<typeof PosSpend> = {
+    ...spendingOf(order, type),
+    orderClientId: order.id,
+    amount,
+  };
 
-  await Promise.all(
-    types.map((type) => {
-      const body: z.input<typeof PosSpendCheck> = {
-        ...spendingOf(order, type),
-        amount: paidWith(order.paidAmounts, type) + paidWith(adding, type),
-      };
-
-      return online(callSales(till.token, '/loyalty/spend-check', PosSpendCheckAnswer, body));
-    }),
-  );
+  return online(callSales(till.token, '/loyalty/spend', PosSpendAnswer, body));
 };
+
+/** The points payment types among the payments. */
+const pointsTypes = (payments: PaidAmount[]) => [
+  ...new Set(payments.filter(paysWithPoints).map((paid) => paid.type)),
+];
+
+/**
+ * Takes the points payments in erxes as the cashier takes them: all the order would pay with each
+ * wallet. Erxes refusing (the wallet's rules, the buyer's balance, another till took them) or no
+ * internet refuses the payment.
+ */
+export const takePoints = (till: Till, order: OrderDetail, adding: PaidAmount[]) =>
+  Promise.all(
+    pointsTypes(adding).map((type) =>
+      spend(till, order, type, paidWith(order.paidAmounts, type) + paidWith(adding, type)),
+    ),
+  );
+
+/**
+ * Gives back the points the order's payments took, as they are cleared. Without the internet erxes
+ * gives them back once the order is pushed, or within the hour when it never is.
+ */
+export const givePointsBack = (till: Till, order: OrderDetail) =>
+  Promise.all(pointsTypes(order.paidAmounts).map((type) => spend(till, order, type, 0))).catch(
+    (error: unknown) => {
+      logger.warn({ err: error, orderId: order.id }, 'points payments wait to be given back');
+    },
+  );
 
 /**
  * Refuses a return that gives points back as money: erxes gives the points back to their wallet

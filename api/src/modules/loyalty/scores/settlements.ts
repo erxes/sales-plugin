@@ -104,19 +104,24 @@ export const lease = (orgId: string, keys: { key: SettleKey; amount: number }[])
 /** How long a save owns the payments it leased; past it, the healing pass takes over. */
 export const LEASE_MS = 10 * 60_000;
 
-/** In the save's transaction: its payments now stand, so the jobs may restate them again. */
-export const releaseLeases = (tx: Tx, target: Target) =>
-  tx
+/**
+ * In the save's transaction: its payments now stand, so the jobs may restate them again. A key
+ * paid back to zero is forgotten.
+ */
+export const releaseLeases = async (tx: Tx, target: Target) => {
+  const spends = and(
+    eq(s.targetType, target.targetType),
+    eq(s.targetId, target.targetId),
+    eq(s.direction, 'spend'),
+  );
+
+  await tx
     .update(s)
     .set({ wantedAmount: null, wantedAt: null })
-    .where(
-      and(
-        eq(s.targetType, target.targetType),
-        eq(s.targetId, target.targetId),
-        eq(s.direction, 'spend'),
-        isNotNull(s.wantedAt),
-      ),
-    );
+    .where(and(spends, isNotNull(s.wantedAt)));
+
+  await tx.delete(s).where(and(spends, eq(s.points, 0), isNull(s.error), isNull(s.wantedAt)));
+};
 
 /** Clears the leases of keys whose save is over, its payments restored; a key at zero goes. */
 export const dropLeases = (orgId: string, keys: SettleKey[]) =>

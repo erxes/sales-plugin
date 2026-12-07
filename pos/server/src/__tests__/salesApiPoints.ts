@@ -11,15 +11,16 @@ const SpendQuery = z.object({
   ownerId: z.string(),
   paymentType: z.string(),
   totalAmount: z.number(),
+  orderClientId: z.string().optional(),
   amount: z.number().optional(),
 });
 
 /**
- * What the hub asked `/pos-client/loyalty/spend-check`, in order; `down` drops the spending
- * routes' connections, as with no internet. Tests change it.
+ * What the hub took with `/pos-client/loyalty/spend`, in order; `down` drops the spending routes'
+ * connections, as with no internet. Tests change it.
  */
-export const spending: { checks: z.infer<typeof SpendQuery>[]; down: boolean } = {
-  checks: [],
+export const spending: { takes: z.infer<typeof SpendQuery>[]; down: boolean } = {
+  takes: [],
   down: false,
 };
 
@@ -67,14 +68,14 @@ export const pointsRoutes = (app: Express, buyerId: string) => {
     },
   }));
 
-  route('/pos-client/loyalty/spend-check', (query, balance) => {
-    spending.checks.push(query);
-
+  route('/pos-client/loyalty/spend', (query, balance) => {
     const points = (query.amount ?? 0) / POINTS.pointValue;
+
+    if (points <= balance) spending.takes.push(query);
 
     return points > balance
       ? {
-          status: 400,
+          status: 409,
           body: {
             message: `Not enough points: ${String(balance)} available, ${String(points)} needed`,
           },

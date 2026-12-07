@@ -1,5 +1,5 @@
 import type * as Sdk from '@erxes/plugin-sdk';
-import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
 import { loyaltySettlements } from '#/db/schema/loyalty.ts';
@@ -7,11 +7,11 @@ import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { addWallet, givePoints } from '#/test/fake-loyalty-reads.ts';
-import { deliverQueued } from '#/test/jobs.ts';
+import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 
-// A till's sale paid with points: the till is told what points may pay, checks the payment
-// before it takes it, and core takes the points the push names.
+// A till's sale paid with points: the till is told what points may pay, and core takes the points
+// as the cashier takes the payment, under the id the order takes in sales once pushed.
 
 // Core signs each job; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -32,7 +32,19 @@ const app = await startApp();
 
 afterAll(app.close);
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 const settleJobs = (orgId: string) => deliverQueued(app, orgId, 'loyalty.settle');
+
+const heal = (orgId: string) => deliverScheduled(app, orgId, 'loyalty.heal');
+
+/** Past the 10-minute lease: the healing pass takes over a till's order never pushed. */
+const afterLease = () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(Date.now() + 11 * 60_000));
+};
 
 const Saved = z.object({
   orders: z.array(
@@ -43,7 +55,10 @@ const Saved = z.object({
 const Limit = z.object({ status: z.literal(200), json: z.object({ maxAmount: z.number() }) });
 
 /** A request the API refused, with why. */
-const Refused = z.object({ status: z.literal(400), json: z.object({ message: z.string() }) });
+const Refused = z.object({
+  status: z.union([z.literal(400), z.literal(409)]),
+  json: z.object({ message: z.string() }),
+});
 
 /** A till taking `wallet`'s points; the customer holds 50 of them. */
 const tillWith = async (orgId: string, wallet: { id: string }) => {
@@ -80,7 +95,14 @@ const tillWith = async (orgId: string, wallet: { id: string }) => {
 
   const sale = { ...ownerOf(customer), paymentType: points, totalAmount: 10_000 };
 
-  return { customer, token, sale, order, push };
+  /** The till takes the points of `amount` paid for its order `orderClientId`. */
+  const take = (orderClientId: string, amount: number) =>
+    app.callPos(token, '/loyalty/spend', { ...sale, orderClientId, amount });
+
+  const refusal = async (orderClientId: string, amount: number) =>
+    Refused.parse(await take(orderClientId, amount)).json.message;
+
+  return { customer, token, sale, order, push, take, refusal };
 };
 
 describe('a till’s sale paid with points', () => {
@@ -93,29 +115,20 @@ describe('a till’s sale paid with points', () => {
       spendRules: { minBalance: null, maxShare: 20, step: null },
     });
 
-    const { customer, token, sale, order, push } = await tillWith(org, wallet);
+    const { customer, token, sale, order, push, take, refusal } = await tillWith(org, wallet);
 
     const { maxAmount } = Limit.parse(await app.callPos(token, '/loyalty/spend-limit', sale)).json;
 
     expect(maxAmount).toBe(1_800);
-
-    expect(await app.callPos(token, '/loyalty/spend-check', { ...sale, amount: 1_800 })).toEqual({
-      status: 200,
-      json: { points: 6 },
-    });
-
-    const refused = Refused.parse(
-      await app.callPos(token, '/loyalty/spend-check', { ...sale, amount: 2_000 }),
-    );
-
-    expect(refused.json.message).toContain('at most 1800');
+    expect(await refusal('a', 2_000)).toContain('at most 20%');
+    expect(await take('a', maxAmount)).toEqual({ status: 200, json: { points: 6 } });
 
     const [saved] = await push(order('a', maxAmount));
 
     expect(saved?.error).toBeUndefined();
     await settleJobs(org);
 
-    // Core took what the till was told it may take, and refused nothing.
+    // Core took what the till was told it may take, once, and refused nothing.
     const kept = await withOrg(org, (tx) =>
       tx.select({ error: loyaltySettlements.error }).from(loyaltySettlements),
     );
@@ -123,5 +136,52 @@ describe('a till’s sale paid with points', () => {
     expect(kept).toEqual([{ error: null }]);
     expect(movesOf(org, customer)).toEqual([['spend', -6]]);
     expect(pointsOf(org, customer, wallet.id)).toBe(44);
+  });
+
+  it('never lets two tills take the same points', async () => {
+    const org = 'org-tp-two';
+    const wallet = addWallet(org);
+    const { customer, order, push, take, refusal } = await tillWith(org, wallet);
+
+    // One till takes 40 of the customer's 50 points as its cashier takes the payment.
+    expect(await take('a', 4_000)).toEqual({ status: 200, json: { points: 40 } });
+    expect(pointsOf(org, customer, wallet.id)).toBe(10);
+
+    // Another till's sale for the same customer can't pay with them.
+    expect(await refusal('b', 4_000)).toContain('not enough points');
+
+    const [saved] = await push(order('a', 4_000));
+
+    expect(saved?.error).toBeUndefined();
+    await settleJobs(org);
+
+    // The push names the points the till took: core spends them once.
+    expect(movesOf(org, customer)).toEqual([['spend', -40]]);
+    expect(pointsOf(org, customer, wallet.id)).toBe(10);
+  });
+
+  it('gives back points a cashier cleared, and those of an order never pushed', async () => {
+    const org = 'org-tp-back';
+    const wallet = addWallet(org);
+    const { customer, take } = await tillWith(org, wallet);
+
+    await take('a', 3_000);
+    await take('a', 0);
+    expect(pointsOf(org, customer, wallet.id)).toBe(50);
+
+    // The till took 20 points for an order it never pushed: the healing pass gives them back.
+    await take('b', 2_000);
+    expect(await heal(org)).toBe(204);
+    expect(pointsOf(org, customer, wallet.id)).toBe(30);
+
+    afterLease();
+    expect(await heal(org)).toBe(204);
+    expect(pointsOf(org, customer, wallet.id)).toBe(50);
+    expect(movesOf(org, customer)).toEqual([
+      ['spend', -30],
+      ['refund_spend', 30],
+      ['spend', -20],
+      ['refund_spend', 20],
+    ]);
   });
 });

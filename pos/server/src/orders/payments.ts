@@ -8,7 +8,12 @@ import { db } from '#/db/client.ts';
 import { logger } from '#/logger.ts';
 import { logOrder } from '#/logs/write.ts';
 import { orderItems, orders, SALE_TYPES } from '#/db/schema.ts';
-import { checkPointsPayments, checkPointsReturned, paysWithPoints } from '#/loyalty/points.ts';
+import {
+  checkPointsReturned,
+  givePointsBack,
+  paysWithPoints,
+  takePoints,
+} from '#/loyalty/points.ts';
 import { pushOutbox } from '#/sync/push.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
@@ -53,7 +58,7 @@ export const addPayment = (till: Till, input: z.infer<typeof AddPayment>) =>
       throw new ORPCError('BAD_REQUEST', { message: 'Төлөх дүн захиалгын дүнгээс их байна' });
     }
 
-    await checkPointsPayments(till, order, input.paidAmounts);
+    await takePoints(till, order, input.paidAmounts);
 
     await db
       .update(orders)
@@ -69,7 +74,7 @@ export const addPayment = (till: Till, input: z.infer<typeof AddPayment>) =>
 /** Takes the payments off an unpaid order, to pay it another way. */
 export const clearPayments = (till: Till, id: string) =>
   changed(till, id, async (found) => {
-    unpaid(found);
+    await givePointsBack(till, unpaid(found));
     await db
       .update(orders)
       .set({ cashAmount: 0, mobileAmount: 0, paidAmounts: [], updatedAt: new Date() })

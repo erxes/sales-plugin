@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { pointsToCenti } from '@erxes/core-contract';
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
@@ -10,7 +9,7 @@ import { pos } from '#/db/schema/pos.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import type { PosLoyaltyAccount } from '#/modules/pos/client/contract.ts';
 import type { PosRef } from '#/modules/pos/client/config.ts';
-import { pushedOrderId } from '#/modules/pos/pos.service.ts';
+import { lockOrder, pushedOrderId, tillOrderId } from '#/modules/pos/pos.service.ts';
 import { found } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
 import { liveWallet, pointsFor, salesWallets, tierName } from '../wallets.ts';
@@ -21,14 +20,15 @@ import { paidOn, spendLimit } from './recordPoints.ts';
 import type {
   PosEarnPreview,
   PosEarnPreviewAnswer,
-  PosSpendCheck,
-  PosSpendCheckAnswer,
+  PosSpend,
+  PosSpendAnswer,
   PosSpendLimit,
   SpendLimit,
 } from './schemas.ts';
+import { lease, type SettleKey, settleKey } from './settlements.ts';
 
 // What a POS till asks of loyalty while taking an order: the buyer's points in core, how much of
-// the order a wallet's payment type may pay, and whether a payment it is about to take may.
+// the order a wallet's payment type may pay, and the points of a payment it takes.
 
 /** The buyer's account in core: each wallet's balance, pending points, tier and what expires soon. */
 export const posOwnerSummary = async (
@@ -107,35 +107,38 @@ export const posSpendLimit = async (
   input: z.infer<typeof PosSpendLimit>,
 ): Promise<z.input<typeof SpendLimit>> => (await spending(ref, input)).limit;
 
-const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
-
 /**
- * The points a payment the till is about to take costs, or BAD_REQUEST saying why core would
- * refuse it once the order is pushed: the most the wallet's rules and the buyer's points allow,
- * and whole steps. Writes nothing.
+ * Takes the points of a payment the till is taking, in core, now: the order's key is settled to
+ * all it pays from the wallet, under the id the order has or will take in sales, and leased until
+ * the push saves the order paid. Two tills can't take the same points; core refusing answers the
+ * till why, and out of reach, points can't pay. Left unpushed, the healing pass gives them back.
  */
-export const posSpendCheck = async (
+export const posSpend = async (
   ref: PosRef,
-  input: z.infer<typeof PosSpendCheck>,
-): Promise<z.input<typeof PosSpendCheckAnswer>> => {
-  const { wallet, limit } = await spending(ref, input);
+  input: z.infer<typeof PosSpend>,
+): Promise<z.input<typeof PosSpendAnswer>> => {
+  const { walletId, owner, orderId } = await withOrg(ref.orgId, async (tx) => {
+    await lockOrder(tx, ref.posId, input.orderClientId);
 
-  if (!input.amount) return { points: 0 };
+    const paying = await posSpending(tx, ref.posId, input);
 
-  if (input.amount > limit.maxAmount) {
-    throw refuse(
-      limit.maxAmount > 0
-        ? `Points can pay at most ${limit.maxAmount} of this order`
-        : `Points can't pay for this order (${limit.blocked ?? 'empty'})`,
-    );
-  }
+    return { ...paying, orderId: await tillOrderId(tx, ref, input.orderClientId) };
+  });
 
+  const wallet = liveWallet(await salesWallets(ref.orgId), walletId, owner.ownerType);
+  const target = { targetType: 'pos_order', targetId: orderId } as const;
+  const key: SettleKey = { ...target, walletId, ...owner, direction: 'spend', ruleRef: '' };
   const points = pointsFor(input.amount, wallet);
-  const step = wallet.spendRules.step;
 
-  if (step !== null && (pointsToCenti(points) ?? 0) % (pointsToCenti(step) ?? 1) !== 0) {
-    throw refuse(`Points are spent in multiples of ${step}`);
-  }
+  await lease(ref.orgId, [{ key, amount: input.amount }]);
+
+  const { refused } = await settleKey(ref.orgId, key, {
+    points,
+    amount: input.amount,
+    totalAmount: input.totalAmount,
+  });
+
+  if (refused) throw refused;
 
   return { points };
 };

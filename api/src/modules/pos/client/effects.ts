@@ -1,4 +1,5 @@
 import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
+import { releaseLeases } from '#/modules/loyalty/scores/settlements.ts';
 import { EVENTS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
@@ -78,8 +79,13 @@ export const orderEffects = async (
   }
 
   // What it paid with points and earns stands in core once it is paid; a return takes it back.
+  // The points the till took while the cashier took the payment stand now: the restate owns them.
   if (changes.paid || changes.returned) {
-    await queueRestate(tx, ref.orgId, { targetType: 'pos_order', targetId: saved.id });
+    const target = { targetType: 'pos_order', targetId: saved.id } as const;
+
+    if (changes.paid) await releaseLeases(tx, target);
+
+    await queueRestate(tx, ref.orgId, target);
   }
 
   if (changes.returned) {

@@ -166,8 +166,8 @@ export { PosCouponCheck, PosCouponChecked } from '#/modules/loyalty/coupons/sche
 export {
   PosEarnPreview,
   PosEarnPreviewAnswer,
-  PosSpendCheck,
-  PosSpendCheckAnswer,
+  PosSpend,
+  PosSpendAnswer,
   PosSpendLimit,
   SpendLimit as PosSpendLimitAnswer,
 } from '#/modules/loyalty/scores/schemas.ts';

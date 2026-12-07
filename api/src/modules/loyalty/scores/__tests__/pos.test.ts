@@ -41,8 +41,11 @@ const Saved = z.object({
   ),
 });
 
-/** A request the API refused, with why. */
-const Refused = z.object({ status: z.literal(400), json: z.object({ message: z.string() }) });
+/** A request the API refused, with why: its own check, or core's. */
+const Refused = z.object({
+  status: z.union([z.literal(400), z.literal(409)]),
+  json: z.object({ message: z.string() }),
+});
 
 /** A till earning 10% of what is paid with money, and taking points for half a sale; 50 held. */
 const setUp = async (orgId: string) => {
@@ -226,25 +229,31 @@ describe('POS order points in core', () => {
     expect(nobody).toEqual({ status: 200, json: { account: null } });
   });
 
-  it('checks a points payment the till is about to take, writing nothing', async () => {
+  it('takes the points of a payment as the till takes it, refusing what core refuses', async () => {
     const org = 'org-sp5';
     const { customer, wallet, token, points } = await setUp(org);
-    const sale = { ...ownerOf(customer), paymentType: points, totalAmount: 6_000 };
 
-    const check = (body: Record<string, unknown>) =>
-      app.callPos(token, '/loyalty/spend-check', { ...sale, ...body });
+    const sale = {
+      ...ownerOf(customer),
+      paymentType: points,
+      totalAmount: 6_000,
+      orderClientId: 'a',
+    };
+
+    const take = (body: Record<string, unknown>) =>
+      app.callPos(token, '/loyalty/spend', { ...sale, ...body });
 
     const refusal = async (body: Record<string, unknown>) =>
-      Refused.parse(await check(body)).json.message;
-
-    expect(await check({ amount: 2_000 })).toEqual({ status: 200, json: { points: 20 } });
+      Refused.parse(await take(body)).json.message;
 
     // Points pay half a sale at most, and no more than the 50 the customer holds.
-    expect(await refusal({ amount: 4_000 })).toContain('at most 3000');
-    expect(await refusal({ totalAmount: 20_000, amount: 6_000 })).toContain('at most 5000');
+    expect(await refusal({ amount: 4_000 })).toContain('at most 50%');
+    expect(await refusal({ totalAmount: 20_000, amount: 6_000 })).toContain('not enough points');
     expect(await refusal({ paymentType: 'cash', amount: 1 })).toContain('not a points payment');
     expect(pointsOf(org, customer, wallet.id)).toBe(50);
-    expect(loyaltyCalls(org, 'spend')).toEqual([]);
+
+    expect(await take({ amount: 2_000 })).toEqual({ status: 200, json: { points: 20 } });
+    expect(pointsOf(org, customer, wallet.id)).toBe(30);
   });
 
   it('refuses a wallet its POS doesn’t take, though the buyer holds its points', async () => {
@@ -258,7 +267,7 @@ describe('POS order points in core', () => {
 
     for (const [path, body] of [
       ['/loyalty/spend-limit', sale],
-      ['/loyalty/spend-check', { ...sale, amount: 1_000 }],
+      ['/loyalty/spend', { ...sale, orderClientId: 'a', amount: 1_000 }],
     ] as const) {
       expect(Refused.parse(await app.callPos(token, path, body)).json.message).toContain(
         'not a points payment of this POS',

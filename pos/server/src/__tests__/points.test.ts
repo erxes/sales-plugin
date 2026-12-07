@@ -30,7 +30,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   answer.status = 200;
   pushed.orders = [];
-  spending.checks.length = 0;
+  spending.takes.length = 0;
   spending.down = false;
   await db.delete(poses);
 });
@@ -56,8 +56,9 @@ describe('paying with points', () => {
       api.orders.addPayment({ id: order.id, paidAmounts: points(800_000) }),
     ).rejects.toThrow('Not enough points');
 
-    // Each check is of all the order would pay with the wallet.
-    expect(spending.checks.map((check) => check.amount)).toEqual([500_000, 1_300_000]);
+    // Each take is of all the order would pay with the wallet; the refused one took nothing.
+    expect(spending.takes.map((take) => take.amount)).toEqual([500_000]);
+    expect(spending.takes.map((take) => take.orderClientId)).toEqual([order.id]);
     expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual(points(500_000));
   });
 
@@ -76,6 +77,17 @@ describe('paying with points', () => {
     await expect(
       api.orders.addPayment({ id: order.id, paidAmounts: points(100_000) }),
     ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual([]);
+  });
+
+  it('gives the points back when the cashier clears the payments', async () => {
+    const api = await till(POS);
+    const order = await api.orders.save(sale);
+
+    await api.orders.addPayment({ id: order.id, paidAmounts: points(500_000) });
+    await api.orders.clearPayments({ id: order.id });
+
+    expect(spending.takes.map((take) => take.amount)).toEqual([500_000, 0]);
     expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual([]);
   });
 

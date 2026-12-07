@@ -205,10 +205,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       what the sale earns (`/pos-client/loyalty/owner`, `/pos-client/loyalty/earn-preview`), online
       only. `poscLoyaltyPreview` is `orders.preview`
 - [x] Paying with points (new; the old client had none): the payment dialog offers the POS's wallet
-      payment types with what the buyer's points may pay (`/pos-client/loyalty/spend-limit`); the
-      hub checks each points payment with the push's own check (`/pos-client/loyalty/spend-check`)
-      before it takes it, sends the paid order at once so the next sale can't spend the same points,
-      drops the points part when the buyer changes, and returns it only as points
+      payment types with what the buyer's points may pay (`/pos-client/loyalty/spend-limit`); erxes
+      takes the points as the cashier takes the payment (`/pos-client/loyalty/spend`, online only),
+      so two tills never spend the same points, and gives them back when the payments are cleared;
+      the hub drops the points part when the buyer changes, and returns it only as points
 - [ ] Vouchers (`/pos-client/vouchers/buyer`, `/pos-client/vouchers/check`): sales has them; the
       till doesn't pick one yet
 - [x] Product search and categories (`poscProducts`, `poscProductCategories`)

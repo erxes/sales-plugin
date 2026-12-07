@@ -239,6 +239,13 @@
       "when": 1796626162943,
       "tag": "0033_loyalty_earn_basis",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796627745170,
+      "tag": "0034_pos_order_ids",
+      "breakpoints": true
     }
   ]
 }

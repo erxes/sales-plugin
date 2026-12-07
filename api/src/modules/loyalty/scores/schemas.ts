@@ -240,11 +240,17 @@ export const PosSpendLimit = Owner.extend({
   orderClientId: z.string().trim().min(1).max(100).optional(),
 });
 
-/** A points payment the till is about to take: `amount` is all the sale pays from the wallet. */
-export const PosSpendCheck = PosSpendLimit.extend({ amount: z.number().min(0).max(1e13) });
+/**
+ * A points payment the till is taking: `amount` is all the order pays from the wallet now (0
+ * gives it all back), and `orderClientId` the order's id on the till.
+ */
+export const PosSpend = PosSpendLimit.extend({
+  amount: z.number().min(0).max(1e13),
+  orderClientId: z.string().trim().min(1).max(100),
+});
 
-/** The points that payment costs. */
-export const PosSpendCheckAnswer = z.object({ points: z.number() });
+/** The points core holds for the order's payments from the wallet. */
+export const PosSpendAnswer = z.object({ points: z.number() });
 
 /** What the sale earns under the POS's earning campaign; null when the POS earns nothing. */
 export const PosEarnPreviewAnswer = z.object({
