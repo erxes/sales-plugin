@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { customerIn, walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, tiersOf } from '#/test/fake-loyalty-reads.ts';
+import { customerIn } from '../../__tests__/helpers.ts';
 import { type Client, earnRow, tableOf } from './helpers.ts';
 
 // A wallet of ₮1 (100 in the smallest unit) a point: 10_000 is 100 points of money.
@@ -17,7 +18,7 @@ const previewOf = async (
 describe('score campaign earning table', () => {
   it('turns each value type into points at the wallet rate', async () => {
     const client = clientAs('org-se1');
-    const wallet = await walletIn(client);
+    const wallet = addWallet('org-se1');
 
     const cases = [
       [earnRow('base', 'percent', { all: 5 })],
@@ -38,7 +39,7 @@ describe('score campaign earning table', () => {
 
   it('earns the first matching base row only, and every matching bonus row on top', async () => {
     const client = clientAs('org-se2');
-    const wallet = await walletIn(client);
+    const wallet = addWallet('org-se2');
 
     const [preview] = await previewOf(client, wallet.id, [
       earnRow('base', 'percent', { all: 1 }, { conditions: { minAmount: 50_000 } }),
@@ -57,7 +58,7 @@ describe('score campaign earning table', () => {
 
   it('reads the tier column of the owner, and none where the tier has no value', async () => {
     const client = clientAs('org-se3');
-    const wallet = await walletIn(client, { tiers: [{ name: 'Silver' }, { name: 'Gold' }] });
+    const wallet = addWallet('org-se3', { tiers: tiersOf('Silver', 'Gold') });
     const [silver, gold] = wallet.tiers.map((tier) => tier.key);
 
     const preview = await previewOf(client, wallet.id, [
@@ -71,9 +72,9 @@ describe('score campaign earning table', () => {
     ]);
   });
 
-  it('caps a bonus row, and rounds the total as the table says', async () => {
+  it('caps a bonus row, and rounds the total as the table says, then to the wallet', async () => {
     const client = clientAs('org-se4');
-    const wallet = await walletIn(client);
+    const wallet = addWallet('org-se4', { decimals: 1 });
 
     const capped = await previewOf(client, wallet.id, [
       earnRow('base', 'percent', { all: 2.5 }),
@@ -92,12 +93,20 @@ describe('score campaign earning table', () => {
     );
 
     expect(floored[0]?.total).toBe(2);
+
+    // Core takes whole points from a wallet without decimals: 5.5 earns 5.
+    const whole = await previewOf(client, addWallet('org-se4').id, [
+      earnRow('base', 'percent', { all: 2.5 }),
+      earnRow('bonus', 'percent', { all: 10 }, { cap: 3 }),
+    ]);
+
+    expect(whole[0]?.total).toBe(5);
   });
 
   it('counts only the products a campaign allows, and skips discounted items when asked', async () => {
     const org = 'org-se5';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const customer = customerIn(org);
     const tea = await addProduct(org, { name: 'Tea', price: 6_000 });
     const cake = await addProduct(org, { name: 'Cake', price: 4_000 });
@@ -142,7 +151,7 @@ describe('score campaign earning table', () => {
   it('says why a draft campaign earns nothing instead of failing the others', async () => {
     const org = 'org-se6';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const wallet = addWallet(org);
     const customer = customerIn(org);
     const table = tableOf([earnRow('base', 'percent', { all: 1 })]);
 
@@ -168,7 +177,7 @@ describe('score campaign earning table', () => {
         campaignId: draft.id,
         points: 0,
         skips: [],
-        error: 'Score campaign "Later" is draft, not active; activate it to give or take points',
+        error: 'Score campaign "Later" is draft, not active; activate it to give points',
       },
       { campaignId: active.id, points: 1, skips: [], error: null },
     ]);

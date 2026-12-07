@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs, pipelineWith } from '#/test/client.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, editWallet } from '#/test/fake-loyalty-reads.ts';
 
-// A pipeline or POS takes a wallet's points as a payment type keyed by the wallet.
+// A pipeline or POS takes a core wallet's points as a payment type keyed by the wallet: one core
+// lists for sales, live, of the owners its sales have.
 
 describe('wallet payment types', () => {
   it('keys a wallet’s row by the wallet, names it after the wallet, and lists it once', async () => {
     const client = clientAs('org-wp1');
-    const wallet = await walletIn(client, { name: 'Bonus' });
+    const wallet = addWallet('org-wp1', { name: 'Bonus' });
     const { pipeline } = await pipelineWith(client, ['Open']);
 
     const saved = await client.pipelines.update({
@@ -28,7 +29,7 @@ describe('wallet payment types', () => {
 
   it('keeps loyalty_ codes for wallets and deals to customer wallets', async () => {
     const client = clientAs('org-wp2');
-    const companies = await walletIn(client, { name: 'Partners', ownerType: 'company' });
+    const companies = addWallet('org-wp2', { name: 'Partners', ownerType: 'company' });
     const { pipeline } = await pipelineWith(client, ['Open']);
 
     const save = (paymentTypes: Parameters<typeof client.pipelines.update>[0]['paymentTypes']) =>
@@ -53,28 +54,46 @@ describe('wallet payment types', () => {
     ]);
   });
 
-  it('refuses another organisation’s wallet and an archived one', async () => {
+  it('refuses another organisation’s wallet, one not shared with sales, and an archived one', async () => {
     const client = clientAs('org-wp3');
-    const other = await walletIn(clientAs('org-wp3-other'));
-    const archived = await walletIn(client);
+    const other = addWallet('org-wp3-other');
+    const unshared = addWallet('org-wp3', { plugins: ['ecommerce'] });
+    const archived = addWallet('org-wp3');
     const { pipeline } = await pipelineWith(client, ['Open']);
 
-    await client.loyaltyWallets.archive({ id: archived.id });
+    editWallet('org-wp3', archived.id, { archivedAt: new Date().toISOString() });
 
-    await expect(
+    const save = (walletId: string) =>
       client.pipelines.update({
         id: pipeline.id,
         name: pipeline.name,
-        paymentTypes: [{ walletId: other.id }],
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+        paymentTypes: [{ walletId }],
+      });
 
-    await expect(
-      client.pipelines.update({
-        id: pipeline.id,
-        name: pipeline.name,
-        paymentTypes: [{ walletId: archived.id }],
-      }),
-    ).rejects.toThrow('is archived');
+    const notListed: unknown = expect.stringContaining('no longer lists Sales');
+
+    for (const wallet of [other, unshared]) {
+      await expect(save(wallet.id)).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        message: notListed,
+        data: { walletId: wallet.id },
+      });
+    }
+
+    await expect(save(archived.id)).rejects.toThrow('is archived');
+  });
+
+  it('lists the wallets core shares with sales, archived ones marked', async () => {
+    const org = 'org-wp4';
+    const client = clientAs(org);
+    const live = addWallet(org, { name: 'Bonus' });
+    const archived = addWallet(org, { name: 'Old', archivedAt: new Date().toISOString() });
+
+    addWallet(org, { name: 'Shop only', plugins: ['ecommerce'] });
+
+    expect(await client.loyaltyWallets.list()).toMatchObject([
+      { id: live.id, name: 'Bonus', archived: false },
+      { id: archived.id, name: 'Old', archived: true },
+    ]);
   });
 });

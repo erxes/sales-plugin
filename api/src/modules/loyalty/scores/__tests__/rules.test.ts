@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs, pipelineWith } from '#/test/client.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addWallet, tiersOf } from '#/test/fake-loyalty-reads.ts';
 import { campaignIn } from './helpers.ts';
 
 // Where deals earn: a campaign saves its points rules with it and shows them by name, beside the
@@ -11,7 +11,7 @@ const refused = (message: string) => ({ code: 'BAD_REQUEST', message });
 describe('where a campaign earns', () => {
   it('saves its deal rules with it, by name, and keeps a saved rule in its place', async () => {
     const client = clientAs('org-ru1');
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, 'org-ru1');
     const { board, pipeline, stages } = await pipelineWith(client, ['New', 'Won', 'Lost']);
     const [, won = '', lost = ''] = stages.map((stage) => stage.id);
 
@@ -69,7 +69,7 @@ describe('where a campaign earns', () => {
 
   it('refuses rules that name stages elsewhere, or reach one place twice', async () => {
     const client = clientAs('org-ru2');
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, 'org-ru2');
     const { board, pipeline, stages } = await pipelineWith(client, ['New', 'Won', 'Lost']);
     const other = await pipelineWith(client, ['Open', 'Won']);
     const [, won = '', lost = ''] = stages.map((stage) => stage.id);
@@ -105,7 +105,7 @@ describe('where a campaign earns', () => {
 
   it('names the POS that earn it', async () => {
     const client = clientAs('org-ru3');
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, 'org-ru3');
 
     await client.pos.create({ name: 'Front till', earnCampaignId: campaign.id });
 
@@ -122,9 +122,10 @@ describe('tier rules', () => {
 
     const { wallet, campaign } = await campaignIn(
       client,
+      'org-ru4',
       10,
       {},
-      { tiers: [{ name: 'Silver' }, { name: 'Gold' }] },
+      { tiers: tiersOf('Silver', 'Gold') },
     );
 
     const { board, pipeline, stages } = await pipelineWith(client, ['New', 'Won']);
@@ -156,16 +157,13 @@ describe('tier rules', () => {
     ]);
   });
 
-  it('refuse a wallet whose tiers follow purchases over time', async () => {
+  it('refuse a wallet whose tiers follow purchases over time in core', async () => {
     const client = clientAs('org-ru5');
 
-    const wallet = await walletIn(client, {
+    const wallet = addWallet('org-ru5', {
       name: 'Status',
       tierMeasure: 'spent',
-      tiers: [
-        { name: 'Silver', threshold: 0 },
-        { name: 'Gold', threshold: 1_000_000 },
-      ],
+      tiers: tiersOf('Silver', 'Gold'),
     });
 
     await expect(
@@ -180,7 +178,7 @@ describe('tier rules', () => {
         ],
       }),
     ).rejects.toMatchObject(
-      refused('"Status" tiers follow purchases over time, so deals and orders can’t set them'),
+      refused('"Status" tiers follow what owners buy in core, so sales can’t set them'),
     );
   });
 });

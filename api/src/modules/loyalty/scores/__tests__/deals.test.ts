@@ -1,192 +1,233 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { LOYALTY_ACTIONS } from '#/loyalty-manifest.ts';
-import { runAction } from '#/modules/automations/actions.ts';
+import type * as Sdk from '@erxes/plugin-sdk';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
-import { campaignIn, dealIn, pointsOf } from './helpers.ts';
+import {
+  addWallet,
+  loyaltyCalls,
+  pointsIn,
+  setLoyaltyDown,
+  tierIn,
+  tiersOf,
+} from '#/test/fake-loyalty-reads.ts';
+import { deliverQueued } from '#/test/jobs.ts';
+import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
+import { campaignIn, dealIn } from './helpers.ts';
 
-// A deal of 20_000 on a wallet of 100 a point: 10% of what it paid with money earns.
+// A deal's points follow it into core: a job, queued with the change, restates what the deal
+// earns with core's settle once the change commits, and core retries it until it lands. A deal
+// of 20_000 on a wallet of ₮1 a point: 10% of what it paid with money earns.
 
-const give = (
-  client: ReturnType<typeof clientAs>,
-  ownerId: string,
-  walletId: string,
-  points = 50,
-) =>
-  client.loyaltyAccounts.adjust({
-    ownerType: 'customer',
-    ownerId,
-    walletId,
-    points,
-    description: 'Start',
-  });
+// Core signs each job; here the token `core` stands for a valid signature.
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof Sdk>();
+  const contract = await import('@erxes/core-contract');
 
-describe('deal points', () => {
-  it('earns in the earning stage, restates an edit, and gives back in the refund stage', async () => {
+  return {
+    ...sdk,
+    verifyCoreJob: async (authorization: string | undefined, body: string) => {
+      if (authorization !== 'Bearer core') throw new Error('invalid signature');
+
+      return contract.PluginJobDelivery.parse(JSON.parse(body));
+    },
+  };
+});
+
+const app = await startApp();
+
+afterAll(app.close);
+
+/** Core's queue delivering the restate jobs sales queued that never got through; their statuses. */
+const settleJobs = (orgId: string, attempt = 1) =>
+  deliverQueued(app, orgId, 'loyalty.settle', attempt);
+
+describe('deal points in core', () => {
+  it('earns once a move commits, restates an edit, and gives back in a refund stage', async () => {
     const org = 'org-sd1';
     const client = clientAs(org);
-    const { wallet, campaign } = await campaignIn(client);
+    const { wallet, campaign } = await campaignIn(client, org);
     const { deal, open, won, lost, customer, tea } = await dealIn(client, org, campaign);
 
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(0);
-
     await client.deals.move({ id: deal.id, stageId: won });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(20);
 
-    // A third tea: the deal earns 30, the balance moves by the difference only.
+    // The move queued the restate; core holds nothing until it runs.
+    expect(pointsOf(org, customer, wallet.id)).toBe(0);
+
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+
+    expect(loyaltyCalls(org, 'settle').at(-1)?.input).toMatchObject({
+      walletId: wallet.id,
+      ...ownerOf(customer),
+      targetType: 'deal',
+      targetId: deal.id,
+      ruleRef: campaign.id,
+      direction: 'earn',
+      points: 20,
+      purchase: { amount: 20_000 },
+    });
+
+    // A third tea: core moves by the difference only.
     await client.dealLines.add({ dealId: deal.id, lines: [{ productId: tea.id, quantity: 1 }] });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(30);
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(30);
 
     // Back to New: what it earned stands until a refund stage.
     await client.deals.move({ id: deal.id, stageId: open });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(30);
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(30);
 
     await client.deals.move({ id: deal.id, stageId: lost });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(0);
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(0);
 
-    const entries = await client.loyaltyAccounts.ofTarget({
+    // Core moved by the difference each time; the move back to New wrote nothing.
+    expect(movesOf(org, customer)).toEqual([
+      ['earn', 20],
+      ['earn', 10],
+      ['reverse', -10],
+      ['reverse', -20],
+    ]);
+  });
+
+  it('keeps the earning queued while core is away, and earns once its retry gets through', async () => {
+    const org = 'org-sd2';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    setLoyaltyDown(org, true);
+    await client.deals.move({ id: deal.id, stageId: won });
+
+    // The move saved; its jobs failed (each restates the deal as it is now), so core delivers
+    // them again.
+    expect((await client.deals.get({ id: deal.id })).stageId).toBe(won);
+    expect(await settleJobs(org)).toEqual([500, 500]);
+    expect(pointsOf(org, customer, wallet.id)).toBe(0);
+
+    setLoyaltyDown(org, false);
+    expect(await settleJobs(org, 2)).toEqual([204, 204]);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+  });
+
+  it('moves what a deal earned to its new customer, and gives everything back once removed', async () => {
+    const org = 'org-sd3';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+    const other = customerIn(org, 'Saraa');
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+
+    await client.deals.update({ id: deal.id, customerId: other.id });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(0);
+    expect(pointsOf(org, other, wallet.id)).toBe(20);
+
+    await client.deals.remove({ id: deal.id });
+    await settleJobs(org);
+    expect(pointsOf(org, other, wallet.id)).toBe(0);
+
+    // Its loyalty tab still names what stood, until the job took it back: nothing now.
+    expect(movesOf(org, other)).toEqual([
+      ['earn', 20],
+      ['reverse', -20],
+    ]);
+  });
+
+  it('earns only for a campaign’s segment, and tells why it earns nothing', async () => {
+    const org = 'org-sd4';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org, 10, { earnSegmentId: 'vip' });
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(0);
+
+    const loyalty = await client.loyaltyPoints.ofDeal({ dealId: deal.id });
+
+    expect(loyalty.earns).toMatchObject([
+      { campaignId: campaign.id, points: 0, skips: [{ reason: 'not-eligible' }], error: null },
+    ]);
+  });
+
+  it('sets the tier its amount reaches where a tier rule says, keeping a higher one', async () => {
+    const org = 'org-sd5';
+    const client = clientAs(org);
+    const { campaign } = await campaignIn(client, org);
+    const { deal, won, customer, board, pipeline } = await dealIn(client, org, campaign);
+    const tiered = addWallet(org, { tiers: tiersOf('Silver', 'Gold') });
+
+    await client.loyaltyDealRules.saveTiers({
+      rules: [
+        {
+          reach: 'specific_stages',
+          boardId: board.id,
+          pipelineId: pipeline.id,
+          earnStageIds: [won],
+          walletId: tiered.id,
+          bands: [
+            { tier: 'silver', min: 0, max: 50_000 },
+            { tier: 'gold', min: 50_001, max: null },
+          ],
+          onlyUpgrade: true,
+        },
+      ],
+    });
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsIn(org, ownerOf(customer), tiered.id).tier).toBe('silver');
+
+    expect(loyaltyCalls(org, 'setTier').at(-1)?.input).toMatchObject({
+      walletId: tiered.id,
+      tier: 'silver',
       targetType: 'deal',
       targetId: deal.id,
     });
 
-    expect(entries.map((entry) => [entry.action, entry.points])).toEqual([
-      ['add', 20],
-      ['refund', -20],
-      ['add', 30],
-      ['refund', -30],
-    ]);
+    // A member raised them to Gold in core: the deal's band never moves them down.
+    tierIn(org, ownerOf(customer), tiered.id, 'gold');
+    await client.deals.update({ id: deal.id, name: 'Order again' });
+    await settleJobs(org);
+    expect(pointsIn(org, ownerOf(customer), tiered.id).tier).toBe('gold');
   });
 
-  it('pays with points under the spending rules; a repeat moves only the difference', async () => {
-    const org = 'org-sd2';
+  it('refuses a tier rule on a wallet core moves by a measure, or one not shared with sales', async () => {
+    const org = 'org-sd6';
     const client = clientAs(org);
+    const { campaign } = await campaignIn(client, org);
+    const { won, board, pipeline } = await dealIn(client, org, campaign);
+    const measured = addWallet(org, { tiers: tiersOf('Silver'), tierMeasure: 'spent' });
+    const unshared = addWallet(org, { tiers: tiersOf('Silver'), plugins: ['ecommerce'] });
 
-    const { wallet, campaign } = await campaignIn(
-      client,
-      10,
-      {},
-      { spendRules: { minBalance: 10, maxShare: 20, step: 5 } },
-    );
-
-    const { deal, customer, points } = await dealIn(client, org, campaign);
-
-    await give(client, customer.id, wallet.id);
-
-    // 3_000 of 20_000 is 30 points.
-    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(20);
-
-    await client.deals.update({ id: deal.id, payments: { [points]: 1_000, cash: 19_000 } });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(40);
-
-    const refused = [
-      // Over 20% of the deal.
-      { [points]: 5_000, cash: 15_000 },
-      // Not a multiple of the 5-point step.
-      { [points]: 1_200, cash: 18_800 },
-    ];
-
-    await Promise.all(
-      refused.map((payments) =>
-        expect(client.deals.update({ id: deal.id, payments })).rejects.toMatchObject({
-          code: 'BAD_REQUEST',
-        }),
-      ),
-    );
-
-    expect((await client.deals.get({ id: deal.id })).payments).toMatchObject({ [points]: 1_000 });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(40);
-
-    expect(
-      await client.loyaltyPoints.spendLimit({
-        ownerType: 'customer',
-        ownerId: customer.id,
-        walletId: wallet.id,
-        totalAmount: 20_000,
-        target: { targetType: 'deal', targetId: deal.id },
-      }),
-    ).toEqual({
-      walletName: wallet.name,
-      balance: 50,
-      pointValue: 100,
-      step: 5,
-      maxAmount: 4_000,
-      blocked: null,
-    });
-  });
-
-  it('earns on what was paid with money, as the preview said, and refunds a removed deal', async () => {
-    const org = 'org-sd3';
-    const client = clientAs(org);
-    const { wallet, campaign } = await campaignIn(client);
-    const { deal, won, customer, tea, points } = await dealIn(client, org, campaign);
-
-    await give(client, customer.id, wallet.id);
-    await client.deals.update({ id: deal.id, payments: { [points]: 5_000, cash: 15_000 } });
-
-    const [preview] = await client.scoreCampaigns.earnPreview({
-      ownerType: 'customer',
-      ownerId: customer.id,
-      rules: [{ campaignId: campaign.id }],
-      purchase: {
-        totalAmount: 20_000,
-        paidAmount: 15_000,
-        items: [{ productId: tea.id, amount: 20_000, discounted: false }],
-      },
-      target: { targetType: 'deal', targetId: deal.id },
+    const ruleOn = (walletId: string) => ({
+      rules: [
+        {
+          reach: 'specific_stages' as const,
+          boardId: board.id,
+          pipelineId: pipeline.id,
+          earnStageIds: [won],
+          walletId,
+          bands: [{ tier: 'silver', min: 0, max: null }],
+        },
+      ],
     });
 
-    await client.deals.move({ id: deal.id, stageId: won });
+    const byMeasure: unknown = expect.stringContaining('follow what owners buy');
+    const notListed: unknown = expect.stringContaining('no longer lists Sales');
 
-    const earned = (
-      await client.loyaltyAccounts.ofTarget({ targetType: 'deal', targetId: deal.id })
-    ).find((entry) => entry.action === 'add');
-
-    expect(preview?.points).toBe(15);
-    expect(earned?.points).toBe(15);
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(50 - 50 + 15);
-
-    await client.deals.remove({ id: deal.id });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(50);
-  });
-
-  it('earns through an automation for the deal it names, once per run step', async () => {
-    const org = 'org-sd4';
-    const client = clientAs(org);
-    const { wallet, campaign } = await campaignIn(client);
-    const { deal, customer } = await dealIn(client, org, campaign);
-    const caller = { orgId: org, userId: 'automation-owner' };
-
-    const run = (key: string, input: Record<string, unknown>) =>
-      runAction(caller, LOYALTY_ACTIONS.earnPoints, key, {
-        input: { campaignId: campaign.id, ...input },
-        context: { subject: { type: 'customer', id: customer.id } },
-      });
-
-    const first = await run('run-1:step-1', { dealId: deal.id });
-
-    expect(first).toMatchObject({ points: 20 });
-    expect(await run('run-1:step-1', { dealId: deal.id })).toEqual(first);
-    // The same deal again: its earning is restated, not doubled.
-    await run('run-2:step-1', { dealId: deal.id });
-    expect(await pointsOf(client, customer.id, wallet.id)).toBe(20);
-
-    expect(await run('run-3:step-1', {})).toEqual({
-      points: 0,
-      skipped: 'no paid amount',
+    await expect(client.loyaltyDealRules.saveTiers(ruleOn(measured.id))).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: byMeasure,
     });
-  });
 
-  it('keeps campaigns to their organisation and their managers', async () => {
-    const client = clientAs('org-sd5');
-    const { campaign } = await campaignIn(client);
-    const viewer = clientAs('org-sd5', ['sales.loyalty.view']);
-
-    await expect(clientAs('org-sd6').scoreCampaigns.get({ id: campaign.id })).rejects.toMatchObject(
-      { code: 'NOT_FOUND' },
-    );
-    expect((await viewer.scoreCampaigns.get({ id: campaign.id })).id).toBe(campaign.id);
-    await expect(
-      viewer.scoreCampaigns.update({ ...campaign, title: 'Mine' }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(client.loyaltyDealRules.saveTiers(ruleOn(unshared.id))).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: notListed,
+    });
   });
 });

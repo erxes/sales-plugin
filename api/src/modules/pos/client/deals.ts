@@ -1,3 +1,4 @@
+import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
 import { asc, eq } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
@@ -49,9 +50,15 @@ const contactOf = (order: Order) =>
       ? { companyId: order.buyerId }
       : {};
 
-/** The order's payments the deal's pipeline takes by hand: cash, and its own types. */
+/**
+ * The order's payments the deal's pipeline takes by hand: cash, and its own types. Points stay
+ * the order's: the deal paying them too would take them from the buyer twice.
+ */
 const paymentsOf = (order: Order, types: { type: string; online?: boolean | null }[]) => {
-  const taken = new Set(types.filter((type) => !type.online).map((type) => type.type));
+  const taken = new Set(
+    types.filter((type) => !type.online && !paymentWallet(type.type)).map((type) => type.type),
+  );
+
   const payments: Record<string, number> = { cash: order.cashAmount };
 
   for (const paid of order.paidAmounts) {

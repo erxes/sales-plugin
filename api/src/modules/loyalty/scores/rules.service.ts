@@ -1,6 +1,4 @@
-import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { loyaltyDealRules } from '#/db/schema/scores.ts';
 import { columnsOf } from '#/modules/shared.ts';
 
@@ -92,19 +90,3 @@ export const tierAt = (rules: DealRule[], place: StagePlace) => {
 
 /** Every rule, for a deal's change to read once. */
 export const dealRules = (tx: Tx) => tx.select(columnsOf(loyaltyDealRules)).from(loyaltyDealRules);
-
-/** Where a stage is: its pipeline and board. */
-export const placeOfStage = async (tx: Tx, stageId: string): Promise<StagePlace | null> => {
-  const [place] = await tx
-    .select({
-      stageId: stages.id,
-      probability: stages.probability,
-      pipelineId: pipelines.id,
-      boardId: pipelines.boardId,
-    })
-    .from(stages)
-    .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
-    .where(eq(stages.id, stageId));
-
-  return place ?? null;
-};

@@ -106,6 +106,9 @@ export const assertPayments = (
       refuse(`${config.title} pays in ${after.currency} only`);
     }
 
+    // The deal's customer pays with their own points.
+    if (config.walletId && !after.customerId) refuse('Attach a customer to pay with points');
+
     if (config.mustCustomer && !after.customerId && !after.companyId) {
       refuse(`${config.title} is only for a sale with a customer`);
     }

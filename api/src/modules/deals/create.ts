@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type PluginMember, passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
@@ -22,8 +23,8 @@ import { lastOrder } from './ranking.ts';
 import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
 import { assertPayments, typedPayments } from './payments.ts';
-import { viaMember } from '#/modules/loyalty/events.ts';
-import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
+import { checkPointsPaid, savePayingPoints } from '#/modules/loyalty/scores/paying.ts';
 import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
 import { todaysRates } from './rates.ts';
@@ -44,6 +45,7 @@ export const insertDeal = async (
   lines: PreparedLine[],
   currency: string,
   rates: TakenRate[] = [],
+  id = randomUUID(),
 ) => {
   const { stage, pipeline } = await stageFor(tx, member, input.stageId);
 
@@ -78,6 +80,7 @@ export const insertDeal = async (
     .insert(deals)
     .values({
       ...input,
+      id,
       payments,
       labelIds: await labelsInPipeline(tx, pipeline.id, input.labelIds),
       orgId: member.orgId,
@@ -116,8 +119,9 @@ export const insertDeal = async (
 };
 
 /**
- * Checks with core first, then writes in one transaction. Once it commits, pricing plans price
- * its lines and its customer's bonus vouchers give their free units on them.
+ * Checks with core first, then writes in one transaction. Points it pays with stand in core
+ * before it commits (`savePayingPoints`). Once it commits, pricing plans price its lines, its
+ * customer's bonus vouchers give their free units on them, and its points follow (a job).
  */
 export const createDeal = async (
   member: PluginMember,
@@ -156,32 +160,39 @@ export const createDeal = async (
     ...input.foreignPayments.map((payment) => payment.currency),
   ]);
 
-  return inOrg(async (tx, afterCommit) => {
-    const deal = await insertDeal(
-      tx,
-      member,
-      { ...input, properties: checked.values },
-      prepared,
-      currency,
-      rates,
-    );
+  // Its id is known before it is written: points it pays name it in core first.
+  const target = { targetType: 'deal' as const, targetId: randomUUID() };
 
-    const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
+  return savePayingPoints(member.orgId, target, () =>
+    inOrg(async (tx, afterCommit) => {
+      const deal = await insertDeal(
+        tx,
+        member,
+        { ...input, properties: checked.values },
+        prepared,
+        currency,
+        rates,
+        target.targetId,
+      );
 
-    if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
+      const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
-    if (prepared.length) {
-      afterCommit(async () => {
-        await repriceDeal(member.orgId, deal.id);
-        await restateDealVouchersQuietly(member.orgId, deal.id, member);
-      });
-    }
+      if (productIds.length) afterCommit(() => useProducts(member.orgId, productIds));
 
-    await queueDealReceipt(tx, member, deal, afterCommit);
-    await queueDealErkhet(tx, member, deal, afterCommit, 'created');
-    await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
-    await syncDealPoints(tx, member.orgId, viaMember(member), deal.id, undefined, afterCommit);
+      if (prepared.length) {
+        afterCommit(async () => {
+          await repriceDeal(member.orgId, deal.id);
+          await restateDealVouchersQuietly(member.orgId, deal.id, member);
+        });
+      }
 
-    return deal;
-  });
+      await queueDealReceipt(tx, member, deal, afterCommit);
+      await queueDealErkhet(tx, member, deal, afterCommit, 'created');
+      await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
+      await queueRestate(tx, member.orgId, target);
+      await checkPointsPaid(tx, target);
+
+      return deal;
+    }),
+  );
 };

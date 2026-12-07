@@ -21,8 +21,8 @@ export const orderOwner = (order: {
 }): Owner | null =>
   order.buyerType && order.buyerId ? { ownerType: order.buyerType, ownerId: order.buyerId } : null;
 
-/** The deal with its pipeline's payment types and where it stands. */
-export const dealForPoints = async (tx: Tx, dealId: string) => {
+/** The deal with its pipeline's payment types and where it stands; undefined once removed. */
+export const dealOf = async (tx: Tx, dealId: string) => {
   const [deal] = await tx
     .select({
       id: deals.id,
@@ -45,12 +45,18 @@ export const dealForPoints = async (tx: Tx, dealId: string) => {
     .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
     .where(eq(deals.id, dealId));
 
+  return deal;
+};
+
+export type DealForPoints = NonNullable<Awaited<ReturnType<typeof dealOf>>>;
+
+export const dealForPoints = async (tx: Tx, dealId: string) => {
+  const deal = await dealOf(tx, dealId);
+
   if (!deal) throw notFound('deal');
 
   return deal;
 };
-
-export type DealForPoints = Awaited<ReturnType<typeof dealForPoints>>;
 
 /**
  * The deal's used lines are what it sold, each at its amount in the deal's currency, as its total
@@ -79,7 +85,8 @@ export const dealPurchase = async (tx: Tx, deal: DealForPoints): Promise<Purchas
   };
 };
 
-export const orderForPoints = async (tx: Tx, orderId: string) => {
+/** The POS order with its POS's earning settings; undefined once deleted. */
+export const orderOf = async (tx: Tx, orderId: string) => {
   const [order] = await tx
     .select({
       id: posOrders.id,
@@ -99,12 +106,18 @@ export const orderForPoints = async (tx: Tx, orderId: string) => {
     .innerJoin(pos, eq(pos.id, posOrders.posId))
     .where(eq(posOrders.id, orderId));
 
+  return order;
+};
+
+export type OrderForPoints = NonNullable<Awaited<ReturnType<typeof orderOf>>>;
+
+const orderForPoints = async (tx: Tx, orderId: string) => {
+  const order = await orderOf(tx, orderId);
+
   if (!order) throw notFound('POS order');
 
   return order;
 };
-
-export type OrderForPoints = Awaited<ReturnType<typeof orderForPoints>>;
 
 /**
  * A POS sale as loyalty counts it: each line at its list amount, marked when discounted, and what

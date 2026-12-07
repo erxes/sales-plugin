@@ -1,3 +1,4 @@
+import { LoyaltyQuote } from '@erxes/core-contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PROBABILITIES } from '#/db/schema/pipelines.ts';
@@ -13,7 +14,7 @@ import {
   SCORE_CAMPAIGN_STATUSES,
 } from '#/db/schema/scores.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
-import { Owner } from '../schemas.ts';
+import { Owner, OwnerType } from '../schemas.ts';
 import type { EarnRowInput } from './earnTable.ts';
 
 const Amount = z.number().min(0).max(1e12);
@@ -66,6 +67,8 @@ const campaignFields = {
   order: z.int().min(0).max(1_000_000).default(0),
   status: z.enum(SCORE_CAMPAIGN_STATUSES).default('active'),
   walletId: Id,
+  /** Only members of this core segment (a shared view) earn; null lets everyone. */
+  earnSegmentId: Id.nullable().default(null),
   earnTable: EarnTableInput.default({ amountSource: 'paid', rounding: 'none', rows: [] }),
   restrictions: ProductScopeInput.default({
     productIds: [],
@@ -144,8 +147,9 @@ export const CampaignRow = createSelectSchema(loyaltyScoreCampaigns, {
 })
   .omit({ orgId: true })
   .extend({
-    walletName: z.string(),
-    ownerType: z.enum(['customer', 'company', 'user']),
+    /** The wallet as core lists it for sales; null while it is gone or no longer shared. */
+    walletName: z.string().nullable(),
+    ownerType: OwnerType.nullable(),
     dealRules: z.array(DealRuleRow),
     posNames: z.array(z.string()),
   });
@@ -190,7 +194,6 @@ export const Skip = z.discriminatedUnion('reason', [
   }),
   z.object({ reason: z.literal('no-amount'), amountSource: z.enum(['paid', 'total']) }),
   z.object({ reason: z.literal('rounded-to-zero') }),
-  z.object({ reason: z.literal('held-past-reset'), availableAt: z.string(), resetsAt: z.string() }),
   z.object({ reason: z.literal('not-eligible') }),
 ]);
 
@@ -213,14 +216,18 @@ export const PosEarnPreview = Owner.extend({
   orderClientId: z.string().trim().min(1).max(100).optional(),
 });
 
-/** What a sale may pay with a wallet's points, in the smallest currency unit, and the balance behind it. */
-export const SpendLimit = z.object({
+/**
+ * What a sale may pay with a wallet's points, in the smallest currency unit, and the balance
+ * behind it; `blocked` says why it may pay nothing (core's quote).
+ */
+export const SpendLimit = LoyaltyQuote.pick({
+  maxAmount: true,
+  pointValue: true,
+  blocked: true,
+}).extend({
   walletName: z.string(),
   balance: z.number(),
-  pointValue: z.number(),
-  maxAmount: z.number(),
   step: z.number().nullable(),
-  blocked: z.enum(['frozen', 'belowMin', 'empty']).nullable(),
 });
 
 /**

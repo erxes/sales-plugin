@@ -1,7 +1,6 @@
-import { Invoice, Product, ProductCategory } from '@erxes/core-contract';
+import { Invoice, LoyaltyBalance, Product, ProductCategory } from '@erxes/core-contract';
 import { z } from 'zod';
 import { GroupRow, RuleRow } from '#/modules/ebarimt/schemas.ts';
-import { AccountDetail } from '#/modules/loyalty/schemas.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
@@ -108,22 +107,25 @@ export const ReopenedAnswer = z.object({ ok: z.boolean() });
 /** `GET /pos-client/ping`: erxes can serve the till now; a 503 while core doesn't answer. */
 export const PosPing = z.object({ ok: z.boolean() });
 
-const WireBalance = AccountDetail.shape.balances.element
-  .pick({
-    walletId: true,
-    walletName: true,
-    balance: true,
-    pending: true,
-    tierName: true,
-    archived: true,
-    expiringSoon: true,
-  })
-  .extend({ expiringAt: When.nullable() });
+/** One wallet's balance as core holds it: spendable, pending, the tier's name, what expires soon. */
+const WireBalance = z.object({
+  walletId: z.string(),
+  walletName: z.string(),
+  balance: z.number(),
+  pending: z.number(),
+  tierName: z.string().nullable(),
+  archived: z.boolean(),
+  expiringSoon: z.number(),
+  expiringAt: When.nullable(),
+});
 
-/** `POST /pos-client/loyalty/owner`: the buyer's account and each wallet's balance; null: none. */
+/** `POST /pos-client/loyalty/owner`: the buyer's account in core and each wallet's balance; null: none. */
 export const PosLoyaltyAccount = z.object({
-  account: AccountDetail.pick({ status: true })
-    .extend({ balances: z.array(WireBalance) })
+  account: z
+    .object({
+      status: LoyaltyBalance.shape.accountStatus.unwrap(),
+      balances: z.array(WireBalance),
+    })
     .nullable(),
 });
 

@@ -112,7 +112,7 @@ describe('deal payments', () => {
   it('pays with points only in the deal’s currency', async () => {
     const orgId = 'org-pay3';
     const client = clientAs(orgId);
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, orgId);
     const { deal, points } = await dealIn(client, orgId, campaign);
 
     addRate(orgId, 'USD', 3450);

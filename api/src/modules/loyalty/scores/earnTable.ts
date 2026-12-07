@@ -58,9 +58,7 @@ export type ScoreSkip =
   | { reason: 'conditions-not-met'; rows: { name: string; unmet: EarnCondition }[] }
   | { reason: 'no-amount'; amountSource: EarnTable['amountSource'] }
   | { reason: 'rounded-to-zero' }
-  /** Spendable only after the next reset, which would clear it first. */
-  | { reason: 'held-past-reset'; availableAt: string; resetsAt: string }
-  /** The wallet lets only a segment's members earn. */
+  /** The campaign lets only a segment's members earn. */
   | { reason: 'not-eligible' };
 
 export const hasProducts = (scope: ProductScope | null | undefined) =>

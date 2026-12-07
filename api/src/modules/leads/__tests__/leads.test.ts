@@ -1,5 +1,6 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { LEAD_JOB } from '#/core.ts';
 import { startApp } from '#/test/app.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
@@ -31,8 +32,8 @@ const app = await startApp();
 
 afterAll(app.close);
 
-/** Core delivering each job the plugin queued, once; the statuses it got back. */
-const runJobs = (orgId: string, attempt = 1) => deliverJobs(app, orgId, undefined, attempt);
+/** Core delivering each lead job the plugin queued, once; the statuses it got back. */
+const runJobs = (orgId: string, attempt = 1) => deliverJobs(app, orgId, LEAD_JOB, attempt);
 
 const converted = async (orgId: string) =>
   (await eventsOf(orgId)).filter((event) => event.type === 'sales.lead.converted');

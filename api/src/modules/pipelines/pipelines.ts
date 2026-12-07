@@ -6,6 +6,7 @@ import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
 import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
+import { walletsNamed } from '#/modules/loyalty/wallets.ts';
 import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
@@ -54,77 +55,94 @@ const get = reads(permission('deal.view'))
     };
   });
 
-const create = writes(manage)
+/** Its payment types' wallets are core's: core is asked first, when it names one. */
+const create = callsCore(manage)
   .route({
     summary: 'Create a pipeline on a board, placed last, with its stages in the order given',
   })
   .input(PipelineInput.extend({ boardId: Id }))
   .output(Pipeline)
-  .handler(async ({ input: { stages: wanted, ...fields }, context: { tx, member } }) => {
-    found('board')(
-      await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
+  .handler(async ({ input: { stages: wanted, ...fields }, context: { member, inOrg } }) => {
+    const wallets = await walletsNamed(
+      member.orgId,
+      fields.paymentTypes.map((row) => row.walletId),
     );
-    await assertTeamRefs(tx, fields, ...wanted);
+
     // A deal pays with its customer's points.
-    const paymentTypes = await walletPaymentRows(tx, fields.paymentTypes, ['customer']);
+    const paymentTypes = walletPaymentRows(wallets, fields.paymentTypes, ['customer']);
 
-    const [last] = await tx
-      .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
-      .from(pipelines)
-      .where(eq(pipelines.boardId, fields.boardId));
+    return inOrg(async (tx) => {
+      found('board')(
+        await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, fields.boardId)),
+      );
+      await assertTeamRefs(tx, fields, ...wanted);
 
-    const pipeline = one(
-      await tx
-        .insert(pipelines)
-        .values({
-          ...fields,
-          paymentTypes,
-          orgId: member.orgId,
-          order: (last?.order ?? -1) + 1,
-          createdBy: member.userId,
-        })
-        .returning(columns),
-    );
+      const [last] = await tx
+        .select({ order: sql<number>`coalesce(max(${pipelines.order}), -1)` })
+        .from(pipelines)
+        .where(eq(pipelines.boardId, fields.boardId));
 
-    await saveStages(tx, member, pipeline.id, wanted);
-    await audit(tx, member.userId, {
-      action: 'pipeline.created',
-      targetType: 'pipeline',
-      targetId: pipeline.id,
-      label: pipeline.name,
+      const pipeline = one(
+        await tx
+          .insert(pipelines)
+          .values({
+            ...fields,
+            paymentTypes,
+            orgId: member.orgId,
+            order: (last?.order ?? -1) + 1,
+            createdBy: member.userId,
+          })
+          .returning(columns),
+      );
+
+      await saveStages(tx, member, pipeline.id, wanted);
+      await audit(tx, member.userId, {
+        action: 'pipeline.created',
+        targetType: 'pipeline',
+        targetId: pipeline.id,
+        label: pipeline.name,
+      });
+
+      return pipeline;
     });
-
-    return pipeline;
   });
 
 /** Changes the pipeline and makes its stages match `stages`. */
-const update = writes(manage)
+const update = callsCore(manage)
   .route({
     summary: "Replace a pipeline's settings and stages; dropped stages must have no deals",
   })
   .input(PipelineInput.extend({ id: Id }))
   .output(Pipeline)
-  .handler(async ({ input: { id, stages: wanted, ...fields }, context: { tx, member } }) => {
-    await assertTeamRefs(tx, fields, ...wanted);
-    const paymentTypes = await walletPaymentRows(tx, fields.paymentTypes, ['customer']);
-
-    const pipeline = one(
-      await tx
-        .update(pipelines)
-        .set({ ...fields, paymentTypes })
-        .where(eq(pipelines.id, id))
-        .returning(columns),
+  .handler(async ({ input: { id, stages: wanted, ...fields }, context: { member, inOrg } }) => {
+    const wallets = await walletsNamed(
+      member.orgId,
+      fields.paymentTypes.map((row) => row.walletId),
     );
 
-    await saveStages(tx, member, pipeline.id, wanted);
-    await audit(tx, member.userId, {
-      action: 'pipeline.updated',
-      targetType: 'pipeline',
-      targetId: pipeline.id,
-      label: pipeline.name,
-    });
+    const paymentTypes = walletPaymentRows(wallets, fields.paymentTypes, ['customer']);
 
-    return pipeline;
+    return inOrg(async (tx) => {
+      await assertTeamRefs(tx, fields, ...wanted);
+
+      const pipeline = one(
+        await tx
+          .update(pipelines)
+          .set({ ...fields, paymentTypes })
+          .where(eq(pipelines.id, id))
+          .returning(columns),
+      );
+
+      await saveStages(tx, member, pipeline.id, wanted);
+      await audit(tx, member.userId, {
+        action: 'pipeline.updated',
+        targetType: 'pipeline',
+        targetId: pipeline.id,
+        label: pipeline.name,
+      });
+
+      return pipeline;
+    });
   });
 
 const reorder = writes(manage)

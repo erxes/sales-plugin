@@ -1,0 +1,180 @@
+import { passCoreError } from '@erxes/plugin-sdk';
+import { ORPCError } from '@orpc/server';
+import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
+import { core } from '#/core.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import {
+  loyaltySettlements,
+  type OwnerType,
+  type SettleDirection,
+  type SettledTarget,
+} from '#/db/schema/loyalty.ts';
+import { columnsOf } from '#/modules/shared.ts';
+
+// What a record stands at in core, key by key, and the one call that changes it: core's
+// `loyalty.settle`, which writes only the difference to what stands. Sales keeps each key's
+// answer, so a record that changes owner, payments or campaigns sets the keys it left to zero.
+
+export interface Target {
+  targetType: SettledTarget;
+  targetId: string;
+}
+
+/** One key of core's settle: the record, the wallet, the owner, the direction and the campaign. */
+export interface SettleKey extends Target {
+  walletId: string;
+  ownerType: OwnerType;
+  ownerId: string;
+  direction: SettleDirection;
+  /** The campaign of an earning; empty for a payment. */
+  ruleRef: string;
+}
+
+const columns = columnsOf(loyaltySettlements);
+
+const s = loyaltySettlements;
+
+export const keyOf = (key: SettleKey) =>
+  [key.walletId, key.ownerType, key.ownerId, key.direction, key.ruleRef].join(':');
+
+const keyIs = (key: SettleKey): SQL | undefined =>
+  and(
+    eq(s.targetType, key.targetType),
+    eq(s.targetId, key.targetId),
+    eq(s.walletId, key.walletId),
+    eq(s.ownerType, key.ownerType),
+    eq(s.ownerId, key.ownerId),
+    eq(s.direction, key.direction),
+    eq(s.ruleRef, key.ruleRef),
+  );
+
+/** Every key the record stands at, in core's last answer. */
+export const settlementsOf = (tx: Tx, target: Target) =>
+  tx
+    .select(columns)
+    .from(s)
+    .where(and(eq(s.targetType, target.targetType), eq(s.targetId, target.targetId)));
+
+export type Settlement = Awaited<ReturnType<typeof settlementsOf>>[number];
+
+const conflictTarget = [
+  s.orgId,
+  s.targetType,
+  s.targetId,
+  s.walletId,
+  s.ownerType,
+  s.ownerId,
+  s.direction,
+  s.ruleRef,
+];
+
+/** Keeps what the key stands at; a key at zero with nothing pending is forgotten. */
+const keep = (
+  orgId: string,
+  key: SettleKey,
+  values: Partial<
+    Pick<typeof s.$inferInsert, 'points' | 'amount' | 'wantedAmount' | 'wantedAt' | 'error'>
+  >,
+) =>
+  withOrg(orgId, async (tx) => {
+    const [kept] = await tx
+      .insert(s)
+      .values({ ...key, orgId, ...values })
+      .onConflictDoUpdate({ target: conflictTarget, set: { ...values, updatedAt: new Date() } })
+      .returning(columns);
+
+    if (kept && kept.points === 0 && kept.wantedAt === null && kept.error === null) {
+      await tx.delete(s).where(eq(s.id, kept.id));
+    }
+  });
+
+/**
+ * Marks the payments a save is about to take, before it asks core: until it commits, or for
+ * `LEASE_MS` when it never does, the restate jobs leave these keys to it.
+ */
+export const lease = (orgId: string, keys: { key: SettleKey; amount: number }[]) =>
+  Promise.all(
+    keys.map(({ key, amount }) => keep(orgId, key, { wantedAmount: amount, wantedAt: new Date() })),
+  );
+
+/** How long a save owns the payments it leased; past it, the healing pass takes over. */
+export const LEASE_MS = 10 * 60_000;
+
+/** In the save's transaction: its payments now stand, so the jobs may restate them again. */
+export const releaseLeases = (tx: Tx, target: Target) =>
+  tx
+    .update(s)
+    .set({ wantedAmount: null, wantedAt: null })
+    .where(
+      and(
+        eq(s.targetType, target.targetType),
+        eq(s.targetId, target.targetId),
+        eq(s.direction, 'spend'),
+        isNotNull(s.wantedAt),
+      ),
+    );
+
+/** Clears the leases of keys whose save is over, its payments restored; a key at zero goes. */
+export const dropLeases = (orgId: string, keys: SettleKey[]) =>
+  Promise.all(
+    keys.map((key) =>
+      withOrg(orgId, async (tx) => {
+        await tx.update(s).set({ wantedAmount: null, wantedAt: null }).where(keyIs(key));
+        await tx.delete(s).where(and(keyIs(key), eq(s.points, 0), isNull(s.error)));
+      }),
+    ),
+  );
+
+export interface Wanted {
+  /** What should stand for the key, in the wallet's points. */
+  points: number;
+  /** A payment's money, or an earning's purchase amount. */
+  amount: number;
+  /** A payment's sale total, which the wallet's share rule reads. */
+  totalAmount?: number;
+}
+
+/** Keeps why the key could not be set, without asking core. */
+export const noteRefusal = (orgId: string, key: SettleKey, message: string) =>
+  keep(orgId, key, { error: message });
+
+/** Core refused the change: what it said, kept on the key. */
+const refusal = (error: unknown) =>
+  error instanceof ORPCError && error.status >= 400 && error.status < 500 ? error : null;
+
+/**
+ * Sets the key in core to `wanted` and keeps core's answer. A refusal (a 4xx) is kept on the key
+ * and answered; core out of reach throws, so a job retries. Call it outside a transaction.
+ */
+export const settleKey = async (orgId: string, key: SettleKey, wanted: Wanted) => {
+  try {
+    const result = await core
+      .forOrg(orgId)
+      .loyalty.settle({
+        walletId: key.walletId,
+        ownerType: key.ownerType,
+        ownerId: key.ownerId,
+        targetType: key.targetType,
+        targetId: key.targetId,
+        ruleRef: key.ruleRef || undefined,
+        direction: key.direction,
+        points: wanted.points,
+        purchase: key.direction === 'earn' ? { amount: wanted.amount } : undefined,
+        totalAmount:
+          key.direction === 'spend' && wanted.totalAmount ? wanted.totalAmount : undefined,
+      })
+      .catch(passCoreError('loyalty'));
+
+    await keep(orgId, key, { points: result.points, amount: wanted.amount, error: null });
+
+    return { refused: null, points: result.points };
+  } catch (error) {
+    const refused = refusal(error);
+
+    if (!refused) throw error;
+
+    await keep(orgId, key, { error: refused.message });
+
+    return { refused, points: null };
+  }
+};

@@ -6,14 +6,20 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
-import { loyaltyEntries, loyaltyWallets } from '#/db/schema/loyalty.ts';
+import { loyaltySettlements } from '#/db/schema/loyalty.ts';
 import { loyaltyDealRules, loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
-import { reads, readsCore, writes } from '#/orpc.ts';
+import { callsCore, readsCore } from '#/orpc.ts';
 import { CursorPage, Id } from '#/modules/shared.ts';
 import { Owner } from '../schemas.ts';
-import { activeWallet, walletFor } from '../wallets.service.ts';
-import { campaignColumns, campaignFor, campaignOut, earningPlaces } from './campaigns.service.ts';
-import { prepareEarn, previewEarn } from './earn.ts';
+import { liveTiers, liveWallet, salesWallets, type Wallet, walletPoints } from '../wallets.ts';
+import {
+  campaignColumns,
+  campaignFor,
+  campaignOut,
+  earningPlaces,
+  withWallet,
+} from './campaigns.service.ts';
+import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
 import { selling, Target } from './recordPoints.ts';
 import { pointsRuleValues, replaceRules } from './rulePlaces.ts';
 import { normalizeEarnTable, previewEarnTable } from './earnTable.ts';
@@ -27,13 +33,16 @@ import {
   Skip,
 } from './schemas.ts';
 
+// Score campaigns: how purchases earn points into one of core's wallets. The wallet is read
+// from core (its name, owner type, rates and tiers), so these procedures ask core first.
+
 const view = permission('loyalty.view');
 const manage = permission('loyalty_campaign.manage');
 
 const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 /** In the order members set, newest first within one; archived ones only when asked. */
-const list = reads(view)
+const list = readsCore(view)
   .route({
     summary: 'List points campaigns in their set order, newest first within it, by title, paged',
   })
@@ -41,7 +50,8 @@ const list = reads(view)
     CampaignFilters.extend({ cursor: Id.optional(), limit: z.int().min(1).max(100).default(50) }),
   )
   .output(CursorPage(CampaignRow))
-  .handler(async ({ input: { cursor, limit, search, status, walletId }, context: { tx } }) => {
+  .handler(async ({ input: { cursor, limit, search, status, walletId }, context }) => {
+    const wallets = await salesWallets(context.member.orgId);
     const c = loyaltyScoreCampaigns;
 
     const after = cursor
@@ -50,40 +60,47 @@ const list = reads(view)
             and (${c.createdAt}, ${c.id}) < (select created_at, id from ${c} where id = ${cursor})))`
       : undefined;
 
-    const rows = await tx
-      .select(campaignColumns)
-      .from(c)
-      .innerJoin(loyaltyWallets, eq(loyaltyWallets.id, c.walletId))
-      .where(
-        and(
-          search ? ilike(c.title, `%${escapeLike(search)}%`) : undefined,
-          status ? eq(c.status, status) : ne(c.status, 'archived'),
-          walletId ? eq(c.walletId, walletId) : undefined,
-          after,
-        ),
-      )
-      .orderBy(c.order, sql`${c.createdAt} desc`, sql`${c.id} desc`)
-      .limit(limit + 1);
+    return context.inOrg(async (tx) => {
+      const rows = await tx
+        .select(campaignColumns)
+        .from(c)
+        .where(
+          and(
+            search ? ilike(c.title, `%${escapeLike(search)}%`) : undefined,
+            status ? eq(c.status, status) : ne(c.status, 'archived'),
+            walletId ? eq(c.walletId, walletId) : undefined,
+            after,
+          ),
+        )
+        .orderBy(c.order, sql`${c.createdAt} desc`, sql`${c.id} desc`)
+        .limit(limit + 1);
 
-    const page = rows.slice(0, limit);
+      const page = rows.slice(0, limit);
 
-    const places = await earningPlaces(
-      tx,
-      page.map((campaign) => campaign.id),
-    );
+      const places = await earningPlaces(
+        tx,
+        page.map((campaign) => campaign.id),
+      );
 
-    const items = page.map((campaign) => ({ ...campaign, ...places(campaign.id) }));
+      const items = page.map((campaign) =>
+        withWallet(wallets)({ ...campaign, ...places(campaign.id) }),
+      );
 
-    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+      return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+    });
   });
 
-const get = reads(view)
+const get = readsCore(view)
   .route({
     summary: 'Get one points campaign with its earn table, deal rules and the POS that earn it',
   })
   .input(z.object({ id: Id }))
   .output(CampaignRow)
-  .handler(({ input, context: { tx } }) => campaignOut(tx, input.id));
+  .handler(async ({ input, context }) => {
+    const wallets = await salesWallets(context.member.orgId);
+
+    return context.inOrg((tx) => campaignOut(tx, input.id, wallets));
+  });
 
 type CampaignInput = z.infer<typeof CampaignInput>;
 
@@ -101,101 +118,122 @@ const saveRules = (tx: Tx, member: PluginMember, id: string, input: CampaignInpu
     input.dealRules.map((rule) => pointsRuleValues(id, rule)),
   );
 
+/** Some record stands, or stood, at points under the campaign in core. */
 const usedCampaign = async (tx: Tx, id: string) => {
-  const [entry] = await tx
-    .select({ id: loyaltyEntries.id })
-    .from(loyaltyEntries)
-    .where(eq(loyaltyEntries.campaignId, id))
+  const [settled] = await tx
+    .select({ id: loyaltySettlements.id })
+    .from(loyaltySettlements)
+    .where(eq(loyaltySettlements.ruleRef, id))
     .limit(1);
 
-  return Boolean(entry);
+  return Boolean(settled);
 };
 
-const create = writes(manage)
+/** A segment narrows who earns; team members have none. */
+const checkSegment = (input: CampaignInput, wallet: Wallet) => {
+  if (input.earnSegmentId && wallet.ownerType === 'user') {
+    throw refuse('Only customer and company campaigns can limit earning to a segment');
+  }
+};
+
+const create = callsCore(manage)
   .route({
-    summary: 'Create a points campaign on a live wallet, with its earn table and deal rules',
+    summary: "Create a points campaign on a live wallet of core's, with its earn table and rules",
   })
   .input(CampaignInput)
   .output(CampaignRow)
-  .handler(async ({ input, context: { tx, member } }) => {
-    await activeWallet(tx, input.walletId);
+  .handler(async ({ input, context: { member, inOrg } }) => {
+    const wallets = await salesWallets(member.orgId);
 
-    const [created] = await tx
-      .insert(loyaltyScoreCampaigns)
-      .values({ ...valuesOf(input), orgId: member.orgId, createdBy: member.userId })
-      .returning({ id: loyaltyScoreCampaigns.id });
+    checkSegment(input, liveWallet(wallets, input.walletId));
 
-    if (!created) throw new Error('The score campaign was not saved');
+    return inOrg(async (tx) => {
+      const [created] = await tx
+        .insert(loyaltyScoreCampaigns)
+        .values({ ...valuesOf(input), orgId: member.orgId, createdBy: member.userId })
+        .returning({ id: loyaltyScoreCampaigns.id });
 
-    await saveRules(tx, member, created.id, input);
+      if (!created) throw new Error('The score campaign was not saved');
 
-    await audit(tx, member.userId, {
-      action: 'loyalty_campaign.created',
-      targetType: 'loyalty_campaign',
-      targetId: created.id,
-      label: input.title,
+      await saveRules(tx, member, created.id, input);
+
+      await audit(tx, member.userId, {
+        action: 'loyalty_campaign.created',
+        targetType: 'loyalty_campaign',
+        targetId: created.id,
+        label: input.title,
+      });
+
+      return campaignOut(tx, created.id, wallets);
     });
-
-    return campaignOut(tx, created.id);
   });
 
-/** A campaign that has moved points stays with its wallet; an archived wallet's stay editable. */
-const update = writes(manage)
+/**
+ * A campaign that has moved points stays with its wallet. Its wallet must still be one core lists
+ * for sales: a campaign whose wallet is gone, or no longer shared, saves once it names another.
+ */
+const update = callsCore(manage)
   .route({
     summary: 'Change a points campaign and its deal rules; after it moved points its wallet stays',
   })
   .input(CampaignUpdate)
   .output(CampaignRow)
-  .handler(async ({ input: { id, ...input }, context: { tx, member } }) => {
-    const before = await campaignFor(tx, id);
+  .handler(async ({ input: { id, ...input }, context: { member, inOrg } }) => {
+    const wallets = await salesWallets(member.orgId);
 
-    if (input.walletId !== before.walletId) {
-      if (await usedCampaign(tx, id)) {
+    checkSegment(input, liveWallet(wallets, input.walletId));
+
+    return inOrg(async (tx) => {
+      const before = await campaignFor(tx, id);
+
+      if (input.walletId !== before.walletId && (await usedCampaign(tx, id))) {
         throw refuse('A campaign that has moved points cannot move to another wallet');
       }
 
-      await activeWallet(tx, input.walletId);
-    }
+      await tx
+        .update(loyaltyScoreCampaigns)
+        .set({ ...valuesOf(input), updatedBy: member.userId })
+        .where(eq(loyaltyScoreCampaigns.id, id));
 
-    await tx
-      .update(loyaltyScoreCampaigns)
-      .set({ ...valuesOf(input), updatedBy: member.userId })
-      .where(eq(loyaltyScoreCampaigns.id, id));
+      await saveRules(tx, member, id, input);
 
-    await saveRules(tx, member, id, input);
+      await audit(tx, member.userId, {
+        action: 'loyalty_campaign.changed',
+        targetType: 'loyalty_campaign',
+        targetId: id,
+        label: input.title,
+        changes: { before: before.status, after: input.status },
+      });
 
-    await audit(tx, member.userId, {
-      action: 'loyalty_campaign.changed',
-      targetType: 'loyalty_campaign',
-      targetId: id,
-      label: input.title,
-      changes: { before: before.status, after: input.status },
+      return campaignOut(tx, id, wallets);
     });
-
-    return campaignOut(tx, id);
   });
 
-/** Campaigns are archived, never deleted: entries keep naming them. */
-const archive = writes(manage)
-  .route({ summary: 'Archive a points campaign; the ledger keeps naming it' })
+/** Campaigns are archived, never deleted: what records settled under them keeps naming them. */
+const archive = callsCore(manage)
+  .route({ summary: 'Archive a points campaign; what records earned under it stays' })
   .input(z.object({ id: Id }))
   .output(CampaignRow)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const campaign = await campaignFor(tx, input.id);
+  .handler(async ({ input, context: { member, inOrg } }) => {
+    const wallets = await salesWallets(member.orgId);
 
-    await tx
-      .update(loyaltyScoreCampaigns)
-      .set({ status: 'archived', updatedBy: member.userId })
-      .where(eq(loyaltyScoreCampaigns.id, input.id));
+    return inOrg(async (tx) => {
+      const campaign = await campaignFor(tx, input.id);
 
-    await audit(tx, member.userId, {
-      action: 'loyalty_campaign.archived',
-      targetType: 'loyalty_campaign',
-      targetId: campaign.id,
-      label: campaign.title,
+      await tx
+        .update(loyaltyScoreCampaigns)
+        .set({ status: 'archived', updatedBy: member.userId })
+        .where(eq(loyaltyScoreCampaigns.id, input.id));
+
+      await audit(tx, member.userId, {
+        action: 'loyalty_campaign.archived',
+        targetType: 'loyalty_campaign',
+        targetId: campaign.id,
+        label: campaign.title,
+      });
+
+      return campaignOut(tx, input.id, wallets);
     });
-
-    return campaignOut(tx, input.id);
   });
 
 const TierPreview = z.object({
@@ -208,19 +246,22 @@ const TierPreview = z.object({
 });
 
 /** What the table being edited gives a plain purchase of `amount`, per tier of the wallet. */
-const tablePreview = reads(view, manage)
+const tablePreview = readsCore(view, manage)
   .route({
     summary: 'Preview the points an unsaved earn table gives an amount (smallest unit), per tier',
   })
   .input(z.object({ walletId: Id, table: EarnTableInput, amount: z.number().min(0).max(1e13) }))
   .output(z.array(TierPreview))
-  .handler(async ({ input, context: { tx } }) => {
-    const wallet = await walletFor(tx, input.walletId);
+  .handler(async ({ input, context: { member } }) => {
+    const wallet = liveWallet(await salesWallets(member.orgId), input.walletId);
 
-    return previewEarnTable(input.table, input.amount, {
+    const previews = previewEarnTable(input.table, input.amount, {
       ...wallet,
-      tiers: wallet.tiers.filter((tier) => !tier.deprecated),
+      tiers: liveTiers(wallet),
     });
+
+    // What core would take: whole points, or the wallet's decimals, rounded down.
+    return previews.map((preview) => ({ ...preview, total: walletPoints(preview.total, wallet) }));
   });
 
 /**
@@ -251,10 +292,12 @@ const earnPreview = readsCore(...selling)
       }),
     ),
   )
-  .handler(({ input, context: { member, inOrg } }) =>
-    Promise.all(
+  .handler(async ({ input, context: { member } }) => {
+    const wallets = await salesWallets(member.orgId);
+
+    return Promise.all(
       input.rules.map(async ({ campaignId, rowKeys }) => {
-        const request = {
+        const request: EarnRequest = {
           campaignId,
           owner: { ownerType: input.ownerType, ownerId: input.ownerId },
           purchase: input.purchase,
@@ -263,18 +306,18 @@ const earnPreview = readsCore(...selling)
         };
 
         try {
-          const prepared = await prepareEarn(member.orgId, request);
-          const preview = await inOrg((tx) => previewEarn(tx, request, prepared));
+          const prepared = await prepareEarn(member.orgId, request, wallets);
+          const { points, skips } = await previewEarn(member.orgId, request, prepared);
 
-          return { campaignId, ...preview, error: null };
+          return { campaignId, points, skips, error: null };
         } catch (error) {
           if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 
           return { campaignId, points: 0, skips: [], error: error.message };
         }
       }),
-    ),
-  );
+    );
+  });
 
 export const scoreCampaignProcedures = {
   list,

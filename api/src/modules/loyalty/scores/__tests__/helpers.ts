@@ -1,10 +1,12 @@
+import type { LoyaltyWallet } from '@erxes/core-contract';
 import type { clientAs } from '#/test/client.ts';
 import { pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { customerIn, walletIn } from '../../__tests__/helpers.ts';
+import { addWallet } from '#/test/fake-loyalty-reads.ts';
+import { customerIn } from '../../__tests__/helpers.ts';
 
-// What the score tests share: earning rows, a campaign on a customer wallet, and a deal whose
-// pipeline pays with its points.
+// What the score tests share: earning rows, a campaign on a core wallet that lists sales, and a
+// deal whose pipeline pays with its points.
 
 export type Client = ReturnType<typeof clientAs>;
 
@@ -43,14 +45,18 @@ export const tableOf = (
   fields: { amountSource?: 'paid' | 'total'; rounding?: 'floor' | 'round' | 'none' } = {},
 ) => ({ amountSource: 'paid' as const, rounding: 'none' as const, ...fields, rows });
 
-/** A customer wallet of ₮1 a point and an active campaign earning `percent`% of the paid amount. */
+/**
+ * A customer wallet in core of ₮1 a point (`walletFields` change it) and an active campaign
+ * earning `percent`% of the paid amount into it.
+ */
 export const campaignIn = async (
   client: Client,
+  orgId: string,
   percent = 10,
   fields: Partial<Parameters<Client['scoreCampaigns']['create']>[0]> = {},
-  walletFields: Parameters<typeof walletIn>[1] = {},
+  walletFields: Partial<LoyaltyWallet> = {},
 ) => {
-  const wallet = await walletIn(client, walletFields);
+  const wallet = addWallet(orgId, walletFields);
 
   const campaign = await client.scoreCampaigns.create({
     title: `Points ${Math.random()}`,
@@ -111,14 +117,4 @@ export const dealIn = async (
   });
 
   return { deal, open, won, lost, customer, tea, pipeline, board, points };
-};
-
-/** What the customer holds in the wallet. */
-export const pointsOf = async (client: Client, customerId: string, walletId: string) => {
-  const account = await client.loyaltyAccounts.ofOwner({
-    ownerType: 'customer',
-    ownerId: customerId,
-  });
-
-  return account?.balances.find((balance) => balance.walletId === walletId)?.balance ?? 0;
 };

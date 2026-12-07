@@ -10,8 +10,8 @@ import { labelsInPipeline } from '#/modules/labels/labels.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, visibleDeals } from '#/modules/pipelines/visibility.ts';
 import { CursorPage, found, Id, Removed } from '#/modules/shared.ts';
-import { viaMember } from '#/modules/loyalty/events.ts';
-import { refundRemovedDeal, syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
+import { checkPointsPaid, savePayingPoints } from '#/modules/loyalty/scores/paying.ts';
 import { removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
 import { archiveProcedures } from './archive.ts';
 import { assertContacts } from './catalog.ts';
@@ -149,69 +149,83 @@ const update = callsCore(manage)
         )
       : [];
 
-    return inOrg(async (tx, afterCommit) => {
-      // An invoice paid meanwhile waits: the payments below start from what it wrote.
-      await lockDeal(tx, id);
+    const target = { targetType: 'deal' as const, targetId: id };
 
-      const { deal, stage, pipeline } = await dealFor(tx, member, id);
+    // Points it pays with stand in core before it commits; the rest follow in a job.
+    return savePayingPoints(member.orgId, target, () =>
+      inOrg(async (tx, afterCommit) => {
+        // An invoice paid meanwhile waits: the payments below start from what it wrote.
+        await lockDeal(tx, id);
 
-      assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
-      await assertTeamRefs(tx, fields);
+        const { deal, stage, pipeline } = await dealFor(tx, member, id);
 
-      if (fields.assignedUserIds) await assertLineAssignees(tx, id, fields.assignedUserIds);
+        assertStageAllows(member, stage.canEditMemberIds, 'edit deals in');
+        await assertTeamRefs(tx, fields);
 
-      const payments = typedPayments(
-        pipeline.paymentTypes,
-        deal.payments,
-        fields.payments ?? deal.payments,
-      );
+        if (fields.assignedUserIds) await assertLineAssignees(tx, id, fields.assignedUserIds);
 
-      assertPayments(pipeline.paymentTypes, deal, { ...deal, ...fields, payments }, customerCode);
-      await keepRates(tx, member, id, rates);
+        const payments = typedPayments(
+          pipeline.paymentTypes,
+          deal.payments,
+          fields.payments ?? deal.payments,
+        );
 
-      // Lines already in those currencies count from now on.
-      if (rates.length) await refreshTotals(tx, id);
+        assertPayments(pipeline.paymentTypes, deal, { ...deal, ...fields, payments }, customerCode);
+        await keepRates(tx, member, id, rates);
 
-      const updated = one(
-        await tx
-          .update(deals)
-          .set({
-            ...fields,
-            ...(fields.payments && { payments }),
-            ...(fields.labelIds && {
-              labelIds: await labelsInPipeline(tx, pipeline.id, fields.labelIds),
-            }),
-            updatedBy: member.userId,
-          })
-          .where(eq(deals.id, id))
-          .returning(dealColumns),
-      );
+        // Lines already in those currencies count from now on.
+        if (rates.length) await refreshTotals(tx, id);
 
-      await publishChanges(tx, member, deal, updated);
-      await syncDealPoints(tx, member.orgId, viaMember(member), id, deal, afterCommit);
+        const updated = one(
+          await tx
+            .update(deals)
+            .set({
+              ...fields,
+              ...(fields.payments && { payments }),
+              ...(fields.labelIds && {
+                labelIds: await labelsInPipeline(tx, pipeline.id, fields.labelIds),
+              }),
+              updatedBy: member.userId,
+            })
+            .where(eq(deals.id, id))
+            .returning(dealColumns),
+        );
 
-      // Pricing, the coupon and the vouchers follow who the deal is for, as they follow its lines.
-      if (updated.customerId !== deal.customerId || updated.companyId !== deal.companyId) {
-        afterCommit(() => followLines(member.orgId, id, member));
-      }
+        await publishChanges(tx, member, deal, updated);
 
-      return updated;
-    });
+        // Pricing, the coupon and the vouchers follow who the deal is for, as they follow its lines.
+        if (updated.customerId !== deal.customerId || updated.companyId !== deal.companyId) {
+          afterCommit(() => followLines(member.orgId, id, member));
+        }
+
+        await queueRestate(tx, member.orgId, target);
+        await checkPointsPaid(tx, target);
+
+        return updated;
+      }),
+    );
   });
 
-const move = writes(manage)
+/** Leaving a refund stage pays its points again: they stand in core before the move commits. */
+const move = callsCore(manage)
   .route({
     summary: 'Move a deal to a stage, before a deal or last; may issue or return eBarimt receipts',
   })
   .input(MoveDeal)
   .output(Deal)
-  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
-    const { deal: before } = await dealFor(tx, member, input.id);
-    const moved = await moveDeal(tx, member, input, afterCommit);
+  .handler(({ input, context: { member, inOrg } }) => {
+    const target = { targetType: 'deal' as const, targetId: input.id };
 
-    await syncDealPoints(tx, member.orgId, viaMember(member), input.id, before, afterCommit);
+    return savePayingPoints(member.orgId, target, () =>
+      inOrg(async (tx, afterCommit) => {
+        const moved = await moveDeal(tx, member, input, afterCommit);
 
-    return moved;
+        await queueRestate(tx, member.orgId, target);
+        await checkPointsPaid(tx, target);
+
+        return moved;
+      }),
+    );
   });
 
 const copy = writes(manage)
@@ -250,15 +264,11 @@ const remove = writes(permission('deal.remove'))
   })
   .input(z.object({ id: Id }))
   .output(Removed)
-  .handler(async ({ input, context: { tx, member, afterCommit } }) => {
+  .handler(async ({ input, context: { tx, member } }) => {
     const { deal } = await dealFor(tx, member, input.id);
 
-    await refundRemovedDeal(
-      tx,
-      member.orgId,
-      { dealId: deal.id, via: viaMember(member) },
-      afterCommit,
-    );
+    // What it earned and was paid with goes back once it is gone.
+    await queueRestate(tx, member.orgId, { targetType: 'deal', targetId: deal.id });
     await removeDealVouchers(tx, deal.id, member);
     await tx.update(deals).set({ parentId: null }).where(eq(deals.parentId, deal.id));
     await tx.delete(deals).where(eq(deals.id, deal.id));

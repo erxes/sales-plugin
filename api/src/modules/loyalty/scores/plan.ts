@@ -1,0 +1,96 @@
+import type { Tx } from '#/db/client.ts';
+import type { TierBand } from '#/db/schema/scores.ts';
+import type { Owner } from '../schemas.ts';
+import {
+  dealOf,
+  dealOwner,
+  dealPurchase,
+  orderOf,
+  orderOwner,
+  orderPointPayments,
+  orderPurchase,
+} from './purchases.ts';
+import { walletAmounts } from './pointPayments.ts';
+import { dealRules, pointsAt, tierAt } from './rules.service.ts';
+import type { Purchase } from './schemas.ts';
+import type { Target } from './settlements.ts';
+
+// What a deal or POS order stands for in loyalty now, read from the record alone: whose points,
+// what it pays from each wallet, the campaigns it earns under, the tier its amount sets. The
+// record is the source of truth: a restate makes core match this.
+
+export interface Plan {
+  /** Whose points: a deal's customer, an order's buyer. */
+  owner: Owner | null;
+  /** It stands for nothing now: at a refund stage, returned, unpaid, or gone. */
+  cleared: boolean;
+  /** Money it pays from each wallet. */
+  spends: { walletId: string; amount: number }[];
+  /** The sale's total, which a wallet's share rule reads. */
+  totalAmount: number;
+  /** The campaigns it earns under where it stands; others it earned stand as they are. */
+  earns: string[];
+  purchase: Purchase;
+  /** The tier its amount sets, by bands of a wallet's tiers. */
+  tier: { walletId: string; bands: TierBand[]; onlyUpgrade: boolean } | null;
+}
+
+const GONE: Plan = {
+  owner: null,
+  cleared: true,
+  spends: [],
+  totalAmount: 0,
+  earns: [],
+  purchase: { totalAmount: 0, paidAmount: 0, items: [] },
+  tier: null,
+};
+
+const amountsOf = (payments: Iterable<readonly [string, number]>) =>
+  [...walletAmounts(payments)].map(([walletId, amount]) => ({ walletId, amount }));
+
+/** A deal: its customer pays and earns; its stage's rules say what it earns or takes back. */
+const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
+  const deal = await dealOf(tx, dealId);
+
+  if (!deal) return GONE;
+
+  const rules = await dealRules(tx);
+  const at = pointsAt(rules, deal);
+  const tierRule = tierAt(rules, deal);
+
+  return {
+    owner: dealOwner(deal),
+    cleared: at.refunds,
+    spends: amountsOf(Object.entries(deal.payments)),
+    totalAmount: deal.totalAmount,
+    earns: at.earns,
+    purchase: await dealPurchase(tx, deal),
+    tier: tierRule?.walletId
+      ? { walletId: tierRule.walletId, bands: tierRule.bands, onlyUpgrade: tierRule.onlyUpgrade }
+      : null,
+  };
+};
+
+/** A POS order once paid: its buyer pays and earns under its POS's campaign; a return clears it. */
+const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
+  const order = await orderOf(tx, orderId);
+
+  if (!order) return GONE;
+
+  return {
+    owner: orderOwner(order),
+    cleared: !order.paidAt || order.status === 'return',
+    spends: orderPointPayments(order),
+    totalAmount: order.totalAmount,
+    earns: order.earnCampaignId ? [order.earnCampaignId] : [],
+    purchase: await orderPurchase(tx, order),
+    tier: order.earnTier,
+  };
+};
+
+export const planOf = (tx: Tx, target: Target) =>
+  target.targetType === 'deal' ? dealPlan(tx, target.targetId) : orderPlan(tx, target.targetId);
+
+/** What the record pays with points now: nothing without an owner, or once it stands cleared. */
+export const spendsOf = (plan: Plan) =>
+  plan.owner && !plan.cleared ? plan.spends.filter((spend) => spend.amount > 0) : [];
