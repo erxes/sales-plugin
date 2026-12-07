@@ -94,9 +94,17 @@ export const fakePayments = (orgId: string) => ({
       refundedAmount: 0,
       expiresAt: new Date(now.getTime() + 30 * 60_000).toISOString(),
       paidAt: null,
+      // Sales' invoices pay with money only: no points share.
+      pointsWalletId: null,
+      pointsAmount: null,
+      pointsPayerType: null,
+      pointsPayerId: null,
+      pointsHoldId: null,
+      pointsEntryId: null,
       createdAt: now.toISOString(),
       gatewayKind: 'test',
       refundable: { amount: 0, gateway: 'none' },
+      points: null,
     };
 
     invoicesOf(orgId).set(id, invoice);
