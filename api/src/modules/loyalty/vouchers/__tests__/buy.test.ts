@@ -3,14 +3,15 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { LOYALTY_EVENTS, LOYALTY_REFUND_JOB } from '#/loyalty-manifest.ts';
 import { startApp } from '#/test/app.ts';
 import { auditOf, clientAs, eventsOf } from '#/test/client.ts';
-import { addCompany } from '#/test/fake-core.ts';
+import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
+import { addCompany, mergeContacts } from '#/test/fake-core.ts';
 import { addWallet, givePoints, loyaltyCalls } from '#/test/fake-loyalty-reads.ts';
 import { deliverJobs } from '#/test/jobs.ts';
 import { movesOf, pointsOf } from '../../__tests__/helpers.ts';
 import { dealOf, productsIn, voucherNow } from './dealHelpers.ts';
 import { bonusCampaign, type Client, customerIn, discountCampaign } from './helpers.ts';
 
-// Core signs each job; here the token `core` stands for a valid signature.
+// Core signs its jobs and events; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof Sdk>();
   const contract = await import('@erxes/core-contract');
@@ -21,6 +22,11 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
       if (authorization !== 'Bearer core') throw new Error('invalid signature');
 
       return contract.PluginJobDelivery.parse(JSON.parse(body));
+    },
+    verifyCoreEvent: async (authorization: string | undefined | null, body: string) => {
+      if (authorization !== 'Bearer core') throw new Error('invalid signature');
+
+      return sdk.DeliveredEvent.parse(JSON.parse(body));
     },
   };
 });
@@ -143,6 +149,33 @@ describe('buying a voucher with points', () => {
       ['spend', -20],
       ['refund_spend', 20],
     ]);
+  });
+
+  it('gives a merged-away buyer’s points back to the customer core kept', async () => {
+    const org = 'org-vb-merged';
+    const client = clientAs(org);
+    const { wallet, ann, campaign, owner } = await shop(client, org, { price: 20, points: 30 });
+    const bought = await client.vouchers.buy({ ...owner, campaignId: campaign.id });
+    const kept = customerIn(org, 'Kept');
+
+    // Core merges the buyer into another customer; the voucher follows the kept one.
+    mergeContacts(org, 'customer', kept.id, [ann.id]);
+
+    const merged = await deliverEvent(
+      app,
+      org,
+      'core.customer.merged',
+      { subjectId: kept.id },
+      { mergedIds: [ann.id] },
+    );
+
+    expect(merged.status).toBe(204);
+
+    await client.vouchers.cancel({ id: bought.voucherId, reason: 'Sold by mistake' });
+    await refundJobs(org);
+
+    // Core lists the merged account's spend for the kept customer, who gets the points back.
+    expect(pointsOf(org, kept, wallet.id)).toBe(30);
   });
 
   it('refuses a campaign that sells none, or a buyer its wallet doesn’t hold', async () => {

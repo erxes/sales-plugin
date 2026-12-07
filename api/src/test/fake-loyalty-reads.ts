@@ -10,6 +10,7 @@ import {
   centiOf,
   checkOwnerType,
   entryOut,
+  familyOf,
   type LoyaltyCall,
   type LoyaltyData,
   loseAnswer,
@@ -152,17 +153,21 @@ type EntriesQuery = Owner & {
   kind?: string;
 };
 
-/** The owner's entries in the wallets sales sees, newest first, of one record or kind. */
+/**
+ * The entries of the owner's account and those merged into it, as core lists them, in the wallets
+ * sales sees: newest first, of one record or kind.
+ */
 const entries = (data: LoyaltyData, input: EntriesQuery) => {
   called(data, 'entries', { ...input });
 
   const seen = new Set(listed(data, true).map((wallet) => wallet.id));
+  const account = accountOf(data, input);
+  const family = account ? familyOf(data, account) : new Set<string>();
 
   const rows = data.entries.filter(
     (entry) =>
       seen.has(entry.walletId) &&
-      entry.ownerType === input.ownerType &&
-      entry.ownerId === input.ownerId &&
+      family.has(entry.accountId) &&
       (!input.targetType || entry.targetType === input.targetType) &&
       (!input.targetId || entry.targetId === input.targetId) &&
       (!input.kind || entry.kind === input.kind),
