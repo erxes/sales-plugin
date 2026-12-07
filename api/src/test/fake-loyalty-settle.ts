@@ -10,6 +10,7 @@ import {
   checkOpen,
   type Entry,
   entryOut,
+  familyOf,
   leftOf,
   type LoyaltyData,
   openAccount,
@@ -30,12 +31,17 @@ import {
 
 type Settle = z.input<typeof SettleInput>;
 
-/** The record's entries for the key, newest first, with what is left of each. */
-const standingOf = (data: LoyaltyData, account: Account, input: Settle) =>
-  data.entries
+/**
+ * The record's entries for the key, newest first, with what is left of each: those of accounts
+ * merged into this one too, so a record settled again after a merge moves only the difference.
+ */
+const standingOf = (data: LoyaltyData, account: Account, input: Settle) => {
+  const family = familyOf(data, account);
+
+  return data.entries
     .filter(
       (entry) =>
-        entry.accountId === account.id &&
+        family.has(entry.accountId) &&
         entry.walletId === input.walletId &&
         entry.source === PLUGIN &&
         entry.targetType === input.targetType &&
@@ -46,6 +52,7 @@ const standingOf = (data: LoyaltyData, account: Account, input: Settle) =>
     )
     .toReversed()
     .map((entry) => ({ entry, left: leftOf(data, entry) }));
+};
 
 /** Takes `centi` back from the record's entries, newest first: reversals may leave debt. */
 const settleLess = (

@@ -4,6 +4,8 @@ import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
 import { fakeEbarimt } from './fake-ebarimt.ts';
+import type { Owner } from './fake-loyalty.ts';
+import { mergeAccounts } from './fake-loyalty-merge.ts';
 import { fakeLoyalty } from './fake-loyalty-reads.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
@@ -188,7 +190,7 @@ export const fakeCore = {
       exchangeRates: fakeExchangeRates(orgId),
       dataValues: fakeDataValues(orgId),
       dataFields: productFieldsOf(data),
-      ...fakeLoyalty(orgId),
+      ...fakeLoyalty(orgId, (owner) => hasOwner(data, owner)),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
           assertListLimit(limit);
@@ -218,6 +220,30 @@ export const fakeCore = {
   },
   registerManifest: async () => ({ ok: true as const, warnings: [] }),
   signal: async () => ({ ok: true as const }),
+};
+
+/** Whether core has the owner: a customer, company or team member. */
+const hasOwner = (data: OrgData, owner: Owner) =>
+  owner.ownerType === 'customer'
+    ? data.customers.has(owner.ownerId)
+    : owner.ownerType === 'company'
+      ? data.companies.has(owner.ownerId)
+      : data.users.has(owner.ownerId);
+
+/**
+ * Merges customers or companies in core, as a member merging them there would: the others are
+ * gone, and their loyalty moves to the kept one (`fake-loyalty-merge.ts`). Core then tells
+ * plugins with `core.<type>.merged`, which a test delivers.
+ */
+export const mergeContacts = (
+  orgId: string,
+  type: 'customer' | 'company',
+  keepId: string,
+  otherIds: string[],
+) => {
+  for (const id of otherIds) removeContact(orgId, type, id);
+
+  mergeAccounts(orgId, type, keepId, otherIds);
 };
 
 /** Puts a customer in core, as if someone had added it there. */

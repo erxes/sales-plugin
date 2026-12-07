@@ -15,6 +15,7 @@ import {
   loyaltyOf,
   openAccount,
   type Owner,
+  passGates,
   PLUGIN,
   visibleWallet,
 } from './fake-loyalty.ts';
@@ -48,7 +49,72 @@ const balance = (data: LoyaltyData, input: Owner & { walletId?: string }) => {
   };
 };
 
-/** The most of `amount` points may pay now, as core's quote works it out (without steps). */
+// Money and points as core converts them (`apps/api/src/modules/loyalty/points.ts`): centipoints
+// and money minor units in integers, a spend's cost rounded up, what points pay rounded down.
+
+const precisionUnit = (wallet: LoyaltyWallet) => 10 ** (2 - wallet.decimals);
+
+const spendCost = (amount: number, wallet: LoyaltyWallet) => {
+  const unit = precisionUnit(wallet);
+
+  return Math.ceil((amount * 100) / (wallet.pointValue * unit)) * unit;
+};
+
+const moneyOf = (centi: number, wallet: LoyaltyWallet) =>
+  Math.floor((centi * wallet.pointValue) / 100);
+
+const alignDown = (centi: number, unit: number) => centi - (centi % unit);
+
+/** A wallet's spend rules in centipoints, as core keeps them. */
+const rulesOf = (wallet: LoyaltyWallet) => ({
+  minBalance:
+    wallet.spendRules.minBalance === null ? null : centiOf(wallet.spendRules.minBalance, wallet),
+  step: wallet.spendRules.step === null ? null : centiOf(wallet.spendRules.step, wallet),
+  maxShare: wallet.spendRules.maxShare,
+});
+
+/** Why the account or wallet can't pay with points at all (core's `quote.ts`). */
+const blockOf = (wallet: LoyaltyWallet, account: Account | undefined, available: number) => {
+  if (wallet.archivedAt) return 'archived' as const;
+
+  if (account?.status === 'closed') return 'closed' as const;
+
+  if (account?.status === 'frozen') return 'frozen' as const;
+
+  const { minBalance } = rulesOf(wallet);
+
+  return minBalance !== null && available < minBalance ? ('minBalance' as const) : null;
+};
+
+/** Why the most points may pay comes to nothing. */
+const emptyBecause = (wallet: LoyaltyWallet, available: number) => {
+  const { maxShare, step } = rulesOf(wallet);
+
+  if (available <= 0) return 'empty' as const;
+
+  if (step !== null && available < step) return 'step' as const;
+
+  if (maxShare !== null) return 'maxShare' as const;
+
+  return step === null ? ('empty' as const) : ('step' as const);
+};
+
+/** The most money, at most `share`, a spend by `amount` may pay with `available` points. */
+const mostPaid = (wallet: LoyaltyWallet, available: number, share: number) => {
+  const { step } = rulesOf(wallet);
+
+  if (step === null) {
+    return Math.min(share, moneyOf(alignDown(available, precisionUnit(wallet)), wallet));
+  }
+
+  const cost = spendCost(share, wallet);
+
+  if (cost <= available && cost % step === 0) return share;
+
+  return moneyOf(Math.min(alignDown(available, step), alignDown(cost, step)), wallet);
+};
+
+/** The most of `amount` points may pay now, as core's quote works it out. */
 const quote = (data: LoyaltyData, input: Owner & { walletId: string; amount: number }) => {
   called(data, 'quote', input);
 
@@ -59,35 +125,35 @@ const quote = (data: LoyaltyData, input: Owner & { walletId: string; amount: num
   const account = accountOf(data, input);
   const row = account ? data.balances.get(balanceKey(account.id, wallet.id)) : undefined;
   const available = Math.max(0, row?.available ?? 0);
-  const { minBalance, maxShare } = wallet.spendRules;
-  const earns = centiToPoints(Math.floor((input.amount * 100) / wallet.currencyRatio));
-  const answer = { available: centiToPoints(available), pointValue: wallet.pointValue, earns };
+  const unit = precisionUnit(wallet);
+  const earned = Math.floor((input.amount * 100) / (wallet.currencyRatio * unit)) * unit;
+  const answer = { available: centiToPoints(available), pointValue: wallet.pointValue };
+  const quoted = { ...answer, earns: centiToPoints(earned) };
+  const blocked = blockOf(wallet, account, available);
 
-  const blocked = wallet.archivedAt
-    ? 'archived'
-    : account?.status === 'closed' || account?.status === 'frozen'
-      ? account.status
-      : minBalance !== null && available < centiOf(minBalance, wallet)
-        ? 'minBalance'
-        : null;
+  if (blocked) return { ...quoted, maxAmount: 0, points: 0, blocked };
 
-  if (blocked) return { ...answer, maxAmount: 0, points: 0, blocked };
-
+  const { maxShare } = rulesOf(wallet);
   const share = maxShare === null ? input.amount : Math.floor((input.amount * maxShare) / 100);
-  const maxAmount = Math.min(share, Math.floor((available * wallet.pointValue) / 100));
+  const maxAmount = mostPaid(wallet, available, share);
 
-  if (maxAmount <= 0) return { ...answer, maxAmount: 0, points: 0, blocked: 'empty' as const };
+  if (maxAmount <= 0) {
+    return { ...quoted, maxAmount: 0, points: 0, blocked: emptyBecause(wallet, available) };
+  }
 
-  const points = centiToPoints(Math.ceil((maxAmount * 100) / wallet.pointValue));
-
-  return { ...answer, maxAmount, points, blocked: null };
+  return {
+    ...quoted,
+    maxAmount,
+    points: centiToPoints(spendCost(maxAmount, wallet)),
+    blocked: null,
+  };
 };
 
-interface EntriesQuery extends Owner {
+type EntriesQuery = Owner & {
   targetType?: string;
   targetId?: string;
   kind?: string;
-}
+};
 
 /** The owner's entries in the wallets sales sees, newest first, of one record or kind. */
 const entries = (data: LoyaltyData, input: EntriesQuery) => {
@@ -111,32 +177,51 @@ const entries = (data: LoyaltyData, input: EntriesQuery) => {
   };
 };
 
-/** `core.forOrg(orgId).loyalty` and `.loyaltyWallets`, as sales calls them. */
-export const fakeLoyalty = (orgId: string) => {
+/**
+ * `core.forOrg(orgId).loyalty` and `.loyaltyWallets`, as sales calls them. `ownerExists` says
+ * whether core has an owner (an account opens only for one it has). Each call waits at a gate a
+ * test set for it.
+ */
+export const fakeLoyalty = (orgId: string, ownerExists: (owner: Owner) => boolean) => {
   const data = loyaltyOf(orgId);
+
+  data.ownerExists = ownerExists;
+
+  /** The procedure, run once the gates let its call through. */
+  const at =
+    <I extends Record<string, unknown>, O>(procedure: string, work: (input: I) => O) =>
+    async (input: I) => {
+      await passGates(data, { procedure, input: { ...input } });
+
+      return work(input);
+    };
 
   return {
     loyalty: {
-      balance: async (input: Owner & { walletId?: string }) => balance(data, input),
-      entries: async (input: EntriesQuery) => entries(data, input),
-      quote: async (input: Owner & { walletId: string; amount: number }) => quote(data, input),
-      earn: async (input: Parameters<typeof earn>[1]) => earn(data, input),
-      spend: async (input: Parameters<typeof spend>[1]) => spend(data, input),
-      refundSpend: async (input: Parameters<typeof refundSpend>[1]) => refundSpend(data, input),
-      settle: async (input: Parameters<typeof settle>[1]) => settle(data, input),
-      setTier: async (input: Parameters<typeof setTier>[1]) => setTier(data, input),
+      balance: at('balance', (input: Owner & { walletId?: string }) => balance(data, input)),
+      entries: at('entries', (input: EntriesQuery) => entries(data, input)),
+      quote: at('quote', (input: Owner & { walletId: string; amount: number }) =>
+        quote(data, input),
+      ),
+      earn: at('earn', (input: Parameters<typeof earn>[1]) => earn(data, input)),
+      spend: at('spend', (input: Parameters<typeof spend>[1]) => spend(data, input)),
+      refundSpend: at('refundSpend', (input: Parameters<typeof refundSpend>[1]) =>
+        refundSpend(data, input),
+      ),
+      settle: at('settle', (input: Parameters<typeof settle>[1]) => settle(data, input)),
+      setTier: at('setTier', (input: Parameters<typeof setTier>[1]) => setTier(data, input)),
     },
     loyaltyWallets: {
-      list: async (input: { includeArchived?: boolean } = {}) => {
+      list: at('wallets.list', (input: { includeArchived?: boolean }) => {
         called(data, 'wallets.list', input);
 
         return { data: listed(data, input.includeArchived) };
-      },
-      get: async ({ id }: { id: string }) => {
+      }),
+      get: at('wallets.get', ({ id }: { id: string }) => {
         called(data, 'wallets.get', { id });
 
         return visibleWallet(data, id);
-      },
+      }),
     },
   };
 };
@@ -208,7 +293,7 @@ export const givePoints = (orgId: string, owner: Owner, walletId: string, points
 
   if (!wallet) throw new Error(`no wallet ${walletId}`);
 
-  const account = openAccount(data, owner);
+  const account = openAccount(data, owner, false);
   const row = balanceRow(data, account.id, walletId);
 
   row.available += centiOf(points, wallet);
@@ -231,12 +316,12 @@ export const pointsIn = (orgId: string, owner: Owner, walletId: string) => {
 export const tierIn = (orgId: string, owner: Owner, walletId: string, tier: string) => {
   const data = loyaltyOf(orgId);
 
-  balanceRow(data, openAccount(data, owner).id, walletId).tier = tier;
+  balanceRow(data, openAccount(data, owner, false).id, walletId).tier = tier;
 };
 
 /** Freezes or closes the owner's account in core. */
 export const accountStatus = (orgId: string, owner: Owner, status: Account['status']) => {
-  openAccount(loyaltyOf(orgId), owner).status = status;
+  openAccount(loyaltyOf(orgId), owner, false).status = status;
 };
 
 /** The loyalty procedures sales called, oldest first; `procedure` keeps only those. */
@@ -260,4 +345,22 @@ export const failLoyaltyCalls = (
   failing: ((call: LoyaltyCall) => boolean) | null,
 ) => {
   loyaltyOf(orgId).failing = failing;
+};
+
+/**
+ * Holds the first call `matches` picks at core's door: `arrived` resolves with it, and it goes on
+ * once `release()` runs. A test runs a second flow between the two, as concurrent requests would.
+ */
+export const gateLoyalty = (orgId: string, matches: (call: LoyaltyCall) => boolean) => {
+  const arrived = Promise.withResolvers<LoyaltyCall>();
+  const released = Promise.withResolvers<undefined>();
+
+  loyaltyOf(orgId).gates.push({
+    matches,
+    arrive: arrived.resolve,
+    released: released.promise.then(() => undefined),
+    used: false,
+  });
+
+  return { arrived: arrived.promise, release: () => released.resolve(undefined) };
 };

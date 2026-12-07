@@ -12,8 +12,11 @@ import type { OwnerType } from '#/db/schema/loyalty.ts';
 
 // Core's loyalty ledger in memory, per organisation, as sales calls it through
 // `core.forOrg(orgId).loyalty` and `.loyaltyWallets`: wallets that list sales, accounts opened on
-// the first write, balances in integer centipoints, and the entries behind them.
-// `fake-loyalty-writes.ts` and `fake-loyalty-settle.ts` hold the writes.
+// the first write (for owners core has: 404 otherwise), balances in integer centipoints, and the
+// entries behind them. Accounts merge as core merges contacts: the merged-away one closes into
+// the kept one, whose settles count both. Calls can be held at a gate, so a test runs two flows
+// interleaved as concurrent requests to core would. `fake-loyalty-writes.ts` and
+// `fake-loyalty-settle.ts` hold the writes, `fake-loyalty-merge.ts` the merges.
 
 /** A balance and an entry as core's client hands them over: points, dates as ISO text. */
 export type BalanceOut = z.output<typeof LoyaltyBalance>;
@@ -26,6 +29,8 @@ export type Account = Owner & {
   id: string;
   number: string;
   status: 'active' | 'frozen' | 'closed';
+  /** The account a merge closed this one into; its settles count this one's entries. */
+  mergedInto: string | null;
 };
 
 /** One wallet's balance of an account, in centipoints. */
@@ -71,6 +76,14 @@ export interface LoyaltyCall {
   input: Record<string, unknown>;
 }
 
+/** Holds the first call `matches` picks until the test releases it. */
+interface Gate {
+  matches: (call: LoyaltyCall) => boolean;
+  arrive: (call: LoyaltyCall) => void;
+  released: Promise<void>;
+  used: boolean;
+}
+
 export interface LoyaltyData {
   wallets: Map<string, LoyaltyWallet>;
   accounts: Map<string, Account>;
@@ -83,6 +96,9 @@ export interface LoyaltyData {
   down: boolean;
   /** While set, the calls it picks fail as core out of reach would. */
   failing: ((call: LoyaltyCall) => boolean) | null;
+  /** Whether core has the owner: an account opens only for one it has. */
+  ownerExists: (owner: Owner) => boolean;
+  gates: Gate[];
 }
 
 const orgs = new Map<string, LoyaltyData>();
@@ -100,6 +116,8 @@ export const loyaltyOf = (orgId: string) => {
       calls: [],
       down: false,
       failing: null,
+      ownerExists: () => true,
+      gates: [],
     };
     orgs.set(orgId, data);
   }
@@ -119,23 +137,41 @@ export const balanceKey = (accountId: string, walletId: string) => `${accountId}
 
 export const accountOf = (data: LoyaltyData, owner: Owner) => data.accounts.get(ownerKey(owner));
 
-/** The owner's account, opened on the first write with ten random digits. */
-export const openAccount = (data: LoyaltyData, owner: Owner) => {
+/**
+ * The owner's account, opened on the first write with ten random digits; 404 for an owner core
+ * doesn't have, as core checks before it opens one. `checked: false` is core's own state a test
+ * sets up (points a member gave, a merge).
+ */
+export const openAccount = (data: LoyaltyData, owner: Owner, checked = true) => {
   const found = accountOf(data, owner);
 
   if (found) return found;
+
+  if (checked && !data.ownerExists(owner)) {
+    throw fail('NOT_FOUND', 404, `The ${owner.ownerType} ${owner.ownerId} not found`);
+  }
 
   const account: Account = {
     ...owner,
     id: randomUUID(),
     number: String(Math.floor(1e9 + Math.random() * 9e9)),
     status: 'active',
+    mergedInto: null,
   };
 
   data.accounts.set(ownerKey(owner), account);
 
   return account;
 };
+
+/** The account and those merged into it: a settle on it counts all of their entries. */
+export const familyOf = (data: LoyaltyData, account: Account) =>
+  new Set([
+    account.id,
+    ...[...data.accounts.values()]
+      .filter((other) => other.mergedInto === account.id)
+      .map((other) => other.id),
+  ]);
 
 export const balanceRow = (data: LoyaltyData, accountId: string, walletId: string) => {
   const key = balanceKey(accountId, walletId);
@@ -271,6 +307,17 @@ export const leftOf = (data: LoyaltyData, entry: Entry) =>
   data.entries
     .filter((other) => other.sourceEntryId === entry.id)
     .reduce((sum, other) => sum + Math.abs(other.availableDelta + other.pendingDelta), 0);
+
+/** Waits while a gate holds the call: a test lets it through when the other flow got far enough. */
+export const passGates = async (data: LoyaltyData, call: LoyaltyCall) => {
+  const gate = data.gates.find((each) => !each.used && each.matches(call));
+
+  if (!gate) return;
+
+  gate.used = true;
+  gate.arrive(call);
+  await gate.released;
+};
 
 /** Records the call, and fails it while core is out of reach. */
 export const called = (data: LoyaltyData, procedure: string, input: Record<string, unknown>) => {
