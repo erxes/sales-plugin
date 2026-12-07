@@ -87,15 +87,21 @@ export const takePoints = (till: Till, order: OrderDetail, adding: PaidAmount[])
   );
 
 /**
- * Gives back the points the order's payments took, as they are cleared. Without the internet erxes
- * gives them back once the order is pushed, or within the hour when it never is.
+ * Gives back the points the order's payments took, as the cashier clears, cancels or edits them
+ * away: each wallet `kept` no longer pays with, to the buyer who paid. Without the internet erxes
+ * gives them back once the order is pushed, or a week later when it never is.
  */
-export const givePointsBack = (till: Till, order: OrderDetail) =>
-  Promise.all(pointsTypes(order.paidAmounts).map((type) => spend(till, order, type, 0))).catch(
-    (error: unknown) => {
-      logger.warn({ err: error, orderId: order.id }, 'points payments wait to be given back');
-    },
-  );
+export const givePointsBack = (till: Till, order: OrderDetail, kept: PaidAmount[] = []) => {
+  const still = new Set(pointsTypes(kept));
+
+  return Promise.all(
+    pointsTypes(order.paidAmounts)
+      .filter((type) => !still.has(type))
+      .map((type) => spend(till, order, type, 0)),
+  ).catch((error: unknown) => {
+    logger.warn({ err: error, orderId: order.id }, 'points payments wait to be given back');
+  });
+};
 
 /**
  * Refuses a return that gives points back as money: erxes gives the points back to their wallet

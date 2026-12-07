@@ -1,7 +1,7 @@
 import type { DataField, PluginManifest } from '@erxes/core-contract';
 
-// What loyalty adds to the manifest (`core.ts` spreads it in): its voucher events and their
-// timeline entries, its jobs, and the names of its automation actions and of what their inputs
+// What loyalty adds to the manifest (`core.ts` spreads it in): its voucher events, the event of
+// a till's points going back, and their timeline entries, its jobs, and the names of its automation actions and of what their inputs
 // pick (`loyalty-actions.ts` holds the actions). Points, tiers and accounts are core's: core
 // publishes their events (`core.loyalty.*`).
 
@@ -10,6 +10,7 @@ export const LOYALTY_EVENTS = {
   voucherUsed: 'sales.loyalty.voucher_used',
   voucherReturned: 'sales.loyalty.voucher_returned',
   voucherCancelled: 'sales.loyalty.voucher_cancelled',
+  tillPointsReturned: 'sales.loyalty.till_points_returned',
 } as const;
 
 /**
@@ -71,6 +72,16 @@ const VOUCHER_USE_DATA: DataField[] = [
   { key: 'quantity', label: 'Free units', type: 'number' },
 ];
 
+/** Points a till took went back: its sale never reached sales (`scores/tillHolds.ts`). */
+const TILL_POINTS_DATA: DataField[] = [
+  { key: 'orderId', label: 'POS order', type: 'text' },
+  { key: 'posId', label: 'POS', type: 'text' },
+  { key: 'clientId', label: 'Order on the till', type: 'text' },
+  { key: 'walletId', label: 'Wallet', type: 'text' },
+  { key: 'points', label: 'Points given back', type: 'number' },
+  { key: 'amount', label: 'Money they paid', type: 'number' },
+];
+
 export const LOYALTY_EVENT_TYPES = [
   // A trigger: what a customer was given starts the automation that tells them.
   {
@@ -98,6 +109,12 @@ export const LOYALTY_EVENT_TYPES = [
     record: 'Voucher',
     fields: VOUCHER_DATA,
   },
+  {
+    type: LOYALTY_EVENTS.tillPointsReturned,
+    label: 'Points of a till sale that never reached sales given back',
+    subject: 'customer',
+    fields: TILL_POINTS_DATA,
+  },
 ] satisfies NonNullable<PluginManifest['events']>;
 
 const GREEN = '#27AE60';
@@ -118,6 +135,12 @@ export const LOYALTY_ACTIVITY_TYPES = [
     type: LOYALTY_EVENTS.voucherCancelled,
     label: 'Voucher cancelled',
     icon: 'IconTicketOff',
+    color: RED,
+  },
+  {
+    type: LOYALTY_EVENTS.tillPointsReturned,
+    label: 'Till points given back',
+    icon: 'IconCoinOff',
     color: RED,
   },
 ] satisfies NonNullable<PluginManifest['activityTypes']>;

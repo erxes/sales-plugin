@@ -28,6 +28,11 @@ export interface Plan {
   owners: Owner[];
   /** It stands for nothing now: at a refund stage, returned, unpaid, or gone. */
   cleared: boolean;
+  /**
+   * A POS order not pushed paid yet: the points its till took are the till's until it pushes the
+   * sale or gives them back, or until `TILL_HOLD_MS` passes.
+   */
+  atTill: boolean;
   /** Money it pays from each wallet. */
   spends: { walletId: string; amount: number }[];
   /** The sale's total, which a wallet's share rule reads. */
@@ -42,6 +47,7 @@ export interface Plan {
 const GONE: Plan = {
   owners: [],
   cleared: true,
+  atTill: false,
   spends: [],
   totalAmount: 0,
   earns: [],
@@ -70,6 +76,7 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   return {
     owners: dealOwners(deal),
     cleared: at.refunds,
+    atTill: false,
     spends: amountsOf(Object.entries(deal.payments)),
     totalAmount: deal.totalAmount,
     earns: earning ? at.earns : [],
@@ -81,15 +88,19 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   };
 };
 
-/** A POS order once paid: its buyer pays and earns under its POS's campaign; a return clears it. */
+/**
+ * A POS order once paid: its buyer pays and earns under its POS's campaign; a return clears it.
+ * One not pushed yet is at its till, under the id it takes once pushed (`tillOrderId`).
+ */
 const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
   const order = await orderOf(tx, orderId);
 
-  if (!order) return GONE;
+  if (!order) return { ...GONE, atTill: true };
 
   return {
     owners: orderOwners(order),
     cleared: !order.paidAt || order.status === 'return',
+    atTill: !order.paidAt,
     spends: orderPointPayments(order),
     totalAmount: order.totalAmount,
     earns: order.earnCampaignId ? [order.earnCampaignId] : [],

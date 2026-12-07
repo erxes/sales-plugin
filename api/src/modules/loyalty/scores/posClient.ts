@@ -25,7 +25,7 @@ import type {
   PosSpendLimit,
   SpendLimit,
 } from './schemas.ts';
-import { lease, type SettleKey, settleKey } from './settlements.ts';
+import { lease, type SettleKey, settleKey, underRecordLock } from './settlements.ts';
 
 // What a POS till asks of loyalty while taking an order: the buyer's points in core, how much of
 // the order a wallet's payment type may pay, and the points of a payment it takes.
@@ -109,9 +109,10 @@ export const posSpendLimit = async (
 
 /**
  * Takes the points of a payment the till is taking, in core, now: the order's key is settled to
- * all it pays from the wallet, under the id the order has or will take in sales, and leased until
- * the push saves the order paid. Two tills can't take the same points; core refusing answers the
- * till why, and out of reach, points can't pay. Left unpushed, the healing pass gives them back.
+ * all it pays from the wallet, under the id the order has or will take in sales and the order's
+ * lock, as a restate does, and leased until the push saves the order paid. Two tills can't take
+ * the same points; core refusing answers the till why, and out of reach, points can't pay. The
+ * till gives them back by paying 0; left unpushed, they stay taken for `TILL_HOLD_MS`.
  */
 export const posSpend = async (
   ref: PosRef,
@@ -132,7 +133,7 @@ export const posSpend = async (
 
   await withOrg(ref.orgId, (tx) => lease(tx, ref.orgId, [{ key, amount: input.amount }]));
 
-  const { refused } = await withOrg(ref.orgId, (tx) =>
+  const { refused } = await underRecordLock(ref.orgId, target, (tx) =>
     settleKey(tx, ref.orgId, key, { points, amount: input.amount, totalAmount: input.totalAmount }),
   );
 

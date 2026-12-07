@@ -61,8 +61,9 @@ export const loyaltySettlements = table(
     /** A payment: the money these points pay. An earning: the purchase it counted. */
     amount: money().notNull().default(0),
     /**
-     * A payment a save is taking before it commits: the money it pays. While it is recent the
-     * restate jobs leave the key to that save; an old one is a save that never finished.
+     * A payment a save, or a till, is taking before it commits: the money it pays. While it is
+     * recent the restate jobs leave the key to that save (`LEASE_MS`) or till (`TILL_HOLD_MS`); an
+     * old one is a save that never finished, or a sale that never reached sales.
      */
     wantedAmount: money(),
     wantedAt: timestamp({ withTimezone: true }),

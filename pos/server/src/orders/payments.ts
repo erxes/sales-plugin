@@ -191,7 +191,10 @@ export const finish = (till: Till, id: string) =>
     );
   });
 
-/** Deletes an unpaid order, given the POS's order password when it has one. */
+/**
+ * Deletes an unpaid order, given the POS's order password when it has one; the points its
+ * payments took go back.
+ */
 export const cancel = async (till: Till, { id, password }: z.infer<typeof CancelInput>) => {
   const { orderPassword } = till.config.pos;
 
@@ -200,6 +203,7 @@ export const cancel = async (till: Till, { id, password }: z.infer<typeof Cancel
 
   const before = unpaid(await orderDetail(db, till.posId, id));
 
+  await givePointsBack(till, before);
   await cancelWaitingInvoices(till, id);
   await db.transaction(async (tx) => {
     await tx.delete(orders).where(and(eq(orders.posId, till.posId), eq(orders.id, id)));

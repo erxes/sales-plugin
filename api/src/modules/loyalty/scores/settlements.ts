@@ -1,6 +1,6 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { and, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, type SQL, sql } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import {
@@ -130,7 +130,8 @@ const keep = async (
 
 /**
  * Marks the payments a save is about to take, in a transaction that commits before it asks core:
- * until it commits, or for `LEASE_MS` when it never does, the restate jobs leave these keys to it.
+ * until it commits, or for `LEASE_MS` when it never does (a till's sale: `TILL_HOLD_MS`), the
+ * restate jobs leave these keys to it.
  */
 export const lease = (tx: Tx, orgId: string, keys: { key: SettleKey; amount: number }[]) =>
   inSequence(keys, ({ key, amount }) =>
@@ -139,6 +140,14 @@ export const lease = (tx: Tx, orgId: string, keys: { key: SettleKey; amount: num
 
 /** How long a save owns the payments it leased; past it, the healing pass takes over. */
 export const LEASE_MS = 10 * 60_000;
+
+/**
+ * How long a till owns the points it took for a sale it hasn't pushed paid. A till works offline
+ * for everything but points, so the sale may reach sales days after the cashier took them; until
+ * then they stay taken, unless the till gives them back. Past it, the healing pass gives them
+ * back and tells the POS's admins (`tillPointsReturned`).
+ */
+export const TILL_HOLD_MS = 7 * 24 * 60 * 60_000;
 
 /**
  * In the save's transaction: its payments now stand, so the jobs may restate them again. A key
@@ -159,11 +168,18 @@ export const releaseLeases = async (tx: Tx, target: Target) => {
   await tx.delete(s).where(and(spends, eq(s.points, 0), isNull(s.error), isNull(s.wantedAt)));
 };
 
-/** Clears the leases of keys whose save is over, its payments restored; a key at zero goes. */
-export const dropLeases = (tx: Tx, keys: SettleKey[]) =>
-  inSequence(keys, async (key) => {
-    await tx.update(s).set({ wantedAmount: null, wantedAt: null }).where(keyIs(key));
-    await tx.delete(s).where(and(keyIs(key), eq(s.points, 0), isNull(s.error)));
+/**
+ * Clears the leases a restate took over, as it read them: a save or till that leased the key again
+ * since keeps its lease. A key at zero with nothing pending goes.
+ */
+export const dropLeases = (tx: Tx, leases: { key: SettleKey; wantedAt: Date }[]) =>
+  inSequence(leases, async ({ key, wantedAt }) => {
+    await tx
+      .update(s)
+      .set({ wantedAmount: null, wantedAt: null })
+      .where(and(keyIs(key), lte(s.wantedAt, wantedAt)));
+
+    await tx.delete(s).where(and(keyIs(key), eq(s.points, 0), isNull(s.error), isNull(s.wantedAt)));
   });
 
 export interface Wanted {

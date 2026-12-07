@@ -22,16 +22,18 @@ import {
   settleKey,
   settlementsOf,
   type Target,
+  TILL_HOLD_MS,
   underRecordLock,
   type Wanted,
 } from './settlements.ts';
+import { tillPointsReturned } from './tillHolds.ts';
 
 // Restating a record: core is made to match what the record stands for now (`plan.ts`). Each
 // key core's settle knows (wallet, owner, direction, campaign) is set to what the record wants;
 // keys the record no longer has go to zero. Payments come first (`rank`).
 
 export interface RestateOptions {
-  /** Also the payments a save leased: that save failed, or never finished. */
+  /** Also the payments a save leased just now: that save failed. */
   force?: boolean;
   /** Payments only: what a save put in core before it failed goes back. */
   spendsOnly?: boolean;
@@ -265,6 +267,47 @@ const standingOf = async (tx: Tx, target: Target) => {
 
 type Standing = Awaited<ReturnType<typeof standingOf>>;
 
+/**
+ * Whether the restate takes over a leased key: its save owns it for `LEASE_MS`, a till for
+ * `TILL_HOLD_MS` while the sale is at the till; past that, or forced, it is the restate's. Core is
+ * asked again, as it may hold more than the row says (a save paid it and core's answer was lost);
+ * settling is state based, so it moves only what differs.
+ */
+const takenOver = (plan: Plan, options: RestateOptions, now: number) => {
+  const owned = plan.atTill ? TILL_HOLD_MS : LEASE_MS;
+
+  return (row: Settlement) =>
+    row.wantedAt !== null && (Boolean(options.force) || now - row.wantedAt.getTime() >= owned);
+};
+
+/** Sets one key in core; the points of a sale still at its till that go back are told. */
+const settleChange = async (
+  tx: Tx,
+  orgId: string,
+  plan: Plan,
+  row: Settlement | undefined,
+  { key, wanted, unpayable }: Want,
+) => {
+  if (unpayable) {
+    await noteRefusal(tx, orgId, key, unpayable);
+
+    return;
+  }
+
+  const { refused, points } = await settleKey(tx, orgId, key, wanted);
+
+  if (refused) {
+    logger.warn({ err: refused, orgId, ...key }, 'core refused the record’s points');
+
+    return;
+  }
+
+  // A sale still at its till wants nothing: what its till took went back.
+  if (plan.atTill && row && row.points > 0 && points === 0) {
+    await tillPointsReturned(tx, orgId, row);
+  }
+};
+
 /** `restate` under the record's lock, reading and writing on `tx`, which holds it. */
 const restateLocked = async (tx: Tx, orgId: string, target: Target, options: RestateOptions) => {
   const standing = await standingOf(tx, target);
@@ -283,10 +326,7 @@ const restateLocked = async (tx: Tx, orgId: string, target: Target, options: Res
   );
 
   const knownOf = (key: SettleKey) => known.find((row) => keyOf(keyOfRow(row)) === keyOf(key));
-  const now = Date.now();
-
-  const leased = (row: Settlement | undefined) =>
-    !options.force && row?.wantedAt && now - row.wantedAt.getTime() < LEASE_MS;
+  const overtakes = takenOver(plan, options, Date.now());
 
   const changes = [
     ...wanted.values(),
@@ -295,30 +335,22 @@ const restateLocked = async (tx: Tx, orgId: string, target: Target, options: Res
     .filter(({ key, wanted: want }) => {
       const row = knownOf(key);
 
-      if (leased(row)) return false;
-
-      // A leased key may stand in core at more than its row says: a save paid it, and core's
-      // answer was lost. Forced, core is asked again; settling is state based, so it moves only
-      // what differs.
-      if (options.force && row?.wantedAt) return true;
+      if (row?.wantedAt) return overtakes(row);
 
       return !row || row.points !== want.points || row.amount !== want.amount || row.error !== null;
     })
     .toSorted((a, b) => rank(a, knownOf(a.key)) - rank(b, knownOf(b.key)));
 
-  await mapInSequence(changes, async ({ key, wanted: want, unpayable }) => {
-    if (unpayable) {
-      await noteRefusal(tx, orgId, key, unpayable);
+  await mapInSequence(changes, (change) =>
+    settleChange(tx, orgId, plan, knownOf(change.key), change),
+  );
 
-      return;
-    }
-
-    const { refused } = await settleKey(tx, orgId, key, want);
-
-    if (refused) logger.warn({ err: refused, orgId, ...key }, 'core refused the record’s points');
-  });
-
-  if (options.force) await dropLeases(tx, known.filter((row) => row.wantedAt).map(keyOfRow));
+  await dropLeases(
+    tx,
+    known.flatMap((row) =>
+      row.wantedAt && overtakes(row) ? [{ key: keyOfRow(row), wantedAt: row.wantedAt }] : [],
+    ),
+  );
 
   if (!options.spendsOnly) await applyTier(tx, orgId, target, plan, wallets);
 };

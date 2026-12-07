@@ -105,7 +105,7 @@ describe('paying with points', () => {
     expect(pushed.orders).toMatchObject([{ id: order.id, paidAmounts: points(500_000) }]);
   });
 
-  it('keeps the points part for the same buyer, and drops it for another', async () => {
+  it('keeps the points part for the same buyer, and gives it back for another', async () => {
     const api = await till(POS);
     const order = await api.orders.save(sale);
 
@@ -122,6 +122,22 @@ describe('paying with points', () => {
     const other = await api.orders.save({ ...sale, id: order.id, buyerId: 'cust-2' });
 
     expect(other).toMatchObject({ cashAmount: 1_000_000, paidAmounts: [] });
+
+    // The first buyer's points go back to them.
+    expect(spending.takes.map(({ ownerId, amount }) => [ownerId, amount])).toEqual([
+      ['cust-1', 500_000],
+      ['cust-1', 0],
+    ]);
+  });
+
+  it('gives the points back when the cashier cancels the order', async () => {
+    const api = await till(POS);
+    const order = await api.orders.save(sale);
+
+    await api.orders.addPayment({ id: order.id, paidAmounts: points(500_000) });
+    await api.orders.cancel({ id: order.id });
+
+    expect(spending.takes.map((take) => take.amount)).toEqual([500_000, 0]);
   });
 
   it('gives what points paid back as points', async () => {
