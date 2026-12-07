@@ -81,11 +81,15 @@ export const prepareEarn = async (orgId: string, request: EarnRequest, wallets?:
     ),
   );
 
+  // A key that earned before keeps the tier and segment it earned with: neither a tier its own
+  // purchase reached since nor a segment the owner left changes what it earned.
+  const basis = request.basis;
+
   return {
     campaign,
     wallet,
-    tier: await tierOf(orgId, request.owner, wallet.id),
-    eligible: await inSegment(orgId, campaign, request.owner),
+    tier: basis ? basis.tier : await tierOf(orgId, request.owner, wallet.id),
+    eligible: basis ? basis.eligible : await inSegment(orgId, campaign, request.owner),
     allowed:
       scoped && hasProducts(campaign.restrictions)
         ? await coveredProducts(orgId, campaign.restrictions, productIds)
@@ -172,7 +176,11 @@ const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) =>
         : false),
   };
 
-  const basis: EarnBasis = { firstPurchase: ctx.firstPurchase };
+  const basis: EarnBasis = {
+    firstPurchase: ctx.firstPurchase,
+    tier: prepared.tier,
+    eligible: prepared.eligible,
+  };
 
   const earned = evaluateEarnTable(table, ctx, request.rowKeys);
   const points = walletPoints(earned.total, wallet);

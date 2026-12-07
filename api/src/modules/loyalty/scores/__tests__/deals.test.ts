@@ -10,6 +10,7 @@ import {
   tierIn,
   tiersOf,
 } from '#/test/fake-loyalty-reads.ts';
+import { putView } from '#/test/fake-views.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, dealIn, earnRow, tableOf } from './helpers.ts';
@@ -292,5 +293,71 @@ describe('deal points in core', () => {
       ['earn', 20],
     ]);
     expect(pointsOf(org, customer, wallet.id)).toBe(140);
+  });
+
+  it('earns a purchase what it earned, however its own tier rule moved the tier', async () => {
+    const org = 'org-sd-tier';
+    const client = clientAs(org);
+
+    // Gold earns 20%, everyone else 10%, in a wallet whose tiers deals set.
+    const { wallet, campaign } = await campaignIn(
+      client,
+      org,
+      10,
+      { earnTable: tableOf([earnRow('base', 'percent', { none: 10, silver: 10, gold: 20 })]) },
+      { tiers: tiersOf('Silver', 'Gold') },
+    );
+
+    const { deal, won, customer, board, pipeline } = await dealIn(client, org, campaign);
+
+    // The new deal's own job runs while it is still open: it earns nothing.
+    await settleJobs(org);
+
+    // A won deal of 10_000 or more makes its customer Gold.
+    await client.loyaltyDealRules.saveTiers({
+      rules: [
+        {
+          reach: 'specific_stages',
+          boardId: board.id,
+          pipelineId: pipeline.id,
+          earnStageIds: [won],
+          walletId: wallet.id,
+          bands: [{ tier: 'gold', min: 10_000, max: null }],
+          onlyUpgrade: true,
+        },
+      ],
+    });
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+
+    // Earned at no tier (10% of 20_000), then made Gold.
+    expect(pointsIn(org, ownerOf(customer), wallet.id)).toMatchObject({
+      available: 20,
+      tier: 'gold',
+    });
+
+    // The hourly pass; the deal did not change.
+    expect(await heal(org)).toBe(204);
+
+    expect(movesOf(org, customer)).toEqual([['earn', 20]]);
+  });
+
+  it('keeps what a purchase earned once its customer leaves the campaign’s segment', async () => {
+    const org = 'org-sd-segment';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org, 10, { earnSegmentId: 'vip' });
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    putView(org, 'vip', [customer.id]);
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+
+    // The customer leaves the segment; the hourly pass restates the unchanged deal.
+    putView(org, 'vip', []);
+    expect(await heal(org)).toBe(204);
+
+    expect(movesOf(org, customer)).toEqual([['earn', 20]]);
   });
 });

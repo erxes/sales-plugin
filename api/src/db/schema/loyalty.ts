@@ -27,10 +27,14 @@ export type SettleDirection = (typeof SETTLE_DIRECTIONS)[number];
 
 /**
  * What an earning key was first worked out with, kept so a restate earns the purchase what it
- * earned: whether it was the owner's first purchase under the campaign.
+ * earned: whether it was the owner's first purchase under the campaign, the owner's tier then
+ * (before the purchase's own tier rule moved it; null: none), and whether they were in the
+ * campaign's segment.
  */
 export interface EarnBasis {
   firstPurchase: boolean;
+  tier: string | null;
+  eligible: boolean;
 }
 
 /**
