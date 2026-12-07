@@ -9,7 +9,8 @@ import { loyaltySettlements, SETTLED_TARGETS } from '#/db/schema/loyalty.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { LOYALTY_SETTLE_JOB } from '#/loyalty-manifest.ts';
 import { logger } from '#/logger.ts';
-import { Id, mapInSequence } from '#/modules/shared.ts';
+import { Id } from '#/modules/shared.ts';
+import { beat, claimPass, endPass } from './healRuns.ts';
 import { restate } from './restate.ts';
 import { LEASE_MS, type Target, TILL_HOLD_MS } from './settlements.ts';
 
@@ -109,31 +110,62 @@ const dueTargets = (orgId: string, now: Date, after: Due | null) =>
 const unreachable = (error: unknown) =>
   error instanceof ORPCError && (error.status >= 500 || error.code === 'SERVICE_UNAVAILABLE');
 
+/** One run of the pass: its id, for its beats, and the time it reads what is due at. */
+interface Run {
+  orgId: string;
+  runId: string;
+  now: Date;
+}
+
+/** Restates `due` in order while the run holds the pass; false once another one took over. */
+const restateEach = async (run: Run, due: Due[]): Promise<boolean> => {
+  const [target, ...rest] = due;
+
+  if (!target) return true;
+
+  try {
+    await restate(run.orgId, target);
+  } catch (error) {
+    if (unreachable(error)) throw error;
+
+    logger.error(
+      { err: error, orgId: run.orgId, ...target },
+      'loyalty healing pass skipped a record',
+    );
+  }
+
+  return (await beat(run.orgId, run.runId)) && restateEach(run, rest);
+};
+
 /** Restates what is due after `after`, a page at a time, until a page comes back short. */
-const healFrom = async (orgId: string, now: Date, after: Due | null): Promise<void> => {
-  const page = await dueTargets(orgId, now, after);
-
-  await mapInSequence(page, async (target) => {
-    try {
-      await restate(orgId, target);
-    } catch (error) {
-      if (unreachable(error)) throw error;
-
-      logger.error({ err: error, orgId, ...target }, 'loyalty healing pass skipped a record');
-    }
-  });
-
+const healFrom = async (run: Run, after: Due | null): Promise<void> => {
+  const page = await dueTargets(run.orgId, run.now, after);
   const last = page.at(-1);
 
-  if (page.length === PAGE && last) await healFrom(orgId, now, last);
+  if ((await restateEach(run, page)) && page.length === PAGE && last) await healFrom(run, last);
 };
 
 /**
  * `loyalty.heal`, hourly per organisation: restates every record that is due, a record named
- * twice (changed lately and leased) once. Core out of reach ends the pass, which the next hour
- * runs again; a record that fails otherwise is logged and the pass goes on.
+ * twice (changed lately and leased) once. One pass at a time: a delivery that finds one running
+ * leaves it be. Core out of reach ends the pass, which the next hour runs again; a record that
+ * fails otherwise is logged and the pass goes on.
  */
-export const heal = (orgId: string, now = new Date()) => healFrom(orgId, now, null);
+export const heal = async (orgId: string, now = new Date()) => {
+  const runId = await claimPass(orgId);
+
+  if (!runId) {
+    logger.info({ orgId }, 'loyalty healing pass already running');
+
+    return;
+  }
+
+  try {
+    await healFrom({ orgId, runId, now }, null);
+  } finally {
+    await endPass(orgId, runId);
+  }
+};
 
 /** `loyalty.heal` as core delivers it. */
 export const runHealJob = (job: PluginJobDelivery) => heal(job.orgId);

@@ -134,3 +134,19 @@ export const loyaltyTierSets = table(
     index('sales_loyalty_tier_sets_org_owner_idx').on(t.orgId, t.ownerType, t.ownerId),
   ],
 );
+
+/**
+ * The healing pass running in an organisation, one at a time: core delivers it again when it got
+ * no answer within 50 s, and a long pass outlives that. A pass beats after each record; one that
+ * stopped beating (its process ended) is taken over by the next.
+ */
+export const loyaltyHealRuns = table(
+  'loyalty_heal_runs',
+  {
+    id: id(),
+    orgId: orgId(),
+    runId: text().notNull(),
+    beatAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('sales_loyalty_heal_runs_org_key').on(t.orgId)],
+);

@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
-import { loyaltySettlements } from '#/db/schema/loyalty.ts';
+import { loyaltyHealRuns, loyaltySettlements } from '#/db/schema/loyalty.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addCompany } from '#/test/fake-core.ts';
-import { addWallet, loyaltyCalls, pointsIn, setLoyaltyDown } from '#/test/fake-loyalty-reads.ts';
+import {
+  addWallet,
+  gateLoyalty,
+  loyaltyCalls,
+  pointsIn,
+  setLoyaltyDown,
+} from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, dealIn, earnRow, tableOf } from './helpers.ts';
@@ -89,6 +96,57 @@ describe('the loyalty healing pass', () => {
 
     expect(await heal(org)).toBe(204);
     expect(pointsIn(org, { ownerType: 'company', ownerId: mono.id }, wallet.id).available).toBe(20);
+  });
+
+  it('runs one pass at a time, however often core delivers it', async () => {
+    const org = 'org-heal-once';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org);
+    const { deal, won, customer, tea } = await dealIn(client, org, campaign);
+
+    // Two won deals of the customer; neither's job reaches sales.
+    await client.deals.create({
+      stageId: won,
+      name: 'Second order',
+      customerId: customer.id,
+      lines: [{ productId: tea.id, quantity: 2 }],
+    });
+    await client.deals.move({ id: deal.id, stageId: won });
+
+    // The pass is at core's door with the first deal it restates...
+    const gate = gateLoyalty(org, (call) => call.procedure === 'settle');
+    const running = heal(org);
+
+    await gate.arrived;
+
+    const asked = loyaltyCalls(org).length;
+
+    // ...when core, its answer late, delivers the pass again: that delivery runs nothing.
+    expect(await Promise.race([heal(org), delay(2_000).then(() => 'waiting')])).toBe(204);
+    expect(loyaltyCalls(org)).toHaveLength(asked);
+
+    gate.release();
+    expect(await running).toBe(204);
+    expect(pointsOf(org, customer, wallet.id)).toBe(40);
+  });
+
+  it('takes over from a pass whose process ended', async () => {
+    const org = 'org-heal-ended';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+
+    // A pass began 6 minutes ago and its process ended before it finished.
+    await withOrg(org, (tx) =>
+      tx
+        .insert(loyaltyHealRuns)
+        .values({ orgId: org, runId: randomUUID(), beatAt: new Date(Date.now() - 6 * 60_000) }),
+    );
+
+    expect(await heal(org)).toBe(204);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
   });
 
   it('takes back what a removed deal still holds in core', async () => {
