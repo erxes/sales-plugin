@@ -323,7 +323,7 @@ export const passGates = async (data: LoyaltyData, call: LoyaltyCall) => {
 };
 
 /** Core out of reach, as sales' client reports it. */
-export const unreachable = () =>
+const unreachable = () =>
   fail('SERVICE_UNAVAILABLE', 503, 'erxes loyalty could not be reached. Try again shortly.');
 
 /** After core applied the call: its answer is lost when the test said so, once. */
