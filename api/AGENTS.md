@@ -31,6 +31,11 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   (`publishEvent`, `publishEvents`, `audit`) inside the transaction. An event
   about a deal, POS order or cash-up names it as `entityType` (`TIMELINES` in
   `src/core.ts`) and `entityId`: that record's Activity tab in core.
+- Loyalty points are core's ledger (`core.forOrg(orgId).loyalty`); sales keeps campaigns, rules,
+  vouchers, coupons and assignments, which name core's wallets. A change to a deal or POS order
+  queues `queueRestate` in its transaction, and `modules/loyalty/scores/restate.ts` settles in core
+  what the record stands for; a save that pays with points ends with `checkPointsPaid` and runs in
+  `savePayingPoints`, so core takes the points before it commits.
 - Deals take Data Extensions fields: core keeps the fields, `src/fields.ts` declares the
   manifest's `objects` and view (`sales_deal_fields`), and a deal keeps the values in
   `properties` by field id, checked with core's `dataValues.check` (`modules/deals/properties.ts`).
