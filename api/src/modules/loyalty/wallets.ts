@@ -1,4 +1,4 @@
-import { centiToPoints, LoyaltyWallet as CoreWallet } from '@erxes/core-contract';
+import { centiToPoints, LoyaltyWallet as CoreWallet, pointsToCenti } from '@erxes/core-contract';
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
@@ -96,6 +96,27 @@ export const pointsFor = (amount: number, wallet: Pick<Wallet, 'decimals' | 'poi
   const per = BigInt(wallet.pointValue) * unit;
 
   return centiToPoints(Number(((BigInt(amount) * 100n + per - 1n) / per) * unit));
+};
+
+/**
+ * The most money points may pay of a sale of `totalAmount` by the wallet's `maxShare`, as core's
+ * settle checks a payment: the value of its points, which cost the money rounded up, in the
+ * wallet's smallest point or its steps. All of it without a share rule.
+ */
+export const shareOf = (
+  totalAmount: number,
+  wallet: Pick<Wallet, 'decimals' | 'pointValue' | 'spendRules'>,
+) => {
+  const { maxShare, step } = wallet.spendRules;
+
+  if (maxShare === null) return totalAmount;
+
+  const align = BigInt((step === null ? null : pointsToCenti(step)) ?? unitOf(wallet));
+  const value = BigInt(wallet.pointValue);
+  // The most centipoints worth no more than the share: money times 100 on both sides, as core.
+  const most = (BigInt(totalAmount) * BigInt(maxShare)) / value;
+
+  return Number(((most - (most % align)) * value) / 100n);
 };
 
 /** `points` rounded down to the wallet's precision, as core takes them (an earning floors). */

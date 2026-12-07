@@ -7,7 +7,7 @@ import { loyaltySettlements, SETTLED_TARGETS } from '#/db/schema/loyalty.ts';
 import { readsCore } from '#/orpc.ts';
 import { Id } from '#/modules/shared.ts';
 import { Owner } from '../schemas.ts';
-import { liveWallet, salesWallets, type Wallet } from '../wallets.ts';
+import { liveWallet, salesWallets, shareOf, type Wallet } from '../wallets.ts';
 import { SpendLimit } from './schemas.ts';
 
 // What selling screens read of loyalty for one sale: what a wallet may pay of it, by core's
@@ -49,7 +49,8 @@ export const paidOn = async (
 /**
  * The most a sale of `totalAmount` may pay from the wallet: core's quote on what the owner holds,
  * plus what the sale already pays from it, so a sale being edited can keep it; never past the
- * wallet's share of the sale. `blocked` says why it may pay nothing more.
+ * wallet's share of the sale as core's settle counts it (`shareOf`). `blocked` says why it may
+ * pay nothing more.
  */
 export const spendLimit = async (
   orgId: string,
@@ -87,11 +88,12 @@ export const spendLimit = async (
     return { ...common, balance, maxAmount: 0, blocked: quote.blocked };
   }
 
-  const { maxShare } = wallet.spendRules;
-  const share = maxShare === null ? totalAmount : Math.floor((totalAmount * maxShare) / 100);
+  // Core's quote counts the share in money; its settle counts the points' value, rounded up.
+  const share = shareOf(totalAmount, wallet);
   const maxAmount = Math.min(share, quote.maxAmount + paid.amount);
+  const blocked = quote.blocked ?? (share > 0 ? null : 'maxShare');
 
-  return { ...common, balance, maxAmount, blocked: maxAmount > 0 ? null : quote.blocked };
+  return { ...common, balance, maxAmount, blocked: maxAmount > 0 ? null : blocked };
 };
 
 /** The most a deal or POS order may pay with the wallet's points, by its spending rules. */
