@@ -75,7 +75,7 @@ const WALLET = {
   id: 'wallet-1',
   name: 'Points',
   ownerType: 'customer',
-  archivedAt: null,
+  archived: false,
   pointValue: 100,
   spendRules: { maxShare: null, minBalance: null, step: null },
   tiers: [],

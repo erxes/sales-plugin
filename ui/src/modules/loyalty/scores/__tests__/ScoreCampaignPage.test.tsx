@@ -4,6 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
+import type { LoyaltyWallet } from '~/lib/types.ts';
 import { now } from '~/test/deal.ts';
 import { click, render, tab, typeInto } from '~/test/render.ts';
 import type { DealRule, ScoreCampaign } from '@/loyalty/scores/labels.ts';
@@ -45,6 +46,7 @@ const campaign: ScoreCampaign = {
   order: 0,
   status: 'active',
   walletId: 'wallet-1',
+  earnSegmentId: null,
   earnTable: {
     amountSource: 'paid',
     rounding: 'none',
@@ -78,7 +80,23 @@ const campaign: ScoreCampaign = {
   posNames: ['Front till'],
 };
 
+/** Core's customer wallet the campaign earns into, listing Sales. */
+const wallet: LoyaltyWallet = {
+  id: 'wallet-1',
+  name: 'Points',
+  ownerType: 'customer',
+  decimals: 0,
+  pointValue: 100,
+  currencyRatio: 100,
+  pendingDays: 0,
+  tiers: [],
+  tierMeasure: null,
+  spendRules: { minBalance: null, maxShare: null, step: null },
+  archived: false,
+};
+
 const answers: Record<string, unknown> = {
+  '/rpc/loyaltyWallets/list': [wallet],
   '/rpc/me': {
     userId: 'user-1',
     permissions: ['sales.loyalty.view', 'sales.loyalty_campaign.manage'],

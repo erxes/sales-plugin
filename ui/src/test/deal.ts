@@ -5,11 +5,10 @@ import type { DealLoyalty } from '@/loyalty/scores/dealLoyalty.ts';
 /** When the fixtures were made. */
 export const now = new Date('2026-11-20T00:00:00Z');
 
-/** `loyaltyPoints.ofDeal` for a deal no campaign touches: nothing moved, nothing ahead. */
+/** `loyaltyPoints.ofDeal` for a deal no campaign touches: nothing stands in core, nothing ahead. */
 export const noLoyalty: DealLoyalty = {
   customerId: null,
-  entries: [],
-  tierLogs: [],
+  standing: [],
   earns: [],
   refundStageIds: [],
   tiers: [],

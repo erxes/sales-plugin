@@ -3,7 +3,7 @@ import { Button, fromAmountInput, Input, toAmountInput } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Picker, type PickerOption } from '~/components/Picker.tsx';
 import { PlainField } from '~/components/SettingsFields.tsx';
-import { useWalletTiers } from './CampaignSections.tsx';
+import { useWalletTiers } from '@/loyalty/wallets.tsx';
 
 export type Band = { tier: string; min?: number | null; max?: number | null };
 

@@ -4,27 +4,38 @@ import { Picker } from '~/components/Picker.tsx';
 import { FieldGrid, SettingField, SwitchSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useOrgCurrency } from '~/lib/people.ts';
-import { useCampaignOptions, useTierWalletOptions } from '@/loyalty/scores/labels.ts';
+import { useCampaignOptions } from '@/loyalty/scores/labels.ts';
 import { BandsEditor } from '@/loyalty/scores/settings/BandsEditor.tsx';
+import { NoWalletHint, setsTiers, useWalletOptions } from '@/loyalty/wallets.tsx';
 import type { PosValues } from './posDraft.ts';
 
-/** The wallet and amount bands a paid order sets the buyer's tier by. */
+/**
+ * The wallet and amount bands a paid order sets the buyer's tier by: one of core's wallets whose
+ * tiers no measure moves.
+ */
 const TierFields = ({ walletId }: { walletId: string }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
-  const wallets = useTierWalletOptions();
+  const wallets = useWalletOptions(setsTiers);
   const currency = useOrgCurrency() ?? '';
 
   return (
     <>
       <FieldGrid>
-        <SettingField control={control} name="earnTier.walletId" label={t('wallet', 'Wallet')}>
+        <SettingField
+          control={control}
+          name="earnTier.walletId"
+          label={t('wallet', 'Wallet')}
+          description={wallets.none ? <NoWalletHint tiers /> : undefined}
+        >
           {(field) => (
             <Picker
               variant="outline"
               className="w-full"
               label={t('wallet', 'Wallet')}
-              options={wallets}
+              loading={wallets.loading}
+              disabled={wallets.none}
+              options={wallets.options}
               value={field.value}
               onChange={(value) => field.onChange(value ?? '')}
             />
@@ -60,7 +71,7 @@ export const PosLoyaltyFields = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
   const campaigns = useCampaignOptions();
-  const wallets = useTierWalletOptions();
+  const wallets = useWalletOptions(setsTiers).options;
   const earnTier = useWatch({ control, name: 'earnTier' });
 
   return (

@@ -3,16 +3,15 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { SettingsForm, SettingsPage, SettingsSection } from '~/components/SettingsPage.tsx';
-import { paths } from '~/layout/paths.ts';
 import { checkWith } from '~/lib/formCheck.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
 import type { DealRule } from '@/loyalty/scores/labels.ts';
+import { WalletsLink } from '@/loyalty/wallets.tsx';
 import { DealRuleEditor } from './DealRuleEditor.tsx';
 import {
   blankRule,
@@ -89,9 +88,7 @@ const TierRulesForm = ({
             'tiers-over-time-hint',
             'To set tiers by what customers bought over a period, give the wallet a tier measure instead.',
           )}{' '}
-          <Link to={paths.settingsLoyaltyWallets} className="text-primary hover:underline">
-            {t('wallets', 'Wallets')}
-          </Link>
+          <WalletsLink />
         </p>
       </SettingsSection>
     </SettingsForm>

@@ -11,7 +11,7 @@ import {
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { CAMPAIGN_STATUSES, COUPON_KINDS, useCouponLabels } from '@/loyalty/coupons/labels.ts';
 import { RestrictionFields } from '@/loyalty/RestrictionFields.tsx';
-import { useWalletOptions } from '@/loyalty/scores/labels.ts';
+import { WalletSetting } from '@/loyalty/wallets.tsx';
 import type { CampaignDraft } from './campaignDraft.ts';
 
 export const CampaignSection = () => {
@@ -67,7 +67,6 @@ export const DiscountSection = ({ currency }: { currency: string }) => {
   const { control } = useFormContext<CampaignDraft>();
   const labels = useCouponLabels();
   const [kind, buyScore] = useWatch({ control, name: ['kind', 'buyScore'] });
-  const wallets = useWalletOptions();
 
   return (
     <SettingsSection
@@ -106,22 +105,11 @@ export const DiscountSection = ({ currency }: { currency: string }) => {
         />
       </FieldGrid>
       {buyScore !== null && (
-        <SettingField
+        <WalletSetting
           control={control}
           name="buyWalletId"
           label={t('buy-wallet', 'Paid from wallet')}
-        >
-          {(field) => (
-            <Picker
-              variant="outline"
-              className="w-full"
-              label={t('buy-wallet', 'Paid from wallet')}
-              options={wallets}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        </SettingField>
+        />
       )}
     </SettingsSection>
   );

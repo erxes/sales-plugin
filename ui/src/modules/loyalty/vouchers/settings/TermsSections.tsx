@@ -1,10 +1,9 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Picker } from '~/components/Picker.tsx';
-import { FieldGrid, NumberSetting, SettingField } from '~/components/SettingsFields.tsx';
+import { FieldGrid, NumberSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { RestrictionFields } from '@/loyalty/RestrictionFields.tsx';
-import { useWalletOptions } from '@/loyalty/scores/labels.ts';
+import { WalletSetting } from '@/loyalty/wallets.tsx';
 import {
   OWNER_LIMIT_PERIODS,
   useVoucherLabels,
@@ -119,14 +118,13 @@ export const BuySection = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<CampaignDraft>();
   const buyScore = useWatch({ control, name: 'buyScore' });
-  const wallets = useWalletOptions();
 
   return (
     <SettingsSection
       title={t('voucher-buy', 'Buying with points')}
       description={t(
-        'voucher-buy-hint',
-        'Owners may buy its vouchers: the points leave their wallet as the voucher is given.',
+        'voucher-buy-back-hint',
+        'Owners may buy its vouchers: the points leave their wallet as the voucher is given, and come back if it is cancelled or deleted unused.',
       )}
     >
       <FieldGrid>
@@ -138,22 +136,11 @@ export const BuySection = () => {
           min={0}
         />
         {buyScore !== null && (
-          <SettingField
+          <WalletSetting
             control={control}
             name="buyWalletId"
             label={t('buy-wallet', 'Paid from wallet')}
-          >
-            {(field) => (
-              <Picker
-                variant="outline"
-                className="w-full"
-                label={t('buy-wallet', 'Paid from wallet')}
-                options={wallets}
-                value={field.value}
-                onChange={field.onChange}
-              />
-            )}
-          </SettingField>
+          />
         )}
       </FieldGrid>
     </SettingsSection>

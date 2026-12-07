@@ -12,7 +12,7 @@ import {
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { orpc } from '~/orpc.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
-import { useWallets } from '@/loyalty/record/accountRecord.ts';
+import { setsTiers, useWallets, WalletSetting } from '@/loyalty/wallets.tsx';
 import type { AssignmentDraft } from './assignmentDraft.ts';
 import { ASSIGNMENT_REWARDS, ASSIGNMENT_SCHEDULES, useAssignmentLabels } from './labels.ts';
 
@@ -38,38 +38,23 @@ export const GeneralSection = () => {
 };
 
 /**
- * The live wallets holding the owners' type; `tiered` keeps those with tiers an assignment may
- * give, leaving out tiers that follow purchases.
+ * The wallet a points or tier reward goes into: one of core's live wallets holding the owners'
+ * type, and for a tier, one whose tiers sales sets.
  */
-const WalletSetting = ({ tiered }: { tiered: boolean }) => {
+const RewardWallet = ({ tiered }: { tiered: boolean }) => {
   const { t } = useTranslation('sales');
   const { control, setValue } = useFormContext<AssignmentDraft>();
   const ownerType = useWatch({ control, name: 'ownerType' });
 
-  const wallets = (useWallets().data ?? []).filter(
-    (wallet) =>
-      !wallet.archivedAt &&
-      wallet.ownerType === ownerType &&
-      (!tiered || (wallet.tiers.length > 0 && !wallet.tierMeasure)),
-  );
-
   return (
-    <SettingField control={control} name="walletId" label={t('wallet', 'Wallet')}>
-      {(field) => (
-        <Picker
-          variant="outline"
-          className="w-full"
-          label={t('wallet', 'Wallet')}
-          placeholder={t('pick-wallet', 'Pick a wallet')}
-          options={wallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
-          value={field.value}
-          onChange={(next) => {
-            field.onChange(next);
-            setValue('tier', null);
-          }}
-        />
-      )}
-    </SettingField>
+    <WalletSetting
+      control={control}
+      name="walletId"
+      label={t('wallet', 'Wallet')}
+      tiers={tiered}
+      fits={(wallet) => wallet.ownerType === ownerType && (!tiered || setsTiers(wallet))}
+      onPicked={() => setValue('tier', null)}
+    />
   );
 };
 
@@ -178,7 +163,7 @@ const RewardSource = ({ reward }: { reward: AssignmentDraft['reward'] }) => {
 
   if (reward === 'voucher') return <VoucherCampaignSetting />;
 
-  return <WalletSetting tiered={reward === 'tier'} />;
+  return <RewardWallet tiered={reward === 'tier'} />;
 };
 
 /** What each owner gets: points into a wallet, their own coupon code, a voucher, or a tier. */

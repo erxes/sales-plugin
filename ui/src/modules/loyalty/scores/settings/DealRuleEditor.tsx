@@ -12,7 +12,8 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { PROBABILITIES } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { useProbabilityLabel, useTierWalletOptions } from '@/loyalty/scores/labels.ts';
+import { useProbabilityLabel } from '@/loyalty/scores/labels.ts';
+import { WalletSetting } from '@/loyalty/wallets.tsx';
 import { BandsEditor } from './BandsEditor.tsx';
 import type { RulesDraft } from './dealRuleDraft.ts';
 
@@ -100,14 +101,13 @@ const BandsField = ({ index, currency }: { index: number; currency: string }) =>
   );
 };
 
-/** The wallet a tier rule sets. Wallets whose tiers follow purchases over time aren't offered. */
+/** The wallet a tier rule sets: one whose tiers no measure moves in core. */
 const WalletField = ({ index }: { index: number }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<RulesDraft>();
-  const options = useTierWalletOptions();
 
   return (
-    <SettingField
+    <WalletSetting
       control={control}
       name={`rules.${index}.walletId`}
       label={t('wallet', 'Wallet')}
@@ -115,18 +115,8 @@ const WalletField = ({ index }: { index: number }) => {
         'tier-rule-wallets-hint',
         'Wallets with tiers that don’t follow purchases over time.',
       )}
-    >
-      {(field) => (
-        <Picker
-          variant="outline"
-          className="w-full"
-          label={t('wallet', 'Wallet')}
-          options={options}
-          value={field.value}
-          onChange={field.onChange}
-        />
-      )}
-    </SettingField>
+      tiers
+    />
   );
 };
 

@@ -3,7 +3,7 @@ import { Button } from 'erxes-ui';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { LoyaltyWallet } from '~/lib/types.ts';
-import { WalletPayments } from '@/loyalty/settings/WalletPayments.tsx';
+import { WalletPayments } from '@/loyalty/WalletPayments.tsx';
 import { moneyRules, PaymentRulesPicker, type PaymentRow } from './PaymentRulesPicker.tsx';
 import { TextSetting } from './SettingsFields.tsx';
 import { SettingsSection } from './SettingsPage.tsx';

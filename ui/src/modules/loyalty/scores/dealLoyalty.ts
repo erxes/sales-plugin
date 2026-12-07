@@ -7,6 +7,9 @@ import { orpc } from '~/orpc.ts';
 
 export type DealLoyalty = Awaited<ReturnType<Client['loyaltyPoints']['ofDeal']>>;
 
+/** What the deal stands at in core for one wallet, owner and campaign, earned or paid with. */
+export type Standing = DealLoyalty['standing'][number];
+
 type Ahead = DealLoyalty['earns'][number];
 
 type Skip = Ahead['skips'][number];
@@ -18,20 +21,27 @@ export const useSeesDealLoyalty = () => {
   return me.sees('loyalty.view') || me.sees('deal.manage');
 };
 
-/** The deal earns under the campaign where it stands, but the entry isn't written yet. */
+/** What the deal earns under the campaign stands in core. */
+export const earnedUnder = (data: DealLoyalty, campaignId: string) =>
+  data.standing.some(
+    (row) => row.direction === 'earn' && row.campaignId === campaignId && row.points > 0,
+  );
+
+/** The deal earns under a campaign where it stands, but core doesn't hold the points yet. */
 const earningPending = (data: DealLoyalty | undefined, deal: DealDetail) =>
   Boolean(
     data?.earns.some(
       (row) =>
         row.stageIds.includes(deal.stageId) &&
         (row.points ?? 0) > 0 &&
-        !data.entries.some((entry) => entry.campaignId === row.campaignId),
+        !earnedUnder(data, row.campaignId),
     ),
   );
 
 /**
- * The deal's loyalty, asked again whenever the deal changes. Earning follows a move once it has
- * committed, so while the deal stands where it earns and nothing is written yet, it asks again.
+ * The deal's loyalty, asked again whenever the deal changes. Core takes what it earns in a job
+ * once a move has committed, so while the deal stands where it earns and core holds nothing yet,
+ * it asks again.
  */
 export const useDealLoyalty = (deal: DealDetail) => {
   const sees = useSeesDealLoyalty();
@@ -46,22 +56,14 @@ export const useDealLoyalty = (deal: DealDetail) => {
   });
 };
 
-/** What each wallet's points did on the deal: earned and spent, after what was given back. */
-export const pointsTotals = (entries: DealLoyalty['entries']) => {
-  const actionOf = new Map(entries.map((entry) => [entry.id, entry.action]));
-  let earned = 0;
-  let spent = 0;
+/** The points the deal stands at in core: earned, and paid with, in every wallet. */
+export const pointsTotals = (standing: Standing[]) => {
+  const sum = (direction: Standing['direction']) =>
+    standing
+      .filter((row) => row.direction === direction)
+      .reduce((total, row) => total + row.points, 0);
 
-  for (const entry of entries) {
-    const action =
-      entry.action === 'refund' ? actionOf.get(entry.sourceEntryId ?? '') : entry.action;
-
-    if (action === 'add') earned += entry.points;
-
-    if (action === 'subtract') spent -= entry.points;
-  }
-
-  return { earned, spent };
+  return { earned: sum('earn'), spent: sum('spend') };
 };
 
 /** Why a campaign earns the deal nothing now, in words. */
@@ -82,10 +84,8 @@ export const useSkipText = () => {
           : t('skip-no-total', 'The deal has no amount');
       case 'rounded-to-zero':
         return t('skip-rounded', 'Rounds to zero points');
-      case 'held-past-reset':
-        return t('skip-held', 'Points would only free up after the wallet resets');
       case 'not-eligible':
-        return t('skip-not-eligible', 'The customer isn’t in the wallet’s segment');
+        return t('skip-not-in-segment', 'The customer isn’t in the campaign’s segment');
     }
   };
 };

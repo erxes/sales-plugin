@@ -11,7 +11,7 @@ import { orpc } from '~/orpc.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
 import { tierNameOf } from '@/loyalty/labels.ts';
 import { Owner } from '@/loyalty/Owner.tsx';
-import { useWallets } from '@/loyalty/record/accountRecord.ts';
+import { useWallets } from '@/loyalty/wallets.tsx';
 import { useVoucherLabels } from '@/loyalty/vouchers/labels.ts';
 import { VOUCHER_TYPE } from '@/loyalty/vouchers/record/voucherRecord.ts';
 import {

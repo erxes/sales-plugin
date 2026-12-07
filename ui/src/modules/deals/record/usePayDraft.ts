@@ -43,12 +43,7 @@ const useSavePayments = (onSaved: () => void) =>
   useMutation(
     orpc.deals.update.mutationOptions(
       useMutationHandlers(
-        [
-          orpc.deals.key(),
-          orpc.stages.key(),
-          orpc.loyaltyAccounts.key(),
-          orpc.scoreCampaigns.key(),
-        ],
+        [orpc.deals.key(), orpc.stages.key(), orpc.loyaltyPoints.key(), orpc.scoreCampaigns.key()],
         onSaved,
       ),
     ),

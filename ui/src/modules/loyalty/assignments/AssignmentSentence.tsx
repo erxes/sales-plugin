@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useDates } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { tierNameOf } from '@/loyalty/labels.ts';
-import { useWallets } from '@/loyalty/record/accountRecord.ts';
+import { useWallets } from '@/loyalty/wallets.tsx';
 import type { Assignment } from './labels.ts';
 
 type Audience = Pick<Assignment, 'ownerType' | 'audience' | 'segmentId' | 'ownerIds'>;

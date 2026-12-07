@@ -1,5 +1,4 @@
 import { IconWallet } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
 import { Label, Switch, useFormat, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,10 +10,9 @@ import {
 } from '~/components/PaymentRulesPicker.tsx';
 import { MultiPicker } from '~/components/Picker.tsx';
 import { paths } from '~/layout/paths.ts';
-import { useMe } from '~/lib/me.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import type { LoyaltyWallet } from '~/lib/types.ts';
-import { orpc } from '~/orpc.ts';
+import { NoWalletHint, useReadsWallets, useWallets } from './wallets.tsx';
 
 /**
  * A wallet's spending rules in one line: what a point pays (once the organisation's currency is
@@ -46,7 +44,10 @@ const useSpendLine = () => {
   };
 };
 
-/** One wallet sales may pay from: its name, its spending rules, its payment rules, and where to change them. */
+/**
+ * One wallet sales may pay from: its name, its spending rules, its payment rules, and where core
+ * changes them.
+ */
 const WalletLine = ({
   wallet,
   row,
@@ -72,7 +73,7 @@ const WalletLine = ({
       <PaymentRulesPicker index={index} row={row} offered={WALLET_RULES} />
       {wallet && (
         <Link
-          to={paths.settingsLoyaltyWallet(wallet.id)}
+          to={paths.coreLoyaltyWallet(wallet.id)}
           className="shrink-0 text-xs text-primary hover:underline"
         >
           {t('spending-rules', 'Spending rules')}
@@ -112,8 +113,9 @@ const PayWithPointsSwitch = ({
 };
 
 /**
- * Paying with points: the wallets a pipeline's deals or a POS's orders may pay from. Each is a
- * payment row keyed by its wallet; the wallet's own spending rules say how much it pays.
+ * Paying with points: the wallets a pipeline's deals or a POS's orders may pay from, core's that
+ * list Sales. Each is a payment row keyed by its wallet; the wallet's own spending rules, set in
+ * core, say how much it pays.
  */
 export const WalletPayments = ({
   rows,
@@ -128,13 +130,8 @@ export const WalletPayments = ({
   onChange: (walletRows: PaymentRow[]) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const me = useMe();
-  const visible = me.sees('loyalty.view') || me.sees('loyalty_wallet.manage');
-
-  const wallets = useQuery({
-    ...orpc.loyaltyWallets.list.queryOptions({ input: {} }),
-    enabled: visible,
-  });
+  const visible = useReadsWallets();
+  const wallets = useWallets();
 
   // Turned on with no wallet picked yet still shows the picker.
   const [opened, setOpened] = useState(false);
@@ -145,9 +142,7 @@ export const WalletPayments = ({
   const walletRows = rows.flatMap((row, index) => (row.walletId ? [{ row, index }] : []));
   const on = opened || walletRows.length > 0;
 
-  const offered = all.filter(
-    (wallet) => !wallet.archivedAt && ownerTypes.includes(wallet.ownerType),
-  );
+  const offered = all.filter((wallet) => !wallet.archived && ownerTypes.includes(wallet.ownerType));
 
   const pick = (ids: string[]) =>
     onChange(
@@ -170,6 +165,11 @@ export const WalletPayments = ({
           if (!next) onChange([]);
         }}
       />
+      {on && wallets.isSuccess && !offered.length && (
+        <p className="text-xs text-accent-foreground">
+          <NoWalletHint />
+        </p>
+      )}
       {on && (
         <MultiPicker
           variant="outline"
@@ -188,7 +188,7 @@ export const WalletPayments = ({
             key={row.walletId}
             row={row}
             index={index}
-            wallet={all.find((wallet) => wallet.id === row.walletId && !wallet.archivedAt)}
+            wallet={all.find((wallet) => wallet.id === row.walletId && !wallet.archived)}
           />
         ))}
     </div>

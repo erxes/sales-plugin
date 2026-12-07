@@ -1,10 +1,10 @@
+import { orpc as core } from '@erxes/core-contract/client';
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, fromAmountInput, Input, Label, useFormat } from 'erxes-ui';
+import { Button, Form, fromAmountInput, Input, Label, Select, useFormat } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Picker } from '~/components/Picker.tsx';
 import { ScopeFields } from '~/components/ScopeFields.tsx';
 import {
   ChoiceSetting,
@@ -16,25 +16,73 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { orpc } from '~/orpc.ts';
-import { SCORE_STATUSES, useScoreLabels, useWalletOptions } from '@/loyalty/scores/labels.ts';
+import { SCORE_STATUSES, useScoreLabels } from '@/loyalty/scores/labels.ts';
+import { useWallets, useWalletTiers, WalletSetting } from '@/loyalty/wallets.tsx';
 import { blankRow, type CampaignDraft, earnTableOf } from './campaignDraft.ts';
 import { EarnRowEditor } from './EarnRowEditor.tsx';
 
-/** The wallet's live tiers, for the table's columns. */
-export const useWalletTiers = (walletId: string | null) => {
-  const wallet = useQuery({
-    ...orpc.loyaltyWallets.get.queryOptions({ input: { id: walletId ?? '' } }),
-    enabled: Boolean(walletId),
+const EVERYONE = 'everyone';
+
+/**
+ * Who may earn: everyone, or the customers or companies in one of core's shared lists, of the
+ * wallet's owners.
+ */
+const SegmentSetting = () => {
+  const { t } = useTranslation('sales');
+  const { control } = useFormContext<CampaignDraft>();
+  const walletId = useWatch({ control, name: 'walletId' });
+  const wallet = useWallets().data?.find((each) => each.id === walletId);
+  const ownerType = wallet?.ownerType;
+
+  const views = useQuery({
+    ...core.views.list.queryOptions({
+      input: { recordType: ownerType === 'company' ? 'company' : 'customer' },
+    }),
+    enabled: ownerType === 'customer' || ownerType === 'company',
   });
 
-  return (wallet.data?.tiers ?? []).filter((tier) => !tier.deprecated);
+  if (ownerType !== 'customer' && ownerType !== 'company') return null;
+
+  return (
+    <SettingField
+      control={control}
+      name="earnSegmentId"
+      label={t('who-earns', 'Who earns')}
+      description={t(
+        'who-earns-campaign-hint',
+        'A shared list in Contacts. Only its members earn under this campaign.',
+      )}
+    >
+      {(field) => (
+        <Select
+          value={field.value ?? EVERYONE}
+          onValueChange={(value) => field.onChange(value === EVERYONE ? null : value)}
+        >
+          <Form.Control>
+            <Select.Trigger className="h-8">
+              <Select.Value />
+            </Select.Trigger>
+          </Form.Control>
+          <Select.Content>
+            <Select.Item value={EVERYONE}>{t('everyone', 'Everyone')}</Select.Item>
+            {(views.data?.data ?? [])
+              .filter((view) => view.shared || view.id === field.value)
+              .map((view) => (
+                <Select.Item key={view.id} value={view.id}>
+                  {view.name}
+                </Select.Item>
+              ))}
+          </Select.Content>
+        </Select>
+      )}
+    </SettingField>
+  );
 };
 
 export const GeneralSection = () => {
   const { t } = useTranslation('sales');
-  const { control } = useFormContext<CampaignDraft>();
+  const { control, setValue } = useFormContext<CampaignDraft>();
   const labels = useScoreLabels();
-  const wallets = useWalletOptions();
 
   return (
     <SettingsSection
@@ -52,7 +100,7 @@ export const GeneralSection = () => {
           label={t('status', 'Status')}
           choices={Object.fromEntries(SCORE_STATUSES.map((value) => [value, labels.status[value]]))}
         />
-        <SettingField
+        <WalletSetting
           control={control}
           name="walletId"
           label={t('wallet', 'Wallet')}
@@ -60,18 +108,9 @@ export const GeneralSection = () => {
             'wallet-locked-hint',
             'Once the campaign has moved points, it stays in its wallet.',
           )}
-        >
-          {(field) => (
-            <Picker
-              variant="outline"
-              className="w-full"
-              label={t('wallet', 'Wallet')}
-              options={wallets}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        </SettingField>
+          onPicked={() => setValue('earnSegmentId', null)}
+        />
+        <SegmentSetting />
         <NumberSetting
           control={control}
           name="order"

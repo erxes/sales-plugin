@@ -37,6 +37,8 @@ export type CampaignDraft = {
   status: ScoreCampaign['status'];
   order: number | null;
   walletId: string | null;
+  /** Only the members of this core segment earn; null: everyone. */
+  earnSegmentId: string | null;
   amountSource: ScoreCampaign['earnTable']['amountSource'];
   rounding: ScoreCampaign['earnTable']['rounding'];
   rows: RowDraft[];
@@ -56,6 +58,7 @@ export const CAMPAIGN_FIELD_TABS: Record<
   status: 'campaign',
   order: 'campaign',
   walletId: 'campaign',
+  earnSegmentId: 'campaign',
   rules: 'places',
   amountSource: 'earning',
   rounding: 'earning',
@@ -124,6 +127,7 @@ export const campaignDraftOf = (
   status: campaign?.status ?? 'active',
   order: campaign?.order ?? 0,
   walletId: campaign?.walletId ?? null,
+  earnSegmentId: campaign?.earnSegmentId ?? null,
   amountSource: campaign?.earnTable.amountSource ?? 'paid',
   rounding: campaign?.earnTable.rounding ?? 'none',
   rows: campaign?.earnTable.rows.map((row) => rowDraftOf(row, currency)) ?? [blankRow('base')],
@@ -173,6 +177,7 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): ScoreCa
   status: draft.status,
   order: draft.order ?? 0,
   walletId: draft.walletId ?? '',
+  earnSegmentId: draft.earnSegmentId,
   earnTable: earnTableOf(draft, currency),
   restrictions: draft.scope,
   discountCheck: draft.discountCheck,
