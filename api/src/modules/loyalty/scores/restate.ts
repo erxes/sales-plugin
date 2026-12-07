@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/server';
 import { inArray } from 'drizzle-orm';
-import { type Tx, withOrg } from '#/db/client.ts';
+import type { Tx } from '#/db/client.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
@@ -8,20 +8,21 @@ import type { Owner } from '../schemas.ts';
 import { keepRuleTier, lastRuleTier, setOwnerTier } from '../tiers.ts';
 import { pointsFor, salesWallets, type Wallet } from '../wallets.ts';
 import { tierForPurchase } from './bands.ts';
-import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
+import { activeCampaign } from './campaigns.service.ts';
+import { type EarnRequest, evaluateEarn, prepareCampaignEarn } from './earn.ts';
 import { type Plan, planOf, spendsOf } from './plan.ts';
 import { ownerIn } from './purchases.ts';
 import {
   dropLeases,
   keyOf,
   LEASE_MS,
-  lockRecord,
   noteRefusal,
   type Settlement,
   type SettleKey,
   settleKey,
   settlementsOf,
   type Target,
+  underRecordLock,
   type Wanted,
 } from './settlements.ts';
 
@@ -105,9 +106,10 @@ const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Sett
 
 /**
  * What the record earns under each campaign where it stands, on the basis each key first earned
- * with; a campaign that can't, is skipped.
+ * with; a campaign that can't, is skipped. Reads on `tx`, which holds the record's lock.
  */
 const wantedEarns = async (
+  tx: Tx,
   orgId: string,
   target: Target,
   { plan, known, earnWallets }: Standing,
@@ -117,7 +119,7 @@ const wantedEarns = async (
 
   const earned = await mapInSequence(plan.earns, async (campaignId) => {
     const wallet = wallets.find((candidate) => candidate.id === earnWallets.get(campaignId));
-    // A wallet core no longer lists fails in `prepareEarn`, which says why.
+    // A wallet core no longer lists fails in `prepareCampaignEarn`, which says why.
     const owner = wallet ? ownerIn(plan.owners, wallet) : (plan.owners[0] ?? null);
 
     if (!owner) return [];
@@ -135,8 +137,9 @@ const wantedEarns = async (
     };
 
     try {
-      const prepared = await prepareEarn(orgId, request, wallets);
-      const { points, amount, basis } = await previewEarn(orgId, request, prepared);
+      const campaign = await activeCampaign(tx, campaignId);
+      const prepared = await prepareCampaignEarn(orgId, campaign, request, wallets);
+      const { points, amount, basis } = await evaluateEarn(tx, request, prepared);
 
       const key: SettleKey = {
         ...target,
@@ -206,7 +209,7 @@ const rank = (want: Want, known: Settlement | undefined) => {
  * The tier the record's amount sets, keeping a higher one where the rule says so. Set once per
  * tier the record sets: a restate that sets the same again leaves a tier a member set by hand.
  */
-const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wallet[]) => {
+const applyTier = async (tx: Tx, orgId: string, target: Target, plan: Plan, wallets: Wallet[]) => {
   const rule = plan.tier;
   const wallet = wallets.find((candidate) => candidate.id === rule?.walletId);
   const owner = wallet ? ownerIn(plan.owners, wallet) : null;
@@ -218,7 +221,7 @@ const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wal
   if ('skip' in outcome) return;
 
   const key = { ...target, walletId: wallet.id, ...owner };
-  const last = await lastRuleTier(orgId, key);
+  const last = await lastRuleTier(tx, key);
 
   if (last && last.tier === outcome.tier) return;
 
@@ -231,7 +234,7 @@ const applyTier = async (orgId: string, target: Target, plan: Plan, wallets: Wal
       target,
     });
 
-    await keepRuleTier(orgId, key, outcome.tier);
+    await keepRuleTier(tx, orgId, key, outcome.tier);
   } catch (error) {
     if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 
@@ -262,15 +265,15 @@ const standingOf = async (tx: Tx, target: Target) => {
 
 type Standing = Awaited<ReturnType<typeof standingOf>>;
 
-/** `restate` under the record's lock. */
-const restateLocked = async (orgId: string, target: Target, options: RestateOptions) => {
-  const standing = await withOrg(orgId, (tx) => standingOf(tx, target));
+/** `restate` under the record's lock, reading and writing on `tx`, which holds it. */
+const restateLocked = async (tx: Tx, orgId: string, target: Target, options: RestateOptions) => {
+  const standing = await standingOf(tx, target);
   const { plan, known } = standing;
 
   const asks = plan.owners.length > 0 && (spendsOf(plan).length || plan.earns.length || plan.tier);
 
   const wallets = asks ? await salesWallets(orgId) : [];
-  const earns = options.spendsOnly ? [] : await wantedEarns(orgId, target, standing, wallets);
+  const earns = options.spendsOnly ? [] : await wantedEarns(tx, orgId, target, standing, wallets);
 
   const wanted = new Map<string, Want>(
     [...wantedSpends(target, plan, wallets, known), ...earns].map((want) => [
@@ -305,28 +308,25 @@ const restateLocked = async (orgId: string, target: Target, options: RestateOpti
 
   await mapInSequence(changes, async ({ key, wanted: want, unpayable }) => {
     if (unpayable) {
-      await noteRefusal(orgId, key, unpayable);
+      await noteRefusal(tx, orgId, key, unpayable);
 
       return;
     }
 
-    const { refused } = await settleKey(orgId, key, want);
+    const { refused } = await settleKey(tx, orgId, key, want);
 
     if (refused) logger.warn({ err: refused, orgId, ...key }, 'core refused the record’s points');
   });
 
-  if (options.force) await dropLeases(orgId, known.filter((row) => row.wantedAt).map(keyOfRow));
+  if (options.force) await dropLeases(tx, known.filter((row) => row.wantedAt).map(keyOfRow));
 
-  if (!options.spendsOnly) await applyTier(orgId, target, plan, wallets);
+  if (!options.spendsOnly) await applyTier(tx, orgId, target, plan, wallets);
 };
 
 /**
  * Makes core match the record. A refusal stays on its key (`error`) and the rest go on; core out
- * of reach throws, so the job that called it runs again. One at a time per record (`lockRecord`):
- * the transaction holds only the lock. Call it outside a transaction.
+ * of reach throws, so the job that called it runs again. One at a time per record, on the one
+ * connection that holds its lock (`underRecordLock`). Call it outside a transaction.
  */
 export const restate = (orgId: string, target: Target, options: RestateOptions = {}) =>
-  withOrg(orgId, async (tx) => {
-    await lockRecord(tx, target);
-    await restateLocked(orgId, target, options);
-  });
+  underRecordLock(orgId, target, (tx) => restateLocked(tx, orgId, target, options));

@@ -11,9 +11,9 @@ import { evaluateEarnTable, explainEmptyEarn, hasProducts, type ScoreSkip } from
 import type { Purchase } from './schemas.ts';
 
 // What a purchase earns under a campaign's table. What needs core (the wallet, the owner's tier,
-// which products a scope covers, who may earn) is asked before the transaction (`prepareEarn`);
-// the rest reads in it. A preview runs the very same evaluation, so it never disagrees with what
-// a record settles.
+// which products a scope covers, who may earn) is asked before the transaction (`prepareEarn`),
+// or under a record's lock (`prepareCampaignEarn`); the rest reads in it. A preview runs the
+// very same evaluation, so it never disagrees with what a record settles.
 
 /** The deal or POS order a purchase is: core keeps one standing earning per campaign for it. */
 interface EarnTarget {
@@ -56,14 +56,17 @@ const inSegment = async (orgId: string, campaign: Campaign, owner: Owner) => {
 };
 
 /**
- * What core says about the purchase: the campaign's wallet and the owner's tier in it, the items
- * the campaign's restrictions let count, the items each row's products allow, and whether the
- * owner is in the campaign's segment. `wallets` saves asking core for them again. Call it outside
- * a transaction.
+ * What core says about the purchase under the campaign (`activeCampaign`): its wallet and the
+ * owner's tier in it, the items the campaign's restrictions let count, the items each row's
+ * products allow, and whether the owner is in the campaign's segment. `wallets` saves asking core
+ * for them again. It reads nothing of sales.
  */
-export const prepareEarn = async (orgId: string, request: EarnRequest, wallets?: Wallet[]) => {
-  const campaign = await withOrg(orgId, (tx) => activeCampaign(tx, request.campaignId));
-
+export const prepareCampaignEarn = async (
+  orgId: string,
+  campaign: Campaign,
+  request: EarnRequest,
+  wallets?: Wallet[],
+) => {
   const wallet = liveWallet(
     wallets ?? (await salesWallets(orgId)),
     campaign.walletId,
@@ -98,7 +101,16 @@ export const prepareEarn = async (orgId: string, request: EarnRequest, wallets?:
   };
 };
 
-export type Prepared = Awaited<ReturnType<typeof prepareEarn>>;
+/** `prepareCampaignEarn` for the request's campaign, read first. Call it outside a transaction. */
+export const prepareEarn = async (orgId: string, request: EarnRequest, wallets?: Wallet[]) =>
+  prepareCampaignEarn(
+    orgId,
+    await withOrg(orgId, (tx) => activeCampaign(tx, request.campaignId)),
+    request,
+    wallets,
+  );
+
+export type Prepared = Awaited<ReturnType<typeof prepareCampaignEarn>>;
 
 /** No earning of this campaign stands for the owner on another record. */
 const isFirstPurchase = async (tx: Tx, request: EarnRequest) => {
@@ -133,7 +145,7 @@ const NOT_ELIGIBLE: ScoreSkip[] = [{ reason: 'not-eligible' }];
  * precision (rounded down, as core counts them), the purchase amount they count, how the rows
  * counted them, and why a zero is one.
  */
-const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) => {
+export const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) => {
   const { campaign, wallet } = prepared;
   const table = campaign.earnTable;
   const { items, totalAmount, paidAmount } = request.purchase;

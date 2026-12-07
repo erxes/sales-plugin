@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
@@ -15,6 +15,7 @@ import {
   settleKey,
   settlementsOf,
   type Target,
+  underRecordLock,
 } from './settlements.ts';
 
 // Paying with points before the save commits: a save whose record pays more with points than
@@ -105,17 +106,22 @@ const keysOf = async (orgId: string, target: Target, paying: Paying[]) => {
   });
 };
 
-/** Leases the payments, then pays each in core; a refusal gives back what was paid and throws. */
+/**
+ * Leases the payments, then pays each in core under the record's lock; a refusal gives back what
+ * was paid and throws.
+ */
 const payFirst = async (orgId: string, target: Target, paying: Paying[]) => {
   const keyed = await keysOf(orgId, target, paying);
 
-  await lease(orgId, keyed);
+  await withOrg(orgId, (tx) => lease(tx, orgId, keyed));
 
-  const refusals = await mapInSequence(keyed, async ({ key, points, amount, totalAmount }) => {
-    const { refused } = await settleKey(orgId, key, { points, amount, totalAmount });
+  const refusals = await underRecordLock(orgId, target, (tx) =>
+    mapInSequence(keyed, async ({ key, points, amount, totalAmount }) => {
+      const { refused } = await settleKey(tx, orgId, key, { points, amount, totalAmount });
 
-    return refused;
-  });
+      return refused;
+    }),
+  );
 
   const refused = refusals.find((refusal) => refusal !== null);
 

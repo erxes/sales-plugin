@@ -1,7 +1,7 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { and, eq } from 'drizzle-orm';
 import { core } from '#/core.ts';
-import { withOrg } from '#/db/client.ts';
+import type { Tx } from '#/db/client.ts';
 import { loyaltyTierSets, type SettledTarget } from '#/db/schema/loyalty.ts';
 import type { Owner } from './schemas.ts';
 import type { Wallet } from './wallets.ts';
@@ -65,21 +65,18 @@ const keyIs = (key: RuleKey) =>
   );
 
 /** The tier the record's rule last set the owner; undefined before it set one. */
-export const lastRuleTier = (orgId: string, key: RuleKey) =>
-  withOrg(orgId, async (tx) => {
-    const [row] = await tx.select({ tier: t.tier }).from(t).where(keyIs(key));
+export const lastRuleTier = async (tx: Tx, key: RuleKey) => {
+  const [row] = await tx.select({ tier: t.tier }).from(t).where(keyIs(key));
 
-    return row;
-  });
+  return row;
+};
 
 /** Keeps the tier the record's rule set the owner. */
-export const keepRuleTier = (orgId: string, key: RuleKey, tier: string | null) =>
-  withOrg(orgId, (tx) =>
-    tx
-      .insert(t)
-      .values({ ...key, orgId, tier })
-      .onConflictDoUpdate({
-        target: [t.orgId, t.targetType, t.targetId, t.walletId, t.ownerType, t.ownerId],
-        set: { tier, updatedAt: new Date() },
-      }),
-  );
+export const keepRuleTier = (tx: Tx, orgId: string, key: RuleKey, tier: string | null) =>
+  tx
+    .insert(t)
+    .values({ ...key, orgId, tier })
+    .onConflictDoUpdate({
+      target: [t.orgId, t.targetType, t.targetId, t.walletId, t.ownerType, t.ownerId],
+      set: { tier, updatedAt: new Date() },
+    });

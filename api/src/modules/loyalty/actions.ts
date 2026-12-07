@@ -12,7 +12,7 @@ import type { FollowUp } from '#/orpc.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './scores/earn.ts';
 import type { ScoreSkip } from './scores/earnTable.ts';
 import { recordPurchase } from './scores/purchases.ts';
-import { settleKey } from './scores/settlements.ts';
+import { settleKey, underRecordLock } from './scores/settlements.ts';
 import type { Owner } from './schemas.ts';
 import { issueVouchers } from './vouchers/lifecycle.ts';
 import { addValidity, type Campaign, expiresAt, notIssuing } from './vouchers/terms.ts';
@@ -142,10 +142,13 @@ const earnPoints: Handler = async (caller, once, input, subject, key) => {
   const settleTarget = { ...target, walletId, ...owner, direction: 'earn' as const };
   const amount = earned.points ? earned.amount : 0;
 
-  const { refused, points } = await settleKey(
-    caller.orgId,
-    { ...settleTarget, ruleRef: fields.campaignId },
-    { points: earned.points, amount },
+  const { refused, points } = await underRecordLock(caller.orgId, target, (tx) =>
+    settleKey(
+      tx,
+      caller.orgId,
+      { ...settleTarget, ruleRef: fields.campaignId },
+      { points: earned.points, amount },
+    ),
   );
 
   if (refused) throw refused;

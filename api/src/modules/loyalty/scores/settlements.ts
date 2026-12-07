@@ -10,7 +10,7 @@ import {
   type SettleDirection,
   type SettledTarget,
 } from '#/db/schema/loyalty.ts';
-import { columnsOf } from '#/modules/shared.ts';
+import { columnsOf, inSequence } from '#/modules/shared.ts';
 
 // What a record stands at in core, key by key, and the one call that changes it: core's
 // `loyalty.settle`, which writes only the difference to what stands. Sales keeps each key's
@@ -59,6 +59,32 @@ export const lockRecord = (tx: Tx, target: Target) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${`sales.loyalty_record:${target.targetType}:${target.targetId}`}, 0))`,
   );
 
+/**
+ * Runs `work` under the record's lock, reading and writing on the transaction that holds it: a
+ * holder never waits for a second connection, so lock holders can't take the whole pool and wait
+ * for one more. When `work` fails part way (core out of reach), what core answered before stays,
+ * and the failure is thrown once that commits.
+ */
+export const underRecordLock = async <T>(
+  orgId: string,
+  target: Target,
+  work: (tx: Tx) => Promise<T>,
+) => {
+  const outcome = await withOrg(orgId, async (tx) => {
+    await lockRecord(tx, target);
+
+    try {
+      return { done: true as const, value: await work(tx) };
+    } catch (error) {
+      return { done: false as const, error };
+    }
+  });
+
+  if (!outcome.done) throw outcome.error;
+
+  return outcome.value;
+};
+
 /** Every key the record stands at, in core's last answer. */
 export const settlementsOf = (tx: Tx, target: Target) =>
   tx
@@ -80,7 +106,8 @@ const conflictTarget = [
 ];
 
 /** Keeps what the key stands at; a key at zero with nothing pending is forgotten. */
-const keep = (
+const keep = async (
+  tx: Tx,
   orgId: string,
   key: SettleKey,
   values: Partial<
@@ -89,26 +116,25 @@ const keep = (
       'points' | 'amount' | 'wantedAmount' | 'wantedAt' | 'error' | 'earnBasis'
     >
   >,
-) =>
-  withOrg(orgId, async (tx) => {
-    const [kept] = await tx
-      .insert(s)
-      .values({ ...key, orgId, ...values })
-      .onConflictDoUpdate({ target: conflictTarget, set: { ...values, updatedAt: new Date() } })
-      .returning(columns);
+) => {
+  const [kept] = await tx
+    .insert(s)
+    .values({ ...key, orgId, ...values })
+    .onConflictDoUpdate({ target: conflictTarget, set: { ...values, updatedAt: new Date() } })
+    .returning(columns);
 
-    if (kept && kept.points === 0 && kept.wantedAt === null && kept.error === null) {
-      await tx.delete(s).where(eq(s.id, kept.id));
-    }
-  });
+  if (kept && kept.points === 0 && kept.wantedAt === null && kept.error === null) {
+    await tx.delete(s).where(eq(s.id, kept.id));
+  }
+};
 
 /**
- * Marks the payments a save is about to take, before it asks core: until it commits, or for
- * `LEASE_MS` when it never does, the restate jobs leave these keys to it.
+ * Marks the payments a save is about to take, in a transaction that commits before it asks core:
+ * until it commits, or for `LEASE_MS` when it never does, the restate jobs leave these keys to it.
  */
-export const lease = (orgId: string, keys: { key: SettleKey; amount: number }[]) =>
-  Promise.all(
-    keys.map(({ key, amount }) => keep(orgId, key, { wantedAmount: amount, wantedAt: new Date() })),
+export const lease = (tx: Tx, orgId: string, keys: { key: SettleKey; amount: number }[]) =>
+  inSequence(keys, ({ key, amount }) =>
+    keep(tx, orgId, key, { wantedAmount: amount, wantedAt: new Date() }),
   );
 
 /** How long a save owns the payments it leased; past it, the healing pass takes over. */
@@ -134,15 +160,11 @@ export const releaseLeases = async (tx: Tx, target: Target) => {
 };
 
 /** Clears the leases of keys whose save is over, its payments restored; a key at zero goes. */
-export const dropLeases = (orgId: string, keys: SettleKey[]) =>
-  Promise.all(
-    keys.map((key) =>
-      withOrg(orgId, async (tx) => {
-        await tx.update(s).set({ wantedAmount: null, wantedAt: null }).where(keyIs(key));
-        await tx.delete(s).where(and(keyIs(key), eq(s.points, 0), isNull(s.error)));
-      }),
-    ),
-  );
+export const dropLeases = (tx: Tx, keys: SettleKey[]) =>
+  inSequence(keys, async (key) => {
+    await tx.update(s).set({ wantedAmount: null, wantedAt: null }).where(keyIs(key));
+    await tx.delete(s).where(and(keyIs(key), eq(s.points, 0), isNull(s.error)));
+  });
 
 export interface Wanted {
   /** What should stand for the key, in the wallet's points. */
@@ -156,18 +178,19 @@ export interface Wanted {
 }
 
 /** Keeps why the key could not be set, without asking core. */
-export const noteRefusal = (orgId: string, key: SettleKey, message: string) =>
-  keep(orgId, key, { error: message });
+export const noteRefusal = (tx: Tx, orgId: string, key: SettleKey, message: string) =>
+  keep(tx, orgId, key, { error: message });
 
 /** Core refused the change: what it said, kept on the key. */
 const refusal = (error: unknown) =>
   error instanceof ORPCError && error.status >= 400 && error.status < 500 ? error : null;
 
 /**
- * Sets the key in core to `wanted` and keeps core's answer. A refusal (a 4xx) is kept on the key
- * and answered; core out of reach throws, so a job retries. Call it outside a transaction.
+ * Sets the key in core to `wanted` and keeps core's answer on `tx`, which holds the record's lock
+ * (`underRecordLock`). A refusal (a 4xx) is kept on the key and answered; core out of reach
+ * throws, so a job retries.
  */
-export const settleKey = async (orgId: string, key: SettleKey, wanted: Wanted) => {
+export const settleKey = async (tx: Tx, orgId: string, key: SettleKey, wanted: Wanted) => {
   try {
     const result = await core
       .forOrg(orgId)
@@ -186,7 +209,7 @@ export const settleKey = async (orgId: string, key: SettleKey, wanted: Wanted) =
       })
       .catch(passCoreError('loyalty'));
 
-    await keep(orgId, key, {
+    await keep(tx, orgId, key, {
       points: result.points,
       amount: wanted.amount,
       error: null,
@@ -200,7 +223,7 @@ export const settleKey = async (orgId: string, key: SettleKey, wanted: Wanted) =
 
     if (!refused) throw error;
 
-    await keep(orgId, key, { error: refused.message });
+    await keep(tx, orgId, key, { error: refused.message });
 
     return { refused, points: null };
   }

@@ -130,13 +130,11 @@ export const posSpend = async (
   const key: SettleKey = { ...target, walletId, ...owner, direction: 'spend', ruleRef: '' };
   const points = pointsFor(input.amount, wallet);
 
-  await lease(ref.orgId, [{ key, amount: input.amount }]);
+  await withOrg(ref.orgId, (tx) => lease(tx, ref.orgId, [{ key, amount: input.amount }]));
 
-  const { refused } = await settleKey(ref.orgId, key, {
-    points,
-    amount: input.amount,
-    totalAmount: input.totalAmount,
-  });
+  const { refused } = await withOrg(ref.orgId, (tx) =>
+    settleKey(tx, ref.orgId, key, { points, amount: input.amount, totalAmount: input.totalAmount }),
+  );
 
   if (refused) throw refused;
 
