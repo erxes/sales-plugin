@@ -129,7 +129,8 @@ const wantedEarns = async (orgId: string, target: Target, plan: Plan, wallets: W
 /**
  * The keys the record stands at that it no longer wants: they go to zero. An earning of the same
  * owner under a campaign its stage no longer names stands, as earned points stay until a refund
- * stage takes them back.
+ * stage takes them back. A record that lost its owner (core deleted the contact) leaves all of
+ * its keys as they stand until it is cleared: the sale still happened and was paid as it was.
  */
 const leftBehind = (
   plan: Plan,
@@ -141,6 +142,8 @@ const leftBehind = (
     const key = keyOfRow(row);
 
     if (wanted.has(keyOf(key))) return [];
+
+    if (!plan.owner && !plan.cleared) return [];
 
     if (row.direction === 'earn' && (spendsOnly || (!plan.cleared && sameOwner(row, plan.owner)))) {
       return [];
