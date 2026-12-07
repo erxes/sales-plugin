@@ -6,6 +6,7 @@ import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import {
   addWallet,
+  editWallet,
   failLoyaltyCalls,
   givePoints,
   loseLoyaltyAnswer,
@@ -331,5 +332,26 @@ describe('paying for a deal with points', () => {
 
     // The deal pays 10 points: the 20 more core took are back.
     expect(pointsOf(org, customer, wallet.id)).toBe(40);
+  });
+
+  it('keeps a committed payment at the points it cost when the wallet’s point value changes', async () => {
+    const org = 'org-ds-value';
+    const { client, wallet, deal, customer, points } = await plainSetUp(org);
+
+    // 3_000 paid with 30 points at ₮1 a point.
+    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+
+    // A member makes each point pay ₮2 from now on.
+    editWallet(org, wallet.id, { pointValue: 200 });
+
+    // The deal is renamed: nothing about its payment changes.
+    await client.deals.update({ id: deal.id, name: 'Order, renamed' });
+    await settleJobs(org);
+
+    // The sale was paid with 30 points; none come back.
+    expect(movesOf(org, customer)).toEqual([['spend', -30]]);
+    expect(pointsOf(org, customer, wallet.id)).toBe(20);
   });
 });

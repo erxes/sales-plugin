@@ -57,8 +57,12 @@ const keyOfRow = (row: Settlement): SettleKey => ({
   ruleRef: row.ruleRef,
 });
 
-/** What the record pays from each wallet, in the wallet's points. */
-const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[]): Want[] =>
+/**
+ * What the record pays from each wallet, in the wallet's points. A payment whose money stands
+ * unchanged keeps the points it cost: a point's value changed since is no reason to charge or
+ * refund it. A changed one is priced as the wallet stands now.
+ */
+const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Settlement[]): Want[] =>
   spendsOf(plan).flatMap((spend) => {
     const wallet = wallets.find((candidate) => candidate.id === spend.walletId);
     const owner = plan.owner;
@@ -73,8 +77,11 @@ const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[]): Want[] =>
       ruleRef: '',
     };
 
+    const row = known.find((candidate) => keyOf(keyOfRow(candidate)) === keyOf(key));
+    const kept = row && row.amount === spend.amount && row.error === null ? row.points : null;
+
     const wanted = {
-      points: wallet ? pointsFor(spend.amount, wallet) : 0,
+      points: kept ?? (wallet ? pointsFor(spend.amount, wallet) : 0),
       amount: spend.amount,
       totalAmount: plan.totalAmount,
     };
@@ -205,7 +212,10 @@ export const restate = async (orgId: string, target: Target, options: RestateOpt
   const earns = options.spendsOnly ? [] : await wantedEarns(orgId, target, plan, wallets);
 
   const wanted = new Map<string, Want>(
-    [...wantedSpends(target, plan, wallets), ...earns].map((want) => [keyOf(want.key), want]),
+    [...wantedSpends(target, plan, wallets, known), ...earns].map((want) => [
+      keyOf(want.key),
+      want,
+    ]),
   );
 
   const knownOf = (key: SettleKey) => known.find((row) => keyOf(keyOfRow(row)) === keyOf(key));
