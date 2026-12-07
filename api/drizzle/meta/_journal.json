@@ -260,6 +260,13 @@
       "when": 1796643810659,
       "tag": "0036_contact_merges",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796644289571,
+      "tag": "0037_loyalty_owner_deleted",
+      "breakpoints": true
     }
   ]
 }

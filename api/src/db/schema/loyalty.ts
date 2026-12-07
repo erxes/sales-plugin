@@ -71,6 +71,12 @@ export const loyaltySettlements = table(
     error: text(),
     /** An earning's basis, decided when the key first earned; null for a payment. */
     earnBasis: jsonb().$type<EarnBasis>(),
+    /**
+     * When core deleted the key's owner (`forgetDeletedContact`): the record lost its contact, and
+     * the key stands as it is until the record is cleared. A member taking the contact off sets
+     * none.
+     */
+    ownerDeletedAt: timestamp({ withTimezone: true }),
     updatedAt: updatedAt(),
   },
   (t) => [

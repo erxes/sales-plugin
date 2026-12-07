@@ -168,32 +168,41 @@ const wantedEarns = async (
 };
 
 /**
- * The keys the record stands at that it no longer wants: they go to zero. An earning of the same
- * owner under a campaign its stage no longer names stands, as earned points stay until a refund
- * stage takes them back. A record that lost its owner of a key's type (core deleted the contact)
- * leaves that key as it stands until it is cleared: the sale still happened and was paid as it was.
+ * Whether a key the record no longer wants stands as it is. An earning of the same owner under a
+ * campaign its stage no longer names stands, as earned points stay until a refund stage takes them
+ * back. A key whose owner core deleted stands until the record is cleared: the sale still happened
+ * and was paid as it was. Of an owner a member took off, the payment stands while the record still
+ * pays from its wallet, and the earning goes.
  */
+const stands = (plan: Plan, row: Settlement, spendsOnly: boolean) => {
+  if (row.direction === 'earn' && spendsOnly) return true;
+
+  if (plan.cleared) return false;
+
+  const owner = ownerIn(plan.owners, row);
+
+  if (owner) return row.direction === 'earn' && sameOwner(row, owner);
+
+  if (row.ownerDeletedAt) return true;
+
+  return (
+    row.direction === 'spend' &&
+    plan.spends.some((spend) => spend.walletId === row.walletId && spend.amount > 0)
+  );
+};
+
+/** The keys the record stands at that it no longer wants and that don't stand: they go to zero. */
 const leftBehind = (
   plan: Plan,
   known: Settlement[],
   wanted: Map<string, Want>,
   spendsOnly: boolean,
 ) =>
-  known.flatMap((row): Want[] => {
-    const key = keyOfRow(row);
-
-    if (wanted.has(keyOf(key))) return [];
-
-    const owner = ownerIn(plan.owners, row);
-
-    if (!owner && !plan.cleared) return [];
-
-    if (row.direction === 'earn' && (spendsOnly || (!plan.cleared && sameOwner(row, owner)))) {
-      return [];
-    }
-
-    return [{ key, wanted: { points: 0, amount: 0 } }];
-  });
+  known.flatMap((row): Want[] =>
+    wanted.has(keyOf(keyOfRow(row))) || stands(plan, row, spendsOnly)
+      ? []
+      : [{ key: keyOfRow(row), wanted: { points: 0, amount: 0 } }],
+  );
 
 /**
  * Payments first, freed points before taken ones, then earnings: a record never pays with what

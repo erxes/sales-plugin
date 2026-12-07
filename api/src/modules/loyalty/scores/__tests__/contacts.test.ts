@@ -72,8 +72,63 @@ describe('points when core changes a deal’s contact', () => {
       [points]: 3_000,
     });
 
-    // Core keeps the account; a customer restored from the trash gets it back as it is.
-    expect(movesOf(org, customer).filter(([kind]) => kind === 'refund_spend')).toEqual([]);
+    // Core keeps the account; a customer restored from the trash gets it back as it is, paid and
+    // earned.
+    expect(movesOf(org, customer)).toEqual([
+      ['spend', -30],
+      ['earn', 17],
+    ]);
+  });
+
+  it('takes back what a won deal earned once a member takes its customer off', async () => {
+    const org = 'org-cn-taken-off';
+    const client = clientAs(org);
+    const { campaign } = await campaignIn(client, org, 10);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+    expect(movesOf(org, customer)).toEqual([['earn', 20]]);
+
+    // The sale wasn't this customer's: a member takes the customer off the deal.
+    await client.deals.update({ id: deal.id, customerId: null });
+    await settleJobs(org);
+    expect(await heal(org)).toBe(204);
+
+    expect(movesOf(org, customer)).toEqual([
+      ['earn', 20],
+      ['reverse', -20],
+    ]);
+  });
+
+  it('keeps what a deal was paid with points once a member takes its customer off', async () => {
+    const org = 'org-cn-taken-off-paid';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org, 10);
+    const { deal, won, customer, points } = await dealIn(client, org, campaign);
+
+    givePoints(org, ownerOf(customer), wallet.id, 50);
+
+    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await settleJobs(org);
+
+    // The deal still records the 3_000 paid with the customer's points: they stay spent, and only
+    // what it earned goes.
+    await client.deals.update({ id: deal.id, customerId: null });
+    await settleJobs(org);
+    expect(await heal(org)).toBe(204);
+
+    expect(movesOf(org, customer)).toEqual([
+      ['spend', -30],
+      ['earn', 17],
+      ['reverse', -17],
+    ]);
+
+    // Once it no longer pays with points either, they go back.
+    await client.deals.update({ id: deal.id, payments: { cash: 20_000 } });
+    await settleJobs(org);
+    expect(pointsOf(org, customer, wallet.id)).toBe(50);
   });
 
   it('takes back what a merged-away customer’s deal earned from the kept one when it is lost', async () => {

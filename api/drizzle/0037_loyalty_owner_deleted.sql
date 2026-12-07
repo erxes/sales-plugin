@@ -1,0 +1,1 @@
+ALTER TABLE "sales_loyalty_settlements" ADD COLUMN "owner_deleted_at" timestamp with time zone;
