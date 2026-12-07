@@ -5,6 +5,7 @@ import {
   dealOf,
   dealOwner,
   dealPurchase,
+  madeByOrder,
   orderOf,
   orderOwner,
   orderPointPayments,
@@ -48,7 +49,10 @@ const GONE: Plan = {
 const amountsOf = (payments: Iterable<readonly [string, number]>) =>
   [...walletAmounts(payments)].map(([walletId, amount]) => ({ walletId, amount }));
 
-/** A deal: its customer pays and earns; its stage's rules say what it earns or takes back. */
+/**
+ * A deal: its customer pays and earns; its stage's rules say what it earns or takes back. A deal
+ * a POS order made earns nothing and sets no tier: the order earned for the purchase.
+ */
 const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const deal = await dealOf(tx, dealId);
 
@@ -57,17 +61,19 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const rules = await dealRules(tx);
   const at = pointsAt(rules, deal);
   const tierRule = tierAt(rules, deal);
+  const earning = !(await madeByOrder(tx, dealId));
 
   return {
     owner: dealOwner(deal),
     cleared: at.refunds,
     spends: amountsOf(Object.entries(deal.payments)),
     totalAmount: deal.totalAmount,
-    earns: at.earns,
+    earns: earning ? at.earns : [],
     purchase: await dealPurchase(tx, deal),
-    tier: tierRule?.walletId
-      ? { walletId: tierRule.walletId, bands: tierRule.bands, onlyUpgrade: tierRule.onlyUpgrade }
-      : null,
+    tier:
+      earning && tierRule?.walletId
+        ? { walletId: tierRule.walletId, bands: tierRule.bands, onlyUpgrade: tierRule.onlyUpgrade }
+        : null,
   };
 };
 

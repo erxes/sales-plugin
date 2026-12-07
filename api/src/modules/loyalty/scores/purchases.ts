@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
@@ -49,6 +49,20 @@ export const dealOf = async (tx: Tx, dealId: string) => {
 };
 
 export type DealForPoints = NonNullable<Awaited<ReturnType<typeof dealOf>>>;
+
+/**
+ * A deal a POS order made (its sale deal or a delivery's): the order earned what the purchase
+ * earns, under its POS's campaign, so the deal earns nothing and sets no tier.
+ */
+export const madeByOrder = async (tx: Tx, dealId: string) => {
+  const [order] = await tx
+    .select({ id: posOrders.id })
+    .from(posOrders)
+    .where(or(eq(posOrders.dealId, dealId), eq(posOrders.deliveryDealId, dealId)))
+    .limit(1);
+
+  return order !== undefined;
+};
 
 export const dealForPoints = async (tx: Tx, dealId: string) => {
   const deal = await dealOf(tx, dealId);

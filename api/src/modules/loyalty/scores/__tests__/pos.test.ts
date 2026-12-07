@@ -2,10 +2,10 @@ import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { startApp } from '#/test/app.ts';
-import { clientAs } from '#/test/client.ts';
+import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { addWallet, givePoints, loyaltyCalls } from '#/test/fake-loyalty-reads.ts';
-import { deliverQueued } from '#/test/jobs.ts';
+import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn } from './helpers.ts';
 
@@ -32,6 +32,8 @@ const app = await startApp();
 afterAll(app.close);
 
 const settleJobs = (orgId: string) => deliverQueued(app, orgId, 'loyalty.settle');
+
+const heal = (orgId: string) => deliverScheduled(app, orgId, 'loyalty.heal');
 
 const Saved = z.object({
   orders: z.array(
@@ -295,5 +297,75 @@ describe('POS order points in core', () => {
       status: 200,
       json: { earn: null },
     });
+  });
+
+  it('earns a till’s sale once, not again for the deal the till makes of it', async () => {
+    const org = 'org-sp-deal';
+    const client = clientAs(org);
+    const { wallet, campaign } = await campaignIn(client, org, 10);
+    const { pipeline, board, stages } = await pipelineWith(client, ['Sold']);
+    const sold = stages[0]?.id ?? '';
+
+    // Deals earn the campaign in Sold, as the office's deals do.
+    await client.scoreCampaigns.update({
+      ...campaign,
+      dealRules: [
+        {
+          reach: 'specific_stages',
+          boardId: board.id,
+          pipelineId: pipeline.id,
+          earnStageIds: [sold],
+          refundStageIds: [],
+        },
+      ],
+    });
+
+    const tea = await addProduct(org, { name: 'Tea', price: 5_000 });
+    const customer = customerIn(org);
+    const till = await client.pos.create({ name: 'Till', earnCampaignId: campaign.id });
+
+    await client.pos.update({
+      id: till.id,
+      name: 'Till',
+      earnCampaignId: campaign.id,
+      cardsConfig: { stageId: sold },
+    });
+
+    const sale = (status: string) => ({
+      id: 'a',
+      number: 'N-1',
+      createdAt: '2026-11-14T02:00:00Z',
+      paidAt: '2026-11-14T02:05:00Z',
+      status,
+      cashAmount: 10_000,
+      buyerType: 'customer',
+      buyerId: customer.id,
+      lines: [{ productId: tea.id, name: 'Tea', quantity: 2, unitPrice: 5_000 }],
+    });
+
+    const pushed = Saved.parse(
+      (await app.callPos(till.token, '/orders', { orders: [sale('complete')] })).json,
+    ).orders;
+
+    expect(pushed[0]?.error).toBeUndefined();
+
+    await settleJobs(org);
+
+    // 10% of the 10_000 paid: 10 points, for the order.
+    expect(pointsOf(org, customer, wallet.id)).toBe(10);
+
+    const order = await client.posOrders.get({ id: pushed[0]?.id ?? '' });
+
+    expect(order.dealId).not.toBeNull();
+
+    // The hourly pass, with no save of anything: the order's deal earns nothing again.
+    expect(await heal(org)).toBe(204);
+    expect(pointsOf(org, customer, wallet.id)).toBe(10);
+
+    // The return takes back all the sale earned.
+    await app.callPos(till.token, '/orders', { orders: [sale('return')] });
+    await settleJobs(org);
+    expect(await heal(org)).toBe(204);
+    expect(pointsOf(org, customer, wallet.id)).toBe(0);
   });
 });

@@ -14,7 +14,7 @@ import { Id } from '#/modules/shared.ts';
 import { salesWallets, tierName, type Wallet } from '../wallets.ts';
 import { tierForPurchase } from './bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
-import { dealForPoints, dealOwner, dealPurchase } from './purchases.ts';
+import { dealForPoints, dealOwner, dealPurchase, madeByOrder } from './purchases.ts';
 import { type DealRule, dealRules, pointsAt, type StagePlace, tierAt } from './rules.service.ts';
 import { Skip } from './schemas.ts';
 import { settlementsOf } from './settlements.ts';
@@ -122,7 +122,9 @@ const readDeal = async (tx: Tx, member: PluginMember, dealId: string) => {
   const { pipeline } = await dealFor(tx, member, dealId);
   const deal = await dealForPoints(tx, dealId);
   const places = await placesOf(tx, pipeline);
-  const { byCampaign, tierRules, refundStageIds } = stagesOf(await dealRules(tx), places);
+  // A deal a POS order made earns nothing: the order earned for the purchase.
+  const rules = (await madeByOrder(tx, dealId)) ? [] : await dealRules(tx);
+  const { byCampaign, tierRules, refundStageIds } = stagesOf(rules, places);
   const standing = await settlementsOf(tx, { targetType: 'deal', targetId: dealId });
 
   const ids = [...new Set([...byCampaign.keys(), ...standing.map((row) => row.ruleRef)])].filter(
