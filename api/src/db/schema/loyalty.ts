@@ -67,6 +67,12 @@ export const loyaltySettlements = table(
      */
     wantedAmount: money(),
     wantedAt: timestamp({ withTimezone: true }),
+    /**
+     * What the key stood at before the save that leased it, for the record as committed: a save
+     * that fails puts these points back, not the payment priced again. Null without a lease.
+     */
+    priorPoints: points(),
+    priorAmount: money(),
     /** Why core refused the last change of the key; null once it took one. */
     error: text(),
     /** An earning's basis, decided when the key first earned; null for a payment. */

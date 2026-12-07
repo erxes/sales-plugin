@@ -38,16 +38,19 @@ const Target = z.object({ targetType: z.enum(['deal', 'pos_order']), targetId: z
 
 /**
  * The merged-away owner's keys go to the kept one. A key both hold takes the sum, which is what
- * core's settle now counts for it; the error core gave the closed account goes.
+ * core's settle now counts for it, and so does what it stood at before a lease; the error core
+ * gave the closed account goes.
  */
 const moveSettlements = async (tx: Tx, kind: Kind, from: string, into: string) => {
   const s = loyaltySettlements;
 
   const { rows } = await tx.execute(sql`
     insert into ${s} (id, org_id, target_type, target_id, wallet_id, owner_type, owner_id,
-      direction, rule_ref, points, amount, wanted_amount, wanted_at, earn_basis)
+      direction, rule_ref, points, amount, wanted_amount, wanted_at, prior_points, prior_amount,
+      earn_basis)
     select gen_random_uuid()::text, org_id, target_type, target_id, wallet_id, owner_type, ${into},
-      direction, rule_ref, points, amount, wanted_amount, wanted_at, earn_basis
+      direction, rule_ref, points, amount, wanted_amount, wanted_at, prior_points, prior_amount,
+      earn_basis
     from ${s}
     where owner_type = ${kind} and owner_id = ${from}
     on conflict (org_id, target_type, target_id, wallet_id, owner_type, owner_id, direction, rule_ref)
@@ -56,6 +59,12 @@ const moveSettlements = async (tx: Tx, kind: Kind, from: string, into: string) =
       amount = ${s}.amount + excluded.amount,
       wanted_amount = coalesce(${s}.wanted_amount, excluded.wanted_amount),
       wanted_at = coalesce(${s}.wanted_at, excluded.wanted_at),
+      prior_points = case when coalesce(${s}.wanted_at, excluded.wanted_at) is not null
+        then coalesce(${s}.prior_points, ${s}.points)
+          + coalesce(excluded.prior_points, excluded.points) end,
+      prior_amount = case when coalesce(${s}.wanted_at, excluded.wanted_at) is not null
+        then coalesce(${s}.prior_amount, ${s}.amount)
+          + coalesce(excluded.prior_amount, excluded.amount) end,
       earn_basis = coalesce(${s}.earn_basis, excluded.earn_basis),
       error = null,
       updated_at = now()

@@ -131,12 +131,47 @@ const keep = async (
 /**
  * Marks the payments a save is about to take, in a transaction that commits before it asks core:
  * until it commits, or for `LEASE_MS` when it never does (a till's sale: `TILL_HOLD_MS`), the
- * restate jobs leave these keys to it.
+ * restate jobs leave these keys to it. The first lease keeps what the key stood at, for the
+ * record as committed (`committedOf`).
  */
 export const lease = (tx: Tx, orgId: string, keys: { key: SettleKey; amount: number }[]) =>
   inSequence(keys, ({ key, amount }) =>
-    keep(tx, orgId, key, { wantedAmount: amount, wantedAt: new Date() }),
+    tx
+      .insert(s)
+      .values({
+        ...key,
+        orgId,
+        wantedAmount: amount,
+        wantedAt: new Date(),
+        priorPoints: 0,
+        priorAmount: 0,
+      })
+      .onConflictDoUpdate({
+        target: conflictTarget,
+        set: {
+          wantedAmount: amount,
+          wantedAt: new Date(),
+          priorPoints: sql`case when ${s.wantedAt} is null then ${s.points} else ${s.priorPoints} end`,
+          priorAmount: sql`case when ${s.wantedAt} is null then ${s.amount} else ${s.priorAmount} end`,
+          updatedAt: new Date(),
+        },
+      }),
   );
+
+/**
+ * What the key stood at for the record as committed: before the save that leased it, if one did
+ * and hasn't committed; none: nothing.
+ */
+export const committedOf = (row: Settlement | undefined) => {
+  if (!row) return { points: 0, amount: 0 };
+
+  return row.wantedAt && row.priorPoints !== null && row.priorAmount !== null
+    ? { points: row.priorPoints, amount: row.priorAmount }
+    : { points: row.points, amount: row.amount };
+};
+
+/** No lease: its save committed, or the restate took it over. */
+const NO_LEASE = { wantedAmount: null, wantedAt: null, priorPoints: null, priorAmount: null };
 
 /** How long a save owns the payments it leased; past it, the healing pass takes over. */
 export const LEASE_MS = 10 * 60_000;
@@ -162,7 +197,7 @@ export const releaseLeases = async (tx: Tx, target: Target) => {
 
   await tx
     .update(s)
-    .set({ wantedAmount: null, wantedAt: null })
+    .set(NO_LEASE)
     .where(and(spends, isNotNull(s.wantedAt)));
 
   await tx.delete(s).where(and(spends, eq(s.points, 0), isNull(s.error), isNull(s.wantedAt)));
@@ -176,7 +211,7 @@ export const dropLeases = (tx: Tx, leases: { key: SettleKey; wantedAt: Date }[])
   inSequence(leases, async ({ key, wantedAt }) => {
     await tx
       .update(s)
-      .set({ wantedAmount: null, wantedAt: null })
+      .set(NO_LEASE)
       .where(and(keyIs(key), lte(s.wantedAt, wantedAt)));
 
     await tx.delete(s).where(and(keyIs(key), eq(s.points, 0), isNull(s.error), isNull(s.wantedAt)));

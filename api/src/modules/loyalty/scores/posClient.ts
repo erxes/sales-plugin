@@ -13,7 +13,7 @@ import type { PosRef } from '#/modules/pos/client/config.ts';
 import { lockOrder, pushedOrderId, tillOrderId } from '#/modules/pos/pos.service.ts';
 import { found } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
-import { liveWallet, pointsFor, salesWallets, tierName } from '../wallets.ts';
+import { liveWallet, pointsPaying, salesWallets, tierName } from '../wallets.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
 import { paymentWallet } from './pointPayments.ts';
 import { posPurchase } from './purchases.ts';
@@ -116,9 +116,10 @@ export const posSpendLimit = async (
 /**
  * Takes the points of a payment the till is taking, in core, now: the order's key is settled to
  * all it pays from the wallet, under the id the order has or will take in sales and the order's
- * lock, as a restate does, and leased until the push saves the order paid. Two tills can't take
- * the same points; core refusing answers the till why, and out of reach, points can't pay. The
- * till gives them back by paying 0; left unpushed, they stay taken for `TILL_HOLD_MS`.
+ * lock, as a restate does, and leased until the push saves the order paid. What the till took
+ * before keeps its price; only the change is priced (`pointsPaying`). Two tills can't take the
+ * same points; core refusing answers the till why, and out of reach, points can't pay. The till
+ * gives them back by paying 0; left unpushed, they stay taken for `TILL_HOLD_MS`.
  */
 export const posSpend = async (
   ref: PosRef,
@@ -135,13 +136,20 @@ export const posSpend = async (
   const wallet = liveWallet(await salesWallets(ref.orgId), walletId, owner.ownerType);
   const target = { targetType: 'pos_order', targetId: orderId } as const;
   const key: SettleKey = { ...target, walletId, ...owner, direction: 'spend', ruleRef: '' };
-  const points = pointsFor(input.amount, wallet);
 
   await withOrg(ref.orgId, (tx) => lease(tx, ref.orgId, [{ key, amount: input.amount }]));
 
-  const { refused } = await underRecordLock(ref.orgId, target, (tx) =>
-    settleKey(tx, ref.orgId, key, { points, amount: input.amount, totalAmount: input.totalAmount }),
-  );
+  const { refused, points } = await underRecordLock(ref.orgId, target, async (tx) => {
+    const wanted = pointsPaying(await paidOn(tx, target, owner, walletId), input.amount, wallet);
+
+    const settled = await settleKey(tx, ref.orgId, key, {
+      points: wanted,
+      amount: input.amount,
+      totalAmount: input.totalAmount,
+    });
+
+    return { refused: settled.refused, points: wanted };
+  });
 
   if (refused) throw refused;
 

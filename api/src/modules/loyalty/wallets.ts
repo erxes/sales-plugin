@@ -98,10 +98,32 @@ const costOf = (amount: number, wallet: Rates) => {
 };
 
 /**
- * What paying `amount` money costs in the wallet's points, rounded up to its smallest point, as
- * core charges a spend of that much. In integers: money is whole minor units.
+ * What a payment of `amount` costs in the wallet's points when its key stood at `stood` (points
+ * paying an amount), rounded up to the wallet's smallest point as core charges a spend. The part
+ * still paid keeps the price it was paid at, and a raise pays the rest at the wallet's price now:
+ * a point's value changing since is no reason to charge or refund what was paid. A first payment
+ * stood at nothing. Without the wallet only an unchanged payment has a price.
  */
-export const pointsFor = (amount: number, wallet: Rates) => centiToPoints(costOf(amount, wallet));
+export const pointsPaying = (
+  stood: { points: number; amount: number },
+  amount: number,
+  wallet: Rates | undefined,
+) => {
+  if (amount === stood.amount) return stood.points;
+
+  if (!wallet) return 0;
+
+  // Core answers points in hundredths at most.
+  const paid = Math.round(stood.points * 100);
+
+  if (amount > stood.amount) return centiToPoints(paid + costOf(amount - stood.amount, wallet));
+
+  const unit = BigInt(unitOf(wallet));
+  const share = BigInt(paid) * BigInt(amount);
+  const per = BigInt(stood.amount) * unit;
+
+  return centiToPoints(Number(((share + per - 1n) / per) * unit));
+};
 
 /**
  * The most money points may pay of a sale of `totalAmount`, as core's quote counts it when the

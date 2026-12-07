@@ -6,13 +6,14 @@ import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
 import { keepRuleTier, lastRuleTier, setOwnerTier } from '../tiers.ts';
-import { pointsFor, salesWallets, type Wallet } from '../wallets.ts';
+import { pointsPaying, salesWallets, type Wallet } from '../wallets.ts';
 import { tierForPurchase } from './bands.ts';
 import { activeCampaign } from './campaigns.service.ts';
 import { type EarnRequest, evaluateEarn, prepareCampaignEarn } from './earn.ts';
 import { type Plan, planOf, spendsOf } from './plan.ts';
 import { ownerIn } from './purchases.ts';
 import {
+  committedOf,
   dropLeases,
   keyOf,
   LEASE_MS,
@@ -64,9 +65,9 @@ const keyOfRow = (row: Settlement): SettleKey => ({
 });
 
 /**
- * What the record pays from each wallet, in the wallet's points. A payment whose money stands
- * unchanged keeps the points it cost: a point's value changed since is no reason to charge or
- * refund it. A changed one is priced as the wallet stands now.
+ * What the record pays from each wallet, in the wallet's points: priced from what its key stood at
+ * for the record as committed (`pointsPaying`), so a payment keeps what it cost, a lowered one
+ * gives back the part taken off at that price, and only a raise pays at the wallet's price now.
  */
 const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Settlement[]): Want[] =>
   spendsOf(plan).flatMap((spend) => {
@@ -95,10 +96,9 @@ const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Sett
     };
 
     const row = known.find((candidate) => keyOf(keyOfRow(candidate)) === keyOf(key));
-    const kept = row && row.amount === spend.amount && row.error === null ? row.points : null;
 
     const wanted = {
-      points: kept ?? (wallet ? pointsFor(spend.amount, wallet) : 0),
+      points: pointsPaying(committedOf(row), spend.amount, wallet),
       amount: spend.amount,
       totalAmount: plan.totalAmount,
     };

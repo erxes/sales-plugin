@@ -3,11 +3,13 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { logger } from '#/logger.ts';
 import { mapInSequence } from '#/modules/shared.ts';
 import type { Owner } from '../schemas.ts';
-import { pointsFor, salesWallets } from '../wallets.ts';
+import { pointsPaying, salesWallets } from '../wallets.ts';
 import { planOf, spendsOf } from './plan.ts';
 import { ownerIn } from './purchases.ts';
 import { GONE_WALLET, restate } from './restate.ts';
 import {
+  committedOf,
+  keyOf,
   lease,
   lockRecord,
   releaseLeases,
@@ -102,26 +104,31 @@ const keysOf = async (orgId: string, target: Target, paying: Paying[]) => {
 
     const key: SettleKey = { ...target, walletId, ...owner, direction: 'spend', ruleRef: '' };
 
-    return { key, amount, totalAmount, points: pointsFor(amount, wallet) };
+    return { key, amount, totalAmount, wallet };
   });
 };
 
 /**
- * Leases the payments, then pays each in core under the record's lock; a refusal gives back what
- * was paid and throws.
+ * Leases the payments, then pays each in core under the record's lock, priced from what its key
+ * stood at for the record as committed (`pointsPaying`); a refusal gives back what was paid and
+ * throws.
  */
 const payFirst = async (orgId: string, target: Target, paying: Paying[]) => {
   const keyed = await keysOf(orgId, target, paying);
 
   await withOrg(orgId, (tx) => lease(tx, orgId, keyed));
 
-  const refusals = await underRecordLock(orgId, target, (tx) =>
-    mapInSequence(keyed, async ({ key, points, amount, totalAmount }) => {
+  const refusals = await underRecordLock(orgId, target, async (tx) => {
+    const known = await settlementsOf(tx, target);
+
+    return mapInSequence(keyed, async ({ key, amount, totalAmount, wallet }) => {
+      const row = known.find((candidate) => keyOf(candidate) === keyOf(key));
+      const points = pointsPaying(committedOf(row), amount, wallet);
       const { refused } = await settleKey(tx, orgId, key, { points, amount, totalAmount });
 
       return refused;
-    }),
-  );
+    });
+  });
 
   const refused = refusals.find((refusal) => refusal !== null);
 
