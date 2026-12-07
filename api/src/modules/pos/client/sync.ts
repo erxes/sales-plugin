@@ -6,6 +6,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { posCoverReopenings, posCovers } from '#/db/schema/posCovers.ts';
+import { keptContactId } from '#/modules/contacts/kept.ts';
 import { recordQuietly } from '#/modules/ebarimt/register.ts';
 import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
@@ -94,14 +95,25 @@ const writeOrder = async (
   return saved;
 };
 
+/** The pushed order, naming the kept buyer when core merged the till's one away since. */
+const withKeptBuyer = async (tx: Tx, order: ClientOrder) => ({
+  ...order,
+  buyerId:
+    order.buyerType && order.buyerId
+      ? await keptContactId(tx, order.buyerType, order.buyerId)
+      : order.buyerId,
+});
+
 /** Saves the pushed order, or says why it can't change; queues what follows from it. */
 const upsertOrder = async (
   tx: Tx,
   ref: PosRef,
   currency: string,
-  order: ClientOrder,
+  pushed: ClientOrder,
   { prices, covered }: { prices: Priced; covered: Set<string> | null },
 ) => {
+  const order = await withKeptBuyer(tx, pushed);
+
   const {
     id: clientId,
     lines: _lines,

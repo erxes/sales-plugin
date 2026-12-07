@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { loyaltyAssignmentAwards } from '#/db/schema/assignments.ts';
+import { contactMerges } from '#/db/schema/contacts.ts';
 import { couponUses, coupons } from '#/db/schema/coupons.ts';
 import { deals } from '#/db/schema/deals.ts';
 import { loyaltySettlements, loyaltyTierSets } from '#/db/schema/loyalty.ts';
@@ -17,7 +18,8 @@ import { mapInSequence } from '#/modules/shared.ts';
 // and closes the others', refusing any write that names them (409 ACCOUNT_CLOSED). Every record
 // sales keeps that names a merged-away contact names the kept one instead, and each deal and POS
 // order whose points that touches is restated on the kept owner. Core's settle for the kept
-// owner counts the merged accounts' entries, so a restate moves only the difference.
+// owner counts the merged accounts' entries, so a restate moves only the difference. The merge is
+// kept too: a till that took a sale before it names the merged-away buyer (`keptContactId`).
 
 /** Core's events for customers or companies it merged, and the kind each names. */
 const CONTACT_MERGED = {
@@ -112,6 +114,21 @@ const movePricing = (tx: Tx, kind: Kind, from: string, into: string) => {
     .where(sql`${from} = any(${ids})`);
 };
 
+/** Keeps that `from` is `into` now, as are the contacts merged into `from` before. */
+const keepMerge = async (tx: Tx, orgId: string, kind: Kind, from: string, into: string) => {
+  const m = contactMerges;
+
+  await tx
+    .update(m)
+    .set({ keptId: into })
+    .where(and(eq(m.contactType, kind), eq(m.keptId, from)));
+
+  await tx
+    .insert(m)
+    .values({ orgId, contactType: kind, mergedId: from, keptId: into })
+    .onConflictDoUpdate({ target: [m.orgId, m.contactType, m.mergedId], set: { keptId: into } });
+};
+
 /** Moves what names `from` to `into`; the deals and POS orders whose points that touches. */
 const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
   const dealIds = await tx
@@ -181,7 +198,11 @@ export const followMergedContact = async (event: DeliveredEvent) => {
 
   await withOrg(orgId, async (tx) => {
     const touched = (
-      await mapInSequence(merged, (from) => moveContact(tx, kind, from, into))
+      await mapInSequence(merged, async (from) => {
+        await keepMerge(tx, orgId, kind, from, into);
+
+        return moveContact(tx, kind, from, into);
+      })
     ).flat();
 
     const targets = new Map(

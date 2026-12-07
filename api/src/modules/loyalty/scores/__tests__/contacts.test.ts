@@ -4,10 +4,11 @@ import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { mergeContacts, removeContact } from '#/test/fake-core.ts';
-import { accountStatus, givePoints } from '#/test/fake-loyalty-reads.ts';
+import { accountStatus, addWallet, givePoints } from '#/test/fake-loyalty-reads.ts';
 import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, dealIn } from './helpers.ts';
+import { tillWith } from './till.ts';
 
 // What core's contact events do to the points deals and POS orders stand at: a deleted contact
 // leaves them as they are; merged ones follow the kept contact. A deal of 20_000 on a wallet of
@@ -120,6 +121,79 @@ describe('points when core changes a deal’s contact', () => {
     expect((await client.deals.get({ id: deal.id })).customerId).toBe(kept.id);
     expect((await client.loyaltyPoints.ofDeal({ dealId: deal.id })).standing).toEqual([]);
     expect(pointsOf(org, kept, wallet.id)).toBe(50);
+  });
+
+  it('keeps a till sale’s points spent when core merged its buyer before the push', async () => {
+    const org = 'org-cn-merged-till';
+    const wallet = addWallet(org);
+    const { client, customer, order, push, take } = await tillWith(app, org, wallet);
+
+    expect(await take('a', 4_000)).toEqual({ status: 200, json: { points: 40 } });
+
+    // Core merges the buyer into another customer; sales hears of it before the till pushes.
+    const kept = customerIn(org, 'Kept');
+
+    mergeContacts(org, 'customer', kept.id, [customer.id]);
+    expect(pointsOf(org, kept, wallet.id)).toBe(10);
+
+    const merged = await deliverEvent(
+      app,
+      org,
+      'core.customer.merged',
+      { subjectId: kept.id },
+      { mergedIds: [customer.id] },
+    );
+
+    expect(merged.status).toBe(204);
+    await settleJobs(org);
+
+    // The till still names the buyer it had, and pushes the sale paid with 40 points.
+    const [saved] = await push(order('a', 4_000));
+
+    await settleJobs(org);
+
+    // The sale is the kept customer's, and the 40 points stay spent for it.
+    expect((await client.posOrders.get({ id: saved?.id ?? '' })).buyerId).toBe(kept.id);
+    expect(pointsOf(org, kept, wallet.id)).toBe(10);
+  });
+
+  it('names the last kept customer when core merges the kept one again', async () => {
+    const org = 'org-cn-merged-twice';
+    const wallet = addWallet(org);
+    const { client, customer, order, push, take } = await tillWith(app, org, wallet);
+
+    await take('a', 4_000);
+
+    // The buyer goes into a second customer, and that one into a third.
+    const second = customerIn(org, 'Second');
+    const third = customerIn(org, 'Third');
+
+    const merge = async (into: { id: string }, from: { id: string }) => {
+      mergeContacts(org, 'customer', into.id, [from.id]);
+
+      const merged = await deliverEvent(
+        app,
+        org,
+        'core.customer.merged',
+        { subjectId: into.id },
+        { mergedIds: [from.id] },
+      );
+
+      expect(merged.status).toBe(204);
+      await settleJobs(org);
+    };
+
+    await merge(second, customer);
+    await merge(third, second);
+
+    // The till, still naming the first buyer, takes 10 more points of the third's.
+    expect(await take('a', 5_000)).toEqual({ status: 200, json: { points: 50 } });
+
+    const [saved] = await push(order('a', 5_000));
+
+    await settleJobs(org);
+    expect((await client.posOrders.get({ id: saved?.id ?? '' })).buyerId).toBe(third.id);
+    expect(pointsOf(org, third, wallet.id)).toBe(0);
   });
 
   it('pays with no points of a customer core froze by merging a frozen one into them', async () => {

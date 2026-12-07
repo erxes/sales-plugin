@@ -7,6 +7,7 @@ import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { pos } from '#/db/schema/pos.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
+import { keptContactId } from '#/modules/contacts/kept.ts';
 import type { PosLoyaltyAccount } from '#/modules/pos/client/contract.ts';
 import type { PosRef } from '#/modules/pos/client/config.ts';
 import { lockOrder, pushedOrderId, tillOrderId } from '#/modules/pos/pos.service.ts';
@@ -67,7 +68,8 @@ export const posOwnerSummary = async (
 
 /**
  * The till's sale as spending reads it: the wallet its POS's points payment type pays from, the
- * buyer, and what the order pays from it once pushed. A type that isn't one of the POS's is refused.
+ * buyer (the kept one, once core merged it away), and what the order pays from it once pushed. A
+ * type that isn't one of the POS's is refused.
  */
 const posSpending = async (tx: Tx, posId: string, input: z.infer<typeof PosSpendLimit>) => {
   const { paymentTypes } = found('POS')(
@@ -82,7 +84,11 @@ const posSpending = async (tx: Tx, posId: string, input: z.infer<typeof PosSpend
     });
   }
 
-  const owner = { ownerType: input.ownerType, ownerId: input.ownerId };
+  const owner = {
+    ownerType: input.ownerType,
+    ownerId: await keptContactId(tx, input.ownerType, input.ownerId),
+  };
+
   const orderId = await pushedOrderId(tx, posId, input.orderClientId);
 
   const paid = orderId
