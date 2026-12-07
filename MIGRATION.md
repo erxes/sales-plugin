@@ -124,7 +124,7 @@ GraphQL types (79) are listed in `migration/inventory.json` for reference; proce
 - [x] `/sales/` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:15` → redirects to the first pipeline's board
 - [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/deals/Main.tsx:16` → deals board and list (`ui/src/modules/deals`)
 - [x] `/sales/deals` (DealsMain) `sales_ui/src/modules/Main.tsx:41` → deals board and list (`ui/src/modules/deals`)
-- [x] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42` → `/sales/loyalty/points/deals` (entries, filter, kind and period drill) and `/sales/loyalty/insights/deals` (sums by kind, pipeline, deal, assignee, branch, owner; timeline by day, week or month)
+- [x] `/sales/deals/loyalty` (DealsLoyaltyPoints) `sales_ui/src/modules/Main.tsx:42` → core's loyalty ledger keeps the entries, each owner's in core (`loyalty.entries`, the Loyalty pages at `/loyalty/accounts`); a deal stands on its Loyalty tab (`loyaltyPoints.ofDeal`)
 - [x] `/sales/deals` (DealsSettings) `sales_ui/src/pages/SalesSettingsIndexPage.tsx:47` → `/sales/settings/boards` and `/sales/settings/pipelines/:id`
 
 ## ecommerce
@@ -281,9 +281,9 @@ which `mongolian_api/src/modules/productPlaces` carried on, and their stage conf
 - [x] query `posOrderRecordsCount` → procedure `pos.posOrderRecordsCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.lines` totalCount
 - [x] query `posOrderCustomers` → procedure `pos.posOrderCustomers` (returns `[PosOrdersByCustomer]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer`
 - [x] query `posOrderCustomersTotalCount` → procedure `pos.posOrderCustomersTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `posOrders.byBuyer` totalCount
-- [x] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `loyaltyPoints.list` with `source: 'pos_order'`
-- [x] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `loyaltyPoints.insights` with `source: 'pos_order'`
-- [x] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → `loyaltyPoints.timeline` with `source: 'pos_order'`
+- [x] query `salesPosScoreLogs` → procedure `pos.salesPosScoreLogs` (returns `SalesPosScoreLogList`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → core's loyalty ledger keeps the entries (`loyalty.entries`, per owner)
+- [x] query `salesPosScoreLogInsights` → procedure `pos.salesPosScoreLogInsights` (returns `SalesPosScoreLogInsights`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → core's loyalty ledger keeps the entries (`loyalty.entries`, per owner)
+- [x] query `salesPosScoreLogTimeline` → procedure `pos.salesPosScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → core's loyalty ledger keeps the entries (`loyalty.entries`, per owner)
 - [ ] query `checkSubscription` → procedure `pos.checkSubscription` (returns `PosOrder`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
 - [ ] query `posOrderBySubscriptions` → procedure `pos.posOrderBySubscriptions` (returns `[PosOrdersBySubs]`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
 - [ ] query `posOrderBySubscriptionsTotalCount` → procedure `pos.posOrderBySubscriptionsTotalCount` (returns `Int`) `sales_api/src/modules/pos/graphql/schemas/orders.ts:214` → **blocked**: `sales_pos_orders` has no subscription id or status (old `subscriptionInfo`); needs a migration
@@ -304,7 +304,7 @@ which `mongolian_api/src/modules/productPlaces` carried on, and their stage conf
 
 - [x] `/sales/pos/*` (PosMain) `sales_ui/src/modules/Main.tsx:43` → `/sales/pos/:posId/orders` and `/covers`, each POS listed in the sidebar
 - [x] `/sales/` (PosMain) `sales_ui/src/modules/pos/Main.tsx:83` → `/sales/deals`, the plugin's home; each POS and its pages are in the sidebar
-- [x] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84` → `/sales/loyalty/points/pos` and `/sales/loyalty/insights/pos`
+- [x] `/sales/loyalty` (PosLoyaltyPointsMain) `sales_ui/src/modules/pos/Main.tsx:84` → core's Loyalty pages (`/loyalty/accounts`)
 - [x] `/sales/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:85` → redirects to `/sales/pos/order/:id`, the order's record page
 - [x] `/sales/covers/:coverId` (PosCoverDetail) `sales_ui/src/modules/pos/Main.tsx:86` → redirects to `/sales/pos/cover/:id`, the cover's record page
 - [x] `/sales/:posId/orders/:orderId` (PosOrderDetail) `sales_ui/src/modules/pos/Main.tsx:88` → the order sheet, `?order=<id>`, with change payments
@@ -369,10 +369,10 @@ which `mongolian_api/src/modules/productPlaces` carried on, and their stage conf
 - [x] core `productCategories.withChilds` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:34` → `productCategories.list` (sdk)
 - [x] core `tag.findWithChild` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:49` → product groups pick by category and product only (gap: core products have no tags)
 - [x] core `branches.find` → sdk `units.list` (scope `units:read`), read from the copy in `sales_teams` and `sales_team_members` (`api/src/modules/teams/sync.ts`) `sales_api/src/modules/pos/utils.ts:104`
-- [x] loyalty `score.spend` `sales_api/src/modules/pos/utils.ts:175` → in sales: a paid push and `posOrders.changePayments` record the point payment types' amounts (`spend`, checked by the campaign's spending rules; a repeat moves the difference)
-- [x] loyalty `score.earn` `sales_api/src/modules/pos/utils.ts:217` → in sales: a paid push earns the POS's `earnCampaignId` after commit (`api/src/modules/loyalty/scores/selling.ts`)
-- [x] loyalty `score.applyPurchaseTier` `sales_api/src/modules/pos/utils.ts:242` → in sales: the POS's `earnTier` and deal tier rules set the tier by amount (`applyPurchaseTier`)
-- [x] loyalty `score.refund` `sales_api/src/modules/pos/utils.ts:274` → in sales: a returned order refunds what it earned and paid (`refundTarget`)
+- [x] loyalty `score.spend` `sales_api/src/modules/pos/utils.ts:175` → in sales: a paid push settles the point payment types' amounts in core from a job, and `posOrders.changePayments` before it commits (core's `loyalty.settle`, direction `spend`, under the wallet's spend rules; a repeat moves the difference)
+- [x] loyalty `score.earn` `sales_api/src/modules/pos/utils.ts:217` → in sales: a paid push earns the POS's `earnCampaignId` in core from a job (`api/src/modules/loyalty/scores/restate.ts`)
+- [x] loyalty `score.applyPurchaseTier` `sales_api/src/modules/pos/utils.ts:242` → in sales: the POS's `earnTier` and deal tier rules pick the tier by amount (`tierForPurchase`) and set it with core's `loyalty.setTier`
+- [x] loyalty `score.refund` `sales_api/src/modules/pos/utils.ts:274` → in sales: a returned order's restate takes back in core what it earned and paid (`restate`)
 - [x] loyalty `voucher.returnTarget` `sales_api/src/modules/pos/utils.ts:303` → in sales: a returned order gives its vouchers back (`syncOrderVouchers`, `returnTarget`)
 - [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/pos/utils.ts:330` → in sales: a paid push redeems the order's coupon (`redeemPosCoupon`) and its vouchers (`syncOrderVouchers`, `redeemTarget`)
 - [ ] core `<moduleTxt>.updateOne` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/pos/utils.ts:404`
@@ -468,9 +468,9 @@ Papa Logistic delivery, from erxes/erxes `main` after PR #10456 (`sales_api/src/
 - [x] query `dealDetail` → procedure `sales.dealDetail` (returns `Deal`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.get`
 - [ ] query `dealLink` → procedure `sales.dealLink` (returns `JSON`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
 - [ ] query `dealsTotalCount` → procedure `sales.dealsTotalCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
-- [x] query `salesDealScoreLogs` → procedure `sales.salesDealScoreLogs` (returns `SalesDealScoreLogList`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `loyaltyPoints.list` with `source: 'deal'`
-- [x] query `salesDealScoreLogInsights` → procedure `sales.salesDealScoreLogInsights` (returns `SalesDealScoreLogInsights`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `loyaltyPoints.insights` with `source: 'deal'`
-- [x] query `salesDealScoreLogTimeline` → procedure `sales.salesDealScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `loyaltyPoints.timeline` with `source: 'deal'`
+- [x] query `salesDealScoreLogs` → procedure `sales.salesDealScoreLogs` (returns `SalesDealScoreLogList`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → core's loyalty ledger keeps the entries, each owner's in core (`loyalty.entries`, the Loyalty pages at `/loyalty/accounts`); a deal stands on its Loyalty tab (`loyaltyPoints.ofDeal`)
+- [x] query `salesDealScoreLogInsights` → procedure `sales.salesDealScoreLogInsights` (returns `SalesDealScoreLogInsights`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → core's loyalty ledger keeps the entries, each owner's in core (`loyalty.entries`, the Loyalty pages at `/loyalty/accounts`); a deal stands on its Loyalty tab (`loyaltyPoints.ofDeal`)
+- [x] query `salesDealScoreLogTimeline` → procedure `sales.salesDealScoreLogTimeline` (returns `SalesDealScoreLogTimeline`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → core's loyalty ledger keeps the entries, each owner's in core (`loyalty.entries`, the Loyalty pages at `/loyalty/accounts`); a deal stands on its Loyalty tab (`loyaltyPoints.ofDeal`)
 - [x] query `dealsTotalAmounts` → procedure `sales.dealsTotalAmounts` (returns `[SalesTotalForType]`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.totals`
 - [x] query `archivedDeals` → procedure `sales.archivedDeals` (returns `DealsListResponse`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301` → `deals.list` with `archived: true`
 - [ ] query `archivedDealsCount` → procedure `sales.archivedDealsCount` (returns `Int`) `sales_api/src/modules/sales/graphql/schemas/deal.ts:301`
@@ -588,18 +588,18 @@ Papa Logistic delivery, from erxes/erxes `main` after PR #10456 (`sales_api/src/
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils.ts:648`
 - [ ] core `fields.validateFieldValues` → plugin-owned `zod in the procedure input` `sales_api/src/modules/sales/utils.ts:1072`
 - [ ] core `automation.count` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/boardArchive.ts:130`
-- [x] loyalty `score.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:257` → in sales: a deal's point payments are spent in its transaction, it earns in its rules' earning stages and refunds in their refund stages (`syncDealPoints`)
+- [x] loyalty `score.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:257` → in sales: a deal's point payments settle in core before it commits (`savePayingPoints`), and what it earns in its rules' earning stages and gives back in their refund stages is restated in core from a job (`restate`)
 - [x] loyalty `loyalty.confirmLoyalties` `sales_api/src/modules/sales/utils/dealPoints.ts:314` → in sales: a won deal redeems its coupon (`redeemDealCoupon`) and its vouchers (`moveDealVouchers`, `redeemTarget`)
 - [x] loyalty `voucher.<action>` `sales_api/src/modules/sales/utils/dealPoints.ts:340` → in sales: `vouchers.setOnDeal` holds the picked voucher for the deal and releases the one it replaces; the customer's bonus vouchers follow the lines by themselves
 - [x] loyalty `voucher.releaseTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:408` → in sales: a lost, archived or removed open deal releases its vouchers (`releaseTarget`)
 - [x] loyalty `voucher.returnTarget` `sales_api/src/modules/sales/utils/dealPoints.ts:423` → in sales: a won deal moved out of won, or removed, gives its vouchers back (`returnTarget`)
-- [x] loyalty `score.timelineByIds` `sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts:133` → read in SQL by `loyaltyPoints.timeline`
+- [x] loyalty `score.timelineByIds` `sales_api/src/modules/sales/utils/dealScoreLogTimeline.ts:133` → core's loyalty ledger keeps the entries (`loyalty.entries`, per owner)
 - [ ] core `fields.find` → plugin-owned `sales_fields` (core custom fields cover customers, companies and products) `sales_api/src/modules/sales/utils/pipelineProperties.ts:15`
 - [ ] core `users.findOne` → contract `users.get` (member needs team.view; keep user ids on the server) `sales_api/src/modules/sales/utils/pipelineVisibility.ts:37`
 - [x] core `configs.getConfig` → plugin-owned `sales_settings` (country and currency: organizations.current (sdk)) `sales_api/src/modules/sales/utils/productCurrency.ts:12` → a deal line takes its product's currency, else the deal's (`lineValues`); lines and payments (`foreignPayments`) in other currencies count in the deal's totals and points at the deal's rate for each (`sales_deal_rates`, from core's exchange rates); receipts and Erkhet count only its own currency
 - [x] core `products.find` → **gap**: not in migration/core-map.ts yet `sales_api/src/modules/sales/utils/productUom.ts:38` → not ported: core's products have one `unit` and no sub-units to convert between, so a line keeps its product's unit
-- [x] loyalty `score.filterIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:131` → read in SQL: `loyaltyPoints.list` takes `kind` and `period`
-- [x] loyalty `score.totalsByIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:156` → read in SQL by `loyaltyPoints.insights`
+- [x] loyalty `score.filterIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:131` → core's loyalty ledger keeps the entries (`loyalty.entries`, per owner)
+- [x] loyalty `score.totalsByIds` `sales_api/src/modules/sales/utils/scoreLogSums.ts:156` → core's loyalty ledger keeps the entries (`loyalty.entries`, per owner)
 
 ### Events
 
