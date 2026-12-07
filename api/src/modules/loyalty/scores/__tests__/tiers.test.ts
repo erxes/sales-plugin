@@ -92,6 +92,25 @@ describe('a deal’s tier in core', () => {
     expect(pointsIn(org, ownerOf(customer), wallet.id).tier).toBe('silver');
   });
 
+  it('keeps a higher tier a member sets while a deal’s tier is on its way to core', async () => {
+    const org = 'org-tr-member';
+    const bands = [{ tier: 'silver', min: 0, max: null }];
+    const { client, deal, won, customer, wallet } = await tieredDeal(org, bands, true);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+
+    // The deal's Silver waits at core's door while a member puts the customer in Gold.
+    const gate = gateLoyalty(org, (call) => call.procedure === 'setTier');
+    const settled = settleNow(org, deal.id);
+
+    await gate.arrived;
+    tierIn(org, ownerOf(customer), wallet.id, 'gold');
+    gate.release();
+
+    expect(await settled).toBe(204);
+    expect(pointsIn(org, ownerOf(customer), wallet.id).tier).toBe('gold');
+  });
+
   it('keeps the higher tier when two deals’ restates set tiers at once', async () => {
     const org = 'org-tr-race';
 

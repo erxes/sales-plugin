@@ -6,7 +6,7 @@ import { addWallet, loyaltyCalls, pointsIn, tierIn, tiersOf } from '#/test/fake-
 import { ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { customersIn, drain, pointsTo, segmentOf } from './helpers.ts';
 
-// Assignments and tiers: a tier reward raises owners in core and keeps a higher tier; in a
+// Assignments and tiers: a tier reward raises owners in core, which keeps a higher tier; in a
 // wallet whose tiers follow a measure, core moves them and sales sets none.
 
 // Core signs each job; here the token `core` stands for a valid signature.
@@ -71,16 +71,25 @@ describe('loyalty assignments and tiers', () => {
     expect(pointsIn(org, fresh ?? ownerOf({ id: '' }), wallet.id).tier).toBe(silver?.key);
     expect(pointsIn(org, inGold ?? ownerOf({ id: '' }), wallet.id).tier).toBe(gold?.key);
 
-    // Core logs the change with the assignment it was for, as its history shows it.
-    expect(loyaltyCalls(org, 'setTier').map((call) => call.input)).toEqual([
-      {
-        walletId: wallet.id,
-        ...fresh,
-        tier: silver?.key,
-        targetType: 'assignment',
-        targetId: id,
-      },
-    ]);
+    // Core decides each raise under its lock, and logs a change with the assignment it was for.
+    const raise = (owner: typeof fresh) => ({
+      walletId: wallet.id,
+      ...owner,
+      tier: silver?.key,
+      onlyUp: true,
+      targetType: 'assignment',
+      targetId: id,
+    });
+
+    expect(
+      loyaltyCalls(org, 'setTier')
+        .map((call) => call.input)
+        .toSorted((a, b) => String(a.ownerId).localeCompare(String(b.ownerId))),
+    ).toEqual(
+      [fresh, inSilver, inGold]
+        .map(raise)
+        .toSorted((a, b) => String(a.ownerId).localeCompare(String(b.ownerId))),
+    );
   });
 
   it('gives points into a wallet whose tiers follow a measure, and leaves its tiers to core', async () => {

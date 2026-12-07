@@ -1,10 +1,10 @@
 import { passCoreError } from '@erxes/plugin-sdk';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { loyaltyTierSets, type SettledTarget } from '#/db/schema/loyalty.ts';
 import type { Owner } from './schemas.ts';
-import { tierOrder, type Wallet } from './wallets.ts';
+import type { Wallet } from './wallets.ts';
 
 // Tiers sales sets in core: a deal's or POS order's tier rule, and an assignment's tier reward.
 
@@ -13,42 +13,38 @@ interface TierSet {
   owner: Owner;
   /** The tier's key; null clears it. */
   tier: string | null;
-  /** Keep a higher tier the owner holds. */
+  /** Only raise it: a tier the owner holds that is as high or higher stays. */
   onlyUp: boolean;
   /** The record the tier is for, as core's tier history names it. */
   target: { targetType: string; targetId: string };
 }
 
 /**
- * Sets the owner's tier unless they hold it, or a higher one with `onlyUp`. Core's setTier takes
- * no expected tier, so sales reads and sets under a lock of its own per owner and wallet: two of
- * its restates or batches never both read one tier and set over each other. The transaction holds
- * only the lock, and writes nothing. Answers the tier the owner held, and whether it changed.
+ * Sets the owner's tier in core; the same tier again changes nothing. With `onlyUp` core changes
+ * it only to a tier above the one the owner holds, decided under the balance's lock, so a higher
+ * tier a member or another record set meanwhile stays. Answers the tier the owner holds after.
  */
-export const setOwnerTier = (orgId: string, { wallet, owner, tier, onlyUp, target }: TierSet) =>
-  withOrg(orgId, async (tx) => {
-    const lock = `sales.loyalty_tier:${wallet.id}:${owner.ownerType}:${owner.ownerId}`;
+export const setOwnerTier = async (
+  orgId: string,
+  { wallet, owner, tier, onlyUp, target }: TierSet,
+) => {
+  const { balance } = await core
+    .forOrg(orgId)
+    .loyalty.setTier({ walletId: wallet.id, ...owner, tier, onlyUp, ...target })
+    .catch(passCoreError('loyalty'));
 
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
+  return balance.tier;
+};
 
-    const loyalty = core.forOrg(orgId).loyalty;
+/** The tier the owner holds in the wallet now. */
+export const ownerTier = async (orgId: string, wallet: Wallet, owner: Owner) => {
+  const { data } = await core
+    .forOrg(orgId)
+    .loyalty.balance({ ...owner, walletId: wallet.id })
+    .catch(passCoreError('loyalty'));
 
-    const { data } = await loyalty
-      .balance({ ...owner, walletId: wallet.id })
-      .catch(passCoreError('loyalty'));
-
-    const held = data[0]?.tier ?? null;
-
-    if (held === tier || (onlyUp && tierOrder(wallet, held) > tierOrder(wallet, tier))) {
-      return { held, set: false };
-    }
-
-    await loyalty
-      .setTier({ walletId: wallet.id, ...owner, tier, ...target })
-      .catch(passCoreError('loyalty'));
-
-    return { held, set: true };
-  });
+  return data[0]?.tier ?? null;
+};
 
 /** A record's tier rule's key: the record, the wallet and the owner. */
 interface RuleKey extends Owner {

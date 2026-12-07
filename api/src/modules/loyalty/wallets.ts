@@ -135,10 +135,6 @@ export const liveTiers = (wallet: Pick<Wallet, 'tiers'>) =>
 export const tierName = (wallet: Pick<Wallet, 'tiers'>, key: string | null) =>
   key ? (wallet.tiers.find((tier) => tier.key === key)?.name ?? key) : null;
 
-/** Where a tier sits; none sits below every tier. */
-export const tierOrder = (wallet: Pick<Wallet, 'tiers'>, key: string | null) =>
-  key ? (wallet.tiers.find((tier) => tier.key === key)?.order ?? -1) : -1;
-
 /** Refuses tier rules and rewards in a wallet whose tiers follow a measure in core. */
 export const assertTiersByHand = (wallet: Pick<Wallet, 'name' | 'tierMeasure'>) => {
   if (wallet.tierMeasure) {

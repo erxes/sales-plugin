@@ -8,7 +8,7 @@ import { issueCodes } from '../coupons/issue.ts';
 import type { Owner } from '../schemas.ts';
 import { issueVouchers } from '../vouchers/lifecycle.ts';
 import type { Campaign } from '../vouchers/terms.ts';
-import { setOwnerTier } from '../tiers.ts';
+import { ownerTier, setOwnerTier } from '../tiers.ts';
 import { assertTiersByHand, tierName, type Wallet } from '../wallets.ts';
 import {
   type LoyaltyAssignment,
@@ -121,7 +121,10 @@ const skipped = (reason: string): Outcome => ({
 const refusedBy = (error: unknown) =>
   error instanceof ORPCError && error.status >= 400 && error.status < 500 ? error : null;
 
-/** The tier, unless the owner holds it or a higher one already. */
+/**
+ * The tier, raised only: core keeps a tier as high or higher, decided under its lock. The tier the
+ * owner held before only words the outcome.
+ */
 const giveTier = async (
   orgId: string,
   reward: Extract<Reward, { kind: 'tier' }>,
@@ -129,8 +132,9 @@ const giveTier = async (
   assignment: LoyaltyAssignment,
 ) => {
   const { wallet, tier } = reward;
+  const held = await ownerTier(orgId, wallet, owner);
 
-  const { held, set } = await setOwnerTier(orgId, {
+  const now = await setOwnerTier(orgId, {
     wallet,
     owner,
     tier,
@@ -138,11 +142,11 @@ const giveTier = async (
     target: { targetType: 'assignment', targetId: assignment.id },
   });
 
-  if (set) return awarded({ tier });
+  if (now !== tier) return skipped(`Keeps the higher tier ${tierName(wallet, now) ?? ''}`);
 
   return held === tier
     ? skipped(`Already in ${tierName(wallet, tier) ?? tier}`)
-    : skipped(`Keeps the higher tier ${tierName(wallet, held) ?? ''}`);
+    : awarded({ tier });
 };
 
 /** The points, keyed by the assignment and the owner: an owner gets an assignment once. */

@@ -325,6 +325,13 @@ export const refundSpend = (data: LoyaltyData, raw: z.input<typeof RefundSpendIn
   });
 };
 
+/** A tier's place among the wallet's live ones; none, or a deprecated one, sits below them. */
+const rankOf = (wallet: LoyaltyWallet, key: string | null) =>
+  wallet.tiers
+    .filter((tier) => !tier.deprecated)
+    .toSorted((a, b) => a.order - b.order)
+    .findIndex((tier) => tier.key === key);
+
 export const setTier = (data: LoyaltyData, raw: z.input<typeof SetTierInput>) => {
   called(data, 'setTier', raw);
 
@@ -349,6 +356,11 @@ export const setTier = (data: LoyaltyData, raw: z.input<typeof SetTierInput>) =>
   expireDue(data, account, wallet);
 
   const row = balanceRow(data, account.id, wallet.id);
+
+  // Only raising: decided against the tier the balance holds now, as core does under its lock.
+  if (input.onlyUp && rankOf(wallet, input.tier) <= rankOf(wallet, row.tier)) {
+    return { balance: balanceOut(data, wallet, input) };
+  }
 
   if (row.tier !== input.tier) {
     row.tier = input.tier;
