@@ -1,8 +1,8 @@
 import type { DeliveredEvent } from '@erxes/plugin-sdk';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, type Column, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { loyaltyAssignmentAwards } from '#/db/schema/assignments.ts';
+import { loyaltyAssignmentAwards, loyaltyAssignments } from '#/db/schema/assignments.ts';
 import { contactMerges } from '#/db/schema/contacts.ts';
 import { couponUses, coupons } from '#/db/schema/coupons.ts';
 import { deals } from '#/db/schema/deals.ts';
@@ -16,7 +16,8 @@ import { mapInSequence } from '#/modules/shared.ts';
 
 // Core merged customers or companies into one: it moved their points to the kept one's account
 // and closes the others', refusing any write that names them (409 ACCOUNT_CLOSED). Every record
-// sales keeps that names a merged-away contact names the kept one instead, and each deal and POS
+// sales keeps that names a merged-away contact (deals, POS orders, vouchers, coupons, assignments,
+// pricing plans, points keys) names the kept one instead, and each deal and POS
 // order whose points that touches is restated on the kept owner. Core's settle for the kept
 // owner counts the merged accounts' entries, so a restate moves only the difference. The merge is
 // kept too: a till that took a sale before it names the merged-away buyer (`keptContactId`).
@@ -109,18 +110,39 @@ const moveTierSets = async (tx: Tx, kind: Kind, from: string, into: string) => {
   await tx.delete(t).where(and(eq(t.ownerType, kind), eq(t.ownerId, from)));
 };
 
-/** A pricing plan for the merged-away contact holds for the kept one. */
+/** A list of contact ids naming `into` where it named `from`, once. */
+const renamed = (ids: Column, from: string, into: string) =>
+  sql<string[]>`case when ${into} = any(${ids}) then array_remove(${ids}, ${from})
+    else array_replace(${ids}, ${from}, ${into}) end`;
+
+/** A pricing plan for the merged-away contact, as buyer or broker, holds for the kept one. */
 const movePricing = (tx: Tx, kind: Kind, from: string, into: string) => {
   const p = pricingPlans;
-  const ids = kind === 'customer' ? p.customerIds : p.companyIds;
 
-  const moved = sql<string[]>`case when ${into} = any(${ids}) then array_remove(${ids}, ${from})
-    else array_replace(${ids}, ${from}, ${into}) end`;
+  const [ids, brokerIds] =
+    kind === 'customer' ? [p.customerIds, p.brokerCustomerIds] : [p.companyIds, p.brokerCompanyIds];
+
+  const moved = renamed(ids, from, into);
+  const brokers = renamed(brokerIds, from, into);
 
   return tx
     .update(p)
-    .set(kind === 'customer' ? { customerIds: moved } : { companyIds: moved })
-    .where(sql`${from} = any(${ids})`);
+    .set(
+      kind === 'customer'
+        ? { customerIds: moved, brokerCustomerIds: brokers }
+        : { companyIds: moved, brokerCompanyIds: brokers },
+    )
+    .where(or(sql`${from} = any(${ids})`, sql`${from} = any(${brokerIds})`));
+};
+
+/** An assignment picked for the merged-away contact reaches the kept one. */
+const moveAssignments = (tx: Tx, kind: Kind, from: string, into: string) => {
+  const a = loyaltyAssignments;
+
+  return tx
+    .update(a)
+    .set({ ownerIds: renamed(a.ownerIds, from, into), updatedAt: new Date() })
+    .where(and(eq(a.ownerType, kind), sql`${from} = any(${a.ownerIds})`));
 };
 
 /** Keeps that `from` is `into` now, as are the contacts merged into `from` before. */
@@ -173,6 +195,7 @@ const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
     .where(and(eq(couponUses.ownerType, kind), eq(couponUses.ownerId, from)));
 
   await moveAwards(tx, kind, from, into);
+  await moveAssignments(tx, kind, from, into);
   await moveTierSets(tx, kind, from, into);
   await movePricing(tx, kind, from, into);
 
