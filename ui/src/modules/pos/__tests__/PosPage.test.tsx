@@ -160,6 +160,25 @@ const switchOf = (label: string) =>
 /** The form's number field of that name. */
 const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
 
+/** Turns paying with points on and picks the programme, on the POS's Payment types tab. */
+const payWithProgram = async () => {
+  permissions = [...permissions, 'sales.loyalty.view'];
+  await page();
+  await settle();
+  await click(tab('Payment types'));
+  await click(document.getElementById('pay-with-points'));
+  await click(
+    [...document.querySelectorAll('button')].find((each) =>
+      each.textContent?.startsWith('Programmes: '),
+    ),
+  );
+  await click(
+    [...document.querySelectorAll('[role="option"]')].find(
+      (each) => each.textContent === PROGRAM.name,
+    ),
+  );
+};
+
 describe('a POS’s settings page', () => {
   it('turns on taking loyalty vouchers', async () => {
     await page();
@@ -173,30 +192,7 @@ describe('a POS’s settings page', () => {
   });
 
   it('saves a programme picked to pay with points, with the least balance and share sales allows', async () => {
-    permissions = [...permissions, 'sales.loyalty.view'];
-    await page();
-    await settle();
-    await click(tab('Payment types'));
-    await click(document.getElementById('pay-with-points'));
-    await click(
-      [...document.querySelectorAll('button')].find((each) =>
-        each.textContent?.startsWith('Programmes: '),
-      ),
-    );
-    await click(
-      [...document.querySelectorAll('[role="option"]')].find(
-        (each) => each.textContent === PROGRAM.name,
-      ),
-    );
-    await typeInto(field('paymentTypes.0.minBalance'), '2.5');
-    await typeInto(field('paymentTypes.0.maxShare'), '130');
-    await click(button('Save'));
-    await settle();
-
-    expect(document.body.textContent).toContain('A whole number, 1 or more');
-    expect(document.body.textContent).toContain('A percent');
-    expect(sent).toEqual([]);
-
+    await payWithProgram();
     await typeInto(field('paymentTypes.0.minBalance'), '500');
     await typeInto(field('paymentTypes.0.maxShare'), '30');
     await click(button('Save'));
@@ -210,6 +206,18 @@ describe('a POS’s settings page', () => {
         ],
       },
     ]);
+  });
+
+  it('asks for a least balance in whole points and a share in percent before saving', async () => {
+    await payWithProgram();
+    await typeInto(field('paymentTypes.0.minBalance'), '2.5');
+    await typeInto(field('paymentTypes.0.maxShare'), '130');
+    await click(button('Save'));
+    await settle();
+
+    expect(document.body.textContent).toContain('A whole number, 1 or more');
+    expect(document.body.textContent).toContain('A percent');
+    expect(sent).toEqual([]);
   });
 
   it('keeps taking vouchers when another setting is saved', async () => {
