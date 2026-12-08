@@ -9,7 +9,7 @@ import { till } from './till.ts';
 const server = startSalesApi();
 
 /** A POS whose customers may pay with their points. */
-const POS = { paymentTypes: [{ type: POINTS.type, title: 'Points', walletId: POINTS.walletId }] };
+const POS = { paymentTypes: [{ type: POINTS.type, title: 'Points', programId: POINTS.programId }] };
 
 // Bold buys two lattes and a tea (2,100,000); their 120 points pay up to 1,200,000 of it.
 const sale = {
@@ -30,7 +30,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   answer.status = 200;
   pushed.orders = [];
-  spending.takes.length = 0;
+  spending.checks.length = 0;
   spending.down = false;
   await db.delete(poses);
 });
@@ -56,9 +56,8 @@ describe('paying with points', () => {
       api.orders.addPayment({ id: order.id, paidAmounts: points(800_000) }),
     ).rejects.toThrow('Not enough points');
 
-    // Each take is of all the order would pay with the wallet; the refused one took nothing.
-    expect(spending.takes.map((take) => take.amount)).toEqual([500_000]);
-    expect(spending.takes.map((take) => take.orderClientId)).toEqual([order.id]);
+    // Each check is of all the order would pay with the programme.
+    expect(spending.checks.map((check) => check.amount)).toEqual([500_000, 1_300_000]);
     expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual(points(500_000));
   });
 
@@ -80,17 +79,6 @@ describe('paying with points', () => {
     expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual([]);
   });
 
-  it('gives the points back when the cashier clears the payments', async () => {
-    const api = await till(POS);
-    const order = await api.orders.save(sale);
-
-    await api.orders.addPayment({ id: order.id, paidAmounts: points(500_000) });
-    await api.orders.clearPayments({ id: order.id });
-
-    expect(spending.takes.map((take) => take.amount)).toEqual([500_000, 0]);
-    expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual([]);
-  });
-
   it('sends a sale paid with points to erxes as soon as it is paid', async () => {
     const api = await till(POS);
     const order = await api.orders.save(sale);
@@ -105,7 +93,7 @@ describe('paying with points', () => {
     expect(pushed.orders).toMatchObject([{ id: order.id, paidAmounts: points(500_000) }]);
   });
 
-  it('keeps the points part for the same buyer, and gives it back for another', async () => {
+  it('keeps the points part for the same buyer, and drops it for another', async () => {
     const api = await till(POS);
     const order = await api.orders.save(sale);
 
@@ -122,22 +110,6 @@ describe('paying with points', () => {
     const other = await api.orders.save({ ...sale, id: order.id, buyerId: 'cust-2' });
 
     expect(other).toMatchObject({ cashAmount: 1_000_000, paidAmounts: [] });
-
-    // The first buyer's points go back to them.
-    expect(spending.takes.map(({ ownerId, amount }) => [ownerId, amount])).toEqual([
-      ['cust-1', 500_000],
-      ['cust-1', 0],
-    ]);
-  });
-
-  it('gives the points back when the cashier cancels the order', async () => {
-    const api = await till(POS);
-    const order = await api.orders.save(sale);
-
-    await api.orders.addPayment({ id: order.id, paidAmounts: points(500_000) });
-    await api.orders.cancel({ id: order.id });
-
-    expect(spending.takes.map((take) => take.amount)).toEqual([500_000, 0]);
   });
 
   it('gives what points paid back as points', async () => {

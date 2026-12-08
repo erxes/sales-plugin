@@ -13,7 +13,7 @@ export const LoyaltySummary = () => {
   const summary = useLoyaltySummary();
   const { couponError } = useCartPrices();
   const [open, setOpen] = useState(false);
-  const { loading, visible, frozen, wallet, couponCode, checking, clearCoupon } = summary;
+  const { loading, visible, program, couponCode, checking, clearCoupon } = summary;
 
   if (loading) {
     return <Skeleton className="mt-2 h-8 w-full" />;
@@ -24,12 +24,11 @@ export const LoyaltySummary = () => {
   return (
     <>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border p-1.5">
-        {frozen && <Badge variant="destructive">Данс хаагдсан</Badge>}
-        {wallet && (
+        {program && (
           <Badge variant="muted">
             <IconStar />
-            {formatNum(wallet.balance)}
-            {wallet.tierName && ` · ${wallet.tierName}`}
+            {formatNum(program.balance)}
+            {program.tierName && ` · ${program.tierName}`}
           </Badge>
         )}
         {couponCode && (

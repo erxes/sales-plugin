@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { CouponInput } from './CouponInput';
 import { LoyaltyEarnPreview } from './LoyaltyEarnPreview';
 import type { LoyaltySummary } from './useLoyaltySummary';
-import { Wallets } from './Wallets';
+import { Programs } from './Programs';
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <div className="flex flex-col gap-1.5 border-t pt-3">
@@ -23,7 +23,7 @@ export const LoyaltyDialog = ({
   title: string;
   summary: LoyaltySummary;
 }) => {
-  const { balances, frozen, earns, acceptCoupons, couponCode } = summary;
+  const { balances, earns, acceptCoupons, couponCode } = summary;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -32,8 +32,8 @@ export const LoyaltyDialog = ({
           <Dialog.Title>{title}</Dialog.Title>
         </Dialog.Header>
         {(balances.length > 0 || earns) && (
-          <Section title="Хэтэвч">
-            <Wallets balances={balances} frozen={frozen} />
+          <Section title="Оноо">
+            <Programs balances={balances} />
             <LoyaltyEarnPreview divided={balances.length > 0} />
           </Section>
         )}

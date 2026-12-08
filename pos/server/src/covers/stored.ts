@@ -42,10 +42,10 @@ export const editableCover = async (tx: Tx, till: Till, id: string) => {
   return cover;
 };
 
-/** The payment types a cash-up counts though nothing was sold: the POS's own, without wallets. */
+/** The payment types a cash-up counts though nothing was sold: the POS's own, without points. */
 export const countedTypes = ({ config }: Till) => [
   'cash',
-  ...config.pos.paymentTypes.filter((one) => one.type && !one.walletId).map((one) => one.type),
+  ...config.pos.paymentTypes.filter((one) => one.type && !one.programId).map((one) => one.type),
 ];
 
 /** The banks whose terminals settle at this POS's cash-ups: the card types it takes. */

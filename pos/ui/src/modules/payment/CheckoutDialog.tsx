@@ -19,7 +19,7 @@ const EntryOf = ({ type }: { type: string }) => {
     return <GatewayEntry gatewayId={type.slice(GATEWAY_PREFIX.length)} />;
   }
 
-  if (config.pos.paymentTypes.some((one) => one.walletId && one.type === type)) {
+  if (config.pos.paymentTypes.some((one) => one.programId && one.type === type)) {
     return <PointsEntry type={type} />;
   }
 

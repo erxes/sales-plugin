@@ -4,23 +4,22 @@ import { ACCOUNT } from './salesApiOffers.ts';
 
 // The stand-in sales API's spending: the buyer pays with the points `ACCOUNT` holds.
 
-/** The POS's points payment type: its wallet's key, and what a point pays (100₮). */
-export const POINTS = { type: 'loyalty_wallet-1', walletId: 'wallet-1', pointValue: 10_000 };
+/** The POS's points payment type: its programme's key, and what a point pays (100₮). */
+export const POINTS = { type: 'loyalty_program-1', programId: 'program-1', pointValue: 10_000 };
 
 const SpendQuery = z.object({
   ownerId: z.string(),
   paymentType: z.string(),
   totalAmount: z.number(),
-  orderClientId: z.string().optional(),
   amount: z.number().optional(),
 });
 
 /**
- * What the hub took with `/pos-client/loyalty/spend`, in order; `down` drops the spending routes'
- * connections, as with no internet. Tests change it.
+ * What the hub asked `/pos-client/loyalty/spend-check`, in order; `down` drops the spending
+ * routes' connections, as with no internet. Tests change it.
  */
-export const spending: { takes: z.infer<typeof SpendQuery>[]; down: boolean } = {
-  takes: [],
+export const spending: { checks: z.infer<typeof SpendQuery>[]; down: boolean } = {
+  checks: [],
   down: false,
 };
 
@@ -59,23 +58,22 @@ export const pointsRoutes = (app: Express, buyerId: string) => {
   route('/pos-client/loyalty/spend-limit', (_query, balance) => ({
     status: 200,
     body: {
-      walletName: 'Points',
+      programName: 'Points',
       balance,
       pointValue: POINTS.pointValue,
       maxAmount: balance * POINTS.pointValue,
-      step: null,
       blocked: balance ? null : 'empty',
     },
   }));
 
-  route('/pos-client/loyalty/spend', (query, balance) => {
-    const points = (query.amount ?? 0) / POINTS.pointValue;
+  route('/pos-client/loyalty/spend-check', (query, balance) => {
+    spending.checks.push(query);
 
-    if (points <= balance) spending.takes.push(query);
+    const points = (query.amount ?? 0) / POINTS.pointValue;
 
     return points > balance
       ? {
-          status: 409,
+          status: 400,
           body: {
             message: `Not enough points: ${String(balance)} available, ${String(points)} needed`,
           },

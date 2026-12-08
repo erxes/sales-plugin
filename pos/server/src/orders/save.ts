@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import { db, type Tx } from '#/db/client.ts';
 import { orderItems, orders } from '#/db/schema.ts';
 import { logOrder } from '#/logs/write.ts';
-import { givePointsBack, paysWithPoints } from '#/loyalty/points.ts';
+import { paysWithPoints } from '#/loyalty/points.ts';
 import { checkStock, stockOf } from '#/remainders/remainders.ts';
 import { type CheckedCoupon, checkCoupon, couponDiscount } from './coupon.ts';
 import { directDiscountPercent } from './discount.ts';
@@ -272,7 +272,7 @@ const keptPayments = (
 
 /**
  * The order again from the till's cart; a line it had keeps its kitchen status, and so does a
- * free unit pricing plans give again. Points payments it drops (another total or buyer) go back.
+ * free unit pricing plans give again.
  */
 export const editOrder = async (till: Till, id: string, input: OrderInput) => {
   checkInput(input);
@@ -331,11 +331,10 @@ export const editOrder = async (till: Till, id: string, input: OrderInput) => {
 
     await logOrder(tx, { posId: till.posId, userId: till.userId, action: 'update', before, after });
 
-    return { before, after };
+    return after;
   });
 
-  await givePointsBack(till, saved.before, saved.after.paidAmounts);
   announce({ posId: till.posId, orderId: id, kind: 'order' });
 
-  return saved.after;
+  return saved;
 };
