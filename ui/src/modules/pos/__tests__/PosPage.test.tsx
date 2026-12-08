@@ -209,7 +209,13 @@ describe('a POS’s settings page', () => {
   });
 
   it('asks for a least balance in whole points and a share in percent before saving', async () => {
-    await payWithProgram();
+    pos = posOf({
+      paymentTypes: [{ type: `loyalty_${PROGRAM.id}`, programId: PROGRAM.id, title: PROGRAM.name }],
+    });
+    permissions = [...permissions, 'sales.loyalty.view'];
+    await page();
+    await settle();
+    await click(tab('Payment types'));
     await typeInto(field('paymentTypes.0.minBalance'), '2.5');
     await typeInto(field('paymentTypes.0.maxShare'), '130');
     await click(button('Save'));
