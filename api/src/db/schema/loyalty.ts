@@ -33,13 +33,14 @@ export type SalePointKind = (typeof SALE_POINT_KINDS)[number];
 
 /**
  * What an earning was first worked out with, kept so the purchase earns what it earned: whether
- * it was the owner's first under the campaign, the tier they held, and whether they were in the
- * campaign's segment.
+ * it was the owner's first under the campaign, the tier they held, whether they were in the
+ * campaign's segment, and the campaign's rows an automation earned it under (none: every row).
  */
 export interface EarnBasis {
   firstPurchase: boolean;
   tier: string | null;
   eligible: boolean;
+  rowKeys?: string[] | null;
 }
 
 /**

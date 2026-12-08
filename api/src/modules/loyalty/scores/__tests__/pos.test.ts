@@ -194,6 +194,51 @@ describe('POS order points in core', () => {
     expect(pointsOf(org, customer, program.id)).toBe(65);
   });
 
+  it('keeps the rows an automation earned an order under when the office changes its payments', async () => {
+    const org = 'org-sp10';
+    const { client, program, customer, push, order } = await setUp(org);
+
+    // A campaign earning 10% and a bonus of 5; the automation gives the bonus alone.
+    const campaign = await client.scoreCampaigns.create({
+      title: 'Welcome',
+      programId: program.id,
+      earnTable: tableOf([
+        earnRow('base', 'percent', { all: 10 }),
+        earnRow('bonus', 'fixed', { all: 5 }),
+      ]),
+    });
+
+    const bonus = campaign.earnTable.rows.find((row) => row.kind === 'bonus')?.key ?? '';
+    const [saved] = await push(order());
+    const id = saved?.id ?? '';
+
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(38);
+
+    await runAction(
+      { orgId: org, userId: 'automation-owner', automationId: 'auto-1', runId: 'run-1' },
+      LOYALTY_ACTIONS.earnPoints,
+      'run-1:step-1',
+      {
+        input: { campaignId: campaign.id, orderId: id, rowKeys: bonus },
+        context: { subject: { type: 'customer', id: customer.id } },
+      },
+    );
+
+    expect(pointsOf(org, customer, program.id)).toBe(43);
+
+    // The office records the money as paid by card: the same total, the same points.
+    await client.posOrders.changePayments({
+      id,
+      cashAmount: 0,
+      mobileAmount: 8_000,
+      paidAmounts: (await client.posOrders.get({ id })).paidAmounts,
+    });
+
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(43);
+  });
+
   it('pays before the office’s change of payments commits, refusing what the rules refuse', async () => {
     const org = 'org-sp3';
     const { client, program, customer, push, order, points } = await setUp(org);

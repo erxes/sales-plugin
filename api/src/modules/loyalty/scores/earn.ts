@@ -21,7 +21,7 @@ export interface EarnRequest {
   campaignId: string;
   owner: PointOwner;
   purchase: Purchase;
-  /** The rows to use; none: every row. */
+  /** The rows to use; none: those it first earned under (`basis`), else every row. */
   rowKeys?: string[] | null;
   /** None: points given on their own (an automation without a sale). */
   target: Target | null;
@@ -170,13 +170,17 @@ export const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepa
         : false),
   };
 
+  // An automation's rows stay the ones it earns under: a restate earns what the step earned.
+  const rowKeys = request.rowKeys ?? request.basis?.rowKeys ?? null;
+
   const basis: EarnBasis = {
     firstPurchase: ctx.firstPurchase,
     tier: prepared.tier,
     eligible: prepared.eligible,
+    rowKeys,
   };
 
-  const earned = evaluateEarnTable(table, ctx, request.rowKeys);
+  const earned = evaluateEarnTable(table, ctx, rowKeys);
   const amount = Math.round(ctx.totalAmount);
 
   if (!earned.total) {
@@ -184,7 +188,7 @@ export const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepa
       points: 0,
       amount,
       breakdown: [],
-      skips: explainEmptyEarn(table, ctx, request.rowKeys),
+      skips: explainEmptyEarn(table, ctx, rowKeys),
       basis,
     };
   }
