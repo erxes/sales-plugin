@@ -162,7 +162,7 @@ export const createDeal = async (
 
   const target = { targetType: 'deal' as const, targetId: randomUUID() };
 
-  return payingPoints(member.orgId, target, () =>
+  return payingPoints(member.orgId, target, (guarded) =>
     inOrg(async (tx, afterCommit) => {
       const deal = await insertDeal(
         tx,
@@ -188,7 +188,7 @@ export const createDeal = async (
       await queueDealReceipt(tx, member, deal, afterCommit);
       await queueDealErkhet(tx, member, deal, afterCommit, 'created');
       await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
-      await payPointsFirst(tx, member.orgId, target);
+      await payPointsFirst(tx, member.orgId, target, guarded);
 
       return deal;
     }),

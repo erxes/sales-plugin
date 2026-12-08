@@ -150,7 +150,7 @@ const update = callsCore(manage)
       : [];
 
     // Points it pays with stand in core before it commits; the rest follow in a job.
-    return payingPoints(member.orgId, { targetType: 'deal', targetId: id }, () =>
+    return payingPoints(member.orgId, { targetType: 'deal', targetId: id }, (guarded) =>
       inOrg(async (tx, afterCommit) => {
         // An invoice paid meanwhile waits: the payments below start from what it wrote.
         await lockDeal(tx, id);
@@ -196,7 +196,7 @@ const update = callsCore(manage)
           afterCommit(() => followLines(member.orgId, id, member));
         }
 
-        await payPointsFirst(tx, member.orgId, { targetType: 'deal', targetId: id });
+        await payPointsFirst(tx, member.orgId, { targetType: 'deal', targetId: id }, guarded);
 
         return updated;
       }),
@@ -213,11 +213,11 @@ const move = callsCore(manage)
   .handler(({ input, context: { member, inOrg } }) => {
     const target = { targetType: 'deal' as const, targetId: input.id };
 
-    return payingPoints(member.orgId, target, () =>
+    return payingPoints(member.orgId, target, (guarded) =>
       inOrg(async (tx, afterCommit) => {
         const moved = await moveDeal(tx, member, input, afterCommit);
 
-        await payPointsFirst(tx, member.orgId, target);
+        await payPointsFirst(tx, member.orgId, target, guarded);
 
         return moved;
       }),

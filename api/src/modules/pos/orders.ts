@@ -225,7 +225,7 @@ const changePayments = callsCore(permission('pos_order.change_payments'))
   .handler(({ input: { id, ...payments }, context: { member, inOrg } }) => {
     const target = { targetType: 'pos_order' as const, targetId: id };
 
-    return payingPoints(member.orgId, target, () =>
+    return payingPoints(member.orgId, target, (guarded) =>
       inOrg(async (tx) => {
         const order = one(
           await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),
@@ -278,7 +278,7 @@ const changePayments = callsCore(permission('pos_order.change_payments'))
           },
         });
 
-        await payPointsFirst(tx, member.orgId, target);
+        await payPointsFirst(tx, member.orgId, target, guarded);
 
         return updated;
       }),

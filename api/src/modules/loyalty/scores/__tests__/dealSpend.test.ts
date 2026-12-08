@@ -1,10 +1,12 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { pool } from '#/db/client.ts';
+import { mapInSequence } from '#/modules/shared.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProgram, editProgram, givePoints, loyalty } from '#/test/fake-loyalty.ts';
 import { deliverQueued } from '#/test/jobs.ts';
-import { movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
+import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
 import { type Client, campaignIn, dealIn } from './helpers.ts';
 
 // Paying for a deal with points: sales checks the payment type's rules and core takes the points
@@ -196,5 +198,39 @@ describe('paying for a deal with points', () => {
         payments: { [points]: 1 },
       }),
     ).rejects.toThrow('Attach a customer or company to pay with points');
+  });
+
+  it('pays with points on more deals at once than the database pool has connections', async () => {
+    const org = 'org-ds9';
+    const { client, program, open, tea, points } = await setUp(org);
+
+    // pg fills in its default size, which its type leaves optional.
+    const connections = pool.options.max ?? 10;
+
+    // Each deal is its own customer's, who holds 150 points.
+    const sales = await mapInSequence(
+      Array.from({ length: connections + 1 }, (_, n) => n),
+      async (n) => {
+        const customer = customerIn(org);
+
+        const deal = await client.deals.create({
+          stageId: open,
+          name: `Order ${String(n)}`,
+          customerId: customer.id,
+          lines: [{ productId: tea.id, quantity: 2 }],
+        });
+
+        await givePoints(org, ownerOf(customer), program.id, 150);
+
+        return { customer, deal };
+      },
+    );
+
+    const saved = await Promise.all(sales.map(({ deal }) => paying(client, deal, points, 10_000)));
+
+    expect(saved.map((deal) => deal.payments[points])).toEqual(sales.map(() => 10_000));
+    expect(sales.map(({ customer }) => pointsOf(org, customer, program.id))).toEqual(
+      sales.map(() => 50),
+    );
   });
 });

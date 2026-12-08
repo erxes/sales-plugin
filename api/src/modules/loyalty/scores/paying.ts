@@ -69,13 +69,17 @@ export const refusalOf = (error: unknown) => {
   );
 };
 
+/** A save about to pay more with points before its job is queued: `payingPoints` queues it. */
+class Unguarded extends Error {}
+
 /**
  * The last step of a save that may pay with points, in its transaction, once the record is
  * written: what it pays more with points (by its payment types' rules) is paid in core now,
  * under the record's lock, and a refusal stops the save. Lowered payments and the rest follow in
- * the record's job, queued here.
+ * the record's job, queued here. `guarded`: `payingPoints` has queued the job that gives the
+ * points back if the save never finishes; until it has, a save that pays more stops here.
  */
-export const payPointsFirst = async (tx: Tx, orgId: string, target: Target) => {
+export const payPointsFirst = async (tx: Tx, orgId: string, target: Target, guarded: boolean) => {
   await lockPoints(tx, target);
 
   const plan = await planOf(tx, target);
@@ -102,10 +106,7 @@ export const payPointsFirst = async (tx: Tx, orgId: string, target: Target) => {
   if (raised.length && owner) {
     await inSequence(raised, (one) => checkRules(orgId, { ...plan, owner }, one));
 
-    // If this save never finishes, the job gives back what core took for it.
-    await withOrg(orgId, (other) =>
-      queueRestate(other, orgId, target, new Date(Date.now() + SAVE_MS)),
-    );
+    if (!guarded) throw new Unguarded();
 
     await settle(tx, orgId, target, {
       only: (write) => write.kind === 'spend',
@@ -119,12 +120,26 @@ export const payPointsFirst = async (tx: Tx, orgId: string, target: Target) => {
 };
 
 /**
- * Runs a save that may pay with points (`save` ends with `payPointsFirst` in its transaction):
- * one that fails after core took points gives them back.
+ * Runs a save that may pay with points (`save(guarded)` ends with `payPointsFirst` in its
+ * transaction). One that pays more stops before core takes them, and runs again once the job
+ * that gives them back if it never finishes is queued, in a transaction of its own: a save holds
+ * one connection at a time. One that fails after core took points gives them back.
  */
-export const payingPoints = async <T>(orgId: string, target: Target, save: () => Promise<T>) => {
+export const payingPoints = async <T>(
+  orgId: string,
+  target: Target,
+  save: (guarded: boolean) => Promise<T>,
+) => {
   try {
-    return await save();
+    return await save(false);
+  } catch (error) {
+    if (!(error instanceof Unguarded)) throw error;
+  }
+
+  await withOrg(orgId, (tx) => queueRestate(tx, orgId, target, new Date(Date.now() + SAVE_MS)));
+
+  try {
+    return await save(true);
   } catch (error) {
     await restateQuietly(orgId, target);
 
