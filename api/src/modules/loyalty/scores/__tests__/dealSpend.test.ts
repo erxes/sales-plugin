@@ -124,35 +124,42 @@ describe('paying for a deal with points', () => {
     expect(pointsOf(org, customer, program.id)).toBe(50);
   });
 
-  it('gives back what a failed save took: one programme paid, another refused', async () => {
+  it('pays in the order the pipeline lists its programmes, giving back what a failed save took', async () => {
     const org = 'org-ds5';
     const { client, program, deal, customer, points, pipeline, stages } = await setUp(org);
     const other = await addProgram(org, { name: 'Gift points' });
+    const pointsRow = { programId: program.id, title: 'Points' };
+    const giftRow = { programId: other.id, title: 'Gift points' };
 
-    const saved = await client.pipelines.update({
-      id: pipeline.id,
-      name: pipeline.name,
-      stages,
-      paymentTypes: [
-        { type: 'cash', title: 'Cash' },
-        { programId: program.id, title: 'Points' },
-        { programId: other.id, title: 'Gift points' },
-      ],
-    });
+    const listing = (...rows: (typeof pointsRow)[]) =>
+      client.pipelines.update({
+        id: pipeline.id,
+        name: pipeline.name,
+        stages,
+        paymentTypes: [{ type: 'cash', title: 'Cash' }, ...rows],
+      });
 
+    const saved = await listing(pointsRow, giftRow);
     const gift = saved.paymentTypes.find((type) => type.programId === other.id)?.type ?? '';
 
-    await expect(
+    // The customer holds no gift points.
+    const save = () =>
       client.deals.update({
         id: deal.id,
         payments: { [points]: 5_000, [gift]: 5_000, cash: 10_000 },
-      }),
-    ).rejects.toThrow('Not enough points');
+      });
 
-    // Core took the first payment's points before the second was refused; they came back.
+    await expect(save()).rejects.toThrow('Not enough points');
+
+    // Core took Points' points before it refused Gift points'; they came back.
     expect(pointsOf(org, customer, program.id)).toBe(150);
     expect(movesOf(org, customer).map(([kind]) => kind)).toEqual(['adjust', 'spend', 'reverse']);
     expect((await client.deals.get({ id: deal.id })).payments).toEqual({});
+
+    // Listed first, Gift points is refused before Points pays anything.
+    await listing(giftRow, pointsRow);
+    await expect(save()).rejects.toThrow('Not enough points');
+    expect(movesOf(org, customer).map(([kind]) => kind)).toEqual(['adjust', 'spend', 'reverse']);
   });
 
   it('gives back what a removed deal paid with points', async () => {

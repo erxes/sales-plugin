@@ -7,7 +7,7 @@ import { notFound } from '#/modules/shared.ts';
 import type { Owner, PointOwner } from '../schemas.ts';
 import { pointsPaid } from './pointPayments.ts';
 import type { Purchase } from './schemas.ts';
-import type { PointsRow } from './standing.ts';
+import type { PointsRow, Target } from './standing.ts';
 
 // What a deal or a POS order is to loyalty: a purchase (its amounts and items), its owner, and
 // the payments it made with points. Loyalty's own logic reads only what these return.
@@ -178,6 +178,16 @@ const orderForPoints = async (tx: Tx, orderId: string) => {
   if (!order) throw notFound('POS order');
 
   return order;
+};
+
+/** The payment types of the record's pipeline or POS, in their order; none once it is gone. */
+export const paymentTypesOf = async (tx: Tx, target: Target) => {
+  const record =
+    target.targetType === 'deal'
+      ? await dealOf(tx, target.targetId)
+      : await orderOf(tx, target.targetId);
+
+  return record?.paymentTypes ?? [];
 };
 
 /**

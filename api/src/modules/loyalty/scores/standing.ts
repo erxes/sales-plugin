@@ -9,6 +9,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { loyaltySalePoints, type SaleTarget } from '#/db/schema/loyalty.ts';
 import { logger } from '#/logger.ts';
 import { columnsOf, inSequence } from '#/modules/shared.ts';
+import { paymentTypesOf } from './purchases.ts';
 
 // What a deal or POS order stands for in core. Sales keeps what it should stand at, per kind,
 // campaign or programme, and owner (`loyaltySalePoints`); core keeps what it does, in the entries
@@ -56,12 +57,13 @@ export const underPointsLock = async <T>(
   return outcome.value;
 };
 
-/** What the record should stand at, row by row. */
+/** What the record should stand at, row by row, always in the same order. */
 export const rowsOf = (tx: Tx, target: Target) =>
   tx
     .select(columns)
     .from(s)
-    .where(and(eq(s.targetType, target.targetType), eq(s.targetId, target.targetId)));
+    .where(and(eq(s.targetType, target.targetType), eq(s.targetId, target.targetId)))
+    .orderBy(s.kind, s.ref, s.ownerType, s.ownerId);
 
 export type PointsRow = Awaited<ReturnType<typeof rowsOf>>[number];
 
@@ -252,6 +254,22 @@ const rank = (write: Write) => {
   return write.kind === 'spend' ? 0 : 2;
 };
 
+/**
+ * Where a write goes in its rank: payments in the order the record's pipeline or POS lists their
+ * types, so a save paying from two programmes always tries them in that order; the rest after.
+ */
+const placesOf = async (tx: Tx, target: Target) => {
+  const payments = (await paymentTypesOf(tx, target)).flatMap((type) =>
+    type.programId ? [slotOf(target, { kind: 'spend', ref: type.programId })] : [],
+  );
+
+  return (write: Write) => {
+    const place = payments.indexOf(slotName(write.key));
+
+    return place < 0 ? payments.length : place;
+  };
+};
+
 /** Core said no to this write (a 4xx): the rows keep what they want. */
 const refusal = (error: unknown) =>
   error instanceof ORPCError && error.status >= 400 && error.status < 500 ? error : null;
@@ -297,6 +315,7 @@ export const settle = async (
   const rows = (await rowsOf(tx, target)).filter((row) => row.kind !== 'tier');
   const slots = slotsOf(await entriesOf(orgId, target));
   const names = new Set([...slots.keys(), ...rows.map((row) => slotOf(target, row))]);
+  const place = await placesOf(tx, target);
 
   const writes = [...names]
     .flatMap((name) => {
@@ -306,7 +325,7 @@ export const settle = async (
       return slotWrites(name, kind, wanted, slots.get(name) ?? { last: 0, written: [] });
     })
     .filter((write) => options.only?.(write) ?? true)
-    .toSorted((a, b) => rank(a) - rank(b));
+    .toSorted((a, b) => rank(a) - rank(b) || place(a) - place(b));
 
   let refused = false;
   const held = new Set<string>();

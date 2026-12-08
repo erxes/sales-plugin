@@ -8,7 +8,7 @@ import { Id } from '#/modules/shared.ts';
 import { liveProgram, type Program, salesPrograms } from '../programs.ts';
 import { PointOwner } from '../schemas.ts';
 import { balanceOf } from './paying.ts';
-import { dealOf, orderOf } from './purchases.ts';
+import { paymentTypesOf } from './purchases.ts';
 import { SpendLimit } from './schemas.ts';
 import { rowsOf, type Target as SaleTarget } from './standing.ts';
 
@@ -37,14 +37,8 @@ export const paidOn = async (tx: Tx, target: SaleTarget, owner: PointOwner, prog
 };
 
 /** The payment type of the sale's pipeline or POS that pays from the programme. */
-const typeOn = async (tx: Tx, target: SaleTarget, programId: string) => {
-  const record =
-    target.targetType === 'deal'
-      ? await dealOf(tx, target.targetId)
-      : await orderOf(tx, target.targetId);
-
-  return record?.paymentTypes.find((type) => type.programId === programId);
-};
+const typeOn = async (tx: Tx, target: SaleTarget, programId: string) =>
+  (await paymentTypesOf(tx, target)).find((type) => type.programId === programId);
 
 /**
  * The most a sale of `totalAmount` may pay from the programme by its payment type's rules, and
