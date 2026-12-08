@@ -151,9 +151,9 @@ const earnUnder = async (
 };
 
 /**
- * Keeps what the record earns under each campaign where it stands; a contact it no longer has, or
- * a record that stands for nothing now, earns nothing. A campaign that can't earn (not active,
- * its programme gone or archived) leaves what stood, and says why in the log.
+ * Keeps what the record earns under each campaign where it stands, for its owner alone; a contact
+ * it no longer has, or a record that stands for nothing now, earns nothing. A campaign that can't
+ * earn (not active, its programme gone or archived) leaves what stood, and says why in the log.
  */
 const keepEarns = async (
   tx: Tx,
@@ -166,8 +166,15 @@ const keepEarns = async (
   const owner = plan.cleared ? null : plan.owner;
   const kept = plan.cleared ? [] : plan.contacts;
 
+  // A campaign the record earns under now earns its owner once: what another contact earned
+  // under it moves to the owner. Under the others, what a contact of the record earned stands.
+  const stands = (row: PointsRow) =>
+    plan.earns.includes(row.ref)
+      ? isOwner(row, owner)
+      : kept.some((contact) => isOwner(row, contact));
+
   await inSequence(
-    rows.filter((row) => !kept.some((contact) => isOwner(row, contact)) && row.points > 0),
+    rows.filter((row) => !stands(row) && row.points > 0),
     (row) => keepRow(tx, orgId, target, row, { programId: row.programId, points: 0, amount: 0 }),
   );
 

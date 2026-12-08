@@ -145,6 +145,30 @@ describe('deal points in core', () => {
     expect(movesIn(org, owner)).toEqual([['earn', 20]]);
   });
 
+  it('moves what a company’s deal earned to the customer it gets, earning it once', async () => {
+    const org = 'org-sd9';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+    const company = addCompany(org, 'Nomin LLC');
+    const owner = { ownerType: 'company' as const, ownerId: company.id };
+
+    await client.deals.update({ id: deal.id, customerId: null, companyId: company.id });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await pointsJobs(org);
+    expect(balanceIn(org, owner, program.id).balance).toBe(20);
+
+    // The deal names its customer now: its points are theirs, as a deal's customer's are.
+    await client.deals.update({ id: deal.id, customerId: customer.id });
+    await pointsJobs(org);
+
+    expect(pointsOf(org, customer, program.id)).toBe(20);
+    expect(movesIn(org, owner)).toEqual([
+      ['earn', 20],
+      ['reverse', -20],
+    ]);
+  });
+
   it('earns for a copy standing where deals earn, apart from the original', async () => {
     const org = 'org-sd5';
     const client = clientAs(org);

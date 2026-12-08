@@ -29,8 +29,8 @@ export interface Plan {
    */
   owner: PointOwner | null;
   /**
-   * Every contact the record has, as `owner` reads them: what one of them earned stands, as an
-   * automation earned it.
+   * Every contact the record has, as `owner` reads them: what one of them earned under a campaign
+   * the record doesn't earn under now stands, as an automation earned it.
    */
   contacts: PointOwner[];
   /** It stands for nothing now: at a refund stage, returned, unpaid, or gone. */
