@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
-import { addProduct, mergeContacts } from '#/test/fake-core.ts';
+import { addProduct, addSegment, mergeContacts } from '#/test/fake-core.ts';
 import { addProgram, givePoints } from '#/test/fake-loyalty.ts';
 import { deliverQueued } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../loyalty/__tests__/helpers.ts';
@@ -12,7 +12,8 @@ import { campaignIn, dealIn } from '../../loyalty/scores/__tests__/helpers.ts';
 
 // Core merged a customer into another, and moved their points to the kept one: what sales picked
 // the merged-away customer for (a deal, an assignment's audience, a pricing plan's broker) holds
-// for the kept one, and so does what a deal stands at in core.
+// for the kept one, and so does what a deal stands at in core. A till that still names them reads
+// the kept one.
 
 // Core signs its jobs and events; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -169,6 +170,36 @@ describe('what names a customer core merged away', () => {
 
     expect(pointsOf(org, kept, program.id)).toBe(20);
     expect(movesOf(org, kept)).toEqual([['earn', 20]]);
+  });
+
+  it('tells a till that still names the merged-away buyer the kept customer’s points', async () => {
+    const org = 'org-mg-till';
+    const client = clientAs(org);
+    const customer = customerIn(org);
+    const kept = customerIn(org, 'Kept');
+
+    // The till's campaign earns only for its segment, which holds the kept customer.
+    addSegment(org, 'vip', [kept.id]);
+
+    const { program, campaign } = await campaignIn(client, org, 10, { earnSegmentId: 'vip' });
+    const { token } = await client.pos.create({ name: 'Till', earnCampaignId: campaign.id });
+    const tea = await addProduct(org, { name: 'Tea', price: 5_000 });
+
+    await givePoints(org, ownerOf(customer), program.id, 50);
+    await merge(org, kept, customer);
+
+    expect(await app.callPos(token, '/loyalty/owner', ownerOf(customer))).toMatchObject({
+      status: 200,
+      json: { balances: [{ programId: program.id, balance: 50 }] },
+    });
+
+    const lines = [{ productId: tea.id, quantity: 2, unitPrice: 5_000, discount: 0 }];
+    const sale = { ...ownerOf(customer), lines, totalAmount: 10_000 };
+
+    expect(await app.callPos(token, '/loyalty/earn-preview', sale)).toMatchObject({
+      status: 200,
+      json: { earn: { points: 10, skips: [], error: null } },
+    });
   });
 
   it('prices for the kept customer what a plan prices for them as broker', async () => {

@@ -31,13 +31,22 @@ import type {
 
 // What a POS till asks of loyalty while taking an order: the buyer's points in core, how much of
 // the order a programme's payment type may pay, and whether a payment it is about to take may.
-// Core takes the points once the paid order is pushed (`restate`).
+// Core takes the points once the paid order is pushed (`restate`). A till names the buyer it had
+// when it took the sale: one core merged away since is the contact core kept, as the push reads.
+
+/** The till's buyer as sales knows them now: the kept one, once core merged them away. */
+const keptBuyer = async (tx: Tx, buyer: PointOwner): Promise<PointOwner> => ({
+  ownerType: buyer.ownerType,
+  ownerId: await keptContactId(tx, buyer.ownerType, buyer.ownerId),
+});
 
 /** The buyer's points in each of core's programmes that list sales: balance, tier, what expires next. */
 export const posOwnerSummary = async (
   { orgId }: PosRef,
-  owner: PointOwner,
+  buyer: PointOwner,
 ): Promise<z.input<typeof PosLoyaltyAccount>> => {
+  const owner = await withOrg(orgId, (tx) => keptBuyer(tx, buyer));
+
   const [{ data }, programs] = await Promise.all([
     core.forOrg(orgId).loyalty.balance(owner).catch(passCoreError('loyalty')),
     salesPrograms(orgId),
@@ -65,8 +74,8 @@ export const posOwnerSummary = async (
 
 /**
  * The till's sale as spending reads it: the programme its POS's points payment type pays from,
- * the payment type, the buyer (the kept one, once core merged it away), and what the order pays
- * from it once pushed. A type that isn't one of the POS's is refused.
+ * the payment type, the buyer, and what the order pays from it once pushed. A type that isn't one
+ * of the POS's is refused.
  */
 const posSpending = async (tx: Tx, posId: string, input: z.infer<typeof PosSpendLimit>) => {
   const { paymentTypes } = found('POS')(
@@ -82,11 +91,7 @@ const posSpending = async (tx: Tx, posId: string, input: z.infer<typeof PosSpend
     });
   }
 
-  const owner = {
-    ownerType: input.ownerType,
-    ownerId: await keptContactId(tx, input.ownerType, input.ownerId),
-  };
-
+  const owner = await keptBuyer(tx, input);
   const orderId = await pushedOrderId(tx, posId, input.orderClientId);
 
   const paid = orderId
@@ -152,8 +157,8 @@ export const posSpendCheck = async (
   return { points };
 };
 
-/** The POS's earning campaign, and the till's order once it was pushed. */
-const earningOf = ({ orgId, posId }: PosRef, orderClientId: string | undefined) =>
+/** The POS's earning campaign, the buyer, and the till's order once it was pushed. */
+const earningOf = ({ orgId, posId }: PosRef, input: z.infer<typeof PosEarnPreview>) =>
   withOrg(orgId, async (tx) => {
     const [campaign] = await tx
       .select({ id: loyaltyScoreCampaigns.id, title: loyaltyScoreCampaigns.title })
@@ -161,7 +166,11 @@ const earningOf = ({ orgId, posId }: PosRef, orderClientId: string | undefined) 
       .innerJoin(loyaltyScoreCampaigns, eq(loyaltyScoreCampaigns.id, pos.earnCampaignId))
       .where(eq(pos.id, posId));
 
-    return { campaign, orderId: await pushedOrderId(tx, posId, orderClientId) };
+    return {
+      campaign,
+      owner: await keptBuyer(tx, input),
+      orderId: await pushedOrderId(tx, posId, input.orderClientId),
+    };
   });
 
 /**
@@ -173,13 +182,13 @@ export const posEarnPreview = async (
   ref: PosRef,
   input: z.infer<typeof PosEarnPreview>,
 ): Promise<z.input<typeof PosEarnPreviewAnswer>> => {
-  const { campaign, orderId } = await earningOf(ref, input.orderClientId);
+  const { campaign, owner, orderId } = await earningOf(ref, input);
 
   if (!campaign) return { earn: null };
 
   const request: EarnRequest = {
     campaignId: campaign.id,
-    owner: { ownerType: input.ownerType, ownerId: input.ownerId },
+    owner,
     purchase: posPurchase(input.lines, input.totalAmount, []),
     // A sale not pushed yet stands nowhere: an id nothing names stands in for it.
     target: { targetType: 'pos_order', targetId: orderId ?? randomUUID() },
