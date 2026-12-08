@@ -64,8 +64,11 @@ export const MembersPicker = ({
         display ??
         (current.length ? (
           <>
-            {/* A panel row names them, as core's owner field does; a table cell has no room. */}
-            {rest.variant === 'field' ? (
+            {/*
+              A panel row or a form's field names them, as core's owner field does: initials alone
+              can't tell two members apart. A table cell has no room.
+            */}
+            {rest.variant === 'field' || rest.variant === 'outline' ? (
               <>
                 <span aria-hidden>
                   <MemberAvatars members={current} />
