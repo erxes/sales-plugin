@@ -266,7 +266,7 @@ const asksPrograms = (plan: Plan) =>
 
 /** `restate` on `tx`, which holds the record's lock. */
 const restateLocked = async (tx: Tx, orgId: string, target: Target) => {
-  const plan = await planOf(tx, target);
+  const plan = await planOf(tx, orgId, target);
   const programs = asksPrograms(plan) ? await salesPrograms(orgId) : [];
 
   await keepSpends(tx, orgId, target, plan, programs);

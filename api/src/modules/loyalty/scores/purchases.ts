@@ -1,9 +1,10 @@
 import { and, eq, isNotNull, or } from 'drizzle-orm';
+import { core } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { notFound } from '#/modules/shared.ts';
+import { goneFromCore, notFound } from '#/modules/shared.ts';
 import type { Owner, PointOwner } from '../schemas.ts';
 import { pointsPaid } from './pointPayments.ts';
 import type { Purchase } from './schemas.ts';
@@ -34,16 +35,39 @@ const namedIn = (rows: Standing[], type?: PointOwner['ownerType']): PointOwner |
 };
 
 /**
- * A deal's customer and company as its points know them (`rows`, what it stands at): a place
- * the deal left empty keeps the contact its earnings and payments name, so what they paid and
- * earned stays theirs (core deleted them, or a member took them off) until a contact takes it.
+ * Whether core deleted the contact: core answers 404 for a contact in its trash, and a merged-away
+ * id with the contact it kept.
  */
-export const dealPointContacts = (
+const deletedInCore = async (orgId: string, contact: PointOwner) => {
+  const contacts = core.forOrg(orgId);
+
+  const found =
+    contact.ownerType === 'customer'
+      ? await contacts.customers.get({ id: contact.ownerId }).catch(goneFromCore('customers'))
+      : await contacts.companies.get({ id: contact.ownerId }).catch(goneFromCore('companies'));
+
+  return found === null;
+};
+
+/** The contact of `type` the rows name, while core has deleted them. */
+const deletedNamedIn = async (orgId: string, rows: Standing[], type: PointOwner['ownerType']) => {
+  const named = namedIn(rows, type);
+
+  return named && (await deletedInCore(orgId, named)) ? named.ownerId : null;
+};
+
+/**
+ * A deal's customer and company as its points know them (`rows`, what it stands at): a place
+ * the deal left empty as core deleted its contact keeps that contact, so what they paid and earned
+ * stays theirs until a contact takes it. A contact a member took off is the deal's no longer.
+ */
+export const dealPointContacts = async (
+  orgId: string,
   deal: { customerId: string | null; companyId: string | null },
   rows: Standing[],
 ) => ({
-  customerId: deal.customerId ?? namedIn(rows, 'customer')?.ownerId ?? null,
-  companyId: deal.companyId ?? namedIn(rows, 'company')?.ownerId ?? null,
+  customerId: deal.customerId ?? (await deletedNamedIn(orgId, rows, 'customer')),
+  companyId: deal.companyId ?? (await deletedNamedIn(orgId, rows, 'company')),
 });
 
 /** A deal's customer and company. */

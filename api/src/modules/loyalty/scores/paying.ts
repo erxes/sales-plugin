@@ -68,11 +68,20 @@ class Unguarded extends Error {}
 export const payPointsFirst = async (tx: Tx, orgId: string, target: Target, guarded: boolean) => {
   await lockPoints(tx, target);
 
-  const plan = await planOf(tx, target);
-  const spends = spendsOf(plan);
-  const programs = spends.length ? await salesPrograms(orgId) : [];
+  const plan = await planOf(tx, orgId, target);
   const rows = await rowsOf(tx, target);
   const owner = plan.owner;
+
+  // Points the record pays need someone to pay them: a save taking off the contact who paid, with
+  // no other in their place, is refused.
+  const paid = rows.some((row) => row.kind === 'spend' && row.points > 0);
+
+  if (!owner && paid && !plan.cleared && plan.spends.some((spend) => spend.amount > 0)) {
+    throw refuse('Attach a customer or company to pay with points');
+  }
+
+  const spends = spendsOf(plan);
+  const programs = spends.length ? await salesPrograms(orgId) : [];
 
   // A payment raised from a programme that is gone or archived can't be paid.
   for (const spend of spends) {

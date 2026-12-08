@@ -70,7 +70,7 @@ const amountsOf = (payments: Iterable<readonly [string, number]>) =>
  * A deal: its stage's rules say what it earns or takes back. A deal a POS order made earns nothing
  * and sets no tier: the order earned for the purchase.
  */
-const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
+const dealPlan = async (tx: Tx, orgId: string, dealId: string): Promise<Plan> => {
   const deal = await dealOf(tx, dealId);
 
   if (!deal) return GONE;
@@ -80,7 +80,7 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const tierRule = tierAt(rules, deal);
   const earning = !(await madeByOrder(tx, dealId));
   const rows = await rowsOf(tx, { targetType: 'deal', targetId: dealId });
-  const contacts = dealPointContacts(deal, rows);
+  const contacts = await dealPointContacts(orgId, deal, rows);
 
   return {
     owner: dealOwner(contacts),
@@ -138,8 +138,11 @@ const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
   };
 };
 
-export const planOf = (tx: Tx, target: Target) =>
-  target.targetType === 'deal' ? dealPlan(tx, target.targetId) : orderPlan(tx, target.targetId);
+/** What the record stands for now; a deal asks core whether a contact it lost was deleted. */
+export const planOf = (tx: Tx, orgId: string, target: Target) =>
+  target.targetType === 'deal'
+    ? dealPlan(tx, orgId, target.targetId)
+    : orderPlan(tx, target.targetId);
 
 /** What the record pays with points now: nothing without an owner, or once it stands cleared. */
 export const spendsOf = (plan: Plan) =>

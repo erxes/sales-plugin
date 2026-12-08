@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addCompany } from '#/test/fake-core.ts';
-import { balanceIn, loyalty, movesIn, setLoyaltyDown } from '#/test/fake-loyalty.ts';
+import { balanceIn, givePoints, loyalty, movesIn, setLoyaltyDown } from '#/test/fake-loyalty.ts';
 import { putView } from '#/test/fake-views.ts';
 import { deliverJobs, deliverQueued } from '#/test/jobs.ts';
 import { customerIn, movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
@@ -167,6 +167,76 @@ describe('deal points in core', () => {
       ['earn', 20],
       ['reverse', -20],
     ]);
+  });
+
+  it('gives back what a customer a member took off paid and earned; the company pays and earns', async () => {
+    const org = 'org-sd10';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, won, customer, points } = await dealIn(client, org, campaign);
+    const company = addCompany(org, 'Nomin LLC');
+    const owner = { ownerType: 'company' as const, ownerId: company.id };
+
+    await givePoints(org, ownerOf(customer), program.id, 150);
+    await givePoints(org, owner, program.id, 150);
+    await client.deals.update({
+      id: deal.id,
+      companyId: company.id,
+      payments: { [points]: 10_000, cash: 10_000 },
+    });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await pointsJobs(org);
+
+    // 100 points paid ₮10_000; 10% of the ₮10_000 paid in cash earned 10.
+    expect(pointsOf(org, customer, program.id)).toBe(60);
+
+    // The sale wasn't the customer's: the company it names pays and earns.
+    await client.deals.update({ id: deal.id, customerId: null });
+    await pointsJobs(org);
+
+    expect(pointsOf(org, customer, program.id)).toBe(150);
+    expect(balanceIn(org, owner, program.id).balance).toBe(60);
+    expect((await client.loyaltyPoints.ofDeal({ dealId: deal.id })).owner).toEqual(owner);
+  });
+
+  it('takes back what a won deal earned once a member takes its customer off', async () => {
+    const org = 'org-sd11';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+
+    await client.deals.move({ id: deal.id, stageId: won });
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(20);
+
+    await client.deals.update({ id: deal.id, customerId: null });
+    await pointsJobs(org);
+
+    expect(movesOf(org, customer)).toEqual([
+      ['earn', 20],
+      ['reverse', -20],
+    ]);
+  });
+
+  it('keeps the customer on a deal paid with their points while no other contact pays', async () => {
+    const org = 'org-sd12';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, customer, points } = await dealIn(client, org, campaign);
+
+    await givePoints(org, ownerOf(customer), program.id, 150);
+    await client.deals.update({ id: deal.id, payments: { [points]: 10_000, cash: 10_000 } });
+
+    await expect(client.deals.update({ id: deal.id, customerId: null })).rejects.toThrow(
+      'Attach a customer or company to pay with points',
+    );
+
+    // Once the deal pays no points, the customer comes off and their points go back.
+    await client.deals.update({ id: deal.id, payments: { cash: 20_000 } });
+    await client.deals.update({ id: deal.id, customerId: null });
+    await pointsJobs(org);
+
+    expect(pointsOf(org, customer, program.id)).toBe(150);
   });
 
   it('earns for a copy standing where deals earn, apart from the original', async () => {

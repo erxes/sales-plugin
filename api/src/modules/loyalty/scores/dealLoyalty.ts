@@ -159,7 +159,6 @@ const readDeal = async (tx: Tx, member: PluginMember, dealId: string) => {
 
   return {
     deal,
-    owner: dealOwner(dealPointContacts(deal, standing)),
     purchase: await dealPurchase(tx, deal),
     campaigns,
     byCampaign,
@@ -169,7 +168,13 @@ const readDeal = async (tx: Tx, member: PluginMember, dealId: string) => {
   };
 };
 
-type Read = Awaited<ReturnType<typeof readDeal>>;
+/** The deal's points owner, as a restate reads it: core says whether a contact it lost was deleted. */
+const withOwner = async (orgId: string, read: Awaited<ReturnType<typeof readDeal>>) => ({
+  ...read,
+  owner: dealOwner(await dealPointContacts(orgId, read.deal, read.standing)),
+});
+
+type Read = Awaited<ReturnType<typeof withOwner>>;
 
 /** The tiers the deal's amount sets where tier rules reach its pipeline. */
 const tiersAhead = (read: Read, programs: Program[]) =>
@@ -253,7 +258,11 @@ const ofDeal = readsCore(permission('loyalty.view'), permission('deal.manage'))
   .input(z.object({ dealId: Id }))
   .output(DealLoyalty)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const read = await inOrg((tx) => readDeal(tx, member, input.dealId));
+    const read = await withOwner(
+      member.orgId,
+      await inOrg((tx) => readDeal(tx, member, input.dealId)),
+    );
+
     const programs = await salesPrograms(member.orgId);
     const titleOf = (id: string) => read.campaigns.find((campaign) => campaign.id === id)?.title;
 
