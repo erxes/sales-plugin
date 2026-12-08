@@ -117,8 +117,6 @@ export const deals = table(
     index('sales_deals_org_customer_idx').on(t.orgId, t.customerId),
     index('sales_deals_org_company_idx').on(t.orgId, t.companyId),
     index('sales_deals_org_close_idx').on(t.orgId, t.closeDate),
-    // Loyalty's healing pass restates the deals changed lately (`modules/loyalty/scores/heal.ts`).
-    index('sales_deals_org_updated_idx').on(t.orgId, t.updatedAt),
     index('sales_deals_org_assigned_idx').using('gin', t.assignedUserIds),
     uniqueIndex(DEAL_NUMBER_INDEX)
       .on(t.orgId, t.number)

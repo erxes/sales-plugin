@@ -11,7 +11,7 @@ import {
 import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
 import { couponCampaigns } from './coupons.ts';
-import { OWNER_TYPES, points } from './loyalty.ts';
+import { OWNER_TYPES } from './loyalty.ts';
 import { voucherCampaigns } from './vouchers.ts';
 
 // Loyalty assignments: a reward given to an audience at once, such as welcome points to a
@@ -22,8 +22,8 @@ import { voucherCampaigns } from './vouchers.ts';
 export const ASSIGNMENT_AUDIENCES = ['segment', 'owners'] as const;
 
 /**
- * What each owner gets: points into a wallet, a coupon code of a campaign, a voucher of a
- * campaign, or a wallet's tier.
+ * What each owner gets: points in a programme, a coupon code of a campaign, a voucher of a
+ * campaign, or a programme's tier.
  */
 export const ASSIGNMENT_REWARDS = ['points', 'coupon', 'voucher', 'tier'] as const;
 
@@ -35,7 +35,7 @@ export const ASSIGNMENT_STATUSES = ['draft', 'active', 'done', 'archived'] as co
 
 export const ASSIGNMENT_RUN_STATUSES = ['running', 'done', 'failed'] as const;
 
-/** `skipped`: the owner can't take it (a frozen account, a wallet of another owner type). */
+/** `skipped`: the owner can't take it (a team member offered points, a tier kept higher). */
 export const AWARD_STATUSES = ['awarded', 'skipped', 'failed'] as const;
 
 export const loyaltyAssignments = table(
@@ -53,9 +53,9 @@ export const loyaltyAssignments = table(
     /** The owners it reaches when `audience` is `owners`. */
     ownerIds: text().array().notNull().default(emptyTextArray),
     reward: text({ enum: ASSIGNMENT_REWARDS }).notNull(),
-    /** Core's wallet a points or tier reward goes into. */
-    walletId: text(),
-    points: points(),
+    /** Core's programme a points or tier reward goes into. */
+    programId: text(),
+    points: integer(),
     /** The campaign whose new code each owner gets. */
     couponCampaignId: text(),
     /** The campaign whose new voucher each owner gets. */
@@ -82,10 +82,10 @@ export const loyaltyAssignments = table(
     ),
     check(
       'sales_loyalty_assignments_reward_check',
-      sql`(${t.reward} = 'points' and ${t.walletId} is not null and ${t.points} > 0)
+      sql`(${t.reward} = 'points' and ${t.programId} is not null and ${t.points} > 0)
         or (${t.reward} = 'coupon' and ${t.couponCampaignId} is not null)
         or (${t.reward} = 'voucher' and ${t.voucherCampaignId} is not null)
-        or (${t.reward} = 'tier' and ${t.walletId} is not null and ${t.tier} is not null)`,
+        or (${t.reward} = 'tier' and ${t.programId} is not null and ${t.tier} is not null)`,
     ),
     foreignKey({
       columns: [t.orgId, t.couponCampaignId],

@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { scratchDatabase } from '#/test/scratch-db.ts';
 
-// Loyalty's ledger moved to core: the migration that drops sales' ledger tables refuses to run
-// while any of them holds a row, whichever organisation's, so no point is lost unseen.
+// Loyalty points moved to core's programmes: the migration that drops sales' ledger tables refuses
+// to run while any of them holds a row, whichever organisation's, so no point is lost unseen.
 
 const LEDGER_TABLES = [
   'sales_loyalty_wallets',
@@ -30,20 +30,20 @@ const beforeTheMove = async () => {
 
 // Each test makes a database and walks every migration up to the ledger's last, as startup does.
 describe('the migration that drops the sales ledger', { timeout: 30_000 }, () => {
-  it('drops the empty ledger tables and keeps campaigns naming core wallets', async () => {
+  it('drops the empty ledger tables, and campaigns name core’s programmes', async () => {
     const db = await beforeTheMove();
 
-    await db.migrate('0032_loyalty_settlements');
+    await db.migrate('0031_loyalty_on_core');
 
     for (const table of LEDGER_TABLES) {
       await expect(db.query(`select 1 from ${table}`)).rejects.toThrow('does not exist');
     }
 
-    // A campaign names a wallet of core's: no foreign key holds it to sales' table anymore.
+    // A campaign names a programme of core's: no foreign key holds it to sales' table anymore.
     await db.query(`
       set app.org_id = 'org-moved';
-      insert into sales_loyalty_score_campaigns (id, org_id, title, wallet_id, created_by)
-        values ('c1', 'org-moved', 'Points', 'core-wallet', 'member');
+      insert into sales_loyalty_score_campaigns (id, org_id, title, program_id, created_by)
+        values ('c1', 'org-moved', 'Points', 'core-program', 'member');
     `);
   });
 

@@ -222,64 +222,8 @@
     {
       "idx": 31,
       "version": "7",
-      "when": 1796570551221,
+      "when": 1796707249978,
       "tag": "0031_loyalty_on_core",
-      "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1796570584063,
-      "tag": "0032_loyalty_settlements",
-      "breakpoints": true
-    },
-    {
-      "idx": 33,
-      "version": "7",
-      "when": 1796626162943,
-      "tag": "0033_loyalty_earn_basis",
-      "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1796627745170,
-      "tag": "0034_pos_order_ids",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1796628208658,
-      "tag": "0035_loyalty_tier_sets",
-      "breakpoints": true
-    },
-    {
-      "idx": 36,
-      "version": "7",
-      "when": 1796643810659,
-      "tag": "0036_contact_merges",
-      "breakpoints": true
-    },
-    {
-      "idx": 37,
-      "version": "7",
-      "when": 1796644289571,
-      "tag": "0037_loyalty_owner_deleted",
-      "breakpoints": true
-    },
-    {
-      "idx": 38,
-      "version": "7",
-      "when": 1796644577745,
-      "tag": "0038_loyalty_prior_payment",
-      "breakpoints": true
-    },
-    {
-      "idx": 39,
-      "version": "7",
-      "when": 1796645310175,
-      "tag": "0039_loyalty_heal_runs",
       "breakpoints": true
     }
   ]

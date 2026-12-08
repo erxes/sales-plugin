@@ -86,8 +86,8 @@ export const voucherCampaigns = table(
     validityUnit: text({ enum: VALIDITY_UNITS }).notNull().default('month'),
     /** Points an owner pays for one voucher; null: not for sale. */
     buyScore: integer(),
-    /** Core's wallet whose points buy a voucher. */
-    buyWalletId: text(),
+    /** Core's programme whose points buy a voucher. */
+    buyProgramId: text(),
     createdBy: text().notNull(),
     updatedBy: text(),
     createdAt: createdAt(),

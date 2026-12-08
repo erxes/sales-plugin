@@ -81,8 +81,8 @@ export const couponCampaigns = table(
     restrictions: jsonb().$type<CouponRestrictions>().notNull(),
     /** Points a customer pays to buy one of its codes; null: not for sale. */
     buyScore: integer(),
-    /** Core's wallet whose points buy a code. */
-    buyWalletId: text(),
+    /** Core's programme whose points buy a code. */
+    buyProgramId: text(),
     createdBy: text().notNull(),
     updatedBy: text(),
     createdAt: createdAt(),

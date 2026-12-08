@@ -63,9 +63,9 @@ export const CategoryProduct = z.object({
 
 type Settings = Record<string, unknown>;
 
-/** The tier whose band holds a paid order's total, set in the wallet; `onlyUpgrade` never lowers it. */
+/** The tier whose band holds a paid order's total, set in the programme; `onlyUpgrade` never lowers it. */
 export const PosEarnTier = z.object({
-  walletId: Id,
+  programId: Id,
   bands: z
     .array(
       z.object({
@@ -132,7 +132,7 @@ export const pos = table(
     acceptVouchers: boolean().notNull().default(false),
     /** The score campaign a paid order earns from; none: orders earn nothing here. */
     earnCampaignId: text(),
-    /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */
+    /** The tier a paid order's amount sets in a programme; none: orders leave tiers alone. */
     earnTier: jsonb().$type<z.infer<typeof PosEarnTier>>(),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<WaitingScreen>().notNull().default({}),
@@ -312,39 +312,11 @@ export const posOrders = table(
     index('sales_pos_orders_org_paid_idx').on(t.orgId, t.paidAt),
     index('sales_pos_orders_org_buyer_idx').on(t.orgId, t.buyerId),
     index('sales_pos_orders_org_number_idx').on(t.orgId, t.number),
-    // Loyalty's healing pass restates the orders changed lately (`modules/loyalty/scores/heal.ts`).
-    index('sales_pos_orders_org_updated_idx').on(t.orgId, t.updatedAt),
     foreignKey({
       columns: [t.orgId, t.posId],
       foreignColumns: [pos.orgId, pos.id],
       name: 'sales_pos_orders_pos_fk',
     }),
-  ],
-);
-
-/**
- * The id a till's order takes in sales, given before the till pushes it: the till took the
- * order's points in core under it while the cashier took the payment
- * (`modules/loyalty/scores/tillPaying.ts`). The push saves the new order with it.
- */
-export const posOrderIds = table(
-  'pos_order_ids',
-  {
-    /** The id the order takes once pushed. */
-    id: id(),
-    orgId: orgId(),
-    posId: text().notNull(),
-    /** The order's id on the till. */
-    clientId: text().notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex('sales_pos_order_ids_org_client_key').on(t.orgId, t.posId, t.clientId),
-    foreignKey({
-      columns: [t.orgId, t.posId],
-      foreignColumns: [pos.orgId, pos.id],
-      name: 'sales_pos_order_ids_pos_fk',
-    }).onDelete('cascade'),
   ],
 );
 
