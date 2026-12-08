@@ -12,9 +12,10 @@ import { type OrderDetail, paidSum } from '#/orders/queries.ts';
 import type { Till } from '#/orders/save.ts';
 import type { PaidAmount } from '#/orders/shapes.ts';
 
-// Paying with the buyer's points. Erxes keeps the balances and each programme's spending rules, so
-// the till asks the sales API what an order may pay and checks a payment before it takes it;
-// erxes takes the points once the paid order is pushed. Needs the internet.
+// Paying with the buyer's points. Erxes keeps the balances, and sales the least balance and share
+// of each programme's payment type, so the till asks the sales API what an order may pay and
+// checks a payment before it takes it; erxes takes the points once the paid order is pushed.
+// Needs the internet.
 
 /** Whether the payment pays with a programme's points rather than money. */
 export const paysWithPoints = (payment: Pick<PaidAmount, 'type'>) =>
