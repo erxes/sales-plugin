@@ -71,13 +71,15 @@ const useProgressLine = () => {
 export const TierProgressRow = ({ progress }: { progress: TierProgress }) => {
   const { t } = useTranslation('sales');
   const { number } = useFormat();
-  const currency = useOrgCurrency() ?? '';
+  const currency = useOrgCurrency();
   const line = useProgressLine();
   const { next, previous } = progress;
 
-  // Money is kept in the currency's smallest unit; the rest are counts.
+  // Money is kept in the currency's smallest unit and needs the organisation's currency to show.
+  if (progress.measure === 'spent' && !currency) return null;
+
   const shown = (value: number) =>
-    number(progress.measure === 'spent' ? Number(toAmountInput(value, currency)) : value);
+    number(progress.measure === 'spent' ? Number(toAmountInput(value, currency ?? '')) : value);
 
   return (
     <PanelField label={t('tier-progress', 'Tier progress')} icon={IconStairsUp} cell={false}>
