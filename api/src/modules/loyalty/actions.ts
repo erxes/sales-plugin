@@ -15,7 +15,7 @@ import { tierForPurchase } from './scores/bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './scores/earn.ts';
 import type { ScoreSkip } from './scores/earnTable.ts';
 import { recordPurchase } from './scores/purchases.ts';
-import { keepRow, settle, underPointsLock } from './scores/standing.ts';
+import { keepRow, ofSlot, settle, underPointsLock } from './scores/standing.ts';
 import type { PointOwner } from './schemas.ts';
 import { ownerTier, setOwnerTier } from './tiers.ts';
 import { issueVouchers } from './vouchers/lifecycle.ts';
@@ -171,21 +171,19 @@ const earnPoints: Handler = async (caller, once, input, subject, key) => {
     return once(async () => ({ entryId: entry.id, points: earned.points }));
   }
 
-  await underPointsLock(caller.orgId, target, async (tx) => {
-    await keepRow(
-      tx,
-      caller.orgId,
-      target,
-      { kind: 'earn', ref: fields.campaignId, ...owner },
-      {
-        programId: prepared.program.id,
-        points: earned.points,
-        amount: earned.amount,
-        basis: earned.basis,
-      },
-    );
+  const row = { kind: 'earn' as const, ref: fields.campaignId, ...owner };
 
-    await settle(tx, caller.orgId, target, { strict: true });
+  await underPointsLock(caller.orgId, target, async (tx) => {
+    await keepRow(tx, caller.orgId, target, row, {
+      programId: prepared.program.id,
+      points: earned.points,
+      amount: earned.amount,
+      basis: earned.basis,
+    });
+
+    // Its own earning alone: a write of the record core refuses (a till's points payment) is
+    // the record's to settle, not the step's.
+    await settle(tx, caller.orgId, target, { strict: true, only: ofSlot(target, row) });
   });
 
   const output: ActionOutput = earned.points ? { points: earned.points } : { points: 0, skipped };

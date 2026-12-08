@@ -5,6 +5,8 @@ import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { loyalty } from '#/test/fake-loyalty.ts';
+import { LOYALTY_ACTIONS } from '#/loyalty-manifest.ts';
+import { runAction } from '#/modules/automations/actions.ts';
 import { deliverJobs, deliverQueued } from '#/test/jobs.ts';
 import { customerIn, movesOf, pointsOf } from '../../__tests__/helpers.ts';
 import { campaignIn, earnRow, tableOf, tillIn } from './helpers.ts';
@@ -153,6 +155,43 @@ describe('POS order points in core', () => {
 
     await pointsJobs(org);
     expect(pointsOf(org, customer, program.id)).toBe(50 + 20);
+  });
+
+  it('earns what an automation gives an order whose points payment core refused', async () => {
+    const org = 'org-sp9';
+    const { client, program, customer, push, order, points, tea } = await setUp(org);
+
+    const bonus = await client.scoreCampaigns.create({
+      title: 'Bonus',
+      programId: program.id,
+      earnTable: tableOf([earnRow('base', 'percent', { all: 5 })]),
+    });
+
+    // The push asks for 100 points of the 50 held: core refuses them, and the money earns 10.
+    const [saved] = await push(
+      order({
+        cashAmount: 10_000,
+        paidAmounts: [{ type: points, amount: 10_000 }],
+        lines: [{ productId: tea.id, name: 'Tea', quantity: 4, unitPrice: 5_000 }],
+      }),
+    );
+
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(60);
+
+    // An automation gives the buyer 5% of what the order paid with money, as a second campaign.
+    const earned = await runAction(
+      { orgId: org, userId: 'automation-owner', automationId: 'auto-1', runId: 'run-1' },
+      LOYALTY_ACTIONS.earnPoints,
+      'run-1:step-1',
+      {
+        input: { campaignId: bonus.id, orderId: saved?.id ?? '' },
+        context: { subject: { type: 'customer', id: customer.id } },
+      },
+    );
+
+    expect(earned).toEqual({ points: 5 });
+    expect(pointsOf(org, customer, program.id)).toBe(65);
   });
 
   it('pays before the office’s change of payments commits, refusing what the rules refuse', async () => {

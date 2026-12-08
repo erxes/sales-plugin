@@ -330,6 +330,10 @@ const send = (orgId: string, target: Target, write: Write) => {
   return sent.catch(passCoreError('loyalty'));
 };
 
+/** The writes of one slot alone: what an automation earns under its campaign. */
+export const ofSlot = (target: Target, row: Pick<PointsRow, 'kind' | 'ref'>) => (write: Write) =>
+  slotName(write.key) === slotOf(target, row);
+
 export interface SettleOptions {
   /** Only these writes: a save pays the increases of its payments before it commits. */
   only?: (write: Write) => boolean;
