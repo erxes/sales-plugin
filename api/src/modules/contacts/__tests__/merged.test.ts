@@ -4,9 +4,9 @@ import { deliverEvent } from '#/modules/erkhet/__tests__/helpers.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addProduct, mergeContacts } from '#/test/fake-core.ts';
-import { addProgram } from '#/test/fake-loyalty.ts';
+import { addProgram, givePoints } from '#/test/fake-loyalty.ts';
 import { deliverQueued } from '#/test/jobs.ts';
-import { customerIn, pointsOf } from '../../loyalty/__tests__/helpers.ts';
+import { customerIn, movesOf, ownerOf, pointsOf } from '../../loyalty/__tests__/helpers.ts';
 import { drain } from '../../loyalty/assignments/__tests__/helpers.ts';
 import { campaignIn, dealIn } from '../../loyalty/scores/__tests__/helpers.ts';
 
@@ -38,10 +38,8 @@ const app = await startApp();
 
 afterAll(app.close);
 
-/** Core merges `from` into `into`, and tells sales. */
-const merge = async (orgId: string, into: { id: string }, from: { id: string }) => {
-  mergeContacts(orgId, 'customer', into.id, [from.id]);
-
+/** Core tells sales it merged `from` into `into`. */
+const tellMerged = async (orgId: string, into: { id: string }, from: { id: string }) => {
   const merged = await deliverEvent(
     app,
     orgId,
@@ -51,6 +49,12 @@ const merge = async (orgId: string, into: { id: string }, from: { id: string }) 
   );
 
   expect(merged.status).toBe(204);
+};
+
+/** Core merges `from` into `into`, and tells sales. */
+const merge = async (orgId: string, into: { id: string }, from: { id: string }) => {
+  mergeContacts(orgId, 'customer', into.id, [from.id]);
+  await tellMerged(orgId, into, from);
 };
 
 describe('what names a customer core merged away', () => {
@@ -97,6 +101,74 @@ describe('what names a customer core merged away', () => {
     await client.deals.move({ id: deal.id, stageId: lost });
     await deliverQueued(app, org, 'loyalty.points');
     expect(pointsOf(org, kept, program.id)).toBe(0);
+  });
+
+  it('leaves what a deal stands at in core alone when it is restated before sales hears of a merge', async () => {
+    const org = 'org-mg-gap';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, won, customer, points } = await dealIn(client, org, campaign);
+    const kept = customerIn(org, 'Kept');
+
+    await givePoints(org, ownerOf(customer), program.id, 150);
+    await client.deals.update({ id: deal.id, payments: { [points]: 10_000, cash: 10_000 } });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await deliverQueued(app, org, 'loyalty.points');
+
+    // 100 points paid ₮10_000; 10% of the ₮10_000 paid in cash earned 10.
+    expect(pointsOf(org, customer, program.id)).toBe(60);
+
+    // Core merges the customer away and moves their entries; sales hears of it later.
+    mergeContacts(org, 'customer', kept.id, [customer.id]);
+    expect(pointsOf(org, kept, program.id)).toBe(60);
+
+    // Meanwhile a member saves the deal, which still names the merged-away customer.
+    await client.deals.update({ id: deal.id, name: 'Renamed' });
+    await deliverQueued(app, org, 'loyalty.points');
+
+    await tellMerged(org, kept, customer);
+    await deliverQueued(app, org, 'loyalty.points');
+
+    expect(pointsOf(org, kept, program.id)).toBe(60);
+    expect(movesOf(org, kept)).toEqual([
+      ['adjust', 150],
+      ['spend', -100],
+      ['earn', 10],
+      ['merge', 0],
+    ]);
+
+    const loyalty = await client.loyaltyPoints.ofDeal({ dealId: deal.id });
+
+    expect(loyalty.owner).toEqual(ownerOf(kept));
+    expect(
+      loyalty.standing
+        .toSorted((a, b) => a.kind.localeCompare(b.kind))
+        .map((row) => [row.kind, row.ownerId, row.points]),
+    ).toEqual([
+      ['earn', kept.id, 10],
+      ['spend', kept.id, 100],
+    ]);
+  });
+
+  it('earns for the kept customer what a deal won before sales heard of the merge earns', async () => {
+    const org = 'org-mg-gap-won';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, won, customer } = await dealIn(client, org, campaign);
+    const kept = customerIn(org, 'Kept');
+
+    mergeContacts(org, 'customer', kept.id, [customer.id]);
+
+    // Won while it still names the merged-away customer: core refuses to earn for them.
+    await client.deals.move({ id: deal.id, stageId: won });
+    await deliverQueued(app, org, 'loyalty.points');
+    expect(pointsOf(org, kept, program.id)).toBe(0);
+
+    await tellMerged(org, kept, customer);
+    await deliverQueued(app, org, 'loyalty.points');
+
+    expect(pointsOf(org, kept, program.id)).toBe(20);
+    expect(movesOf(org, kept)).toEqual([['earn', 20]]);
   });
 
   it('prices for the kept customer what a plan prices for them as broker', async () => {

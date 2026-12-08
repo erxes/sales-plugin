@@ -11,6 +11,7 @@ import { posOrders } from '#/db/schema/pos.ts';
 import { pricingPlans } from '#/db/schema/pricing.ts';
 import { vouchers } from '#/db/schema/vouchers.ts';
 import { logger } from '#/logger.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
 import { inSequence } from '#/modules/shared.ts';
 
 // Core merged customers or companies into one: it moved the others' points and their history to
@@ -36,10 +37,16 @@ const Payload = z.object({ mergedIds: z.array(z.string().min(1)) });
 /**
  * What records stood at for the merged-away contact stands for the kept one, as core moved their
  * entries: points and money add up where both stood on one record, and a tier the record set stays
- * the kept one's.
+ * the kept one's. Once this commits, each record is restated: core refuses writes for the
+ * merged-away contact, so what a restate wanted before sales heard of the merge may be missing.
  */
-const moveSalePoints = async (tx: Tx, kind: Kind, from: string, into: string) => {
+const moveSalePoints = async (tx: Tx, orgId: string, kind: Kind, from: string, into: string) => {
   const p = loyaltySalePoints;
+
+  const records = await tx
+    .selectDistinct({ targetType: p.targetType, targetId: p.targetId })
+    .from(p)
+    .where(and(eq(p.ownerType, kind), eq(p.ownerId, from)));
 
   await tx.execute(sql`
     insert into ${p} (id, org_id, target_type, target_id, kind, ref, program_id, owner_type,
@@ -58,6 +65,7 @@ const moveSalePoints = async (tx: Tx, kind: Kind, from: string, into: string) =>
   `);
 
   await tx.delete(p).where(and(eq(p.ownerType, kind), eq(p.ownerId, from)));
+  await inSequence(records, (record) => queueRestate(tx, orgId, record));
 };
 
 /** An owner gets an assignment once: the kept one keeps theirs, and the merged one's goes. */
@@ -127,7 +135,7 @@ const keepMerge = async (tx: Tx, orgId: string, kind: Kind, from: string, into: 
 };
 
 /** Moves what names `from` to `into`. */
-const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
+const moveContact = async (tx: Tx, orgId: string, kind: Kind, from: string, into: string) => {
   await tx
     .update(deals)
     .set(kind === 'customer' ? { customerId: into } : { companyId: into })
@@ -161,7 +169,7 @@ const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
   await moveAwards(tx, kind, from, into);
   await moveAssignments(tx, kind, from, into);
   await movePricing(tx, kind, from, into);
-  await moveSalePoints(tx, kind, from, into);
+  await moveSalePoints(tx, orgId, kind, from, into);
 };
 
 /**
@@ -188,7 +196,7 @@ export const followMergedContact = async (event: DeliveredEvent) => {
   await withOrg(orgId, (tx) =>
     inSequence(merged, async (from) => {
       await keepMerge(tx, orgId, kind, from, into);
-      await moveContact(tx, kind, from, into);
+      await moveContact(tx, orgId, kind, from, into);
     }),
   );
 };

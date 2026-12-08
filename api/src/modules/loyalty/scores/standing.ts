@@ -242,13 +242,14 @@ const slotWrites = (name: string, kind: 'earn' | 'spend', wanted: PointsRow[], s
 };
 
 /**
- * Payments first, freed points before taken ones, then earnings: a record never pays with what
- * it earns itself. Earnings taken back come last: they never fail, at worst leaving debt.
+ * Payments first, then earnings: a record never pays with what it earns itself. In each, what a
+ * slot takes goes before what it gives back, which a refusal of the first holds back (`settle`).
+ * Earnings taken back come last: they never fail, at worst leaving debt.
  */
 const rank = (write: Write) => {
-  if (write.kind === 'reverse') return write.of === 'spend' ? 0 : 3;
+  if (write.kind === 'reverse') return write.of === 'spend' ? 1 : 3;
 
-  return write.kind === 'spend' ? 1 : 2;
+  return write.kind === 'spend' ? 0 : 2;
 };
 
 /** Core said no to this write (a 4xx): the rows keep what they want. */
@@ -283,6 +284,8 @@ export interface SettleOptions {
 /**
  * Makes core match the record's rows, on `tx`, which holds the record's lock. A refusal is logged
  * and the rest go on (`strict` throws it); core out of reach throws, so a job runs it again.
+ * What a slot would give back waits for what it takes: when core refuses that (a new owner short
+ * of points, or one core merged away before sales heard), the points stay where they stand.
  * Rows at nothing that core holds nothing for are forgotten.
  */
 export const settle = async (
@@ -306,8 +309,17 @@ export const settle = async (
     .toSorted((a, b) => rank(a) - rank(b));
 
   let refused = false;
+  const held = new Set<string>();
 
   await inSequence(writes, async (write) => {
+    const slot = slotName(write.key);
+
+    if (write.kind === 'reverse' && held.has(slot)) {
+      refused = true;
+
+      return;
+    }
+
     try {
       await send(orgId, target, write);
     } catch (error) {
@@ -316,6 +328,9 @@ export const settle = async (
       if (!why || options.strict) throw error;
 
       refused = true;
+
+      if (write.kind !== 'reverse') held.add(slot);
+
       logger.warn({ err: why, orgId, ...target, write }, 'core refused a record’s points');
     }
   });
