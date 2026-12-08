@@ -105,10 +105,13 @@ const dealPlan = async (tx: Tx, orgId: string, dealId: string): Promise<Plan> =>
 
 /**
  * The campaigns an order earns under: those it stands earned under, so its POS moving to another
- * campaign since earns it nothing more; until it has earned, its POS's.
+ * campaign since earns it nothing more; until it has earned, its POS's. What an automation earned
+ * it stands as the step set it, as on a deal.
  */
 const orderEarns = (rows: PointsRow[], posCampaignId: string | null) => {
-  const earned = rows.flatMap((row) => (row.kind === 'earn' && row.points > 0 ? [row.ref] : []));
+  const earned = rows.flatMap((row) =>
+    row.kind === 'earn' && row.points > 0 && !row.basis?.automation ? [row.ref] : [],
+  );
 
   if (earned.length) return [...new Set(earned)];
 

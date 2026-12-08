@@ -178,7 +178,7 @@ const earnPoints: Handler = async (caller, once, input, subject, key) => {
       programId: prepared.program.id,
       points: earned.points,
       amount: earned.amount,
-      basis: earned.basis,
+      basis: earned.basis && { ...earned.basis, automation: true },
     });
 
     // Its own earning alone: a write of the record core refuses (a till's points payment) is
