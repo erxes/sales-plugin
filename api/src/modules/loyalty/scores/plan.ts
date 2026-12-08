@@ -16,7 +16,7 @@ import {
 import { programAmounts } from './pointPayments.ts';
 import { dealRules, pointsAt, tierAt } from './rules.service.ts';
 import type { Purchase } from './schemas.ts';
-import { rowsOf, type Target } from './standing.ts';
+import { type PointsRow, rowsOf, type Target } from './standing.ts';
 
 // What a deal or POS order stands for in loyalty now, read from the record (and whom its points
 // name): whose points, what it pays from each programme, the campaigns it earns under, the tier
@@ -103,16 +103,26 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   };
 };
 
-/** A POS order once paid: its buyer earns under its POS's campaign; a return clears it. */
+/**
+ * The campaigns an order earns under: those it stands earned under, so its POS moving to another
+ * campaign since earns it nothing more; until it has earned, its POS's.
+ */
+const orderEarns = (rows: PointsRow[], posCampaignId: string | null) => {
+  const earned = rows.flatMap((row) => (row.kind === 'earn' && row.points > 0 ? [row.ref] : []));
+
+  if (earned.length) return [...new Set(earned)];
+
+  return posCampaignId ? [posCampaignId] : [];
+};
+
+/** A POS order once paid: its buyer earns under the campaign it earned under; a return clears it. */
 const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
   const order = await orderOf(tx, orderId);
 
   if (!order) return GONE;
 
-  const owner = orderPointOwner(
-    order,
-    await rowsOf(tx, { targetType: 'pos_order', targetId: orderId }),
-  );
+  const rows = await rowsOf(tx, { targetType: 'pos_order', targetId: orderId });
+  const owner = orderPointOwner(order, rows);
 
   return {
     owner,
@@ -122,7 +132,7 @@ const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
     spends: amountsOf(order.paidAmounts.map(({ type, amount }) => [type, amount] as const)),
     types: order.paymentTypes,
     totalAmount: order.totalAmount,
-    earns: order.earnCampaignId ? [order.earnCampaignId] : [],
+    earns: orderEarns(rows, order.earnCampaignId),
     purchase: await orderPurchase(tx, order),
     tier: order.earnTier,
   };

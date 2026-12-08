@@ -1,12 +1,11 @@
 import type { LoyaltyProgramSeed } from '@erxes/plugin-sdk/testing';
-import type { clientAs } from '#/test/client.ts';
-import { pipelineWith } from '#/test/client.ts';
+import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { addProgram } from '#/test/fake-loyalty.ts';
-import { customerIn } from '../../__tests__/helpers.ts';
+import { addProgram, givePoints } from '#/test/fake-loyalty.ts';
+import { customerIn, ownerOf } from '../../__tests__/helpers.ts';
 
 // What the score tests share: earning rows, a campaign on a core programme that lists sales, and a
-// deal whose pipeline pays with its points.
+// deal whose pipeline, or a POS whose till, pays with its points.
 
 export type Client = ReturnType<typeof clientAs>;
 
@@ -121,4 +120,38 @@ export const dealIn = async (
   const pipelineStages = stages.map(({ id, name, probability }) => ({ id, name, probability }));
 
   return { deal, open, won, lost, customer, tea, pipeline, board, points, stages: pipelineStages };
+};
+
+/**
+ * A POS earning 10% of what is paid with money, whose till takes the programme's points
+ * (`points`, its payment type) for half a sale; a customer holding 50, and tea at 5_000.
+ */
+export const tillIn = async (orgId: string) => {
+  const client = clientAs(orgId);
+
+  const { program, campaign } = await campaignIn(client, orgId, 10);
+  const tea = await addProduct(orgId, { name: 'Tea', price: 5_000 });
+  const customer = customerIn(orgId);
+
+  const settings = {
+    name: 'Till',
+    paymentTypes: [
+      { type: 'card', title: 'Card' },
+      { programId: program.id, maxShare: 50 },
+    ],
+    earnCampaignId: campaign.id,
+  };
+
+  const { id, token, paymentTypes } = await client.pos.create(settings);
+
+  /** The POS's paid orders earn under another campaign from now on. */
+  const earnUnder = (earnCampaignId: string) =>
+    client.pos.update({ id, ...settings, earnCampaignId });
+
+  // The programme's payment type, keyed by the programme.
+  const points = paymentTypes.find((row) => row.programId)?.type ?? '';
+
+  await givePoints(orgId, ownerOf(customer), program.id, 50);
+
+  return { client, program, campaign, customer, tea, token, points, earnUnder };
 };
