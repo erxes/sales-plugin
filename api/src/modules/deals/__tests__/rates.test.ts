@@ -138,6 +138,27 @@ describe('deal exchange rates', () => {
     expect((await client.deals.get({ id: deal.id })).lines).toHaveLength(2);
   });
 
+  it('takes the inverse of a rate core holds the other way round', async () => {
+    const org = 'org-rate-inverse';
+    const { client, deal } = await setUp(org);
+
+    // Only "1 MNT is worth 0.00025 EUR" in core: a EUR line takes 1 EUR = ₮4,000.
+    addRate(org, 'MNT', 0.000_25, { mainCurrency: 'EUR' });
+
+    await client.dealLines.add({
+      dealId: deal.id,
+      lines: [{ name: 'Parts', currency: 'EUR', quantity: 1, unitPrice: 1_000 }],
+    });
+
+    const { rates } = await client.deals.get({ id: deal.id });
+
+    expect(rates.find((rate) => rate.currency === 'EUR')).toMatchObject({
+      rate: 4000,
+      rateDate: '2000-01-01',
+      baseCurrency: 'MNT',
+    });
+  });
+
   it('counts a payment in another currency at the deal’s rate, invoices only what is left', async () => {
     const { client, deal } = await setUp('org-rate5');
 

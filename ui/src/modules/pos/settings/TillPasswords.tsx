@@ -89,7 +89,10 @@ export const TillPasswords = ({ userIds }: { userIds: string[] }) => {
       <ul className="flex flex-col gap-2">
         {userIds.map((userId) => (
           <li key={userId} className="flex items-center justify-between gap-2">
-            <MemberInline memberId={userId} members={memberQueries} size="sm" />
+            {/* MemberInline is an avatar and a name side by side: kept together at the start. */}
+            <span className="flex min-w-0 items-center gap-2">
+              <MemberInline memberId={userId} members={memberQueries} size="sm" />
+            </span>
             <span className="flex items-center gap-2">
               <Badge variant={withPassword.has(userId) ? 'success' : 'secondary'}>
                 {withPassword.has(userId) ? t('set', 'Set') : t('not-set', 'Not set')}

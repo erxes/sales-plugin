@@ -12,13 +12,12 @@ import { usePlanSummary } from './summary.ts';
 const Sentence = () => {
   const { t } = useTranslation('sales');
   const labels = usePricingLabels();
-  const { control, getValues } = useFormContext<PlanDraft>();
+  const { control } = useFormContext<PlanDraft>();
   const summary = usePlanSummary();
 
-  // Any change rewrites the line from the form as it stands.
-  useWatch({ control });
-
-  const plan = useDeferredValue(getValues());
+  // Any change rewrites the line from the form as it stands. The values are watched, not read with
+  // getValues: the React Compiler keeps a getValues call's first answer.
+  const plan = useDeferredValue(useWatch({ control, compute: (values) => ({ ...values }) }));
   const conditions = summary.conditions(plan);
 
   return (
