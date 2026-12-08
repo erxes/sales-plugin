@@ -33,6 +33,16 @@ const boughtBy = async (
 };
 
 describe('coupons with an owner', () => {
+  it('cost at least a point: core takes no zero points', async () => {
+    const org = 'org-cown0';
+    const client = clientAs(org);
+    const program = await addProgram(org);
+
+    await expect(
+      client.couponCampaigns.create(campaign({ buyScore: 0, buyProgramId: program.id })),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('belong to who bought them and work only on their deals', async () => {
     const org = 'org-cown1';
     const client = clientAs(org);

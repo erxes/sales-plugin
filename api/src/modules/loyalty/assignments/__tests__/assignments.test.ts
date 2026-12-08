@@ -91,6 +91,8 @@ describe('loyalty assignments', () => {
     ).rejects.toThrow(`"${measured.name}" tiers follow the points owners earn`);
     await expect(create({ points: null })).rejects.toThrow('Points must be more than zero');
     await expect(create({ points: 0 })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    // Points are whole.
+    await expect(create({ points: 2.5 })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(create({ reward: 'tier', tier: 'gold' })).rejects.toThrow(
       `"gold" is not a tier of ${program.name}`,
     );

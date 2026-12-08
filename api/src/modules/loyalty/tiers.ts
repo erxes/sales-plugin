@@ -2,13 +2,10 @@ import { passCoreError } from '@erxes/plugin-sdk';
 import { core } from '#/core.ts';
 import type { Program } from './programs.ts';
 import type { PointOwner } from './schemas.ts';
+import { rankOf } from './scores/bands.ts';
 
 // Tiers sales sets in core, in programmes without thresholds: a deal's or POS order's tier rule,
 // an assignment's tier reward and the set-tier automation.
-
-/** A tier's place in the programme, lowest first; no tier, or one it no longer has, is below all. */
-export const rankOf = (program: Pick<Program, 'tiers'>, key: string | null) =>
-  program.tiers.findIndex((tier) => tier.key === key);
 
 /** The tier the owner holds in the programme now. */
 export const ownerTier = async (orgId: string, program: Pick<Program, 'id'>, owner: PointOwner) => {
@@ -37,7 +34,7 @@ export const setOwnerTier = async (orgId: string, { program, owner, tier, onlyUp
   if (onlyUp) {
     const held = await ownerTier(orgId, program, owner);
 
-    if (rankOf(program, held) >= rankOf(program, tier)) return held;
+    if (rankOf(program.tiers, held) >= rankOf(program.tiers, tier)) return held;
   }
 
   const { balance } = await core

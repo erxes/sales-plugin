@@ -35,7 +35,8 @@ export const AssignmentFields = Audience.extend({
   reward: z.enum(ASSIGNMENT_REWARDS),
   /** The programme a points or tier reward goes into. */
   programId: Id.nullable().default(null),
-  points: z.number().positive('Points must be more than zero').max(1e9).nullable().default(null),
+  /** Whole points, as core's programmes hold them. */
+  points: z.int().min(1, 'Points must be more than zero').max(1e9).nullable().default(null),
   /** The campaign whose new code each owner gets. */
   couponCampaignId: Id.nullable().default(null),
   /** The campaign whose new voucher each owner gets. */

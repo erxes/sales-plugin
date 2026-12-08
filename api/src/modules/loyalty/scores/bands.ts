@@ -10,6 +10,10 @@ export type BandOutcome =
 const isSet = (value: number | null | undefined): value is number =>
   value !== undefined && value !== null && !Number.isNaN(value);
 
+/** A tier's place among `tiers`, lowest first; no tier, or one they no longer have, is below all. */
+export const rankOf = (tiers: { key: string }[], key: string | null) =>
+  tiers.findIndex((tier) => tier.key === key);
+
 /**
  * The first band holding `amount`, inclusive at both ends, within the dates the rule runs; where
  * two bands meet the higher tier wins, however they were entered. `tiers` are lowest first.
@@ -26,10 +30,8 @@ export const tierForPurchase = (
 
   if (amount === null || Number.isNaN(amount)) return { skip: 'no-amount' };
 
-  const rankOf = (key: string) => tiers.findIndex((tier) => tier.key === key);
-
   const band = rule.bands
-    .toSorted((a, b) => rankOf(b.tier) - rankOf(a.tier))
+    .toSorted((a, b) => rankOf(tiers, b.tier) - rankOf(tiers, a.tier))
     .find(({ min, max }) => (!isSet(min) || amount >= min) && (!isSet(max) || amount <= max));
 
   return band ? { tier: band.tier } : { skip: 'no-band', amount };
