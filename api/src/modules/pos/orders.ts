@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { EVENTS, permission } from '#/core.ts';
 import { audit, publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
+import { PointOwner } from '#/modules/loyalty/schemas.ts';
 import { payingPoints, payPointsFirst } from '#/modules/loyalty/scores/paying.ts';
+import { programAmounts } from '#/modules/loyalty/scores/pointPayments.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { columnsOf, CountedPage, CursorPage, found, Id } from '#/modules/shared.ts';
 import { orderEntity } from './activity.ts';
@@ -211,6 +213,10 @@ const products = readsCore(view)
   .output(CountedPage(ProductSale))
   .handler(({ input, context: { member, inOrg } }) => productSales(member, inOrg, input));
 
+/** Money each programme's points pay among an order's paid amounts. */
+const pointsByProgram = (paid: Payments['paidAmounts']) =>
+  programAmounts(paid.map(({ type, amount }) => [type, amount] as const));
+
 /**
  * Records how a paid order was really paid; the parts must add up to its total. Points it pays
  * with stand in core before it saves, so payments core refuses never save; what it earns
@@ -238,6 +244,22 @@ const changePayments = callsCore(permission('pos_order.change_payments'))
         if (paidTotal(payments) !== order.totalAmount) {
           throw new ORPCError('BAD_REQUEST', {
             message: `The payments add up to ${paidTotal(payments)}, not the order's ${order.totalAmount}`,
+          });
+        }
+
+        // The buyer, a customer or company, pays more with their own points, as a deal's does.
+        // What a buyer core deleted since paid stays paid.
+        const before = pointsByProgram(order.paidAmounts);
+
+        const paysMore = [...pointsByProgram(payments.paidAmounts)].some(
+          ([programId, amount]) => amount > (before.get(programId) ?? 0),
+        );
+
+        const buyer = PointOwner.safeParse({ ownerType: order.buyerType, ownerId: order.buyerId });
+
+        if (paysMore && !buyer.success) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'Attach a customer or company to pay with points',
           });
         }
 
