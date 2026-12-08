@@ -94,14 +94,13 @@ export const GeneralSection = () => {
 /** What the table being edited gives a plain purchase, per tier, as the API counts it. */
 const Preview = ({ currency }: { currency: string }) => {
   const { t } = useTranslation('sales');
-  const { control, getValues } = useFormContext<CampaignDraft>();
+  const { control } = useFormContext<CampaignDraft>();
   const { number } = useFormat();
   const [amount, setAmount] = useState(100_000);
 
-  // Any change redraws the preview from the form as it stands.
-  useWatch({ control });
-
-  const draft = useDeferredValue(getValues());
+  // Any change redraws the preview from the form as it stands. The values are watched, not read
+  // with getValues: the React Compiler keeps a getValues call's first answer.
+  const draft = useDeferredValue(useWatch({ control, compute: (values) => ({ ...values }) }));
   const walletId = draft.walletId;
 
   const preview = useQuery({
