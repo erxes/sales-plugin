@@ -7,7 +7,7 @@ import { loyaltyAssignments } from '#/db/schema/assignments.ts';
 import { callsCore, reads, readsCore, writes } from '#/orpc.ts';
 import { CountedCursorPage, CursorPage, found, Id } from '#/modules/shared.ts';
 import { Owner } from '../schemas.ts';
-import { walletsNamed } from '../wallets.ts';
+import { programsNamed } from '../programs.ts';
 import {
   assertEditable,
   assignmentColumns,
@@ -37,7 +37,7 @@ import {
 // Loyalty assignments: a member gives a reward (points, a coupon, a voucher, a tier) to an
 // audience (a segment or picked owners), once or daily. A draft never runs; activating it runs it
 // on its schedule, a batch at a time in jobs (`run.ts`), and each owner gets it once. Points and
-// tiers go into core's wallets, so saving and starting one ask core for its wallet first.
+// tiers go into core's programmes, so saving and starting one ask core for its programme first.
 
 const view = permission('loyalty.view');
 const manage = permission('loyalty_assignment.manage');
@@ -86,9 +86,9 @@ const get = reads(view)
   .output(AssignmentRow)
   .handler(async ({ input, context: { tx } }) => rowOf(tx, await assignmentFor(tx, input.id)));
 
-/** The wallet a saved assignment names, read before core is asked for it. */
-const walletOf = (orgId: string, id: string) =>
-  withOrg(orgId, async (tx) => (await assignmentFor(tx, id)).walletId);
+/** The programme a saved assignment names, read before core is asked for it. */
+const programOf = (orgId: string, id: string) =>
+  withOrg(orgId, async (tx) => (await assignmentFor(tx, id)).programId);
 
 /** A new assignment is a draft: nothing runs until it is activated. */
 const create = callsCore(manage)
@@ -98,10 +98,10 @@ const create = callsCore(manage)
   .input(AssignmentFields)
   .output(AssignmentRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(member.orgId, [input.walletId]);
+    const programs = await programsNamed(member.orgId, [input.programId]);
 
     return inOrg(async (tx) => {
-      const values = await assignmentValues(tx, input, wallets);
+      const values = await assignmentValues(tx, input, programs);
 
       const assignment = found('loyalty assignment')(
         await tx
@@ -122,11 +122,11 @@ const update = callsCore(manage)
   .input(UpdateAssignment)
   .output(AssignmentRow)
   .handler(async ({ input: { id, ...fields }, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(member.orgId, [fields.walletId]);
+    const programs = await programsNamed(member.orgId, [fields.programId]);
 
     return inOrg(async (tx) => {
       const previous = await assignmentFor(tx, id, true);
-      const values = await assignmentValues(tx, fields, wallets);
+      const values = await assignmentValues(tx, fields, programs);
 
       await assertEditable(tx, previous, values);
 
@@ -155,7 +155,7 @@ const activate = callsCore(manage)
   .input(ById)
   .output(AssignmentRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(member.orgId, [await walletOf(member.orgId, input.id)]);
+    const programs = await programsNamed(member.orgId, [await programOf(member.orgId, input.id)]);
 
     return inOrg(async (tx) => {
       const previous = await assignmentFor(tx, input.id, true);
@@ -175,7 +175,7 @@ const activate = callsCore(manage)
       const firstRun = previous.runAt && previous.runAt > now ? previous.runAt : now;
 
       // Its reward must be there when its run comes: now for a paused run, else its first run.
-      await prepareReward(tx, previous, wallets, going ? now : firstRun);
+      await prepareReward(tx, previous, programs, going ? now : firstRun);
 
       const assignment = await setStatus(tx, member.userId, previous.id, 'active');
 
@@ -238,7 +238,7 @@ const runNow = callsCore(manage)
   .input(ById)
   .output(AssignmentRun)
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(member.orgId, [await walletOf(member.orgId, input.id)]);
+    const programs = await programsNamed(member.orgId, [await programOf(member.orgId, input.id)]);
 
     return inOrg(async (tx) => {
       const assignment = await assignmentFor(tx, input.id, true);
@@ -249,7 +249,7 @@ const runNow = callsCore(manage)
 
       if (await runningRun(tx, assignment.id)) throw conflict('It is running already');
 
-      await prepareReward(tx, assignment, wallets);
+      await prepareReward(tx, assignment, programs);
 
       const run = await startRun(tx, member.orgId, assignment.id, member.userId);
 

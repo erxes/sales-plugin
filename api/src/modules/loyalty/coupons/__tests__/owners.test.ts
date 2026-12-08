@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addCompany, addCustomer } from '#/test/fake-core.ts';
-import { addWallet, givePoints } from '#/test/fake-loyalty-reads.ts';
+import { addProgram, givePoints } from '#/test/fake-loyalty.ts';
 import { type Client, campaign, couponOf, dealWith } from './helpers.ts';
 
 // A code given to one owner (bought with their points, or from an assignment) works only on
@@ -15,18 +15,18 @@ afterAll(app.close);
 
 const Saved = z.object({ orders: z.array(z.object({ error: z.string().optional() })) });
 
-/** A code `owner` buys with 10 points of a new wallet of their type in core. */
+/** A code `owner` buys with 10 points of a new programme in core. */
 const boughtBy = async (
   client: Client,
   org: string,
   owner: { ownerType: 'customer' | 'company'; ownerId: string },
 ) => {
-  const wallet = addWallet(org, { ownerType: owner.ownerType });
+  const program = await addProgram(org);
 
-  givePoints(org, owner, wallet.id, 10);
+  await givePoints(org, owner, program.id, 10);
 
   const sold = await client.couponCampaigns.create(
-    campaign({ title: `Shop ${owner.ownerType}`, buyScore: 10, buyWalletId: wallet.id }),
+    campaign({ title: `Shop ${owner.ownerType}`, buyScore: 10, buyProgramId: program.id }),
   );
 
   return client.coupons.buy({ ...owner, campaignId: sold.id });

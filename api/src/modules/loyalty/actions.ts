@@ -5,20 +5,24 @@ import { z } from 'zod';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import type { ActionOutput } from '#/db/schema/automations.ts';
+import type { TierBand } from '#/db/schema/scores.ts';
 import { VALIDITY_UNITS, voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { LOYALTY_ACTIONS } from '#/loyalty-manifest.ts';
 import { Id, notFound } from '#/modules/shared.ts';
 import type { FollowUp } from '#/orpc.ts';
+import { assertTiersByHand, liveProgram, salesPrograms } from './programs.ts';
+import { tierForPurchase } from './scores/bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './scores/earn.ts';
 import type { ScoreSkip } from './scores/earnTable.ts';
 import { recordPurchase } from './scores/purchases.ts';
-import { settleKey, underRecordLock } from './scores/settlements.ts';
-import type { Owner } from './schemas.ts';
+import { keepRow, settle, underPointsLock } from './scores/standing.ts';
+import type { PointOwner } from './schemas.ts';
+import { ownerTier, setOwnerTier } from './tiers.ts';
 import { issueVouchers } from './vouchers/lifecycle.ts';
 import { addValidity, type Campaign, expiresAt, notIssuing } from './vouchers/terms.ts';
 
 // Loyalty's automation actions; `modules/automations/actions.ts` runs them once per key. Giving
-// points and setting a tier by hand are core's own actions.
+// points by hand is core's own action.
 
 export type Caller = Pick<CoreCall, 'orgId' | 'userId'> &
   Partial<Pick<CoreCall, 'automationId' | 'runId'>>;
@@ -41,6 +45,41 @@ const EarnPoints = z.object({
   orderId: optional(Id),
 });
 
+const Band = z.object({
+  tier: z.string().min(1),
+  min: z.coerce.number().nullish(),
+  max: z.coerce.number().nullish(),
+}) satisfies z.ZodType<TierBand>;
+
+/** The JSON the builder's field holds, as text or already parsed. */
+const Bands = z.union([
+  z.array(Band).max(50),
+  z
+    .string()
+    .transform((text, context): unknown => {
+      try {
+        return text.trim() ? JSON.parse(text) : [];
+      } catch {
+        context.addIssue({ code: 'custom', message: 'Amount bands must be JSON' });
+
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(Band).max(50)),
+]);
+
+const SetTier = z.object({
+  programId: Id,
+  tier: optional(z.string().max(64)),
+  keepHigherTier: optional(
+    z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]),
+  ),
+  bands: optional(Bands),
+  totalAmount: optional(z.coerce.number()),
+  startDate: optional(z.coerce.date()),
+  endDate: optional(z.coerce.date()),
+});
+
 const GiveVoucher = z.object({
   campaignId: Id,
   /** The step's own term, from when the voucher is given; none: the campaign's. */
@@ -49,13 +88,13 @@ const GiveVoucher = z.object({
 });
 
 /** The run's customer or company; null for a run about anything else. */
-const subjectOwner = (subject: Subject): Owner | null =>
+const subjectOwner = (subject: Subject): PointOwner | null =>
   subject?.type === 'customer' || subject?.type === 'company'
     ? { ownerType: subject.type, ownerId: subject.id }
     : null;
 
-/** The run's customer or company owns the account; a run without one cannot act. */
-const ownerOf = (subject: Subject): Owner => {
+/** The run's customer or company holds the points; a run without one cannot act. */
+const ownerOf = (subject: Subject): PointOwner => {
   const owner = subjectOwner(subject);
 
   if (!owner) {
@@ -94,9 +133,9 @@ const describeSkips = (skips: ScoreSkip[]) =>
     .join('; ');
 
 /**
- * What a deal or POS order earns the run's owner under a campaign's earning table, in core. For
- * a record core keeps one standing earning per campaign: earning again (the deal moved, edited)
- * moves only the difference. Without a record the points are given once, keyed by the run.
+ * What a deal or POS order earns the run's owner under a campaign's earning table, in core. A
+ * record stands at one earning per campaign: earning again (the deal moved, edited) moves only the
+ * difference. Without a record the points are given once, keyed by the run's step.
  */
 const earnPoints: Handler = async (caller, once, input, subject, key) => {
   const fields = EarnPoints.parse(input);
@@ -113,51 +152,78 @@ const earnPoints: Handler = async (caller, once, input, subject, key) => {
 
   const prepared = await prepareEarn(caller.orgId, request);
   const earned = await previewEarn(caller.orgId, request, prepared);
-  const walletId = prepared.wallet.id;
+  const skipped = describeSkips(earned.skips) || 'nothing to earn';
 
   if (!target) {
-    if (!earned.points) {
-      return once(async () => ({
-        points: 0,
-        skipped: describeSkips(earned.skips) || 'nothing to earn',
-      }));
-    }
+    if (!earned.points) return once(async () => ({ points: 0, skipped }));
 
     const { entry } = await core
       .forOrg(caller.orgId)
       .loyalty.earn({
-        walletId,
+        programId: prepared.program.id,
         ...owner,
         points: earned.points,
         dedupeKey: `automation:${key}`,
-        ruleRef: fields.campaignId,
-        reason: prepared.campaign.title,
-        breakdown: earned.breakdown,
+        note: prepared.campaign.title,
       })
       .catch(passCoreError('loyalty'));
 
     return once(async () => ({ entryId: entry.id, points: earned.points }));
   }
 
-  const settleTarget = { ...target, walletId, ...owner, direction: 'earn' as const };
-  const amount = earned.points ? earned.amount : 0;
-
-  const { refused, points } = await underRecordLock(caller.orgId, target, (tx) =>
-    settleKey(
+  await underPointsLock(caller.orgId, target, async (tx) => {
+    await keepRow(
       tx,
       caller.orgId,
-      { ...settleTarget, ruleRef: fields.campaignId },
-      { points: earned.points, amount },
-    ),
-  );
+      target,
+      { kind: 'earn', ref: fields.campaignId, ...owner },
+      {
+        programId: prepared.program.id,
+        points: earned.points,
+        amount: earned.amount,
+        basis: earned.basis,
+      },
+    );
 
-  if (refused) throw refused;
+    await settle(tx, caller.orgId, target, { strict: true });
+  });
 
-  const output: ActionOutput = points
-    ? { points }
-    : { points: 0, skipped: describeSkips(earned.skips) || 'nothing to earn' };
+  const output: ActionOutput = earned.points ? { points: earned.points } : { points: 0, skipped };
 
   return once(async () => output);
+};
+
+/**
+ * A fixed tier, or the tier whose amount band holds the purchase, in a programme without
+ * thresholds; with `keepHigherTier` an owner holding a higher one keeps it.
+ */
+const setTier: Handler = async (caller, once, input, subject) => {
+  const fields = SetTier.parse(input);
+  const owner = ownerOf(subject);
+  const program = liveProgram(await salesPrograms(caller.orgId), fields.programId);
+
+  assertTiersByHand(program);
+
+  const outcome = fields.tier
+    ? { tier: fields.tier }
+    : tierForPurchase(
+        program.tiers,
+        { bands: fields.bands ?? [], startDate: fields.startDate, endDate: fields.endDate },
+        fields.totalAmount ?? null,
+      );
+
+  if ('skip' in outcome) return once(async () => ({ changed: false, skipped: outcome.skip }));
+
+  const fromTier = await ownerTier(caller.orgId, program, owner);
+
+  const toTier = await setOwnerTier(caller.orgId, {
+    program,
+    owner,
+    tier: outcome.tier,
+    onlyUp: fields.keepHigherTier ?? false,
+  });
+
+  return once(async () => ({ changed: toTier !== fromTier, fromTier, toTier }));
 };
 
 /** The step's own term from `now`, never past the campaign's finish date of use; null: none. */
@@ -222,5 +288,6 @@ const giveVoucher: Handler = async (caller, once, input, subject) => {
 
 export const LOYALTY_HANDLERS: Record<string, Handler> = {
   [LOYALTY_ACTIONS.earnPoints]: earnPoints,
+  [LOYALTY_ACTIONS.setTier]: setTier,
   [LOYALTY_ACTIONS.giveVoucher]: giveVoucher,
 };

@@ -1,11 +1,11 @@
-import type { LoyaltyWallet } from '@erxes/core-contract';
+import type { LoyaltyProgramSeed } from '@erxes/plugin-sdk/testing';
 import type { clientAs } from '#/test/client.ts';
 import { pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { addWallet } from '#/test/fake-loyalty-reads.ts';
+import { addProgram } from '#/test/fake-loyalty.ts';
 import { customerIn } from '../../__tests__/helpers.ts';
 
-// What the score tests share: earning rows, a campaign on a core wallet that lists sales, and a
+// What the score tests share: earning rows, a campaign on a core programme that lists sales, and a
 // deal whose pipeline pays with its points.
 
 export type Client = ReturnType<typeof clientAs>;
@@ -42,41 +42,43 @@ export const earnRow = (
 
 export const tableOf = (
   rows: Row[],
-  fields: { amountSource?: 'paid' | 'total'; rounding?: 'floor' | 'round' | 'none' } = {},
-) => ({ amountSource: 'paid' as const, rounding: 'none' as const, ...fields, rows });
+  fields: { amountSource?: 'paid' | 'total'; rounding?: 'floor' | 'round' } = {},
+) => ({ amountSource: 'paid' as const, rounding: 'floor' as const, ...fields, rows });
 
 /**
- * A customer wallet in core of ₮1 a point (`walletFields` change it) and an active campaign
- * earning `percent`% of the paid amount into it.
+ * A programme in core of ₮1 a point (`programFields` change it) and an active campaign earning
+ * `percent`% of the paid amount into it.
  */
 export const campaignIn = async (
   client: Client,
   orgId: string,
   percent = 10,
   fields: Partial<Parameters<Client['scoreCampaigns']['create']>[0]> = {},
-  walletFields: Partial<LoyaltyWallet> = {},
+  programFields: Partial<LoyaltyProgramSeed> = {},
 ) => {
-  const wallet = addWallet(orgId, walletFields);
+  const program = await addProgram(orgId, programFields);
 
   const campaign = await client.scoreCampaigns.create({
-    title: `Points ${Math.random()}`,
-    walletId: wallet.id,
+    title: `Points ${String(Math.random())}`,
+    programId: program.id,
     earnTable: tableOf([earnRow('base', 'percent', { all: percent })]),
     ...fields,
   });
 
-  return { wallet, campaign };
+  return { program, campaign };
 };
 
 /**
- * A pipeline that takes the campaign's wallet as a payment (`points`, its key), deals earning
- * the campaign in the Won stage and giving it back in Lost; and a customer's deal of two teas
- * (20_000) in New.
+ * A pipeline that takes the campaign's programme as a payment (`points`, its key) under `rules`,
+ * deals earning the campaign in the Won stage and giving it back in Lost; and a customer's deal of
+ * two teas (20_000) in New.
  */
 export const dealIn = async (
   client: Client,
   orgId: string,
   campaign: Awaited<ReturnType<Client['scoreCampaigns']['create']>>,
+  /** The points payment type's rules. */
+  rules: { minBalance?: number; maxShare?: number } = {},
 ) => {
   const { pipeline, board, stages } = await pipelineWith(client, ['New', 'Won', 'Lost']);
   const [open = '', won = '', lost = ''] = stages.map((stage) => stage.id);
@@ -87,11 +89,11 @@ export const dealIn = async (
     stages: stages.map(({ id, name, probability }) => ({ id, name, probability })),
     paymentTypes: [
       { type: 'cash', title: 'Cash' },
-      { walletId: campaign.walletId, title: 'Points' },
+      { programId: campaign.programId, title: 'Points', ...rules },
     ],
   });
 
-  const points = saved.paymentTypes.find((type) => type.walletId)?.type ?? '';
+  const points = saved.paymentTypes.find((type) => type.programId)?.type ?? '';
 
   await client.scoreCampaigns.update({
     ...campaign,
@@ -116,5 +118,7 @@ export const dealIn = async (
     lines: [{ productId: tea.id, quantity: 2 }],
   });
 
-  return { deal, open, won, lost, customer, tea, pipeline, board, points };
+  const pipelineStages = stages.map(({ id, name, probability }) => ({ id, name, probability }));
+
+  return { deal, open, won, lost, customer, tea, pipeline, board, points, stages: pipelineStages };
 };

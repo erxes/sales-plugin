@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { auditOf, clientAs } from '#/test/client.ts';
-import { addWallet, editWallet } from '#/test/fake-loyalty-reads.ts';
+import { addProgram, loyalty } from '#/test/fake-loyalty.ts';
 import {
   bonusCampaign,
   type CampaignInput,
@@ -109,7 +109,11 @@ describe('voucher campaigns', () => {
       { restrictions: { minimumSpend: 50_000, maximumSpend: 10_000 } },
       'The minimum spend must be under the maximum spend',
     ],
-    ['points without a wallet', { buyScore: 100 }, 'Choose the wallet whose points buy a voucher'],
+    [
+      'points without a programme',
+      { buyScore: 100 },
+      'Choose the programme whose points buy a voucher',
+    ],
   ])('refuses %s', async (_case, fields, message) => {
     const client = clientAs('org-vc2');
 
@@ -120,35 +124,37 @@ describe('voucher campaigns', () => {
     expect((await client.voucherCampaigns.list({})).items).toEqual([]);
   });
 
-  it('sells vouchers for the points of a live wallet only', async () => {
+  it('sells vouchers for the points of a live programme only', async () => {
     const client = clientAs('org-vc3');
-    const wallet = addWallet('org-vc3', { name: 'Points' });
+    const program = await addProgram('org-vc3', { name: 'Points' });
 
     expect(
       await client.voucherCampaigns.create(
-        discountCampaign({ buyScore: 100, buyWalletId: wallet.id }),
+        discountCampaign({ buyScore: 100, buyProgramId: program.id }),
       ),
-    ).toMatchObject({ buyScore: 100, buyWalletId: wallet.id });
+    ).toMatchObject({ buyScore: 100, buyProgramId: program.id });
 
-    // Not for sale, it keeps no wallet.
+    // Not for sale, it keeps no programme.
     expect(
-      await client.voucherCampaigns.create(discountCampaign({ buyWalletId: wallet.id })),
-    ).toMatchObject({ buyScore: null, buyWalletId: null });
+      await client.voucherCampaigns.create(discountCampaign({ buyProgramId: program.id })),
+    ).toMatchObject({ buyScore: null, buyProgramId: null });
 
-    editWallet('org-vc3', wallet.id, { archivedAt: new Date().toISOString() });
+    await loyalty
+      .forOrg('org-vc3', { member: 'member-1' })
+      .loyaltyPrograms.archive({ id: program.id });
 
     await expect(
-      client.voucherCampaigns.create(discountCampaign({ buyScore: 100, buyWalletId: wallet.id })),
+      client.voucherCampaigns.create(discountCampaign({ buyScore: 100, buyProgramId: program.id })),
     ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
-      message: 'Loyalty wallet "Points" is archived',
+      message: 'Loyalty programme "Points" is archived',
     });
 
-    // A wallet that no longer lists sales in core sells nothing either.
-    const shared = addWallet('org-vc3', { name: 'Shop points', plugins: ['ecommerce'] });
+    // A programme that no longer lists sales in core sells nothing either.
+    const shared = await addProgram('org-vc3', { name: 'Shop points', plugins: ['ecommerce'] });
 
     await expect(
-      client.voucherCampaigns.create(discountCampaign({ buyScore: 100, buyWalletId: shared.id })),
+      client.voucherCampaigns.create(discountCampaign({ buyScore: 100, buyProgramId: shared.id })),
     ).rejects.toThrow('no longer lists Sales');
   });
 
@@ -224,29 +230,33 @@ describe('voucher campaigns', () => {
     ]);
   });
 
-  it('keeps a wallet archived since it was chosen, and refuses moving the sale to an archived one', async () => {
+  it('keeps a programme archived since it was chosen, and refuses moving the sale to an archived one', async () => {
     const client = clientAs('org-vc5');
-    const kept = addWallet('org-vc5');
-    const archived = addWallet('org-vc5', { name: 'Old points' });
+    const kept = await addProgram('org-vc5');
+    const archived = await addProgram('org-vc5', { name: 'Old points' });
 
     const sold = await client.voucherCampaigns.create(
-      discountCampaign({ buyScore: 50, buyWalletId: kept.id }),
+      discountCampaign({ buyScore: 50, buyProgramId: kept.id }),
     );
 
-    editWallet('org-vc5', kept.id, { archivedAt: new Date().toISOString() });
-    editWallet('org-vc5', archived.id, { archivedAt: new Date().toISOString() });
+    await loyalty
+      .forOrg('org-vc5', { member: 'member-1' })
+      .loyaltyPrograms.archive({ id: kept.id });
+    await loyalty
+      .forOrg('org-vc5', { member: 'member-1' })
+      .loyaltyPrograms.archive({ id: archived.id });
 
     expect(
       await client.voucherCampaigns.update({ id: sold.id, title: 'Renamed', buyScore: 60 }),
-    ).toMatchObject({ title: 'Renamed', buyScore: 60, buyWalletId: kept.id });
+    ).toMatchObject({ title: 'Renamed', buyScore: 60, buyProgramId: kept.id });
 
     await expect(
-      client.voucherCampaigns.update({ id: sold.id, buyWalletId: archived.id }),
-    ).rejects.toThrow('Loyalty wallet "Old points" is archived');
+      client.voucherCampaigns.update({ id: sold.id, buyProgramId: archived.id }),
+    ).rejects.toThrow('Loyalty programme "Old points" is archived');
 
     expect(await client.voucherCampaigns.update({ id: sold.id, buyScore: null })).toMatchObject({
       buyScore: null,
-      buyWalletId: null,
+      buyProgramId: null,
     });
   });
 

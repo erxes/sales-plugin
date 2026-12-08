@@ -1,36 +1,24 @@
-import { ORPCError } from '@orpc/server';
-import type { OwnerType } from '#/db/schema/loyalty.ts';
 import type { PaymentType } from '#/db/schema/pipelines.ts';
-import { liveWallet, type Wallet } from '../wallets.ts';
-import { walletPaymentType } from './pointPayments.ts';
+import { liveProgram, type Program } from '../programs.ts';
+import { programPaymentType } from './pointPayments.ts';
 
 /**
- * The payment types a pipeline or POS saves. A wallet's row takes the wallet's key, and its
- * name when untitled; a wallet listed twice keeps its first row. Each wallet is one core lists
- * for sales (`wallets`), live, holding the points of the owners its sales have (`ownerTypes`).
+ * The payment types a pipeline or POS saves. A programme's row takes the programme's key, and its
+ * name when untitled; a programme listed twice keeps its first row. Each programme is one core
+ * lists for sales (`programs`), live.
  */
-export const walletPaymentRows = (
-  wallets: Wallet[],
-  rows: PaymentType[],
-  ownerTypes: readonly OwnerType[],
-): PaymentType[] => {
+export const programPaymentRows = (programs: Program[], rows: PaymentType[]): PaymentType[] => {
   const seen = new Set<string>();
 
   return rows.flatMap((row) => {
-    if (!row.walletId) return [row];
+    if (!row.programId) return [row];
 
-    const wallet = liveWallet(wallets, row.walletId);
+    const program = liveProgram(programs, row.programId);
 
-    if (!ownerTypes.includes(wallet.ownerType)) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `"${wallet.name}" holds ${wallet.ownerType} points; these sales pay with ${ownerTypes.join(' or ')} points`,
-      });
-    }
+    if (seen.has(program.id)) return [];
 
-    if (seen.has(wallet.id)) return [];
+    seen.add(program.id);
 
-    seen.add(wallet.id);
-
-    return [{ ...row, type: walletPaymentType(wallet.id), title: row.title || wallet.name }];
+    return [{ ...row, type: programPaymentType(program.id), title: row.title || program.name }];
   });
 };

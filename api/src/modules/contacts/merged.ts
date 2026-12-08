@@ -6,21 +6,19 @@ import { loyaltyAssignmentAwards, loyaltyAssignments } from '#/db/schema/assignm
 import { contactMerges } from '#/db/schema/contacts.ts';
 import { couponUses, coupons } from '#/db/schema/coupons.ts';
 import { deals } from '#/db/schema/deals.ts';
-import { loyaltySettlements, loyaltyTierSets } from '#/db/schema/loyalty.ts';
+import { loyaltySalePoints } from '#/db/schema/loyalty.ts';
 import { posOrders } from '#/db/schema/pos.ts';
 import { pricingPlans } from '#/db/schema/pricing.ts';
 import { vouchers } from '#/db/schema/vouchers.ts';
 import { logger } from '#/logger.ts';
-import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
-import { mapInSequence } from '#/modules/shared.ts';
+import { inSequence } from '#/modules/shared.ts';
 
-// Core merged customers or companies into one: it moved their points to the kept one's account
-// and closes the others', refusing any write that names them (409 ACCOUNT_CLOSED). Every record
-// sales keeps that names a merged-away contact (deals, POS orders, vouchers, coupons, assignments,
-// pricing plans, points keys) names the kept one instead, and each deal and POS
-// order whose points that touches is restated on the kept owner. Core's settle for the kept
-// owner counts the merged accounts' entries, so a restate moves only the difference. The merge is
-// kept too: a till that took a sale before it names the merged-away buyer (`keptContactId`).
+// Core merged customers or companies into one: it moved the others' points and their history to
+// the kept one, and the others are gone. Every record sales keeps that names a merged-away contact
+// (deals, POS orders, vouchers, coupons, assignments, pricing plans, what records stand at in
+// core) names the kept one instead, so what sales and core hold for a record still match. The
+// merge is kept too: a till that took a sale before it names the merged-away buyer
+// (`keptContactId`).
 
 /** Core's events for customers or companies it merged, and the kind each names. */
 const CONTACT_MERGED = {
@@ -35,46 +33,31 @@ const isContactMerged = (type: string): type is keyof typeof CONTACT_MERGED =>
 
 const Payload = z.object({ mergedIds: z.array(z.string().min(1)) });
 
-const Target = z.object({ targetType: z.enum(['deal', 'pos_order']), targetId: z.string() });
-
 /**
- * The merged-away owner's keys go to the kept one. A key both hold takes the sum, which is what
- * core's settle now counts for it, and so does what it stood at before a lease; the error core
- * gave the closed account goes.
+ * What records stood at for the merged-away contact stands for the kept one, as core moved their
+ * entries: points and money add up where both stood on one record, and a tier the record set stays
+ * the kept one's.
  */
-const moveSettlements = async (tx: Tx, kind: Kind, from: string, into: string) => {
-  const s = loyaltySettlements;
+const moveSalePoints = async (tx: Tx, kind: Kind, from: string, into: string) => {
+  const p = loyaltySalePoints;
 
-  const { rows } = await tx.execute(sql`
-    insert into ${s} (id, org_id, target_type, target_id, wallet_id, owner_type, owner_id,
-      direction, rule_ref, points, amount, wanted_amount, wanted_at, prior_points, prior_amount,
-      earn_basis)
-    select gen_random_uuid()::text, org_id, target_type, target_id, wallet_id, owner_type, ${into},
-      direction, rule_ref, points, amount, wanted_amount, wanted_at, prior_points, prior_amount,
-      earn_basis
-    from ${s}
+  await tx.execute(sql`
+    insert into ${p} (id, org_id, target_type, target_id, kind, ref, program_id, owner_type,
+      owner_id, points, amount, basis, tier)
+    select gen_random_uuid()::text, org_id, target_type, target_id, kind, ref, program_id,
+      owner_type, ${into}, points, amount, basis, tier
+    from ${p}
     where owner_type = ${kind} and owner_id = ${from}
-    on conflict (org_id, target_type, target_id, wallet_id, owner_type, owner_id, direction, rule_ref)
+    on conflict (org_id, target_type, target_id, kind, ref, owner_type, owner_id)
     do update set
-      points = ${s}.points + excluded.points,
-      amount = ${s}.amount + excluded.amount,
-      wanted_amount = coalesce(${s}.wanted_amount, excluded.wanted_amount),
-      wanted_at = coalesce(${s}.wanted_at, excluded.wanted_at),
-      prior_points = case when coalesce(${s}.wanted_at, excluded.wanted_at) is not null
-        then coalesce(${s}.prior_points, ${s}.points)
-          + coalesce(excluded.prior_points, excluded.points) end,
-      prior_amount = case when coalesce(${s}.wanted_at, excluded.wanted_at) is not null
-        then coalesce(${s}.prior_amount, ${s}.amount)
-          + coalesce(excluded.prior_amount, excluded.amount) end,
-      earn_basis = coalesce(${s}.earn_basis, excluded.earn_basis),
-      error = null,
+      points = ${p}.points + excluded.points,
+      amount = ${p}.amount + excluded.amount,
+      basis = coalesce(${p}.basis, excluded.basis),
+      tier = coalesce(${p}.tier, excluded.tier),
       updated_at = now()
-    returning target_type as "targetType", target_id as "targetId"
   `);
 
-  await tx.delete(s).where(and(eq(s.ownerType, kind), eq(s.ownerId, from)));
-
-  return z.array(Target).parse(rows);
+  await tx.delete(p).where(and(eq(p.ownerType, kind), eq(p.ownerId, from)));
 };
 
 /** An owner gets an assignment once: the kept one keeps theirs, and the merged one's goes. */
@@ -91,23 +74,6 @@ const moveAwards = async (tx: Tx, kind: Kind, from: string, into: string) => {
   `);
 
   await tx.delete(a).where(and(eq(a.ownerType, kind), eq(a.ownerId, from)));
-};
-
-/** The tier a record's rule set the merged-away contact counts as set for the kept one. */
-const moveTierSets = async (tx: Tx, kind: Kind, from: string, into: string) => {
-  const t = loyaltyTierSets;
-
-  await tx.execute(sql`
-    update ${t} set owner_id = ${into}, updated_at = now()
-    where owner_type = ${kind} and owner_id = ${from}
-      and not exists (
-        select 1 from ${t} kept
-        where kept.target_type = ${t}.target_type and kept.target_id = ${t}.target_id
-          and kept.wallet_id = ${t}.wallet_id
-          and kept.owner_type = ${kind} and kept.owner_id = ${into})
-  `);
-
-  await tx.delete(t).where(and(eq(t.ownerType, kind), eq(t.ownerId, from)));
 };
 
 /** A list of contact ids naming `into` where it named `from`, once. */
@@ -160,24 +126,22 @@ const keepMerge = async (tx: Tx, orgId: string, kind: Kind, from: string, into: 
     .onConflictDoUpdate({ target: [m.orgId, m.contactType, m.mergedId], set: { keptId: into } });
 };
 
-/** Moves what names `from` to `into`; the deals and POS orders whose points that touches. */
+/** Moves what names `from` to `into`. */
 const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
-  const dealIds = await tx
+  await tx
     .update(deals)
     .set(kind === 'customer' ? { customerId: into } : { companyId: into })
-    .where(eq(kind === 'customer' ? deals.customerId : deals.companyId, from))
-    .returning({ id: deals.id });
+    .where(eq(kind === 'customer' ? deals.customerId : deals.companyId, from));
 
   await tx
     .update(deals)
     .set({ brokerId: into })
     .where(and(eq(deals.brokerType, kind), eq(deals.brokerId, from)));
 
-  const orderIds = await tx
+  await tx
     .update(posOrders)
     .set({ buyerId: into })
-    .where(and(eq(posOrders.buyerType, kind), eq(posOrders.buyerId, from)))
-    .returning({ id: posOrders.id });
+    .where(and(eq(posOrders.buyerType, kind), eq(posOrders.buyerId, from)));
 
   await tx
     .update(vouchers)
@@ -196,20 +160,13 @@ const moveContact = async (tx: Tx, kind: Kind, from: string, into: string) => {
 
   await moveAwards(tx, kind, from, into);
   await moveAssignments(tx, kind, from, into);
-  await moveTierSets(tx, kind, from, into);
   await movePricing(tx, kind, from, into);
-
-  return [
-    ...dealIds.map(({ id }) => ({ targetType: 'deal' as const, targetId: id })),
-    ...orderIds.map(({ id }) => ({ targetType: 'pos_order' as const, targetId: id })),
-    ...(await moveSettlements(tx, kind, from, into)),
-  ];
+  await moveSalePoints(tx, kind, from, into);
 };
 
 /**
  * `core.customer.merged` or `core.company.merged`: everything that named the merged-away
- * contacts names the kept one, and each deal and POS order it touches is restated in a job once
- * that commits. Running it again changes nothing.
+ * contacts names the kept one. Running it again changes nothing.
  */
 export const followMergedContact = async (event: DeliveredEvent) => {
   const into = event.data.subjectId;
@@ -228,19 +185,10 @@ export const followMergedContact = async (event: DeliveredEvent) => {
 
   const merged = payload.data.mergedIds.filter((id) => id !== into);
 
-  await withOrg(orgId, async (tx) => {
-    const touched = (
-      await mapInSequence(merged, async (from) => {
-        await keepMerge(tx, orgId, kind, from, into);
-
-        return moveContact(tx, kind, from, into);
-      })
-    ).flat();
-
-    const targets = new Map(
-      touched.map((target) => [`${target.targetType}:${target.targetId}`, target]),
-    );
-
-    await mapInSequence([...targets.values()], (target) => queueRestate(tx, orgId, target));
-  });
+  await withOrg(orgId, (tx) =>
+    inSequence(merged, async (from) => {
+      await keepMerge(tx, orgId, kind, from, into);
+      await moveContact(tx, kind, from, into);
+    }),
+  );
 };

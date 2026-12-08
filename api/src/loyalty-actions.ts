@@ -3,14 +3,14 @@ import { LOYALTY_ACTIONS, LOYALTY_RECORD_TYPES } from '#/loyalty-manifest.ts';
 
 // Loyalty's automation actions as core's builder shows them (`core.ts` spreads them into the
 // manifest): each one's inputs and what it answers. `modules/loyalty/actions.ts` runs them.
-// Giving points and setting a tier by hand are core's own actions now.
+// Giving points is core's own action (`give_points`).
 
 export const LOYALTY_AUTOMATION_ACTIONS = [
   {
     type: LOYALTY_ACTIONS.earnPoints,
     label: 'Earn loyalty points by a campaign',
     description:
-      'What a deal or POS order earns the run’s customer or company under a score campaign’s earning table, in its core wallet',
+      'What a deal or POS order earns the run’s customer or company under a score campaign’s earning table',
     subject: 'any',
     fields: [
       {
@@ -51,6 +51,60 @@ export const LOYALTY_AUTOMATION_ACTIONS = [
       { key: 'entryId', label: 'Entry', type: 'text' },
       { key: 'points', label: 'Points earned', type: 'number' },
       { key: 'skipped', label: 'Why nothing was earned', type: 'text' },
+    ],
+  },
+  {
+    type: LOYALTY_ACTIONS.setTier,
+    label: 'Set loyalty tier',
+    description: 'A fixed tier, or the tier whose amount band holds the purchase',
+    subject: 'any',
+    fields: [
+      {
+        key: 'programId',
+        label: 'Programme',
+        type: 'plugin_record',
+        recordType: LOYALTY_RECORD_TYPES.program,
+        required: true,
+      },
+      {
+        key: 'tier',
+        label: 'Tier',
+        type: 'plugin_record',
+        recordType: LOYALTY_RECORD_TYPES.tier,
+        dependsOn: 'programId',
+        required: false,
+        description: 'A fixed tier; leave it empty to pick by amount',
+      },
+      {
+        key: 'keepHigherTier',
+        label: 'Keep a higher tier',
+        type: 'boolean',
+        required: false,
+        description: 'An owner whose tier would go down keeps it',
+      },
+      {
+        key: 'bands',
+        label: 'Amount bands',
+        type: 'json',
+        required: false,
+        description:
+          '[{ "tier": "<tier key>", "min": 0, "max": 100000 }]; the higher tier wins where they meet',
+      },
+      {
+        key: 'totalAmount',
+        label: 'Amount',
+        type: 'text',
+        required: false,
+        placeholder: 'Insert data → Amount',
+      },
+      { key: 'startDate', label: 'Bands start', type: 'date', required: false },
+      { key: 'endDate', label: 'Bands end', type: 'date', required: false },
+    ],
+    outputs: [
+      { key: 'changed', label: 'Changed', type: 'boolean' },
+      { key: 'fromTier', label: 'Previous tier', type: 'text' },
+      { key: 'toTier', label: 'New tier', type: 'text' },
+      { key: 'skipped', label: 'Why nothing changed', type: 'text' },
     ],
   },
   {

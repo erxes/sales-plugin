@@ -1,17 +1,18 @@
-import { passCoreError } from '@erxes/plugin-sdk';
-import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { core, permission } from '#/core.ts';
+import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { loyaltySettlements, SETTLED_TARGETS } from '#/db/schema/loyalty.ts';
+import { SALE_TARGETS } from '#/db/schema/loyalty.ts';
+import type { PaymentType } from '#/db/schema/pipelines.ts';
 import { readsCore } from '#/orpc.ts';
 import { Id } from '#/modules/shared.ts';
-import { Owner } from '../schemas.ts';
-import { liveWallet, salesWallets, shareCap, type Wallet } from '../wallets.ts';
+import { liveProgram, type Program, salesPrograms } from '../programs.ts';
+import { PointOwner } from '../schemas.ts';
+import { balanceOf } from './paying.ts';
+import { dealOf, orderOf } from './purchases.ts';
 import { SpendLimit } from './schemas.ts';
+import { rowsOf, type Target as SaleTarget } from './standing.ts';
 
-// What selling screens read of loyalty for one sale: what a wallet may pay of it, by core's
-// quote, with what the sale already pays from the wallet back in it.
+// What selling screens read of loyalty for one sale: what a programme may pay of it.
 
 /** Selling screens read what a customer may earn or spend. */
 export const selling = [
@@ -20,95 +21,68 @@ export const selling = [
   permission('pos_order.change_payments'),
 ] as const;
 
-export const Target = z.object({ targetType: z.enum(SETTLED_TARGETS), targetId: Id });
+export const Target = z.object({ targetType: z.enum(SALE_TARGETS), targetId: Id });
 
-/** What the sale already pays from the wallet for the owner, as core last confirmed it. */
-export const paidOn = async (
-  tx: Tx,
-  target: z.infer<typeof Target>,
-  owner: Owner,
-  walletId: string,
-) => {
-  const [paid] = await tx
-    .select({ points: loyaltySettlements.points, amount: loyaltySettlements.amount })
-    .from(loyaltySettlements)
-    .where(
-      and(
-        eq(loyaltySettlements.targetType, target.targetType),
-        eq(loyaltySettlements.targetId, target.targetId),
-        eq(loyaltySettlements.walletId, walletId),
-        eq(loyaltySettlements.ownerType, owner.ownerType),
-        eq(loyaltySettlements.ownerId, owner.ownerId),
-        eq(loyaltySettlements.direction, 'spend'),
-      ),
-    );
+/** What the sale pays from the programme for the owner now: the points, and the money they pay. */
+export const paidOn = async (tx: Tx, target: SaleTarget, owner: PointOwner, programId: string) => {
+  const row = (await rowsOf(tx, target)).find(
+    (candidate) =>
+      candidate.kind === 'spend' &&
+      candidate.ref === programId &&
+      candidate.ownerType === owner.ownerType &&
+      candidate.ownerId === owner.ownerId,
+  );
 
-  return paid ?? { points: 0, amount: 0 };
+  return { points: row?.points ?? 0, amount: row?.amount ?? 0 };
+};
+
+/** The payment type of the sale's pipeline or POS that pays from the programme. */
+const typeOn = async (tx: Tx, target: SaleTarget, programId: string) => {
+  const record =
+    target.targetType === 'deal'
+      ? await dealOf(tx, target.targetId)
+      : await orderOf(tx, target.targetId);
+
+  return record?.paymentTypes.find((type) => type.programId === programId);
 };
 
 /**
- * The most a sale of `totalAmount` may pay from the wallet: core's quote on what the owner holds,
- * which applies the wallet's rules as its spend and settle do. A sale being edited keeps what it
- * pays from the wallet already, which core's quote can't see, within the share of the sale
- * (`shareCap`). `blocked` says why it may pay nothing more.
+ * The most a sale of `totalAmount` may pay from the programme by its payment type's rules, and
+ * the balance behind it: the owner's in core, with what the sale already pays from it (`paid`).
+ * `blocked` says why it may pay nothing.
  */
 export const spendLimit = async (
   orgId: string,
-  wallet: Wallet,
-  owner: Owner,
-  totalAmount: number,
-  paid: { points: number; amount: number },
+  program: Program,
+  owner: PointOwner,
+  sale: {
+    totalAmount: number;
+    type: PaymentType | undefined;
+    paid: { points: number; amount: number };
+  },
 ): Promise<z.infer<typeof SpendLimit>> => {
-  const loyalty = core.forOrg(orgId).loyalty;
+  const held = await balanceOf(orgId, owner, program.id);
+  const balance = held + sale.paid.points;
+  const common = { programName: program.name, pointValue: program.pointValue, balance };
+  const { minBalance, maxShare } = sale.type ?? {};
 
-  const common = {
-    walletName: wallet.name,
-    pointValue: wallet.pointValue,
-    step: wallet.spendRules.step,
-  };
+  if (minBalance && balance < minBalance) return { ...common, maxAmount: 0, blocked: 'belowMin' };
 
-  if (totalAmount <= 0) {
-    const { data } = await loyalty
-      .balance({ ...owner, walletId: wallet.id })
-      .catch(passCoreError('loyalty'));
+  const share = maxShare ? Math.floor((sale.totalAmount * maxShare) / 100) : sale.totalAmount;
+  const more = Math.max(0, held) * program.pointValue;
+  const maxAmount = Math.max(0, Math.min(share, sale.paid.amount + more));
 
-    const balance = Math.max(0, data[0]?.available ?? 0) + paid.points;
-
-    return { ...common, balance, maxAmount: 0, blocked: 'empty' };
-  }
-
-  const quote = await loyalty
-    .quote({ ...owner, walletId: wallet.id, amount: totalAmount })
-    .catch(passCoreError('loyalty'));
-
-  const balance = quote.available + paid.points;
-
-  // A frozen or closed account, or an archived wallet, takes no payment, kept or new.
-  if (quote.blocked === 'frozen' || quote.blocked === 'closed' || quote.blocked === 'archived') {
-    return { ...common, balance, maxAmount: 0, blocked: quote.blocked };
-  }
-
-  if (!paid.amount)
-    return { ...common, balance, maxAmount: quote.maxAmount, blocked: quote.blocked };
-
-  const maxAmount = Math.min(quote.maxAmount + paid.amount, shareCap(totalAmount, wallet));
-
-  return {
-    ...common,
-    balance,
-    maxAmount,
-    blocked: maxAmount > 0 ? null : (quote.blocked ?? 'maxShare'),
-  };
+  return { ...common, maxAmount, blocked: maxAmount > 0 ? null : 'empty' };
 };
 
-/** The most a deal or POS order may pay with the wallet's points, by its spending rules. */
+/** The most a deal or POS order may pay with the programme's points, by its payment type's rules. */
 const limit = readsCore(...selling)
   .route({
     summary: "Get the most a sale may pay with an owner's points, in the smallest currency unit",
   })
   .input(
-    Owner.extend({
-      walletId: Id,
+    PointOwner.extend({
+      programId: Id,
       totalAmount: z.number().int().min(0).max(1e13),
       target: Target.nullish(),
     }),
@@ -116,14 +90,17 @@ const limit = readsCore(...selling)
   .output(SpendLimit)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const owner = { ownerType: input.ownerType, ownerId: input.ownerId };
-    const wallet = liveWallet(await salesWallets(member.orgId), input.walletId, owner.ownerType);
+    const program = liveProgram(await salesPrograms(member.orgId), input.programId);
     const target = input.target;
 
-    const paid = target
-      ? await inOrg((tx) => paidOn(tx, target, owner, wallet.id))
-      : { points: 0, amount: 0 };
+    const sale = target
+      ? await inOrg(async (tx) => ({
+          paid: await paidOn(tx, target, owner, program.id),
+          type: await typeOn(tx, target, program.id),
+        }))
+      : { paid: { points: 0, amount: 0 }, type: undefined };
 
-    return spendLimit(member.orgId, wallet, owner, input.totalAmount, paid);
+    return spendLimit(member.orgId, program, owner, { ...sale, totalAmount: input.totalAmount });
   });
 
 export const recordPointProcedures = { spendLimit: limit };

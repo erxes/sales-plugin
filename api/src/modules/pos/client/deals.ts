@@ -1,4 +1,4 @@
-import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
+import { paymentProgram } from '#/modules/loyalty/scores/pointPayments.ts';
 import { asc, eq } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { deals } from '#/db/schema/deals.ts';
@@ -56,7 +56,7 @@ const contactOf = (order: Order) =>
  */
 const paymentsOf = (order: Order, types: { type: string; online?: boolean | null }[]) => {
   const taken = new Set(
-    types.filter((type) => !type.online && !paymentWallet(type.type)).map((type) => type.type),
+    types.filter((type) => !type.online && !paymentProgram(type.type)).map((type) => type.type),
   );
 
   const payments: Record<string, number> = { cash: order.cashAmount };

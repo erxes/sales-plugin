@@ -4,7 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { pos } from '#/db/schema/pos.ts';
 import { loyaltyDealRules, loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { columnsOf, notFound } from '#/modules/shared.ts';
-import { assertTiersByHand, liveTiers, liveWallet, type Wallet } from '../wallets.ts';
+import { assertTiersByHand, liveProgram, type Program } from '../programs.ts';
 import { rulesWhere } from './rulePlaces.ts';
 
 export const campaignColumns = columnsOf(loyaltyScoreCampaigns);
@@ -42,27 +42,22 @@ export const earningPlaces = async (tx: Tx, ids: string[]) => {
 };
 
 /**
- * A campaign as members see it: where it earns, and its wallet's name and owner type as core
- * lists it for sales; both null while core no longer does (gone, or not shared with sales).
+ * A campaign as members see it: where it earns, and its programme's name as core lists it for
+ * sales; null while core no longer does (gone, or not shared with sales).
  */
-export const withWallet =
-  (wallets: Wallet[]) =>
-  <T extends { walletId: string }>(campaign: T) => {
-    const wallet = wallets.find((candidate) => candidate.id === campaign.walletId);
+export const withProgram =
+  (programs: Program[]) =>
+  <T extends { programId: string }>(campaign: T) => ({
+    ...campaign,
+    programName: programs.find((program) => program.id === campaign.programId)?.name ?? null,
+  });
 
-    return {
-      ...campaign,
-      walletName: wallet?.name ?? null,
-      ownerType: wallet?.ownerType ?? null,
-    };
-  };
-
-/** The campaign as members see it, with where it earns and its wallet. */
-export const campaignOut = async (tx: Tx, id: string, wallets: Wallet[]) => {
+/** The campaign as members see it, with where it earns and its programme. */
+export const campaignOut = async (tx: Tx, id: string, programs: Program[]) => {
   const campaign = await campaignFor(tx, id);
   const places = await earningPlaces(tx, [id]);
 
-  return withWallet(wallets)({ ...campaign, ...places(id) });
+  return withProgram(programs)({ ...campaign, ...places(id) });
 };
 
 /** The campaign a purchase earns under: only an active one earns; another says so by name. */
@@ -81,20 +76,23 @@ export const activeCampaign = async (tx: Tx, id: string) => {
 const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 /**
- * Tier bands name live tiers of a wallet core lists for sales, at least one. A wallet whose
- * tiers follow a measure in core takes none: a deal or an order setting its tier would undo it.
+ * Tier bands name tiers of a live programme core lists for sales, at least one. A programme whose
+ * tiers follow points earned takes none: core sets them by its thresholds.
  */
-export const assertTierBands = (wallets: Wallet[], walletId: string, bands: { tier: string }[]) => {
-  const wallet = liveWallet(wallets, walletId);
+export const assertTierBands = (
+  programs: Program[],
+  programId: string,
+  bands: { tier: string }[],
+) => {
+  const program = liveProgram(programs, programId);
 
-  assertTiersByHand(wallet);
+  assertTiersByHand(program);
 
   if (!bands.length) throw refuse('Give the tier rule at least one band');
 
-  const tiers = liveTiers(wallet);
-  const unknown = bands.find((band) => !tiers.some((tier) => tier.key === band.tier));
+  const unknown = bands.find((band) => !program.tiers.some((tier) => tier.key === band.tier));
 
-  if (unknown) throw refuse(`"${unknown.tier}" is not a tier of ${wallet.name}`);
+  if (unknown) throw refuse(`"${unknown.tier}" is not a tier of ${program.name}`);
 };
 
 /** Score campaigns a setting names (payment types, a POS) are this organisation's. */

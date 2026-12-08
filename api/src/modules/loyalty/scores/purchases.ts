@@ -4,37 +4,40 @@ import { dealLines, deals } from '#/db/schema/deals.ts';
 import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { notFound } from '#/modules/shared.ts';
-import type { Owner } from '../schemas.ts';
-import { pointsPaid, walletAmounts } from './pointPayments.ts';
+import type { Owner, PointOwner } from '../schemas.ts';
+import { pointsPaid } from './pointPayments.ts';
 import type { Purchase } from './schemas.ts';
 
 // What a deal or a POS order is to loyalty: a purchase (its amounts and items), its owner, and
 // the payments it made with points. Loyalty's own logic reads only what these return.
 
-/**
- * Whose points a deal moves: its customer's in a customer wallet, its company's in a company
- * wallet (`ownerIn`).
- */
-export const dealOwners = (deal: { customerId: string | null; companyId: string | null }) => {
-  const owners: Owner[] = [];
+/** A deal's customer earns its points and pays with theirs; a deal with only a company, its. */
+export const dealOwner = (deal: {
+  customerId: string | null;
+  companyId: string | null;
+}): PointOwner | null => {
+  if (deal.customerId) return { ownerType: 'customer', ownerId: deal.customerId };
 
-  if (deal.customerId) owners.push({ ownerType: 'customer', ownerId: deal.customerId });
-
-  if (deal.companyId) owners.push({ ownerType: 'company', ownerId: deal.companyId });
-
-  return owners;
+  return deal.companyId ? { ownerType: 'company', ownerId: deal.companyId } : null;
 };
 
+/** A deal's customer and company. */
+export const dealContacts = (deal: {
+  customerId: string | null;
+  companyId: string | null;
+}): PointOwner[] => [
+  ...(deal.customerId ? [{ ownerType: 'customer' as const, ownerId: deal.customerId }] : []),
+  ...(deal.companyId ? [{ ownerType: 'company' as const, ownerId: deal.companyId }] : []),
+];
+
 /** An order's buyer, a customer or a company, earns its points and pays with theirs. */
-export const orderOwners = (order: {
+export const orderOwner = (order: {
   buyerType: Owner['ownerType'] | null;
   buyerId: string | null;
-}): Owner[] =>
-  order.buyerType && order.buyerId ? [{ ownerType: order.buyerType, ownerId: order.buyerId }] : [];
-
-/** The record's owner whose points the wallet holds; null when it has none of that type. */
-export const ownerIn = (owners: Owner[], wallet: { ownerType: Owner['ownerType'] }) =>
-  owners.find((owner) => owner.ownerType === wallet.ownerType) ?? null;
+}): PointOwner | null =>
+  (order.buyerType === 'customer' || order.buyerType === 'company') && order.buyerId
+    ? { ownerType: order.buyerType, ownerId: order.buyerId }
+    : null;
 
 /** The deal with its pipeline's payment types and where it stands; undefined once removed. */
 export const dealOf = async (tx: Tx, dealId: string) => {
@@ -215,9 +218,3 @@ export const recordPurchase = async (
 
   return { purchase: NO_PURCHASE, target: null };
 };
-
-/** What the order paid from each wallet. */
-export const orderPointPayments = (order: OrderForPoints) =>
-  [...walletAmounts(order.paidAmounts.map(({ type, amount }) => [type, amount] as const))].map(
-    ([walletId, amount]) => ({ walletId, amount }),
-  );

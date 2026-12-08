@@ -1,3 +1,4 @@
+import { tiersByThreshold } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, asc, eq, gte, isNull, ne, or } from 'drizzle-orm';
 import { permission } from '#/core.ts';
@@ -6,6 +7,7 @@ import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { LOYALTY_RECORD_TYPES } from '#/loyalty-manifest.ts';
 import { runInOrg } from '#/orpc.ts';
+import { salesPrograms } from './programs.ts';
 
 type LoyaltyRecordType = (typeof LOYALTY_RECORD_TYPES)[keyof typeof LOYALTY_RECORD_TYPES];
 
@@ -38,6 +40,29 @@ const campaignRecords = async (tx: Tx, type: LoyaltyRecordType, parent: string) 
 };
 
 /**
+ * Core's live programmes for sales whose tiers sales sets (no thresholds), or a programme's
+ * (`parent`) tiers lowest first; with no `parent` every tier.
+ */
+const programRecords = async (orgId: string, type: LoyaltyRecordType, parent: string) => {
+  const programs = (await salesPrograms(orgId)).filter(
+    (program) =>
+      (parent && type === LOYALTY_RECORD_TYPES.tier ? program.id === parent : !program.archived) &&
+      !tiersByThreshold(program.tiers),
+  );
+
+  if (type === LOYALTY_RECORD_TYPES.program) {
+    return programs.map((program) => ({ value: program.id, label: program.name }));
+  }
+
+  return programs.flatMap((program) =>
+    program.tiers.map((tier) => ({
+      value: tier.key,
+      label: parent ? tier.name : `${program.name} · ${tier.name}`,
+    })),
+  );
+};
+
+/**
  * Voucher campaigns that give vouchers now or will, by title: active, with neither their end nor
  * their finish date of use passed. One that has not started yet is there, so an automation can
  * be ready for it.
@@ -59,8 +84,8 @@ const voucherCampaignRecords = (tx: Tx) => {
 };
 
 /**
- * The choices of the loyalty actions' inputs: score campaigns and their earning rows, and voucher
- * campaigns. Wallets and tiers are core's, which its own actions pick.
+ * The choices of the loyalty actions' inputs: core's programmes and their tiers ("Programme ·
+ * Tier" with no `parent`), score campaigns and their earning rows, and voucher campaigns.
  */
 export const loyaltyRecords = (member: PluginMember, type: LoyaltyRecordType, parent: string) => {
   if (type === LOYALTY_RECORD_TYPES.voucherCampaign) {
@@ -69,7 +94,14 @@ export const loyaltyRecords = (member: PluginMember, type: LoyaltyRecordType, pa
       : Promise.resolve([]);
   }
 
-  return member.can(permission('loyalty.view')) || member.can(permission('loyalty_campaign.manage'))
+  if (
+    !member.can(permission('loyalty.view')) &&
+    !member.can(permission('loyalty_campaign.manage'))
+  ) {
+    return Promise.resolve([]);
+  }
+
+  return type === LOYALTY_RECORD_TYPES.campaign || type === LOYALTY_RECORD_TYPES.earnRow
     ? runInOrg(member.orgId, (tx) => campaignRecords(tx, type, parent))
-    : Promise.resolve([]);
+    : programRecords(member.orgId, type, parent);
 };

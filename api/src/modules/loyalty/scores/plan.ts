@@ -1,54 +1,55 @@
 import type { Tx } from '#/db/client.ts';
+import type { PaymentType } from '#/db/schema/pipelines.ts';
 import type { TierBand } from '#/db/schema/scores.ts';
-import type { Owner } from '../schemas.ts';
+import type { PointOwner } from '../schemas.ts';
 import {
+  dealContacts,
   dealOf,
-  dealOwners,
+  dealOwner,
   dealPurchase,
   madeByOrder,
   orderOf,
-  orderOwners,
-  orderPointPayments,
+  orderOwner,
   orderPurchase,
 } from './purchases.ts';
-import { walletAmounts } from './pointPayments.ts';
+import { programAmounts } from './pointPayments.ts';
 import { dealRules, pointsAt, tierAt } from './rules.service.ts';
 import type { Purchase } from './schemas.ts';
-import type { Target } from './settlements.ts';
+import type { Target } from './standing.ts';
 
 // What a deal or POS order stands for in loyalty now, read from the record alone: whose points,
-// what it pays from each wallet, the campaigns it earns under, the tier its amount sets. The
+// what it pays from each programme, the campaigns it earns under, the tier its amount sets. The
 // record is the source of truth: a restate makes core match this.
 
 export interface Plan {
-  /**
-   * Whose points, one per owner type: a deal's customer and company, an order's buyer. A key
-   * moves the points of the one its wallet holds (`ownerIn`).
-   */
-  owners: Owner[];
+  /** Whose points: a deal's customer, else its company; an order's buyer. */
+  owner: PointOwner | null;
+  /** Every contact the record has: what one of them earned stands, as an automation earned it. */
+  contacts: PointOwner[];
   /** It stands for nothing now: at a refund stage, returned, unpaid, or gone. */
   cleared: boolean;
-  /**
-   * A POS order not pushed paid yet: the points its till took are the till's until it pushes the
-   * sale or gives them back, or until `TILL_HOLD_MS` passes.
-   */
-  atTill: boolean;
-  /** Money it pays from each wallet. */
-  spends: { walletId: string; amount: number }[];
-  /** The sale's total, which a wallet's share rule reads. */
+  /** The record is gone. */
+  gone: boolean;
+  /** Money it pays from each programme. */
+  spends: { programId: string; amount: number }[];
+  /** Its pipeline's or POS's payment types, whose rules say what points may pay. */
+  types: PaymentType[];
+  /** The sale's total, which a payment type's share rule reads. */
   totalAmount: number;
   /** The campaigns it earns under where it stands; others it earned stand as they are. */
   earns: string[];
   purchase: Purchase;
-  /** The tier its amount sets, by bands of a wallet's tiers. */
-  tier: { walletId: string; bands: TierBand[]; onlyUpgrade: boolean } | null;
+  /** The tier its amount sets, by bands of a programme's tiers. */
+  tier: { programId: string; bands: TierBand[]; onlyUpgrade: boolean } | null;
 }
 
 const GONE: Plan = {
-  owners: [],
+  owner: null,
+  contacts: [],
   cleared: true,
-  atTill: false,
+  gone: true,
   spends: [],
+  types: [],
   totalAmount: 0,
   earns: [],
   purchase: { totalAmount: 0, paidAmount: 0, items: [] },
@@ -56,12 +57,11 @@ const GONE: Plan = {
 };
 
 const amountsOf = (payments: Iterable<readonly [string, number]>) =>
-  [...walletAmounts(payments)].map(([walletId, amount]) => ({ walletId, amount }));
+  [...programAmounts(payments)].map(([programId, amount]) => ({ programId, amount }));
 
 /**
- * A deal: its customer pays and earns, or its company in a company wallet; its stage's rules say
- * what it earns or takes back. A deal a POS order made earns nothing and sets no tier: the order
- * earned for the purchase.
+ * A deal: its stage's rules say what it earns or takes back. A deal a POS order made earns nothing
+ * and sets no tier: the order earned for the purchase.
  */
 const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const deal = await dealOf(tx, dealId);
@@ -74,34 +74,39 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const earning = !(await madeByOrder(tx, dealId));
 
   return {
-    owners: dealOwners(deal),
+    owner: dealOwner(deal),
+    contacts: dealContacts(deal),
     cleared: at.refunds,
-    atTill: false,
+    gone: false,
     spends: amountsOf(Object.entries(deal.payments)),
+    types: deal.paymentTypes,
     totalAmount: deal.totalAmount,
     earns: earning ? at.earns : [],
     purchase: await dealPurchase(tx, deal),
     tier:
-      earning && tierRule?.walletId
-        ? { walletId: tierRule.walletId, bands: tierRule.bands, onlyUpgrade: tierRule.onlyUpgrade }
+      earning && tierRule?.programId
+        ? {
+            programId: tierRule.programId,
+            bands: tierRule.bands,
+            onlyUpgrade: tierRule.onlyUpgrade,
+          }
         : null,
   };
 };
 
-/**
- * A POS order once paid: its buyer pays and earns under its POS's campaign; a return clears it.
- * One not pushed yet is at its till, under the id it takes once pushed (`tillOrderId`).
- */
+/** A POS order once paid: its buyer earns under its POS's campaign; a return clears it. */
 const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
   const order = await orderOf(tx, orderId);
 
-  if (!order) return { ...GONE, atTill: true };
+  if (!order) return GONE;
 
   return {
-    owners: orderOwners(order),
+    owner: orderOwner(order),
+    contacts: [orderOwner(order)].filter((owner) => owner !== null),
     cleared: !order.paidAt || order.status === 'return',
-    atTill: !order.paidAt,
-    spends: orderPointPayments(order),
+    gone: false,
+    spends: amountsOf(order.paidAmounts.map(({ type, amount }) => [type, amount] as const)),
+    types: order.paymentTypes,
     totalAmount: order.totalAmount,
     earns: order.earnCampaignId ? [order.earnCampaignId] : [],
     purchase: await orderPurchase(tx, order),
@@ -114,4 +119,4 @@ export const planOf = (tx: Tx, target: Target) =>
 
 /** What the record pays with points now: nothing without an owner, or once it stands cleared. */
 export const spendsOf = (plan: Plan) =>
-  plan.owners.length && !plan.cleared ? plan.spends.filter((spend) => spend.amount > 0) : [];
+  plan.owner && !plan.cleared ? plan.spends.filter((spend) => spend.amount > 0) : [];

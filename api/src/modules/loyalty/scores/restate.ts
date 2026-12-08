@@ -1,158 +1,202 @@
+import { tiersByThreshold } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
-import { inArray } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
+import { loyaltySalePoints } from '#/db/schema/loyalty.ts';
 import { logger } from '#/logger.ts';
-import { mapInSequence } from '#/modules/shared.ts';
-import type { Owner } from '../schemas.ts';
-import { keepRuleTier, lastRuleTier, setOwnerTier } from '../tiers.ts';
-import { pointsPaying, salesWallets, type Wallet } from '../wallets.ts';
+import { inSequence } from '#/modules/shared.ts';
+import { type Program, salesPrograms } from '../programs.ts';
+import type { PointOwner } from '../schemas.ts';
+import { setOwnerTier } from '../tiers.ts';
 import { tierForPurchase } from './bands.ts';
 import { activeCampaign } from './campaigns.service.ts';
 import { type EarnRequest, evaluateEarn, prepareCampaignEarn } from './earn.ts';
 import { type Plan, planOf, spendsOf } from './plan.ts';
-import { ownerIn } from './purchases.ts';
 import {
-  committedOf,
-  dropLeases,
-  keyOf,
-  LEASE_MS,
-  lockOwners,
-  noteRefusal,
-  type Settlement,
-  type SettleKey,
-  settleKey,
-  settlementsOf,
+  keepRow,
+  type PointsRow,
+  rowsOf,
+  settle,
   type Target,
-  TILL_HOLD_MS,
-  underRecordLock,
-  type Wanted,
-} from './settlements.ts';
-import { tillPointsReturned } from './tillHolds.ts';
+  underPointsLock,
+} from './standing.ts';
 
-// Restating a record: core is made to match what the record stands for now (`plan.ts`). Each
-// key core's settle knows (wallet, owner, direction, campaign) is set to what the record wants;
-// keys the record no longer has go to zero. Payments come first (`rank`).
+// Restating a record: what it stands for now (`plan.ts`) is kept row by row, then core is made to
+// match (`standing.ts`). A record's points follow its owner: a payment of another owner goes back,
+// and so does an earning of a contact the record no longer has. Earnings under a campaign its stage
+// no longer names stand, as earned points stay until a refund stage takes them back.
 
-export interface RestateOptions {
-  /** Also the payments a save leased just now: that save failed. */
-  force?: boolean;
-  /** Payments only: what a save put in core before it failed goes back. */
-  spendsOnly?: boolean;
-}
-
-interface Want {
-  key: SettleKey;
-  wanted: Wanted;
-  /** Why core can't be asked: the wallet is gone from what core lists for sales. */
-  unpayable?: string;
-}
-
-/** What a payment from a wallet core no longer lists for sales keeps on its key. */
-export const GONE_WALLET =
-  'This loyalty wallet is gone from erxes, or no longer lists Sales: pay another way, or add Sales to it in Settings › Loyalty';
-
-const sameOwner = (row: Pick<Settlement, 'ownerType' | 'ownerId'>, owner: Owner | null) =>
+const isOwner = (row: Pick<PointsRow, 'ownerType' | 'ownerId'>, owner: PointOwner | null) =>
   owner !== null && row.ownerType === owner.ownerType && row.ownerId === owner.ownerId;
 
-const keyOfRow = (row: Settlement): SettleKey => ({
-  targetType: row.targetType,
-  targetId: row.targetId,
-  walletId: row.walletId,
-  ownerType: row.ownerType,
-  ownerId: row.ownerId,
-  direction: row.direction,
-  ruleRef: row.ruleRef,
-});
+/**
+ * What a payment of `amount` from the programme costs when it stood at `stood` (points paying an
+ * amount). The part still paid keeps the price it was paid at; a raise pays the rest at the
+ * programme's point value now, rounded up to a whole point. Null: its programme is gone from what
+ * core lists for sales, so only an unchanged payment has a price.
+ */
+export const pointsPaying = (
+  stood: { points: number; amount: number },
+  amount: number,
+  program: Pick<Program, 'pointValue'> | undefined,
+) => {
+  if (amount === stood.amount) return stood.points;
+
+  if (amount < stood.amount) {
+    const share = BigInt(stood.points) * BigInt(amount);
+    const whole = BigInt(stood.amount);
+
+    return Number((share + whole - 1n) / whole);
+  }
+
+  if (!program) return null;
+
+  return stood.points + Math.ceil((amount - stood.amount) / program.pointValue);
+};
 
 /**
- * What the record pays from each wallet, in the wallet's points: priced from what its key stood at
- * for the record as committed (`pointsPaying`), so a payment keeps what it cost, a lowered one
- * gives back the part taken off at that price, and only a raise pays at the wallet's price now.
+ * Keeps what the record pays from each programme, for its owner; what it no longer pays, or paid
+ * for another owner, wants nothing. Answers the payments it raised.
  */
-const wantedSpends = (target: Target, plan: Plan, wallets: Wallet[], known: Settlement[]): Want[] =>
-  spendsOf(plan).flatMap((spend) => {
-    const wallet = wallets.find((candidate) => candidate.id === spend.walletId);
-
-    const paidBy = known.find(
-      (row) => row.direction === 'spend' && row.walletId === spend.walletId,
-    );
-
-    // A wallet core no longer lists keeps the owner that paid from it. A record with no owner of
-    // the wallet's type now (core deleted the contact) leaves the payment as it stands.
-    const owner = wallet
-      ? ownerIn(plan.owners, wallet)
-      : paidBy
-        ? { ownerType: paidBy.ownerType, ownerId: paidBy.ownerId }
-        : (plan.owners[0] ?? null);
-
-    if (!owner) return [];
-
-    const key: SettleKey = {
-      ...target,
-      walletId: spend.walletId,
-      ...owner,
-      direction: 'spend',
-      ruleRef: '',
-    };
-
-    const row = known.find((candidate) => keyOf(keyOfRow(candidate)) === keyOf(key));
-
-    const wanted = {
-      points: pointsPaying(committedOf(row), spend.amount, wallet),
-      amount: spend.amount,
-      totalAmount: plan.totalAmount,
-    };
-
-    return [wallet ? { key, wanted } : { key, wanted, unpayable: GONE_WALLET }];
-  });
-
-/**
- * What the record earns under each campaign where it stands, on the basis each key first earned
- * with; a campaign that can't, is skipped. Reads on `tx`, which holds the record's lock.
- */
-const wantedEarns = async (
+export const keepSpends = async (
   tx: Tx,
   orgId: string,
   target: Target,
-  { plan, known, earnWallets }: Standing,
-  wallets: Wallet[],
+  plan: Plan,
+  programs: Program[],
 ) => {
-  if (plan.cleared) return [];
+  const rows = (await rowsOf(tx, target)).filter((row) => row.kind === 'spend');
+  const spends = spendsOf(plan);
+  const owner = plan.owner;
+  const raised: { programId: string; amount: number; points: number; stood: number }[] = [];
 
-  const earned = await mapInSequence(plan.earns, async (campaignId) => {
-    const wallet = wallets.find((candidate) => candidate.id === earnWallets.get(campaignId));
-    // A wallet core no longer lists fails in `prepareCampaignEarn`, which says why.
-    const owner = wallet ? ownerIn(plan.owners, wallet) : (plan.owners[0] ?? null);
+  if (owner) {
+    await inSequence(spends, async (spend) => {
+      const row = rows.find(
+        (candidate) => candidate.ref === spend.programId && isOwner(candidate, owner),
+      );
 
-    if (!owner) return [];
+      const stood = { points: row?.points ?? 0, amount: row?.amount ?? 0 };
+      const program = programs.find((candidate) => candidate.id === spend.programId);
+      const points = pointsPaying(stood, spend.amount, program);
 
-    const kept = known.find(
-      (row) => row.direction === 'earn' && row.ruleRef === campaignId && sameOwner(row, owner),
-    );
+      if (points === null) {
+        logger.warn({ orgId, ...target, programId: spend.programId }, 'points payment not priced');
 
-    const request: EarnRequest = {
-      campaignId,
-      owner,
-      purchase: plan.purchase,
-      target,
-      basis: kept?.earnBasis ?? null,
-    };
+        return;
+      }
+
+      if (points > stood.points) raised.push({ ...spend, points, stood: stood.points });
+
+      await keepRow(
+        tx,
+        orgId,
+        target,
+        { kind: 'spend', ref: spend.programId, ...owner },
+        { programId: spend.programId, points, amount: spend.amount },
+      );
+    });
+  }
+
+  const paying = (row: PointsRow) =>
+    isOwner(row, owner) && spends.some((spend) => spend.programId === row.ref);
+
+  await inSequence(
+    rows.filter((row) => !paying(row) && row.points > 0),
+    (row) => keepRow(tx, orgId, target, row, { programId: row.programId, points: 0, amount: 0 }),
+  );
+
+  return raised;
+};
+
+/**
+ * One restate of an owner's first purchases at a time until it commits, so the second sees what
+ * the first earned.
+ */
+const lockOwner = (tx: Tx, owner: PointOwner) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`sales.loyalty_owner:${owner.ownerType}:${owner.ownerId}`}, 0))`,
+  );
+
+/** What the record earns under one campaign now, on the basis it first earned with. */
+const earnUnder = async (
+  tx: Tx,
+  orgId: string,
+  target: Target,
+  {
+    plan,
+    owner,
+    programs,
+    row,
+  }: { plan: Plan; owner: PointOwner; programs: Program[]; row: PointsRow | undefined },
+  campaignId: string,
+) => {
+  const campaign = await activeCampaign(tx, campaignId);
+
+  if (!row && campaign.earnTable.rows.some((earnRow) => earnRow.conditions.firstPurchase)) {
+    await lockOwner(tx, owner);
+  }
+
+  const request: EarnRequest = {
+    campaignId,
+    owner,
+    purchase: plan.purchase,
+    target,
+    basis: row?.basis ?? null,
+  };
+
+  const prepared = await prepareCampaignEarn(orgId, campaign, request, programs);
+
+  return { program: prepared.program, earned: await evaluateEarn(tx, request, prepared) };
+};
+
+/**
+ * Keeps what the record earns under each campaign where it stands; a contact it no longer has, or
+ * a record that stands for nothing now, earns nothing. A campaign that can't earn (not active,
+ * its programme gone or archived) leaves what stood, and says why in the log.
+ */
+const keepEarns = async (
+  tx: Tx,
+  orgId: string,
+  target: Target,
+  plan: Plan,
+  programs: Program[],
+) => {
+  const rows = (await rowsOf(tx, target)).filter((row) => row.kind === 'earn');
+  const owner = plan.cleared ? null : plan.owner;
+  const kept = plan.cleared ? [] : plan.contacts;
+
+  await inSequence(
+    rows.filter((row) => !kept.some((contact) => isOwner(row, contact)) && row.points > 0),
+    (row) => keepRow(tx, orgId, target, row, { programId: row.programId, points: 0, amount: 0 }),
+  );
+
+  if (!owner) return;
+
+  await inSequence(plan.earns, async (campaignId) => {
+    const row = rows.find((candidate) => candidate.ref === campaignId && isOwner(candidate, owner));
 
     try {
-      const campaign = await activeCampaign(tx, campaignId);
-      const prepared = await prepareCampaignEarn(orgId, campaign, request, wallets);
-      const { points, amount, basis } = await evaluateEarn(tx, request, prepared);
+      const { program, earned } = await earnUnder(
+        tx,
+        orgId,
+        target,
+        { plan, owner, programs, row },
+        campaignId,
+      );
 
-      const key: SettleKey = {
-        ...target,
-        walletId: prepared.wallet.id,
-        ...owner,
-        direction: 'earn',
-        ruleRef: campaignId,
-      };
-
-      return [{ key, wanted: { points, amount: points ? amount : 0, basis } }];
+      await keepRow(
+        tx,
+        orgId,
+        target,
+        { kind: 'earn', ref: campaignId, ...owner },
+        {
+          programId: program.id,
+          points: earned.points,
+          amount: earned.amount,
+          basis: earned.basis ?? row?.basis ?? null,
+        },
+      );
     } catch (error) {
       if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 
@@ -160,235 +204,93 @@ const wantedEarns = async (
         { err: error, orgId, ...target, campaignId },
         'campaign earns the record nothing',
       );
-
-      return [];
     }
   });
-
-  return earned.flat();
-};
-
-/**
- * Whether a key the record no longer wants stands as it is. An earning of the same owner under a
- * campaign its stage no longer names stands, as earned points stay until a refund stage takes them
- * back. A key whose owner core deleted stands until the record is cleared: the sale still happened
- * and was paid as it was. Of an owner a member took off, the payment stands while the record still
- * pays from its wallet, and the earning goes.
- */
-const stands = (plan: Plan, row: Settlement, spendsOnly: boolean) => {
-  if (row.direction === 'earn' && spendsOnly) return true;
-
-  if (plan.cleared) return false;
-
-  const owner = ownerIn(plan.owners, row);
-
-  if (owner) return row.direction === 'earn' && sameOwner(row, owner);
-
-  if (row.ownerDeletedAt) return true;
-
-  return (
-    row.direction === 'spend' &&
-    plan.spends.some((spend) => spend.walletId === row.walletId && spend.amount > 0)
-  );
-};
-
-/** The keys the record stands at that it no longer wants and that don't stand: they go to zero. */
-const leftBehind = (
-  plan: Plan,
-  known: Settlement[],
-  wanted: Map<string, Want>,
-  spendsOnly: boolean,
-) =>
-  known.flatMap((row): Want[] =>
-    wanted.has(keyOf(keyOfRow(row))) || stands(plan, row, spendsOnly)
-      ? []
-      : [{ key: keyOfRow(row), wanted: { points: 0, amount: 0 } }],
-  );
-
-/**
- * Payments first, freed points before taken ones, then earnings: a record never pays with what
- * it earns itself, as refunding it would take them back from the payment. Earnings taken back
- * come last: they never fail, at worst leaving debt.
- */
-const rank = (want: Want, known: Settlement | undefined) => {
-  const up = want.wanted.points > (known?.points ?? 0);
-  const spend = want.key.direction === 'spend';
-
-  return spend ? (up ? 1 : 0) : up ? 2 : 3;
 };
 
 /**
  * The tier the record's amount sets, keeping a higher one where the rule says so. Set once per
- * tier the record sets: a restate that sets the same again leaves a tier a member set by hand.
+ * tier the record sets: a restate that would set the same again leaves a tier a member set by
+ * hand since. A programme whose tiers follow points earned is core's to set.
  */
-const applyTier = async (tx: Tx, orgId: string, target: Target, plan: Plan, wallets: Wallet[]) => {
+const applyTier = async (
+  tx: Tx,
+  orgId: string,
+  target: Target,
+  plan: Plan,
+  programs: Program[],
+) => {
   const rule = plan.tier;
-  const wallet = wallets.find((candidate) => candidate.id === rule?.walletId);
-  const owner = wallet ? ownerIn(plan.owners, wallet) : null;
+  const owner = plan.owner;
+  const program = programs.find((candidate) => candidate.id === rule?.programId);
 
-  if (!owner || !rule || plan.cleared || !wallet || wallet.tierMeasure) return;
+  if (!rule || !owner || plan.cleared || !program || program.archived) return;
 
-  const outcome = tierForPurchase(wallet.tiers, rule, plan.purchase.totalAmount);
+  if (tiersByThreshold(program.tiers)) return;
+
+  const outcome = tierForPurchase(program.tiers, rule, plan.purchase.totalAmount);
 
   if ('skip' in outcome) return;
 
-  const key = { ...target, walletId: wallet.id, ...owner };
-  const last = await lastRuleTier(tx, key);
+  const key = { kind: 'tier' as const, ref: program.id, ...owner };
 
-  if (last && last.tier === outcome.tier) return;
+  const [row] = (await rowsOf(tx, target)).filter(
+    (candidate) =>
+      candidate.kind === 'tier' && candidate.ref === program.id && isOwner(candidate, owner),
+  );
+
+  if (row?.tier === outcome.tier) return;
 
   try {
-    await setOwnerTier(orgId, {
-      wallet,
-      owner,
-      tier: outcome.tier,
-      onlyUp: rule.onlyUpgrade,
-      target,
-    });
-
-    await keepRuleTier(tx, orgId, key, outcome.tier);
+    await setOwnerTier(orgId, { program, owner, tier: outcome.tier, onlyUp: rule.onlyUpgrade });
+    await keepRow(tx, orgId, target, key, { programId: program.id, tier: outcome.tier });
   } catch (error) {
     if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 
-    logger.warn({ err: error, orgId, ...target, walletId: wallet.id }, 'tier not set');
+    logger.warn({ err: error, orgId, ...target, programId: program.id }, 'tier not set');
   }
 };
 
-/**
- * What stands first, then the record: a save releases its leases in the transaction that changes
- * the record, so a released lease is never read with the record from before it. With the wallet
- * of each campaign the record earns under, whose owner type picks the owner, and the campaigns
- * that give a first purchase more.
- */
-const standingOf = async (tx: Tx, target: Target) => {
-  const known = await settlementsOf(tx, target);
+/** Whether working out the rows asks core for its programmes. */
+const asksPrograms = (plan: Plan) =>
+  Boolean(plan.owner) &&
+  !plan.cleared &&
+  (plan.spends.length > 0 || plan.earns.length > 0 || plan.tier !== null);
+
+/** `restate` on `tx`, which holds the record's lock. */
+const restateLocked = async (tx: Tx, orgId: string, target: Target) => {
   const plan = await planOf(tx, target);
-  const c = loyaltyScoreCampaigns;
+  const programs = asksPrograms(plan) ? await salesPrograms(orgId) : [];
 
-  const campaigns = plan.earns.length
-    ? await tx
-        .select({ id: c.id, walletId: c.walletId, earnTable: c.earnTable })
-        .from(c)
-        .where(inArray(c.id, plan.earns))
-    : [];
+  await keepSpends(tx, orgId, target, plan, programs);
+  await keepEarns(tx, orgId, target, plan, programs);
+  await settle(tx, orgId, target);
+  await applyTier(tx, orgId, target, plan, programs);
 
-  return {
-    plan,
-    known,
-    earnWallets: new Map(campaigns.map((campaign) => [campaign.id, campaign.walletId])),
-    firstPurchases: campaigns.flatMap(({ id, earnTable }) =>
-      earnTable.rows.some((row) => row.conditions.firstPurchase) ? [id] : [],
-    ),
-  };
-};
-
-type Standing = Awaited<ReturnType<typeof standingOf>>;
-
-/**
- * Whether the restate takes over a leased key: its save owns it for `LEASE_MS`, a till for
- * `TILL_HOLD_MS` while the sale is at the till; past that, or forced, it is the restate's. Core is
- * asked again, as it may hold more than the row says (a save paid it and core's answer was lost);
- * settling is state based, so it moves only what differs.
- */
-const takenOver = (plan: Plan, options: RestateOptions, now: number) => {
-  const owned = plan.atTill ? TILL_HOLD_MS : LEASE_MS;
-
-  return (row: Settlement) =>
-    row.wantedAt !== null && (Boolean(options.force) || now - row.wantedAt.getTime() >= owned);
-};
-
-/** Sets one key in core; the points of a sale still at its till that go back are told. */
-const settleChange = async (
-  tx: Tx,
-  orgId: string,
-  plan: Plan,
-  row: Settlement | undefined,
-  { key, wanted, unpayable }: Want,
-) => {
-  if (unpayable) {
-    await noteRefusal(tx, orgId, key, unpayable);
-
-    return;
-  }
-
-  const { refused, points } = await settleKey(tx, orgId, key, wanted);
-
-  if (refused) {
-    logger.warn({ err: refused, orgId, ...key }, 'core refused the record’s points');
-
-    return;
-  }
-
-  // A sale still at its till wants nothing: what its till took went back.
-  if (plan.atTill && row && row.points > 0 && points === 0) {
-    await tillPointsReturned(tx, orgId, row);
+  // A record that is gone sets no tier again.
+  if (plan.gone) {
+    await tx
+      .delete(loyaltySalePoints)
+      .where(
+        and(
+          eq(loyaltySalePoints.targetType, target.targetType),
+          eq(loyaltySalePoints.targetId, target.targetId),
+          eq(loyaltySalePoints.kind, 'tier'),
+        ),
+      );
   }
 };
 
 /**
- * Whether the record decides it is an owner's first purchase now: it earns under a campaign that
- * gives one more, and hasn't earned there with the basis that decided it.
+ * Makes core match the record now. A refusal is logged and the rest go on; core out of reach
+ * throws, so the job that called it runs again. One at a time per record (`underPointsLock`).
+ * Call it outside a transaction.
  */
-const decidesFirstPurchase = ({ plan, known, firstPurchases }: Standing) =>
-  firstPurchases.some(
-    (campaignId) =>
-      !known.some((row) => row.direction === 'earn' && row.ruleRef === campaignId && row.earnBasis),
-  ) && !plan.cleared;
+export const restate = (orgId: string, target: Target) =>
+  underPointsLock(orgId, target, (tx) => restateLocked(tx, orgId, target));
 
-/** `restate` under the record's lock, reading and writing on `tx`, which holds it. */
-const restateLocked = async (tx: Tx, orgId: string, target: Target, options: RestateOptions) => {
-  const standing = await standingOf(tx, target);
-  const { plan, known } = standing;
-
-  // Two first purchases of an owner restated at once: the second sees what the first earned.
-  if (!options.spendsOnly && decidesFirstPurchase(standing)) await lockOwners(tx, plan.owners);
-
-  const asks = plan.owners.length > 0 && (spendsOf(plan).length || plan.earns.length || plan.tier);
-
-  const wallets = asks ? await salesWallets(orgId) : [];
-  const earns = options.spendsOnly ? [] : await wantedEarns(tx, orgId, target, standing, wallets);
-
-  const wanted = new Map<string, Want>(
-    [...wantedSpends(target, plan, wallets, known), ...earns].map((want) => [
-      keyOf(want.key),
-      want,
-    ]),
-  );
-
-  const knownOf = (key: SettleKey) => known.find((row) => keyOf(keyOfRow(row)) === keyOf(key));
-  const overtakes = takenOver(plan, options, Date.now());
-
-  const changes = [
-    ...wanted.values(),
-    ...leftBehind(plan, known, wanted, Boolean(options.spendsOnly)),
-  ]
-    .filter(({ key, wanted: want }) => {
-      const row = knownOf(key);
-
-      if (row?.wantedAt) return overtakes(row);
-
-      return !row || row.points !== want.points || row.amount !== want.amount || row.error !== null;
-    })
-    .toSorted((a, b) => rank(a, knownOf(a.key)) - rank(b, knownOf(b.key)));
-
-  await mapInSequence(changes, (change) =>
-    settleChange(tx, orgId, plan, knownOf(change.key), change),
-  );
-
-  await dropLeases(
-    tx,
-    known.flatMap((row) =>
-      row.wantedAt && overtakes(row) ? [{ key: keyOfRow(row), wantedAt: row.wantedAt }] : [],
-    ),
-  );
-
-  if (!options.spendsOnly) await applyTier(tx, orgId, target, plan, wallets);
-};
-
-/**
- * Makes core match the record. A refusal stays on its key (`error`) and the rest go on; core out
- * of reach throws, so the job that called it runs again. One at a time per record, on the one
- * connection that holds its lock (`underRecordLock`). Call it outside a transaction.
- */
-export const restate = (orgId: string, target: Target, options: RestateOptions = {}) =>
-  underRecordLock(orgId, target, (tx) => restateLocked(tx, orgId, target, options));
+/** `restate`, logging a failure: what core stands at waits for the record's next job. */
+export const restateQuietly = (orgId: string, target: Target) =>
+  restate(orgId, target).catch((error: unknown) => {
+    logger.error({ err: error, orgId, ...target }, 'loyalty points not restated');
+  });

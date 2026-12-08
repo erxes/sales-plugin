@@ -7,7 +7,7 @@ import type { OwnerType } from '#/db/schema/loyalty.ts';
 import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { columnsOf, notFound } from '#/modules/shared.ts';
 import { notIssuing } from '../vouchers/terms.ts';
-import { assertTiersByHand, liveTiers, liveWallet, type Wallet } from '../wallets.ts';
+import { assertTiersByHand, liveProgram, type Program } from '../programs.ts';
 import type { Audience, AssignmentFields } from './schemas.ts';
 
 // What an assignment may hold and how its status moves: draft → active → done, paused back to
@@ -63,15 +63,20 @@ export const audienceValues = (fields: Audience) => {
   };
 };
 
-export const liveTier = (wallet: Pick<Wallet, 'tiers'>, key: string) =>
-  liveTiers(wallet).find((tier) => tier.key === key);
+export const liveTier = (program: Pick<Program, 'tiers'>, key: string) =>
+  program.tiers.find((tier) => tier.key === key);
 
 /**
- * The core wallet a points or tier reward goes into, from `wallets`: listed for sales, live,
- * and holding the owners' type.
+ * The core programme a points or tier reward goes into, from `programs`: listed for sales, and
+ * live. Only customers and companies hold points.
  */
-export const rewardWallet = (wallets: Wallet[], walletId: string, ownerType: OwnerType) =>
-  liveWallet(wallets, walletId, ownerType);
+export const rewardProgram = (programs: Program[], programId: string, ownerType: OwnerType) => {
+  if (ownerType === 'user') {
+    throw badRequest('Team members hold no points: give them a coupon or a voucher');
+  }
+
+  return liveProgram(programs, programId);
+};
 
 /**
  * The campaign a coupon reward draws from: one that makes a code for each owner. `live` also
@@ -125,10 +130,10 @@ export const rewardVoucherCampaign = async (tx: Tx, campaignId: string, at: Date
   return campaign;
 };
 
-/** What each owner gets, as the row keeps it, checked against its wallet or campaign. */
-const rewardValues = async (tx: Tx, fields: AssignmentFields, wallets: Wallet[]) => {
+/** What each owner gets, as the row keeps it, checked against its programme or campaign. */
+const rewardValues = async (tx: Tx, fields: AssignmentFields, programs: Program[]) => {
   const none = {
-    walletId: null,
+    programId: null,
     points: null,
     couponCampaignId: null,
     voucherCampaignId: null,
@@ -153,21 +158,25 @@ const rewardValues = async (tx: Tx, fields: AssignmentFields, wallets: Wallet[])
     return { ...none, reward: fields.reward, voucherCampaignId: campaign.id };
   }
 
-  const wallet = rewardWallet(wallets, need(fields.walletId, 'Pick a wallet'), fields.ownerType);
+  const program = rewardProgram(
+    programs,
+    need(fields.programId, 'Pick a programme'),
+    fields.ownerType,
+  );
 
   if (fields.reward === 'points') {
     const points = need(fields.points, 'Points must be more than zero');
 
-    return { ...none, reward: fields.reward, walletId: wallet.id, points };
+    return { ...none, reward: fields.reward, programId: program.id, points };
   }
 
-  assertTiersByHand(wallet);
+  assertTiersByHand(program);
 
   const tier = need(fields.tier, 'Pick a tier');
 
-  if (!liveTier(wallet, tier)) throw badRequest(`"${tier}" is not a tier of ${wallet.name}`);
+  if (!liveTier(program, tier)) throw badRequest(`"${tier}" is not a tier of ${program.name}`);
 
-  return { ...none, reward: fields.reward, walletId: wallet.id, tier };
+  return { ...none, reward: fields.reward, programId: program.id, tier };
 };
 
 /** When it runs: once, now or at `runAt`; or daily for a segment, until `endsAt`. */
@@ -186,12 +195,12 @@ const scheduleValues = (fields: AssignmentFields) => {
   return { schedule: fields.schedule, runAt: fields.runAt, endsAt: fields.endsAt };
 };
 
-/** The columns a save writes; `wallets` are core's for sales, for a points or tier reward. */
-export const assignmentValues = async (tx: Tx, fields: AssignmentFields, wallets: Wallet[]) => ({
+/** The columns a save writes; `programmes` are core's for sales, for a points or tier reward. */
+export const assignmentValues = async (tx: Tx, fields: AssignmentFields, programs: Program[]) => ({
   title: fields.title,
   description: fields.description,
   ...audienceValues(fields),
-  ...(await rewardValues(tx, fields, wallets)),
+  ...(await rewardValues(tx, fields, programs)),
   ...scheduleValues(fields),
 });
 
@@ -200,7 +209,7 @@ type Values = Awaited<ReturnType<typeof assignmentValues>>;
 const REWARD_COLUMNS = [
   'ownerType',
   'reward',
-  'walletId',
+  'programId',
   'points',
   'couponCampaignId',
   'voucherCampaignId',

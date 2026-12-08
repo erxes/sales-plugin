@@ -1,177 +1,133 @@
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
+import { z } from 'zod';
+import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { logger } from '#/logger.ts';
-import { mapInSequence } from '#/modules/shared.ts';
-import type { Owner } from '../schemas.ts';
-import { pointsPaying, salesWallets } from '../wallets.ts';
-import { planOf, spendsOf } from './plan.ts';
-import { ownerIn } from './purchases.ts';
-import { GONE_WALLET, restate } from './restate.ts';
-import {
-  committedOf,
-  keyOf,
-  lease,
-  lockRecord,
-  releaseLeases,
-  type SettleKey,
-  settleKey,
-  settlementsOf,
-  type Target,
-  underRecordLock,
-} from './settlements.ts';
+import { inSequence } from '#/modules/shared.ts';
+import { liveProgram, salesPrograms } from '../programs.ts';
+import type { PointOwner } from '../schemas.ts';
+import { queueRestate } from './jobs.ts';
+import { type Plan, planOf, spendsOf } from './plan.ts';
+import { keepSpends, restateQuietly } from './restate.ts';
+import { lockPoints, rowsOf, settle, type Target } from './standing.ts';
 
-// Paying with points before the save commits: a save whose record pays more with points than
-// core holds for it stops in its transaction (`checkPointsPaid`), pays them in core, and runs
-// again. Core refusing stops the save; a save that fails after paying gives them back; a save
-// that never finishes leaves its payments leased, and the healing pass gives them back.
+// Paying with points before a save commits: the save's last step pays in core what the record
+// pays more with points, so core refusing stops the save. A save that fails after core took the
+// points gives them back (`payingPoints`); one that never finishes leaves a job behind that does.
 
-interface Paying {
-  walletId: string;
-  /** The record's owners: the wallet's owner type picks whose points pay. */
-  owners: Owner[];
-  amount: number;
-  totalAmount: number;
-}
-
-/** The save stopped: these payments must stand in core before it commits. */
-export class PointsFirst extends Error {
-  readonly paying: Paying[];
-
-  constructor(paying: Paying[]) {
-    super('Points are paid before the save commits');
-    this.paying = paying;
-  }
-}
-
-/**
- * The last step of a save's transaction: every payment with points the record makes stands in
- * core, at least as much as it pays now, or the save stops with `PointsFirst`. Payments it lowers
- * or takes off follow once it commits (the restate job). Releases the payments this save leased.
- */
-export const checkPointsPaid = async (tx: Tx, target: Target) => {
-  const plan = await planOf(tx, target);
-
-  // What core holds is read after the record's running restate, and none starts until this commits.
-  if (spendsOf(plan).length) await lockRecord(tx, target);
-
-  const known = await settlementsOf(tx, target);
-
-  const raised = spendsOf(plan).flatMap((spend): Paying[] => {
-    // Whichever of the record's owners the wallet's points are.
-    const stands = known.find(
-      (row) =>
-        row.direction === 'spend' &&
-        row.walletId === spend.walletId &&
-        plan.owners.some(
-          (owner) => owner.ownerType === row.ownerType && owner.ownerId === row.ownerId,
-        ),
-    );
-
-    return stands && stands.error === null && stands.amount >= spend.amount
-      ? []
-      : [{ ...spend, owners: plan.owners, totalAmount: plan.totalAmount }];
-  });
-
-  if (raised.length) throw new PointsFirst(raised);
-
-  await releaseLeases(tx, target);
-};
-
-/** What the record pays goes back to what it stands at once committed. Never throws. */
-const restoreQuietly = (orgId: string, target: Target) =>
-  restate(orgId, target, { force: true, spendsOnly: true }).catch((error: unknown) => {
-    logger.error({ err: error, orgId, ...target }, 'points paid for a failed save not restored');
-  });
+/** How long a save may take before the job queued ahead of its points checks them. */
+const SAVE_MS = 5 * 60_000;
 
 const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
-/** Each payment's key: the owner whose points its wallet holds; refused when it can't be paid. */
-const keysOf = async (orgId: string, target: Target, paying: Paying[]) => {
-  const wallets = await salesWallets(orgId);
+/** The owner's balance in the programme, as core holds it now. */
+export const balanceOf = async (orgId: string, owner: PointOwner, programId: string) => {
+  const { data } = await core
+    .forOrg(orgId)
+    .loyalty.balance({ ...owner, programId })
+    .catch(passCoreError('loyalty'));
 
-  return paying.map(({ walletId, owners, amount, totalAmount }) => {
-    const wallet = wallets.find((candidate) => candidate.id === walletId);
-
-    if (!wallet) throw refuse(GONE_WALLET);
-
-    const owner = ownerIn(owners, wallet);
-
-    if (!owner) {
-      throw refuse(
-        `"${wallet.name}" holds ${wallet.ownerType} points: give the sale its ${wallet.ownerType} to pay with them`,
-      );
-    }
-
-    const key: SettleKey = { ...target, walletId, ...owner, direction: 'spend', ruleRef: '' };
-
-    return { key, amount, totalAmount, wallet };
-  });
+  return data[0]?.balance ?? 0;
 };
 
 /**
- * Leases the payments, then pays each in core under the record's lock, priced from what its key
- * stood at for the record as committed (`pointsPaying`); a refusal gives back what was paid and
- * throws.
+ * A raised payment's rules, from its payment type: points pay once the owner's balance reaches
+ * `minBalance` (counting what the record already pays from it), and at most `maxShare`% of the
+ * sale.
  */
-const payFirst = async (orgId: string, target: Target, paying: Paying[]) => {
-  const keyed = await keysOf(orgId, target, paying);
+const checkRules = async (
+  orgId: string,
+  plan: Plan & { owner: PointOwner },
+  raised: { programId: string; amount: number; stood: number },
+) => {
+  const type = plan.types.find((candidate) => candidate.programId === raised.programId);
+  const title = type?.title || 'Points';
 
-  await withOrg(orgId, (tx) => lease(tx, orgId, keyed));
+  if (type?.maxShare && raised.amount * 100 > plan.totalAmount * type.maxShare) {
+    throw refuse(`${title} pays at most ${String(type.maxShare)}% of a sale`);
+  }
 
-  const refusals = await underRecordLock(orgId, target, async (tx) => {
-    const known = await settlementsOf(tx, target);
+  if (type?.minBalance) {
+    const balance = (await balanceOf(orgId, plan.owner, raised.programId)) + raised.stood;
 
-    return mapInSequence(keyed, async ({ key, amount, totalAmount, wallet }) => {
-      const row = known.find((candidate) => keyOf(candidate) === keyOf(key));
-      const points = pointsPaying(committedOf(row), amount, wallet);
-      const { refused } = await settleKey(tx, orgId, key, { points, amount, totalAmount });
-
-      return refused;
-    });
-  });
-
-  const refused = refusals.find((refusal) => refusal !== null);
-
-  if (refused) {
-    await restoreQuietly(orgId, target);
-
-    throw refused;
+    if (balance < type.minBalance) {
+      throw refuse(`${title} pays once the balance reaches ${String(type.minBalance)} points`);
+    }
   }
 };
 
-const ATTEMPTS = 3;
+const Insufficient = z.object({ available: z.number() });
 
-const attempt = async <T>(
-  orgId: string,
-  target: Target,
-  save: () => Promise<T>,
-  tried: number,
-): Promise<T> => {
+/** Core's refusal, in words a member acts on. */
+export const refusalOf = (error: unknown) => {
+  if (!(error instanceof ORPCError) || error.code !== 'INSUFFICIENT_POINTS') return error;
+
+  const data = Insufficient.safeParse(error.data);
+
+  return refuse(
+    `Not enough points: ${data.success ? String(data.data.available) : 'fewer'} available`,
+  );
+};
+
+/**
+ * The last step of a save that may pay with points, in its transaction, once the record is
+ * written: what it pays more with points (by its payment types' rules) is paid in core now,
+ * under the record's lock, and a refusal stops the save. Lowered payments and the rest follow in
+ * the record's job, queued here.
+ */
+export const payPointsFirst = async (tx: Tx, orgId: string, target: Target) => {
+  await lockPoints(tx, target);
+
+  const plan = await planOf(tx, target);
+  const spends = spendsOf(plan);
+  const programs = spends.length ? await salesPrograms(orgId) : [];
+  const rows = await rowsOf(tx, target);
+  const owner = plan.owner;
+
+  // A payment raised from a programme that is gone or archived can't be paid.
+  for (const spend of spends) {
+    const row = rows.find(
+      (candidate) =>
+        candidate.kind === 'spend' &&
+        candidate.ref === spend.programId &&
+        candidate.ownerType === owner?.ownerType &&
+        candidate.ownerId === owner.ownerId,
+    );
+
+    if (spend.amount > (row?.amount ?? 0)) liveProgram(programs, spend.programId);
+  }
+
+  const raised = await keepSpends(tx, orgId, target, plan, programs);
+
+  if (raised.length && owner) {
+    await inSequence(raised, (one) => checkRules(orgId, { ...plan, owner }, one));
+
+    // If this save never finishes, the job gives back what core took for it.
+    await withOrg(orgId, (other) =>
+      queueRestate(other, orgId, target, new Date(Date.now() + SAVE_MS)),
+    );
+
+    await settle(tx, orgId, target, {
+      only: (write) => write.kind === 'spend',
+      strict: true,
+    }).catch((error: unknown) => {
+      throw refusalOf(error);
+    });
+  }
+
+  await queueRestate(tx, orgId, target);
+};
+
+/**
+ * Runs a save that may pay with points (`save` ends with `payPointsFirst` in its transaction):
+ * one that fails after core took points gives them back.
+ */
+export const payingPoints = async <T>(orgId: string, target: Target, save: () => Promise<T>) => {
   try {
     return await save();
   } catch (error) {
-    if (error instanceof PointsFirst && tried < ATTEMPTS) {
-      await payFirst(orgId, target, error.paying);
-
-      return attempt(orgId, target, save, tried + 1);
-    }
-
-    // It paid with points, then didn't save: they go back to what the record stands at.
-    if (tried > 1) await restoreQuietly(orgId, target);
-
-    if (error instanceof PointsFirst) {
-      throw new ORPCError('CONFLICT', {
-        message: 'Its payments changed while points were taken: save it again',
-      });
-    }
+    await restateQuietly(orgId, target);
 
     throw error;
   }
 };
-
-/**
- * Runs a save that may pay with points (`save` ends with `checkPointsPaid` in its transaction).
- * Core refusing the points stops it; it commits only once core holds them.
- */
-export const savePayingPoints = <T>(orgId: string, target: Target, save: () => Promise<T>) =>
-  attempt(orgId, target, save, 1);

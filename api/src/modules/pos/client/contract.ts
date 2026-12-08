@@ -1,4 +1,4 @@
-import { Invoice, LoyaltyBalance, Product, ProductCategory } from '@erxes/core-contract';
+import { Invoice, Product, ProductCategory } from '@erxes/core-contract';
 import { z } from 'zod';
 import { GroupRow, RuleRow } from '#/modules/ebarimt/schemas.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
@@ -107,27 +107,18 @@ export const ReopenedAnswer = z.object({ ok: z.boolean() });
 /** `GET /pos-client/ping`: erxes can serve the till now; a 503 while core doesn't answer. */
 export const PosPing = z.object({ ok: z.boolean() });
 
-/** One wallet's balance as core holds it: spendable, pending, the tier's name, what expires soon. */
+/** One programme's balance as core holds it: the points, the tier's name, the next to expire. */
 const WireBalance = z.object({
-  walletId: z.string(),
-  walletName: z.string(),
+  programId: z.string(),
+  programName: z.string(),
   balance: z.number(),
-  pending: z.number(),
   tierName: z.string().nullable(),
-  archived: z.boolean(),
   expiringSoon: z.number(),
   expiringAt: When.nullable(),
 });
 
-/** `POST /pos-client/loyalty/owner`: the buyer's account in core and each wallet's balance; null: none. */
-export const PosLoyaltyAccount = z.object({
-  account: z
-    .object({
-      status: LoyaltyBalance.shape.accountStatus.unwrap(),
-      balances: z.array(WireBalance),
-    })
-    .nullable(),
-});
+/** `POST /pos-client/loyalty/owner`: the buyer's balance in each of core's programmes for sales. */
+export const PosLoyaltyAccount = z.object({ balances: z.array(WireBalance) });
 
 /** A customer or company as the till lists it. */
 export const PosBuyer = z.object({
@@ -166,16 +157,16 @@ export { PosCouponCheck, PosCouponChecked } from '#/modules/loyalty/coupons/sche
 export {
   PosEarnPreview,
   PosEarnPreviewAnswer,
-  PosSpend,
-  PosSpendAnswer,
+  PosSpendCheck,
+  PosSpendCheckAnswer,
   PosSpendLimit,
   SpendLimit as PosSpendLimitAnswer,
 } from '#/modules/loyalty/scores/schemas.ts';
 
-/** The wallet a payment type pays from (`loyalty_<walletId>`); null: it pays with money. */
-export { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
+/** The programme a payment type pays from (`loyalty_<programId>`); null: it pays with money. */
+export { paymentProgram } from '#/modules/loyalty/scores/pointPayments.ts';
 
-export { Owner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
+export { PointOwner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
 
 export {
   PosCheck,

@@ -4,15 +4,15 @@ import { permission } from '#/core.ts';
 import { audit } from '#/db/core-functions.ts';
 import { loyaltyDealRules } from '#/db/schema/scores.ts';
 import { callsCore, reads } from '#/orpc.ts';
-import { walletsNamed } from '../wallets.ts';
+import { programsNamed } from '../programs.ts';
 import { assertTierBands } from './campaigns.service.ts';
 import { replaceRules, rulesWhere, tierRuleValues } from './rulePlaces.ts';
 import { DealRuleRow, TierRuleInput } from './schemas.ts';
 
 // The deal rules as one list. A campaign's points rules are saved with the campaign; the tier
-// rules, which name core's wallets, are saved here together, checked with core first.
+// rules, which name core's programmes, are saved here together, checked with core first.
 
-const tierRules = isNotNull(loyaltyDealRules.walletId);
+const tierRules = isNotNull(loyaltyDealRules.programId);
 
 /** Every rule, oldest first, with the names of where it reaches. */
 const list = reads(permission('loyalty.view'), permission('pipeline.manage'))
@@ -28,12 +28,12 @@ const saveTiers = callsCore(permission('loyalty_campaign.manage'))
   .input(z.object({ rules: z.array(TierRuleInput).max(100) }))
   .output(z.array(DealRuleRow))
   .handler(async ({ input, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(
+    const programs = await programsNamed(
       member.orgId,
-      input.rules.map((rule) => rule.walletId),
+      input.rules.map((rule) => rule.programId),
     );
 
-    for (const rule of input.rules) assertTierBands(wallets, rule.walletId, rule.bands);
+    for (const rule of input.rules) assertTierBands(programs, rule.programId, rule.bands);
 
     return inOrg(async (tx) => {
       await replaceRules(tx, member, tierRules, input.rules.map(tierRuleValues));

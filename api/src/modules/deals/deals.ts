@@ -11,7 +11,7 @@ import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { assertStageAllows, visibleDeals } from '#/modules/pipelines/visibility.ts';
 import { CursorPage, found, Id, Removed } from '#/modules/shared.ts';
 import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
-import { checkPointsPaid, savePayingPoints } from '#/modules/loyalty/scores/paying.ts';
+import { payingPoints, payPointsFirst } from '#/modules/loyalty/scores/paying.ts';
 import { removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
 import { archiveProcedures } from './archive.ts';
 import { assertContacts } from './catalog.ts';
@@ -149,10 +149,8 @@ const update = callsCore(manage)
         )
       : [];
 
-    const target = { targetType: 'deal' as const, targetId: id };
-
     // Points it pays with stand in core before it commits; the rest follow in a job.
-    return savePayingPoints(member.orgId, target, () =>
+    return payingPoints(member.orgId, { targetType: 'deal', targetId: id }, () =>
       inOrg(async (tx, afterCommit) => {
         // An invoice paid meanwhile waits: the payments below start from what it wrote.
         await lockDeal(tx, id);
@@ -198,8 +196,7 @@ const update = callsCore(manage)
           afterCommit(() => followLines(member.orgId, id, member));
         }
 
-        await queueRestate(tx, member.orgId, target);
-        await checkPointsPaid(tx, target);
+        await payPointsFirst(tx, member.orgId, { targetType: 'deal', targetId: id });
 
         return updated;
       }),
@@ -216,12 +213,11 @@ const move = callsCore(manage)
   .handler(({ input, context: { member, inOrg } }) => {
     const target = { targetType: 'deal' as const, targetId: input.id };
 
-    return savePayingPoints(member.orgId, target, () =>
+    return payingPoints(member.orgId, target, () =>
       inOrg(async (tx, afterCommit) => {
         const moved = await moveDeal(tx, member, input, afterCommit);
 
-        await queueRestate(tx, member.orgId, target);
-        await checkPointsPaid(tx, target);
+        await payPointsFirst(tx, member.orgId, target);
 
         return moved;
       }),

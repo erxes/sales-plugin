@@ -23,8 +23,7 @@ import { lastOrder } from './ranking.ts';
 import { refreshTotals } from './lines.service.ts';
 import { nextNumber } from './numbering.ts';
 import { assertPayments, typedPayments } from './payments.ts';
-import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
-import { checkPointsPaid, savePayingPoints } from '#/modules/loyalty/scores/paying.ts';
+import { payingPoints, payPointsFirst } from '#/modules/loyalty/scores/paying.ts';
 import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { prepareLines, type PreparedLine } from './prepare.ts';
 import { todaysRates } from './rates.ts';
@@ -36,7 +35,8 @@ type CreateInput = z.infer<typeof CreateDeal>;
 
 /**
  * Writes the deal, the rates it takes for its other currencies and its lines; the caller has
- * checked contacts and products and taken the rates with core.
+ * checked contacts and products and taken the rates with core. `id`: known before it is written,
+ * when points it pays name it in core first.
  */
 export const insertDeal = async (
   tx: Tx,
@@ -120,7 +120,7 @@ export const insertDeal = async (
 
 /**
  * Checks with core first, then writes in one transaction. Points it pays with stand in core
- * before it commits (`savePayingPoints`). Once it commits, pricing plans price its lines, its
+ * before it commits (`payPointsFirst`). Once it commits, pricing plans price its lines, its
  * customer's bonus vouchers give their free units on them, and its points follow (a job).
  */
 export const createDeal = async (
@@ -160,10 +160,9 @@ export const createDeal = async (
     ...input.foreignPayments.map((payment) => payment.currency),
   ]);
 
-  // Its id is known before it is written: points it pays name it in core first.
   const target = { targetType: 'deal' as const, targetId: randomUUID() };
 
-  return savePayingPoints(member.orgId, target, () =>
+  return payingPoints(member.orgId, target, () =>
     inOrg(async (tx, afterCommit) => {
       const deal = await insertDeal(
         tx,
@@ -189,8 +188,7 @@ export const createDeal = async (
       await queueDealReceipt(tx, member, deal, afterCommit);
       await queueDealErkhet(tx, member, deal, afterCommit, 'created');
       await convertWhenWon(tx, member.orgId, deal.id, stage, afterCommit);
-      await queueRestate(tx, member.orgId, target);
-      await checkPointsPaid(tx, target);
+      await payPointsFirst(tx, member.orgId, target);
 
       return deal;
     }),

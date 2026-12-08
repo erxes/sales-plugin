@@ -13,7 +13,7 @@ import { erkhetSyncProcedures } from '#/modules/erkhet/history.ts';
 import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
 import { labelProcedures } from '#/modules/labels/labels.ts';
 import { loyaltyAssignmentProcedures } from '#/modules/loyalty/assignments/assignments.ts';
-import { loyaltyWalletProcedures } from '#/modules/loyalty/wallets.ts';
+import { loyaltyProgramProcedures } from '#/modules/loyalty/programs.ts';
 import { scoreCampaignProcedures } from '#/modules/loyalty/scores/campaigns.ts';
 import { loyaltyPointProcedures } from '#/modules/loyalty/scores/points.ts';
 import { dealRuleProcedures } from '#/modules/loyalty/scores/rules.ts';
@@ -60,7 +60,7 @@ export const router = {
   ebarimtRules: ruleProcedures,
   ebarimtGroups: groupProcedures,
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
-  loyaltyWallets: loyaltyWalletProcedures,
+  loyaltyPrograms: loyaltyProgramProcedures,
   loyaltyAssignments: loyaltyAssignmentProcedures,
   scoreCampaigns: scoreCampaignProcedures,
   loyaltyDealRules: dealRuleProcedures,

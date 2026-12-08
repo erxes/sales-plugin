@@ -13,7 +13,6 @@ import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
 import { logger } from '#/logger.ts';
 import { redeemPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
-import { lockOrder, takeTillOrderId } from '../pos.service.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity } from '../activity.ts';
 import { orderEffects, subjectOf } from './effects.ts';
@@ -48,6 +47,13 @@ const priced = (order: ClientOrder) => {
 
 type Priced = Extract<ReturnType<typeof priced>, { total: number }>;
 
+/** One push of an order at a time: the next reads what the last one saved. */
+const lockOrder = (tx: Tx, posId: string, clientId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`sales.pos_order:${posId}:${clientId}`}, 0))`,
+  );
+
+/** The order's row with the push applied: all of it while unpaid, only `AFTER_PAID` once paid. */
 const writeOrder = async (
   tx: Tx,
   { orgId, posId }: PosRef,
@@ -57,8 +63,6 @@ const writeOrder = async (
   },
   clientId: string,
   paid: boolean,
-  /** A new order's id, when its till was given one before the push. */
-  givenId: string | undefined,
 ) => {
   const [saved] = paid
     ? await tx
@@ -77,7 +81,6 @@ const writeOrder = async (
         // A new order takes its POS's branch and department; an update keeps the ones it came with.
         .values({
           ...values,
-          ...(givenId && { id: givenId }),
           orgId,
           posId,
           clientId,
@@ -136,16 +139,12 @@ const upsertOrder = async (
 
   const paid = Boolean(before?.paidAt);
 
-  // The till took the order's points under the id it was given before the push.
-  const givenId = before ? undefined : await takeTillOrderId(tx, ref.posId, clientId);
-
   const saved = await writeOrder(
     tx,
     ref,
     { ...fields, totalAmount: prices.total, currency },
     clientId,
     paid,
-    givenId,
   );
 
   if (order.paidAt && !paid && order.status !== 'return') {

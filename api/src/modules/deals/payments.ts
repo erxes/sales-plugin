@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import type { ForeignPayment } from '#/db/schema/deals.ts';
 import type { PaymentType } from '#/db/schema/pipelines.ts';
+import { paymentProgram } from '#/modules/loyalty/scores/pointPayments.ts';
 
 /** What a deal was paid, and who for. */
 interface Paid {
@@ -89,6 +90,15 @@ export const assertPayments = (
   const byType = new Map(types.map((type) => [type.type, type]));
   const up = raised(before, after);
 
+  // The deal's customer, else its company, pays with their own points.
+  const paysWithPoints = Object.entries(after.payments).some(
+    ([type, amount]) => amount > 0 && paymentProgram(type) !== null,
+  );
+
+  if (paysWithPoints && !after.customerId && !after.companyId) {
+    refuse('Attach a customer or company to pay with points');
+  }
+
   if (!up.length) return;
 
   assertForeign(after);
@@ -102,12 +112,9 @@ export const assertPayments = (
       continue;
     }
 
-    if (config.walletId && currency !== after.currency) {
+    if (config.programId && currency !== after.currency) {
       refuse(`${config.title} pays in ${after.currency} only`);
     }
-
-    // The deal's customer pays with their own points.
-    if (config.walletId && !after.customerId) refuse('Attach a customer to pay with points');
 
     if (config.mustCustomer && !after.customerId && !after.companyId) {
       refuse(`${config.title} is only for a sale with a customer`);

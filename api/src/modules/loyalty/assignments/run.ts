@@ -6,7 +6,7 @@ import { loyaltyAssignmentRuns as runs, loyaltyAssignments } from '#/db/schema/a
 import { logger } from '#/logger.ts';
 import { Id } from '#/modules/shared.ts';
 import { runInOrg } from '#/orpc.ts';
-import { walletsNamed } from '../wallets.ts';
+import { programsNamed } from '../programs.ts';
 import { assignmentColumns, assignmentFor } from './assignments.service.ts';
 import { audiencePage } from './audience.ts';
 import { awardBatch, awardedOf } from './batch.ts';
@@ -15,7 +15,7 @@ import { type AssignmentRun, isDue, queueBatch, runColumns, startRun, stopRun } 
 
 // The `loyalty.assign` job: core's hourly delivery starts the assignments that are due, and each
 // batch of a run comes as one with the run's step. Core is asked outside any transaction: for
-// the page's owners, for the wallet, and for the points or tier it gives each of them.
+// the page's owners, for the programme, and for the points or tier it gives each of them.
 
 /** A run's next batch: the run, and the cursor the batch starts at. */
 const Step = z.object({ runId: Id, cursor: z.string().nullable() });
@@ -48,10 +48,10 @@ const runStep = async (orgId: string, step: Step) => {
     if (assignment.status === 'archived') throw new Error('Archived before it finished');
 
     const page = await audiencePage(orgId, assignment, run.cursor);
-    const wallets = await walletsNamed(orgId, [assignment.walletId]);
+    const programs = await programsNamed(orgId, [assignment.programId]);
 
     const { reward, done } = await runInOrg(orgId, async (tx) => ({
-      reward: await prepareReward(tx, assignment, wallets),
+      reward: await prepareReward(tx, assignment, programs),
       done: await awardedOf(tx, { assignment, page }),
     }));
 

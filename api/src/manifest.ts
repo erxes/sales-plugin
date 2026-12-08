@@ -31,9 +31,8 @@ import {
   LOYALTY_ACTIVITY_TYPES,
   LOYALTY_ASSIGN_JOB,
   LOYALTY_EVENT_TYPES,
-  LOYALTY_HEAL_JOB,
+  LOYALTY_POINTS_JOB,
   LOYALTY_REFUND_JOB,
-  LOYALTY_SETTLE_JOB,
 } from '#/loyalty-manifest.ts';
 import { RELATIONS } from '#/relations.ts';
 import { TRANSLATIONS } from '#/translations.ts';
@@ -67,9 +66,9 @@ export const manifest = {
   // users:read: the sellers' emails Erkhet records documents under (`modules/erkhet`).
   // views:read: a score campaign lets only a segment's members earn (`modules/loyalty/scores/earn.ts`).
   // views:read, customers:read: a loyalty assignment rewards a segment's members (`modules/loyalty/assignments`).
-  // loyalty:read, loyalty:write: points live in core's loyalty wallets that list sales; deals and
-  // POS orders earn and pay with them, assignments and purchases give and take them
-  // (`modules/loyalty`).
+  // loyalty:read, loyalty:write: points live in core's loyalty programmes that list sales; deals and
+  // POS orders earn and pay with them, assignments and purchases give and take them, and sales
+  // sets the tiers of programmes without thresholds (`modules/loyalty`).
   // views:read: pricing plans for the customers, companies and products of shared views (`modules/pricing`).
   // payments: online invoices pay a deal's online payment types (`modules/deals/invoices.ts`);
   // payments:read also lists the gateways and eBarimt configs a POS or pipeline picks
@@ -107,10 +106,8 @@ export const manifest = {
     { name: EBARIMT_JOB },
     { name: EBARIMT_RECORD_JOB },
     // A deal's or POS order's points, restated in core once it commits.
-    { name: LOYALTY_SETTLE_JOB },
-    // Hourly: restates what changed lately, so a lost job or an unfinished save fixes itself.
-    { name: LOYALTY_HEAL_JOB, cron: '15 * * * *' },
-    // Points that bought a voucher or a coupon code go back once it is gone.
+    { name: LOYALTY_POINTS_JOB },
+    // Points that bought a voucher or a coupon code never given go back.
     { name: LOYALTY_REFUND_JOB },
     // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
     { name: LOYALTY_ASSIGN_JOB, cron: '35 * * * *' },

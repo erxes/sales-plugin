@@ -10,7 +10,7 @@ import { VOUCHER_TYPES, voucherCampaigns, vouchers } from '#/db/schema/vouchers.
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, CursorPage, found, Id, Ids, inSequence } from '#/modules/shared.ts';
 import { CampaignFilters, RestrictionsInput } from '../coupons/schemas.ts';
-import { liveWallet, listedWallet, salesWallets, type Wallet } from '../wallets.ts';
+import { liveProgram, listedProgram, salesPrograms, type Program } from '../programs.ts';
 import { refuse } from './lifecycle.ts';
 import { VoucherCampaignInput, VoucherCampaignRow, VoucherCampaignUpdate } from './schemas.ts';
 
@@ -22,7 +22,7 @@ const one = found('voucher campaign');
 /**
  * Refuses a campaign that can't run: its end before its start, vouchers that stop working before
  * it stops issuing them, a discount that takes nothing or over 100%, part of the smallest unit, a
- * bonus without its product and count, spends the wrong way round, or points without a wallet.
+ * bonus without its product and count, spends the wrong way round, or points without a programme.
  */
 export const assertCampaign = (campaign: VoucherCampaignInput) => {
   const { startDate, endDate, finishDateOfUse } = campaign;
@@ -59,15 +59,15 @@ export const assertCampaign = (campaign: VoucherCampaignInput) => {
     throw refuse('The minimum spend must be under the maximum spend');
   }
 
-  if (campaign.buyScore !== null && !campaign.buyWalletId) {
-    throw refuse('Choose the wallet whose points buy a voucher');
+  if (campaign.buyScore !== null && !campaign.buyProgramId) {
+    throw refuse('Choose the programme whose points buy a voucher');
   }
 };
 
 /**
  * Drops what a campaign's vouchers never use: a bonus voucher's kind, value and restrictions (it
  * gives its product on any of the owner's sales), a discount voucher's bonus product, and the
- * wallet of a campaign that sells nothing for points.
+ * programme of a campaign that sells nothing for points.
  */
 export const normalised = <T extends VoucherCampaignInput>(campaign: T): T => {
   const typed =
@@ -75,17 +75,17 @@ export const normalised = <T extends VoucherCampaignInput>(campaign: T): T => {
       ? { ...campaign, kind: null, value: 0, restrictions: RestrictionsInput.parse({}) }
       : { ...campaign, bonusProductId: null, bonusCount: null };
 
-  return typed.buyScore === null ? { ...typed, buyWalletId: null } : typed;
+  return typed.buyScore === null ? { ...typed, buyProgramId: null } : typed;
 };
 
-/** The wallet that sells vouchers is a live one of this organisation. */
-/** Core's wallets for sales when the campaign sells for points; asks core only then. */
-const walletsFor = (orgId: string, buyWalletId: string | null | undefined) =>
-  buyWalletId ? salesWallets(orgId) : Promise.resolve([]);
+/** The programme that sells vouchers is a live one of this organisation. */
+/** Core's programmes for sales when the campaign sells for points; asks core only then. */
+const programsFor = (orgId: string, buyProgramId: string | null | undefined) =>
+  buyProgramId ? salesPrograms(orgId) : Promise.resolve([]);
 
-/** A wallet its points buy vouchers from: live when chosen, still listed for sales after. */
-const assertBuyWallet = (wallets: Wallet[], buyWalletId: string | null, chosen: boolean) => {
-  if (buyWalletId) (chosen ? liveWallet : listedWallet)(wallets, buyWalletId);
+/** A programme its points buy vouchers from: live when chosen, still listed for sales after. */
+const assertBuyProgram = (programs: Program[], buyProgramId: string | null, chosen: boolean) => {
+  if (buyProgramId) (chosen ? liveProgram : listedProgram)(programs, buyProgramId);
 };
 
 /** A campaign with how many vouchers it has given, cancelled ones too, and how many were used. */
@@ -188,7 +188,11 @@ const create = callsCore(manage)
     const values = normalised(input);
 
     assertCampaign(values);
-    assertBuyWallet(await walletsFor(member.orgId, values.buyWalletId), values.buyWalletId, true);
+    assertBuyProgram(
+      await programsFor(member.orgId, values.buyProgramId),
+      values.buyProgramId,
+      true,
+    );
 
     return inOrg(async (tx) => {
       const campaign = one(
@@ -221,7 +225,7 @@ const hasVouchers = async (tx: Tx, campaignId: string) =>
 /**
  * Changes the fields sent; the campaign as it ends up must still run. A voucher keeps what its
  * campaign gave it, so the campaign can change freely but for its type, which stays once it has
- * given one. A wallet archived since it was chosen stays until the sale moves to another.
+ * given one. A programme archived since it was chosen stays until the sale moves to another.
  */
 const update = callsCore(manage)
   .route({
@@ -232,14 +236,14 @@ const update = callsCore(manage)
   .handler(async ({ input: { id, ...changes }, context: { member, inOrg } }) => {
     const [current] = await withOrg(member.orgId, (tx) =>
       tx
-        .select({ buyWalletId: voucherCampaigns.buyWalletId })
+        .select({ buyProgramId: voucherCampaigns.buyProgramId })
         .from(voucherCampaigns)
         .where(eq(voucherCampaigns.id, id)),
     );
 
-    const wallets = await walletsFor(
+    const programs = await programsFor(
       member.orgId,
-      changes.buyWalletId === undefined ? current?.buyWalletId : changes.buyWalletId,
+      changes.buyProgramId === undefined ? current?.buyProgramId : changes.buyProgramId,
     );
 
     return inOrg(async (tx) => {
@@ -262,9 +266,9 @@ const update = callsCore(manage)
 
       assertCampaign(after);
 
-      assertBuyWallet(wallets, after.buyWalletId, after.buyWalletId !== before.buyWalletId);
+      assertBuyProgram(programs, after.buyProgramId, after.buyProgramId !== before.buyProgramId);
 
-      const { kind, value, restrictions, bonusProductId, bonusCount, buyWalletId } = after;
+      const { kind, value, restrictions, bonusProductId, bonusCount, buyProgramId } = after;
 
       const campaign = one(
         await tx
@@ -276,7 +280,7 @@ const update = callsCore(manage)
             restrictions,
             bonusProductId,
             bonusCount,
-            buyWalletId,
+            buyProgramId,
             updatedBy: member.userId,
           })
           .where(eq(voucherCampaigns.id, id))

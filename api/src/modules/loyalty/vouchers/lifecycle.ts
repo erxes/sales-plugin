@@ -9,7 +9,6 @@ import {
   voucherUses,
 } from '#/db/schema/vouchers.ts';
 import { notFound } from '#/modules/shared.ts';
-import { queueRefund } from '../buying.ts';
 import { periodStart } from '../periods.ts';
 import { type Actor, record } from './history.ts';
 import {
@@ -228,10 +227,7 @@ export const moveVoucher = async (
   return moved;
 };
 
-/**
- * Cancels an unused voucher, saying why: it can no longer be used, and no longer counts to a
- * limit. Points that bought it go back to its owner (a job, so core being away loses nothing).
- */
+/** Cancels an unused voucher, saying why: it can no longer be used, and no longer counts to a limit. */
 export const cancelVoucher = async (
   tx: Tx,
   input: { voucherId: string; reason: string; by: Actor },
@@ -255,24 +251,8 @@ export const cancelVoucher = async (
     { voucher: cancelled, campaign, action: 'cancelled', by: input.by, note: reason },
   ]);
 
-  if (cancelled.source === 'purchase') await queueBoughtRefund(tx, cancelled, reason);
-
   return cancelled;
 };
-
-/** Queues the refund of the points that bought a voucher no longer held. */
-export const queueBoughtRefund = (
-  tx: Tx,
-  voucher: Pick<Voucher, 'id' | 'orgId' | 'ownerType' | 'ownerId'>,
-  why: string,
-) =>
-  queueRefund(tx, voucher.orgId, {
-    ownerType: voucher.ownerType,
-    ownerId: voucher.ownerId,
-    targetType: 'voucher',
-    targetId: voucher.id,
-    reason: `Voucher given back: ${why}`.slice(0, 500),
-  });
 
 /** Marks an unused voucher used outside sales, saying where. */
 export const markVoucherUsed = async (

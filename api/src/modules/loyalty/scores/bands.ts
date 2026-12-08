@@ -1,7 +1,7 @@
 import type { TierBand } from '#/db/schema/scores.ts';
 
 // The tier one purchase's amount sets: deal tier rules, a POS's tier and the automations read
-// bands of a wallet's tiers. Core keeps the tier; sales only picks it.
+// bands of a programme's tiers. Core keeps the tier; sales only picks it.
 
 export type BandOutcome =
   | { tier: string }
@@ -12,10 +12,10 @@ const isSet = (value: number | null | undefined): value is number =>
 
 /**
  * The first band holding `amount`, inclusive at both ends, within the dates the rule runs; where
- * two bands meet the higher tier wins, however they were entered.
+ * two bands meet the higher tier wins, however they were entered. `tiers` are lowest first.
  */
 export const tierForPurchase = (
-  tiers: { key: string; order: number }[],
+  tiers: { key: string }[],
   rule: { bands: TierBand[]; startDate?: Date | null; endDate?: Date | null },
   amount: number | null,
   now = new Date(),
@@ -26,10 +26,10 @@ export const tierForPurchase = (
 
   if (amount === null || Number.isNaN(amount)) return { skip: 'no-amount' };
 
-  const orderOf = (key: string) => tiers.find((tier) => tier.key === key)?.order ?? -1;
+  const rankOf = (key: string) => tiers.findIndex((tier) => tier.key === key);
 
   const band = rule.bands
-    .toSorted((a, b) => orderOf(b.tier) - orderOf(a.tier))
+    .toSorted((a, b) => rankOf(b.tier) - rankOf(a.tier))
     .find(({ min, max }) => (!isSet(min) || amount >= min) && (!isSet(max) || amount <= max));
 
   return band ? { tier: band.tier } : { skip: 'no-band', amount };

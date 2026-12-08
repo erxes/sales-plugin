@@ -3,27 +3,26 @@ import { enqueueJob, passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { coupons } from '#/db/schema/coupons.ts';
-import { voucherUses, vouchers } from '#/db/schema/vouchers.ts';
+import { vouchers } from '#/db/schema/vouchers.ts';
 import { LOYALTY_REFUND_JOB } from '#/loyalty-manifest.ts';
 import { logger } from '#/logger.ts';
-import { Id, mapInSequence } from '#/modules/shared.ts';
-import { Owner } from './schemas.ts';
+import { Id } from '#/modules/shared.ts';
+import { PointOwner } from './schemas.ts';
+import { refusalOf } from './scores/paying.ts';
 
 // Vouchers and coupon codes bought with points. Core spends the points first, keyed by what is
-// bought, so a refusal gives nothing; then sales gives it, under the id the spend named. Points
-// come back (`loyalty.refundSpend`) once what they bought is gone: a gift that failed, a voucher
-// cancelled or deleted unused. A job checks that, so a crash between the spend and the gift
-// gives the points back too.
+// bought, so a refusal gives nothing; then sales gives it, under the id the spend named. A gift
+// that fails gives the points back, and so does a job queued before the spend, once it finds the
+// gift was never made (the purchase stopped between the two).
 
-const Bought = Owner.extend({
+const Bought = PointOwner.extend({
   targetType: z.enum(['voucher', 'coupon']),
   targetId: Id,
-  /** What the refund says in core's history. */
-  reason: z.string().trim().min(1).max(500),
+  /** What the spend says in core's history. */
+  note: z.string().trim().min(1).max(500),
 });
 
 export type Bought = z.infer<typeof Bought>;
@@ -31,72 +30,46 @@ export type Bought = z.infer<typeof Bought>;
 /** How long a purchase may take before its job checks the gift was made. */
 const CHECK_AFTER_MS = 10 * 60_000;
 
-/** In a transaction: the job that gives the points back if what they bought is gone. */
-export const queueRefund = (tx: Tx, orgId: string, bought: Bought, runAt?: Date) =>
-  enqueueJob(tx, { orgId, name: LOYALTY_REFUND_JOB, payload: { ...bought }, runAt });
+/** The spend's key: what it bought. */
+const spendKey = (bought: Bought) => `${bought.targetType}:${bought.targetId}:buy`;
 
-/**
- * The points bought something the owner keeps or had the use of: a code that was made, a voucher
- * not cancelled, or one some of whose units were used before it was cancelled. Only a purchase
- * that gave nothing is refunded.
- */
-const gaveSomething = (orgId: string, bought: Bought) =>
+/** Whether the gift was made: the code, or the voucher. */
+const given = (orgId: string, bought: Bought) =>
   withOrg(orgId, async (tx) => {
-    if (bought.targetType === 'coupon') {
-      const [coupon] = await tx
-        .select({ id: coupons.id })
-        .from(coupons)
-        .where(eq(coupons.id, bought.targetId));
+    const table = bought.targetType === 'coupon' ? coupons : vouchers;
 
-      return Boolean(coupon);
-    }
+    const [row] = await tx
+      .select({ id: table.id })
+      .from(table)
+      .where(eq(table.id, bought.targetId));
 
-    const [voucher] = await tx
-      .select({ status: vouchers.status, bonusUsed: vouchers.bonusUsed })
-      .from(vouchers)
-      .where(eq(vouchers.id, bought.targetId));
-
-    if (!voucher) return false;
-
-    if (voucher.status !== 'cancelled' || voucher.bonusUsed > 0) return true;
-
-    const [use] = await tx
-      .select({ id: voucherUses.id })
-      .from(voucherUses)
-      .where(eq(voucherUses.voucherId, bought.targetId))
-      .limit(1);
-
-    return Boolean(use);
+    return Boolean(row);
   });
 
 /**
- * Gives back what bought it once it gave nothing; nothing while the owner holds it or used part
- * of it. Each refund is keyed by the spend it gives back, so running it again moves nothing.
+ * Gives back the points of a gift never made; nothing once it was. Keyed by the spend, so running
+ * it again moves nothing; a spend core never took has nothing to give back.
  */
 export const refundBought = async (orgId: string, bought: Bought) => {
-  if (await gaveSomething(orgId, bought)) return;
+  if (await given(orgId, bought)) return;
 
-  const owner = { ownerType: bought.ownerType, ownerId: bought.ownerId };
-  const loyalty = core.forOrg(orgId).loyalty;
+  await core
+    .forOrg(orgId)
+    .loyalty.reverse({
+      reverses: spendKey(bought),
+      dedupeKey: `${spendKey(bought)}:back`,
+      note: bought.note,
+    })
+    .catch((error: unknown) => {
+      if (error instanceof ORPCError && error.status === 404) return;
 
-  const { data } = await loyalty
-    .entries({ ...owner, targetType: bought.targetType, targetId: bought.targetId, kind: 'spend' })
-    .catch(passCoreError('loyalty'));
-
-  await mapInSequence(
-    data.filter((entry) => entry.source === PLUGIN),
-    (entry) =>
-      loyalty
-        .refundSpend({
-          walletId: entry.walletId,
-          ...owner,
-          entryId: entry.id,
-          dedupeKey: `${bought.targetType}:${bought.targetId}:refund:${entry.id}`,
-          reason: bought.reason,
-        })
-        .catch(passCoreError('loyalty')),
-  );
+      return passCoreError('loyalty')(error);
+    });
 };
+
+/** In a transaction: the job that gives the points back if the gift is never made. */
+const queueRefund = (tx: Tx, orgId: string, bought: Bought, runAt: Date) =>
+  enqueueJob(tx, { orgId, name: LOYALTY_REFUND_JOB, payload: { ...bought }, runAt });
 
 /** Gives the points back now; core out of reach leaves it to the job queued with the purchase. */
 const refundQuietly = (orgId: string, bought: Bought) =>
@@ -108,17 +81,17 @@ const refundQuietly = (orgId: string, bought: Bought) =>
   });
 
 /**
- * Spends `points` of the wallet on what `bought` names, then gives it (`give`, with the spend's
- * entry). Core refusing the points gives nothing; a gift that fails gives the points back.
+ * Spends `points` of the programme on what `bought` names, then gives it (`give`, with the
+ * spend's entry). Core refusing the points gives nothing; a gift that fails gives them back.
  */
 export const buyWithPoints = async <T>(
   orgId: string,
-  purchase: { bought: Bought; walletId: string; points: number },
+  purchase: { bought: Bought; programId: string; points: number },
   give: (entryId: string) => Promise<T>,
 ) => {
-  const { bought, walletId, points } = purchase;
+  const { bought, programId, points } = purchase;
 
-  // If this never finishes, the job finds nothing bought and gives the points back.
+  // If this never finishes, the job finds nothing given and gives the points back.
   await withOrg(orgId, (tx) =>
     queueRefund(tx, orgId, bought, new Date(Date.now() + CHECK_AFTER_MS)),
   );
@@ -126,16 +99,19 @@ export const buyWithPoints = async <T>(
   const { entry } = await core
     .forOrg(orgId)
     .loyalty.spend({
-      walletId,
+      programId,
       ownerType: bought.ownerType,
       ownerId: bought.ownerId,
       points,
-      dedupeKey: `${bought.targetType}:${bought.targetId}:buy`,
+      dedupeKey: spendKey(bought),
       targetType: bought.targetType,
       targetId: bought.targetId,
-      reason: bought.reason,
+      note: bought.note,
     })
-    .catch(passCoreError('loyalty'));
+    .catch(passCoreError('loyalty'))
+    .catch((error: unknown) => {
+      throw refusalOf(error);
+    });
 
   try {
     return await give(entry.id);
@@ -146,7 +122,7 @@ export const buyWithPoints = async <T>(
   }
 };
 
-/** `loyalty.refund`: gives back points whose purchase is gone; core out of reach retries it. */
+/** `loyalty.refund`: gives back the points of a gift never made; core out of reach retries it. */
 export const runRefundJob = async (job: PluginJobDelivery) => {
   const bought = Bought.safeParse(job.payload);
 

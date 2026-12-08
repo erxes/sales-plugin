@@ -5,8 +5,8 @@ import { audit } from '#/db/core-functions.ts';
 import { boards, labels, pipelines, stages } from '#/db/schema/pipelines.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { applyOrder, columnsOf, found, Id, Removed, Reorder, Reordered } from '#/modules/shared.ts';
-import { walletPaymentRows } from '#/modules/loyalty/scores/paymentRows.ts';
-import { walletsNamed } from '#/modules/loyalty/wallets.ts';
+import { programPaymentRows } from '#/modules/loyalty/scores/paymentRows.ts';
+import { programsNamed } from '#/modules/loyalty/programs.ts';
 import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
@@ -55,7 +55,7 @@ const get = reads(permission('deal.view'))
     };
   });
 
-/** Its payment types' wallets are core's: core is asked first, when it names one. */
+/** Its payment types' programmes are core's: core is asked first, when it names one. */
 const create = callsCore(manage)
   .route({
     summary: 'Create a pipeline on a board, placed last, with its stages in the order given',
@@ -63,13 +63,12 @@ const create = callsCore(manage)
   .input(PipelineInput.extend({ boardId: Id }))
   .output(Pipeline)
   .handler(async ({ input: { stages: wanted, ...fields }, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(
+    const programs = await programsNamed(
       member.orgId,
-      fields.paymentTypes.map((row) => row.walletId),
+      fields.paymentTypes.map((row) => row.programId),
     );
 
-    // A deal pays with its customer's points.
-    const paymentTypes = walletPaymentRows(wallets, fields.paymentTypes, ['customer']);
+    const paymentTypes = programPaymentRows(programs, fields.paymentTypes);
 
     return inOrg(async (tx) => {
       found('board')(
@@ -115,12 +114,12 @@ const update = callsCore(manage)
   .input(PipelineInput.extend({ id: Id }))
   .output(Pipeline)
   .handler(async ({ input: { id, stages: wanted, ...fields }, context: { member, inOrg } }) => {
-    const wallets = await walletsNamed(
+    const programs = await programsNamed(
       member.orgId,
-      fields.paymentTypes.map((row) => row.walletId),
+      fields.paymentTypes.map((row) => row.programId),
     );
 
-    const paymentTypes = walletPaymentRows(wallets, fields.paymentTypes, ['customer']);
+    const paymentTypes = programPaymentRows(programs, fields.paymentTypes);
 
     return inOrg(async (tx) => {
       await assertTeamRefs(tx, fields, ...wanted);

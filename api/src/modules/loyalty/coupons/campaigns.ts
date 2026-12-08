@@ -8,7 +8,7 @@ import { couponCampaigns, coupons } from '#/db/schema/coupons.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, CursorPage, found, Id, Ids } from '#/modules/shared.ts';
 import { withOrg } from '#/db/client.ts';
-import { liveWallet, salesWallets, type Wallet } from '../wallets.ts';
+import { liveProgram, salesPrograms, type Program } from '../programs.ts';
 import { assertCodeRule } from './codes.ts';
 import {
   CampaignFilters,
@@ -52,20 +52,20 @@ const assertCampaign = (campaign: CampaignInput) => {
     throw refuse('The minimum spend must be under the maximum spend');
   }
 
-  if (campaign.buyScore !== null && !campaign.buyWalletId) {
-    throw refuse('Choose the wallet whose points buy a code');
+  if (campaign.buyScore !== null && !campaign.buyProgramId) {
+    throw refuse('Choose the programme whose points buy a code');
   }
 
   assertCodeRule(campaign.codeRule);
 };
 
-/** Core's wallets for sales when the campaign sells codes for points; asks core only then. */
-const walletsFor = (orgId: string, buyWalletId: string | null | undefined) =>
-  buyWalletId ? salesWallets(orgId) : Promise.resolve([]);
+/** Core's programmes for sales when the campaign sells codes for points; asks core only then. */
+const programsFor = (orgId: string, buyProgramId: string | null | undefined) =>
+  buyProgramId ? salesPrograms(orgId) : Promise.resolve([]);
 
-/** The wallet that sells codes is a live one core lists for sales. */
-const assertBuyWallet = (wallets: Wallet[], campaign: { buyWalletId: string | null }) => {
-  if (campaign.buyWalletId) liveWallet(wallets, campaign.buyWalletId);
+/** The programme that sells codes is a live one core lists for sales. */
+const assertBuyProgram = (programs: Program[], campaign: { buyProgramId: string | null }) => {
+  if (campaign.buyProgramId) liveProgram(programs, campaign.buyProgramId);
 };
 
 /** Newest first; `nextCursor` is the id to pass for the next page. */
@@ -114,7 +114,7 @@ const create = callsCore(manage)
   .output(CampaignRow)
   .handler(async ({ input, context: { member, inOrg } }) => {
     assertCampaign(input);
-    assertBuyWallet(await walletsFor(member.orgId, input.buyWalletId), input);
+    assertBuyProgram(await programsFor(member.orgId, input.buyProgramId), input);
 
     return inOrg(async (tx) => {
       const campaign = one(
@@ -143,14 +143,14 @@ const update = callsCore(manage)
   .handler(async ({ input: { id, ...changes }, context: { member, inOrg } }) => {
     const [current] = await withOrg(member.orgId, (tx) =>
       tx
-        .select({ buyWalletId: couponCampaigns.buyWalletId })
+        .select({ buyProgramId: couponCampaigns.buyProgramId })
         .from(couponCampaigns)
         .where(eq(couponCampaigns.id, id)),
     );
 
-    const wallets = await walletsFor(
+    const programs = await programsFor(
       member.orgId,
-      changes.buyWalletId === undefined ? current?.buyWalletId : changes.buyWalletId,
+      changes.buyProgramId === undefined ? current?.buyProgramId : changes.buyProgramId,
     );
 
     return inOrg(async (tx) => {
@@ -163,7 +163,7 @@ const update = callsCore(manage)
       );
 
       assertCampaign({ ...before, ...changes });
-      assertBuyWallet(wallets, { ...before, ...changes });
+      assertBuyProgram(programs, { ...before, ...changes });
 
       const campaign = one(
         await tx

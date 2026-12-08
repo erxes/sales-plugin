@@ -4,8 +4,7 @@ import { z } from 'zod';
 import { EVENTS, permission } from '#/core.ts';
 import { audit, publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
-import { checkPointsPaid, savePayingPoints } from '#/modules/loyalty/scores/paying.ts';
+import { payingPoints, payPointsFirst } from '#/modules/loyalty/scores/paying.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { columnsOf, CountedPage, CursorPage, found, Id } from '#/modules/shared.ts';
 import { orderEntity } from './activity.ts';
@@ -226,7 +225,7 @@ const changePayments = callsCore(permission('pos_order.change_payments'))
   .handler(({ input: { id, ...payments }, context: { member, inOrg } }) => {
     const target = { targetType: 'pos_order' as const, targetId: id };
 
-    return savePayingPoints(member.orgId, target, () =>
+    return payingPoints(member.orgId, target, () =>
       inOrg(async (tx) => {
         const order = one(
           await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),
@@ -279,8 +278,7 @@ const changePayments = callsCore(permission('pos_order.change_payments'))
           },
         });
 
-        await queueRestate(tx, member.orgId, target);
-        await checkPointsPaid(tx, target);
+        await payPointsFirst(tx, member.orgId, target);
 
         return updated;
       }),

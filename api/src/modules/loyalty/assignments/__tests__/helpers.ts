@@ -35,7 +35,7 @@ export const segmentOf = (orgId: string, customers: { id: string }[]) => {
 /** Points to everyone in the segment, once; `fields` change it. */
 export const pointsTo = (
   segmentId: string,
-  walletId: string,
+  programId: string,
   fields: Partial<AssignmentInput> = {},
 ): AssignmentInput => ({
   title: 'Welcome bonus',
@@ -43,7 +43,7 @@ export const pointsTo = (
   audience: 'segment',
   segmentId,
   reward: 'points',
-  walletId,
+  programId,
   points: 500,
   ...fields,
 });

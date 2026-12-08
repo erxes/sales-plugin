@@ -59,8 +59,8 @@ const campaignFields = {
   restrictions: RestrictionsInput.default(RestrictionsInput.parse({})),
   /** Points a customer pays for one code; null: not for sale. */
   buyScore: z.int().min(0).max(1_000_000_000).nullable().default(null),
-  /** The wallet whose points buy a code; needed with `buyScore`. */
-  buyWalletId: Id.nullable().default(null),
+  /** The programme whose points buy a code; needed with `buyScore`. */
+  buyProgramId: Id.nullable().default(null),
 };
 
 export const CampaignInput = z.object(campaignFields);
@@ -81,7 +81,7 @@ export const CampaignUpdate = z
     codeRule: CodeRuleInput,
     restrictions: RestrictionsInput,
     buyScore: z.int().min(0).max(1_000_000_000).nullable(),
-    buyWalletId: Id.nullable(),
+    buyProgramId: Id.nullable(),
   })
   .partial()
   .extend({ id: Id });

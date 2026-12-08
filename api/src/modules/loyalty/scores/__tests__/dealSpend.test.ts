@@ -1,24 +1,16 @@
 import type * as Sdk from '@erxes/plugin-sdk';
-import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { withOrg } from '#/db/client.ts';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
-import { clientAs } from '#/test/client.ts';
-import {
-  addWallet,
-  editWallet,
-  failLoyaltyCalls,
-  givePoints,
-  loseLoyaltyAnswer,
-  loyaltyCalls,
-} from '#/test/fake-loyalty-reads.ts';
-import { deliverQueued, deliverScheduled } from '#/test/jobs.ts';
+import { clientAs, pipelineWith } from '#/test/client.ts';
+import { addProgram, editProgram, givePoints, loyalty } from '#/test/fake-loyalty.ts';
+import { deliverQueued } from '#/test/jobs.ts';
 import { movesOf, ownerOf, pointsOf } from '../../__tests__/helpers.ts';
-import { campaignIn, dealIn } from './helpers.ts';
+import { type Client, campaignIn, dealIn } from './helpers.ts';
 
-// Paying for a deal with points: core takes them before the save commits, so a refusal stops the
-// save; a save that fails after taking them gives them back; one that never finishes leaves them
-// to the hourly healing pass. A deal of 20_000 on a wallet of ₮1 (100) a point.
+// Paying for a deal with points: sales checks the payment type's rules and core takes the points
+// before the save commits, so a refusal stops the save, and a save that fails after taking them
+// gives them back. What a deal pays less goes back in its job. A deal of 20_000 on a programme of
+// ₮1 (100) a point.
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof Sdk>();
@@ -38,320 +30,171 @@ const app = await startApp();
 
 afterAll(app.close);
 
-afterEach(() => {
-  vi.useRealTimers();
-});
+const pointsJobs = (orgId: string) => deliverQueued(app, orgId, 'loyalty.points');
 
-const settleJobs = (orgId: string) => deliverQueued(app, orgId, 'loyalty.settle');
-
-const heal = (orgId: string) => deliverScheduled(app, orgId, 'loyalty.heal');
-
-/** Past the 10-minute lease: the healing pass takes over a save that never finished. */
-const afterLease = () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(Date.now() + 11 * 60_000));
-};
-
-/** Core applies the next spend a save pays first, and its answer never reaches sales. */
-const loseNextSpend = (org: string) =>
-  loseLoyaltyAnswer(org, (call) => call.procedure === 'settle' && call.input.direction === 'spend');
-
-/** A deal of 20_000 on a wallet of ₮1 a point, with no spend rules; the customer holds 50. */
-const plainSetUp = async (org: string) => {
+/** A deal of 20_000 whose pipeline pays with the campaign's programme; the customer holds 150. */
+const setUp = async (org: string, rules: { minBalance?: number; maxShare?: number } = {}) => {
   const client = clientAs(org);
-  const { wallet, campaign } = await campaignIn(client, org, 10);
-  const deal = await dealIn(client, org, campaign);
+  const { program, campaign } = await campaignIn(client, org);
+  const set = await dealIn(client, org, campaign, rules);
 
-  givePoints(org, ownerOf(deal.customer), wallet.id, 50);
+  await givePoints(org, ownerOf(set.customer), program.id, 150);
 
-  return { client, wallet, ...deal };
+  return { client, program, ...set };
 };
 
-/** The database refuses a deal named "Refused at commit" at commit, after everything in it ran. */
-const refuseAtCommit = (org: string) =>
-  withOrg(org, (tx) =>
-    tx.execute(sql`
-      create or replace function test_refuse_at_commit() returns trigger language plpgsql as $$
-      begin
-        if new.name = 'Refused at commit' then raise exception 'refused at commit'; end if;
-        return new;
-      end $$;
-      drop trigger if exists test_refuse_at_commit on sales_deals;
-      create constraint trigger test_refuse_at_commit after update on sales_deals
-        deferrable initially deferred for each row execute function test_refuse_at_commit();
-    `),
-  );
-
-/** A deal paying with a wallet of 20% at most of a sale, in steps of 5 points; 50 points held. */
-const setUp = async (org: string) => {
-  const client = clientAs(org);
-
-  const { wallet, campaign } = await campaignIn(
-    client,
-    org,
-    10,
-    {},
-    {
-      spendRules: { minBalance: null, maxShare: 20, step: 5 },
-    },
-  );
-
-  const deal = await dealIn(client, org, campaign);
-
-  givePoints(org, ownerOf(deal.customer), wallet.id, 50);
-
-  return { client, wallet, ...deal };
-};
+/** The deal's payments: `points` money with points, the rest in cash. */
+const paying = (client: Client, deal: { id: string }, type: string, points: number) =>
+  client.deals.update({ id: deal.id, payments: { [type]: points, cash: 20_000 - points } });
 
 describe('paying for a deal with points', () => {
-  it('takes them before the save commits; a refusal keeps the deal and core as they were', async () => {
+  it('takes the points in core before the deal saves, and refuses more than the balance', async () => {
     const org = 'org-ds1';
-    const { client, wallet, deal, customer, points } = await setUp(org);
+    const { client, program, deal, customer, points } = await setUp(org);
 
-    // 3_000 is 30 points, taken while the update runs, with the sale's total for the share rule.
-    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+    const saved = await paying(client, deal, points, 10_000);
 
-    expect(loyaltyCalls(org, 'settle').at(-1)?.input).toMatchObject({
-      direction: 'spend',
-      points: 30,
-      totalAmount: 20_000,
-      targetType: 'deal',
-      targetId: deal.id,
-    });
+    expect(saved.payments).toEqual({ [points]: 10_000, cash: 10_000 });
+    // Taken as the save committed, before any job ran.
+    expect(pointsOf(org, customer, program.id)).toBe(50);
 
-    const refusals = [
-      // Over 20% of the sale.
-      [{ [points]: 5_000, cash: 15_000 }, 'SPEND_RULE'],
-      // Not whole steps of 5 points.
-      [{ [points]: 3_200, cash: 16_800 }, 'SPEND_RULE'],
-    ] as const;
+    await expect(paying(client, deal, points, 20_000)).rejects.toThrow(
+      'Not enough points: 50 available',
+    );
 
-    for (const [payments, code] of refusals) {
-      await expect(client.deals.update({ id: deal.id, payments })).rejects.toMatchObject({ code });
-    }
-
-    expect((await client.deals.get({ id: deal.id })).payments).toMatchObject({ [points]: 3_000 });
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
-
-    // Paying less gives the rest back once the save commits.
-    await client.deals.update({ id: deal.id, payments: { [points]: 1_000, cash: 19_000 } });
-    await settleJobs(org);
-    expect(pointsOf(org, customer, wallet.id)).toBe(40);
+    // The refused save left the deal and its points as they were.
+    expect((await client.deals.get({ id: deal.id })).payments[points]).toBe(10_000);
+    expect(pointsOf(org, customer, program.id)).toBe(50);
     expect(movesOf(org, customer)).toEqual([
-      ['spend', -30],
-      ['refund_spend', 20],
+      ['adjust', 150],
+      ['spend', -100],
     ]);
   });
 
-  it('refuses more than the customer holds, and gives back what another wallet took', async () => {
+  it('refuses a payment its payment type’s rules don’t allow', async () => {
     const org = 'org-ds2';
-    const { client, wallet, deal, customer, points, pipeline } = await setUp(org);
-    const bonus = addWallet(org, { name: 'Bonus' });
 
-    const saved = await client.pipelines.get({ id: pipeline.id });
-
-    await client.pipelines.update({
-      id: pipeline.id,
-      name: saved.name,
-      stages: saved.stages.map(({ id, name, probability }) => ({ id, name, probability })),
-      paymentTypes: [...saved.paymentTypes, { walletId: bonus.id, title: 'Bonus' }],
+    const { client, program, deal, customer, points } = await setUp(org, {
+      minBalance: 200,
+      maxShare: 50,
     });
 
-    const bonusType = `loyalty_${bonus.id}`;
+    await expect(paying(client, deal, points, 12_000)).rejects.toThrow(
+      'Points pays at most 50% of a sale',
+    );
 
-    // 10 from the first wallet fits; the 10 the bonus wallet would pay it doesn't hold.
-    await expect(
-      client.deals.update({
-        id: deal.id,
-        payments: { [points]: 1_000, [bonusType]: 1_000, cash: 18_000 },
-      }),
-    ).rejects.toMatchObject({ code: 'INSUFFICIENT_POINTS' });
+    await expect(paying(client, deal, points, 5_000)).rejects.toThrow(
+      'Points pays once the balance reaches 200 points',
+    );
 
-    expect((await client.deals.get({ id: deal.id })).payments).toEqual({});
-    expect(pointsOf(org, customer, wallet.id)).toBe(50);
-    expect(movesOf(org, customer)).toEqual([
-      ['spend', -10],
-      ['refund_spend', 10],
-    ]);
+    expect(pointsOf(org, customer, program.id)).toBe(150);
   });
 
-  it('gives the points back when the save fails after core took them', async () => {
+  it('gives back a lowered payment at the price it paid, and prices a raise at today’s', async () => {
     const org = 'org-ds3';
-    const { client, wallet, deal, customer, points } = await setUp(org);
+    const { client, program, deal, customer, points } = await setUp(org);
 
-    await refuseAtCommit(org);
+    await paying(client, deal, points, 10_000);
+    expect(pointsOf(org, customer, program.id)).toBe(50);
 
-    await expect(
-      client.deals.update({
-        id: deal.id,
-        name: 'Refused at commit',
-        payments: { [points]: 3_000, cash: 17_000 },
-      }),
-    ).rejects.toThrow('Failed query: commit');
+    // A point now pays ₮2: the 100 points paid ₮100 stay at the price they paid.
+    await editProgram(org, program.id, { pointValue: 200 });
 
-    expect((await client.deals.get({ id: deal.id })).name).toBe('Order');
-    expect(pointsOf(org, customer, wallet.id)).toBe(50);
-    expect(movesOf(org, customer)).toEqual([
-      ['spend', -30],
-      ['refund_spend', 30],
-    ]);
+    await paying(client, deal, points, 5_000);
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(100);
+
+    // ₮40 more at ₮2 a point: 20 points.
+    await paying(client, deal, points, 9_000);
+    expect(pointsOf(org, customer, program.id)).toBe(80);
   });
 
-  it('leaves a save that never finished to the healing pass, which gives the points back', async () => {
+  it('gives the points back in a refund stage, and takes them again when the deal leaves it', async () => {
     const org = 'org-ds4';
-    const { client, wallet, deal, customer, points } = await setUp(org);
+    const { client, program, deal, open, lost, customer, points } = await setUp(org);
 
-    await refuseAtCommit(org);
+    await paying(client, deal, points, 10_000);
+    await client.deals.move({ id: deal.id, stageId: lost });
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(150);
 
-    // Core goes away right after it took the points: the save can't give them back.
-    failLoyaltyCalls(org, (call) => call.procedure === 'settle' && call.input.points === 0);
+    await client.deals.move({ id: deal.id, stageId: open });
+    expect(pointsOf(org, customer, program.id)).toBe(50);
+  });
+
+  it('gives back what a failed save took: one programme paid, another refused', async () => {
+    const org = 'org-ds5';
+    const { client, program, deal, customer, points, pipeline, stages } = await setUp(org);
+    const other = await addProgram(org, { name: 'Gift points' });
+
+    const saved = await client.pipelines.update({
+      id: pipeline.id,
+      name: pipeline.name,
+      stages,
+      paymentTypes: [
+        { type: 'cash', title: 'Cash' },
+        { programId: program.id, title: 'Points' },
+        { programId: other.id, title: 'Gift points' },
+      ],
+    });
+
+    const gift = saved.paymentTypes.find((type) => type.programId === other.id)?.type ?? '';
 
     await expect(
       client.deals.update({
         id: deal.id,
-        name: 'Refused at commit',
-        payments: { [points]: 3_000, cash: 17_000 },
+        payments: { [points]: 5_000, [gift]: 5_000, cash: 10_000 },
       }),
-    ).rejects.toThrow('Failed query: commit');
+    ).rejects.toThrow('Not enough points');
 
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
-
-    // The restate job leaves a payment a save is still taking alone.
-    failLoyaltyCalls(org, null);
-    await settleJobs(org);
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
-
-    // Within the hour, the healing pass sees the save never finished.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(Date.now() + 11 * 60_000));
-
-    expect(await deliverScheduled(app, org, 'loyalty.heal')).toBe(204);
-    expect(pointsOf(org, customer, wallet.id)).toBe(50);
-    expect((await client.loyaltyPoints.ofDeal({ dealId: deal.id })).standing).toEqual([]);
-  });
-
-  it('pays again before a deal leaves a refund stage, and refuses the move without the points', async () => {
-    const org = 'org-ds5';
-    const { client, wallet, deal, customer, points, open, lost } = await setUp(org);
-
-    await client.deals.update({ id: deal.id, payments: { [points]: 4_000, cash: 16_000 } });
-    expect(pointsOf(org, customer, wallet.id)).toBe(10);
-
-    await client.deals.move({ id: deal.id, stageId: lost });
-    await settleJobs(org);
-    expect(pointsOf(org, customer, wallet.id)).toBe(50);
-
-    // Spent elsewhere meanwhile: the deal can't pay 40 again.
-    givePoints(org, ownerOf(customer), wallet.id, -20);
-
-    await expect(client.deals.move({ id: deal.id, stageId: open })).rejects.toMatchObject({
-      code: 'INSUFFICIENT_POINTS',
-    });
-    expect((await client.deals.get({ id: deal.id })).stageId).toBe(lost);
-
-    givePoints(org, ownerOf(customer), wallet.id, 20);
-    await client.deals.move({ id: deal.id, stageId: open });
-    expect(pointsOf(org, customer, wallet.id)).toBe(10);
-  });
-
-  it('offers the most a deal may pay: core’s quote with what it already pays', async () => {
-    const org = 'org-ds6';
-    const { client, wallet, deal, customer, points } = await setUp(org);
-
-    await client.deals.update({ id: deal.id, payments: { [points]: 1_000, cash: 19_000 } });
-
-    const limit = await client.loyaltyPoints.spendLimit({
-      ...ownerOf(customer),
-      walletId: wallet.id,
-      totalAmount: 20_000,
-      target: { targetType: 'deal', targetId: deal.id },
-    });
-
-    // 40 points held and 10 on the deal; 20% of 20_000 caps it at 4_000.
-    expect(limit).toEqual({
-      walletName: wallet.name,
-      balance: 50,
-      pointValue: 100,
-      step: 5,
-      maxAmount: 4_000,
-      blocked: null,
-    });
-
-    await expect(
-      client.deals.update({ id: deal.id, customerId: null, payments: { [points]: 2_000 } }),
-    ).rejects.toMatchObject({ message: 'Attach a customer to pay with points' });
-  });
-
-  it('gives back points core took for a save that failed, when core’s answer was lost', async () => {
-    const org = 'org-ds-lost1';
-    const { client, wallet, deal, customer, points } = await plainSetUp(org);
-
-    loseNextSpend(org);
-
-    await expect(
-      client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } }),
-    ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
-
-    // The deal did not save; core took 30 points for it.
+    // Core took the first payment's points before the second was refused; they came back.
+    expect(pointsOf(org, customer, program.id)).toBe(150);
+    expect(movesOf(org, customer).map(([kind]) => kind)).toEqual(['adjust', 'spend', 'reverse']);
     expect((await client.deals.get({ id: deal.id })).payments).toEqual({});
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
-
-    // The lease runs out; the healing pass takes over the save that never finished.
-    afterLease();
-    expect(await heal(org)).toBe(204);
-    expect(await heal(org)).toBe(204);
-
-    // Nothing pays with points, so the 30 are back.
-    expect(movesOf(org, customer)).toEqual([
-      ['spend', -30],
-      ['refund_spend', 30],
-    ]);
-    expect(pointsOf(org, customer, wallet.id)).toBe(50);
   });
 
-  it('gives back what a raised payment took when the save failed and core’s answer was lost', async () => {
-    const org = 'org-ds-lost2';
-    const { client, wallet, deal, customer, points } = await plainSetUp(org);
+  it('gives back what a removed deal paid with points', async () => {
+    const org = 'org-ds6';
+    const { client, program, deal, customer, points } = await setUp(org);
 
-    await client.deals.update({ id: deal.id, payments: { [points]: 1_000, cash: 19_000 } });
-    await settleJobs(org);
-    expect(pointsOf(org, customer, wallet.id)).toBe(40);
+    await paying(client, deal, points, 10_000);
+    await client.deals.remove({ id: deal.id });
+    await pointsJobs(org);
 
-    loseNextSpend(org);
+    expect(pointsOf(org, customer, program.id)).toBe(150);
+  });
+
+  it('refuses a payment from a programme archived since the pipeline took it', async () => {
+    const org = 'org-ds7';
+    const { client, program, deal, customer, points } = await setUp(org);
+
+    await loyalty.forOrg(org, { member: 'member-1' }).loyaltyPrograms.archive({ id: program.id });
+
+    await expect(paying(client, deal, points, 5_000)).rejects.toThrow('is archived');
+    expect(pointsOf(org, customer, program.id)).toBe(150);
+  });
+
+  it('pays with points only with a customer or company on the deal', async () => {
+    const org = 'org-ds8';
+    const client = clientAs(org);
+    const program = await addProgram(org);
+    const { pipeline, stages } = await pipelineWith(client, ['New']);
+
+    const saved = await client.pipelines.update({
+      id: pipeline.id,
+      name: pipeline.name,
+      stages: stages.map(({ id, name, probability }) => ({ id, name, probability })),
+      paymentTypes: [{ programId: program.id, title: 'Points' }],
+    });
+
+    const points = saved.paymentTypes[0]?.type ?? '';
 
     await expect(
-      client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } }),
-    ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
-
-    expect((await client.deals.get({ id: deal.id })).payments).toMatchObject({ [points]: 1_000 });
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
-
-    afterLease();
-    expect(await heal(org)).toBe(204);
-
-    // The deal pays 10 points: the 20 more core took are back.
-    expect(pointsOf(org, customer, wallet.id)).toBe(40);
-  });
-
-  it('keeps a committed payment at the points it cost when the wallet’s point value changes', async () => {
-    const org = 'org-ds-value';
-    const { client, wallet, deal, customer, points } = await plainSetUp(org);
-
-    // 3_000 paid with 30 points at ₮1 a point.
-    await client.deals.update({ id: deal.id, payments: { [points]: 3_000, cash: 17_000 } });
-    await settleJobs(org);
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
-
-    // A member makes each point pay ₮2 from now on.
-    editWallet(org, wallet.id, { pointValue: 200 });
-
-    // The deal is renamed: nothing about its payment changes.
-    await client.deals.update({ id: deal.id, name: 'Order, renamed' });
-    await settleJobs(org);
-
-    // The sale was paid with 30 points; none come back.
-    expect(movesOf(org, customer)).toEqual([['spend', -30]]);
-    expect(pointsOf(org, customer, wallet.id)).toBe(20);
+      client.deals.create({
+        stageId: stages[0]?.id ?? '',
+        name: 'Walk-in',
+        payments: { [points]: 1 },
+      }),
+    ).rejects.toThrow('Attach a customer or company to pay with points');
   });
 });

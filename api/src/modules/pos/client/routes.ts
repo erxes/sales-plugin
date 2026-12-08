@@ -4,14 +4,14 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { logger } from '#/logger.ts';
 import { checkPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
 import { PosCouponCheck } from '#/modules/loyalty/coupons/schemas.ts';
-import { Owner } from '#/modules/loyalty/schemas.ts';
+import { PointOwner } from '#/modules/loyalty/schemas.ts';
 import {
   posEarnPreview,
   posOwnerSummary,
-  posSpend,
+  posSpendCheck,
   posSpendLimit,
 } from '#/modules/loyalty/scores/posClient.ts';
-import { PosEarnPreview, PosSpend, PosSpendLimit } from '#/modules/loyalty/scores/schemas.ts';
+import { PosEarnPreview, PosSpendCheck, PosSpendLimit } from '#/modules/loyalty/scores/schemas.ts';
 import {
   buyerVouchers,
   checkPosVouchers,
@@ -160,14 +160,14 @@ export const posClientRoutes = () => {
     plans: await posScheduleStatus(pos.orgId, pos.posId, body),
   }));
 
-  /** The buyer's loyalty account: balances, pending points, tiers and what expires soon. */
-  post(router, '/loyalty/owner', Owner, posOwnerSummary);
+  /** The buyer's points in each of core's programmes for sales: balances, tiers, what expires next. */
+  post(router, '/loyalty/owner', PointOwner, posOwnerSummary);
 
   /** How much of the order a points payment type may pay. */
   post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
 
-  /** Takes the points a payment type pays for the order, as the cashier takes it, or says why not. */
-  post(router, '/loyalty/spend', PosSpend, posSpend);
+  /** Whether the order may pay this much with a points payment type: the points it costs, or why not. */
+  post(router, '/loyalty/spend-check', PosSpendCheck, posSpendCheck);
 
   /** What the sale earns its buyer under the POS's earning campaign, before it is pushed. */
   post(router, '/loyalty/earn-preview', PosEarnPreview, posEarnPreview);

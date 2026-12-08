@@ -5,40 +5,41 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { loyaltySettlements } from '#/db/schema/loyalty.ts';
+import { loyaltySalePoints } from '#/db/schema/loyalty.ts';
 import { stages } from '#/db/schema/pipelines.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { dealFor } from '#/modules/deals/deals.service.ts';
 import { readsCore } from '#/orpc.ts';
 import { Id } from '#/modules/shared.ts';
-import { salesWallets, tierName, type Wallet } from '../wallets.ts';
+import { PointOwner } from '../schemas.ts';
+import { salesPrograms, tierName, type Program } from '../programs.ts';
 import { tierForPurchase } from './bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
-import { dealForPoints, dealOwners, dealPurchase, madeByOrder, ownerIn } from './purchases.ts';
+import { dealForPoints, dealOwner, dealPurchase, madeByOrder } from './purchases.ts';
 import { type DealRule, dealRules, pointsAt, type StagePlace, tierAt } from './rules.service.ts';
 import { Skip } from './schemas.ts';
-import { settlementsOf } from './settlements.ts';
+import { rowsOf } from './standing.ts';
 
 // A deal as loyalty sees it, for its record: what it stands at in core (earned per campaign,
-// paid per wallet, and what core refused), what it earns at its pipeline's earning stages worked
-// out as earning would, and the tiers it sets. The points' history is core's, on the customer.
+// paid per programme), what it earns at its pipeline's earning stages worked out as earning
+// would, and the tiers it sets. The points' history is core's, on the customer or company.
 
-/** One key the deal stands at in core, with its wallet's and campaign's names. */
-const Standing = createSelectSchema(loyaltySettlements)
+/** What the deal stands at in core for a campaign or programme, with their names. */
+const Standing = createSelectSchema(loyaltySalePoints, {
+  kind: z.enum(['earn', 'spend']),
+})
   .pick({
-    walletId: true,
+    programId: true,
     ownerType: true,
     ownerId: true,
-    direction: true,
+    kind: true,
     points: true,
     amount: true,
-    wantedAmount: true,
-    error: true,
     updatedAt: true,
   })
   .extend({
-    /** Null while core no longer lists the wallet for sales. */
-    walletName: z.string().nullable(),
+    /** Null while core no longer lists the programme for sales. */
+    programName: z.string().nullable(),
     campaignId: z.string().nullable(),
     campaignTitle: z.string().nullable(),
   });
@@ -47,10 +48,10 @@ const Standing = createSelectSchema(loyaltySettlements)
 const PointsAhead = z.object({
   campaignId: z.string(),
   campaignTitle: z.string(),
-  walletId: z.string(),
-  walletName: z.string().nullable(),
+  programId: z.string(),
+  programName: z.string().nullable(),
   stageIds: z.array(z.string()),
-  /** Null without a customer, or when the campaign can't earn for them (`error` says why). */
+  /** Null without an owner, or when the campaign can't earn for them (`error` says why). */
   points: z.number().nullable(),
   skips: z.array(Skip),
   error: z.string().nullable(),
@@ -58,8 +59,8 @@ const PointsAhead = z.object({
 
 /** The tier the deal's amount sets at the stages a tier rule reaches; null: no band holds it. */
 const TierAhead = z.object({
-  walletId: z.string(),
-  walletName: z.string(),
+  programId: z.string(),
+  programName: z.string(),
   stageIds: z.array(z.string()),
   tier: z.string().nullable(),
   tierName: z.string().nullable(),
@@ -67,8 +68,8 @@ const TierAhead = z.object({
 });
 
 const DealLoyalty = z.object({
-  /** The customer who earns and pays with points; none yet: nothing is earned. */
-  customerId: z.string().nullable(),
+  /** Who earns and pays with points: its customer, else its company; none yet: nothing is earned. */
+  owner: PointOwner.nullable(),
   standing: z.array(Standing),
   earns: z.array(PointsAhead),
   /** Entering one gives back everything the deal earned and was paid with. */
@@ -125,18 +126,24 @@ const readDeal = async (tx: Tx, member: PluginMember, dealId: string) => {
   // A deal a POS order made earns nothing: the order earned for the purchase.
   const rules = (await madeByOrder(tx, dealId)) ? [] : await dealRules(tx);
   const { byCampaign, tierRules, refundStageIds } = stagesOf(rules, places);
-  const standing = await settlementsOf(tx, { targetType: 'deal', targetId: dealId });
 
-  const ids = [...new Set([...byCampaign.keys(), ...standing.map((row) => row.ruleRef)])].filter(
-    Boolean,
+  const standing = (await rowsOf(tx, { targetType: 'deal', targetId: dealId })).flatMap((row) =>
+    row.kind === 'tier' ? [] : [{ ...row, kind: row.kind }],
   );
+
+  const ids = [
+    ...new Set([
+      ...byCampaign.keys(),
+      ...standing.flatMap((row) => (row.kind === 'earn' ? [row.ref] : [])),
+    ]),
+  ];
 
   const campaigns = ids.length
     ? await tx
         .select({
           id: loyaltyScoreCampaigns.id,
           title: loyaltyScoreCampaigns.title,
-          walletId: loyaltyScoreCampaigns.walletId,
+          programId: loyaltyScoreCampaigns.programId,
           order: loyaltyScoreCampaigns.order,
         })
         .from(loyaltyScoreCampaigns)
@@ -158,22 +165,22 @@ const readDeal = async (tx: Tx, member: PluginMember, dealId: string) => {
 type Read = Awaited<ReturnType<typeof readDeal>>;
 
 /** The tiers the deal's amount sets where tier rules reach its pipeline. */
-const tiersAhead = (read: Read, wallets: Wallet[]) =>
+const tiersAhead = (read: Read, programs: Program[]) =>
   read.tierRules.flatMap(({ rule, stageIds }) => {
-    const wallet = wallets.find((candidate) => candidate.id === rule.walletId);
+    const program = programs.find((candidate) => candidate.id === rule.programId);
 
-    if (!wallet) return [];
+    if (!program) return [];
 
-    const outcome = tierForPurchase(wallet.tiers, { bands: rule.bands }, read.deal.totalAmount);
+    const outcome = tierForPurchase(program.tiers, { bands: rule.bands }, read.deal.totalAmount);
     const tier = 'tier' in outcome ? outcome.tier : null;
 
     return [
       {
-        walletId: wallet.id,
-        walletName: wallet.name,
+        programId: program.id,
+        programName: program.name,
         stageIds,
         tier,
-        tierName: tierName(wallet, tier),
+        tierName: tierName(program, tier),
         onlyUpgrade: rule.onlyUpgrade,
       },
     ];
@@ -183,31 +190,27 @@ const tiersAhead = (read: Read, wallets: Wallet[]) =>
  * What the deal earns under each campaign its stages earn, by the very evaluation a restate
  * runs; a campaign that can't earn for the deal's owner says why instead of failing the rest.
  */
-const pointsAhead = (orgId: string, read: Read, wallets: Wallet[]) => {
-  const owners = dealOwners(read.deal);
-  const walletOf = (walletId: string) => wallets.find((wallet) => wallet.id === walletId);
+const pointsAhead = (orgId: string, read: Read, programs: Program[]) => {
+  const owner = dealOwner(read.deal);
 
-  const earning = read.campaigns.flatMap(({ id, title, walletId }) => {
+  const earning = read.campaigns.flatMap(({ id, title, programId }) => {
     const stageIds = read.byCampaign.get(id);
 
-    return stageIds ? [{ campaignId: id, campaignTitle: title, walletId, stageIds }] : [];
+    return stageIds ? [{ campaignId: id, campaignTitle: title, programId, stageIds }] : [];
   });
 
   return Promise.all(
     earning.map(async (campaign) => {
-      const wallet = walletOf(campaign.walletId);
-      const base = { ...campaign, walletName: wallet?.name ?? null };
-      // The customer earns in a customer wallet, the company in a company one; a wallet core no
-      // longer lists fails in `prepareEarn`, which says why.
-      const owner = wallet ? ownerIn(owners, wallet) : (owners[0] ?? null);
+      const program = programs.find((candidate) => candidate.id === campaign.programId);
+      const base = { ...campaign, programName: program?.name ?? null };
 
       if (!owner) return { ...base, points: null, skips: [], error: null };
 
-      // What the key first earned with, as a restate reads it.
+      // What the deal first earned with under the campaign, as a restate reads it.
       const kept = read.standing.find(
         (row) =>
-          row.direction === 'earn' &&
-          row.ruleRef === campaign.campaignId &&
+          row.kind === 'earn' &&
+          row.ref === campaign.campaignId &&
           row.ownerType === owner.ownerType &&
           row.ownerId === owner.ownerId,
       );
@@ -217,11 +220,11 @@ const pointsAhead = (orgId: string, read: Read, wallets: Wallet[]) => {
         owner,
         purchase: read.purchase,
         target: { targetType: 'deal', targetId: read.deal.id },
-        basis: kept?.earnBasis ?? null,
+        basis: kept?.basis ?? null,
       };
 
       try {
-        const prepared = await prepareEarn(orgId, request, wallets);
+        const prepared = await prepareEarn(orgId, request, programs);
         const { points, skips } = await previewEarn(orgId, request, prepared);
 
         return { ...base, points, skips, error: null };
@@ -244,20 +247,20 @@ const ofDeal = readsCore(permission('loyalty.view'), permission('deal.manage'))
   .output(DealLoyalty)
   .handler(async ({ input, context: { member, inOrg } }) => {
     const read = await inOrg((tx) => readDeal(tx, member, input.dealId));
-    const wallets = await salesWallets(member.orgId);
+    const programs = await salesPrograms(member.orgId);
     const titleOf = (id: string) => read.campaigns.find((campaign) => campaign.id === id)?.title;
 
     return {
-      customerId: read.deal.customerId,
-      standing: read.standing.map(({ ruleRef, ...row }) => ({
+      owner: dealOwner(read.deal),
+      standing: read.standing.map(({ ref, ...row }) => ({
         ...row,
-        walletName: wallets.find((wallet) => wallet.id === row.walletId)?.name ?? null,
-        campaignId: ruleRef || null,
-        campaignTitle: ruleRef ? (titleOf(ruleRef) ?? null) : null,
+        programName: programs.find((program) => program.id === row.programId)?.name ?? null,
+        campaignId: row.kind === 'earn' ? ref : null,
+        campaignTitle: row.kind === 'earn' ? (titleOf(ref) ?? null) : null,
       })),
-      earns: await pointsAhead(member.orgId, read, wallets),
+      earns: await pointsAhead(member.orgId, read, programs),
       refundStageIds: read.refundStageIds,
-      tiers: tiersAhead(read, wallets),
+      tiers: tiersAhead(read, programs),
     };
   });
 
