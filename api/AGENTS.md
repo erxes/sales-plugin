@@ -35,7 +35,8 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   rules, vouchers, coupons and assignments, which name core's programmes. What each deal and POS
   order stands at in core is a row of `sales_loyalty_sale_points`: a change queues `queueRestate`
   in its transaction, and `modules/loyalty/scores/restate.ts` keeps the rows and writes core the
-  difference under keys numbered per record (`standing.ts`). A save that pays more with points
+  difference under keys numbered per record (`standing.ts`); a payment core refuses there goes on
+  the record's timeline (`sales.loyalty.payment_refused`). A save that pays more with points
   ends with `payPointsFirst` and runs in `payingPoints`, so core takes them before it commits.
 - Deals take Data Extensions fields: core keeps the fields, `src/fields.ts` declares the
   manifest's `objects` and view (`sales_deal_fields`), and a deal keeps the values in

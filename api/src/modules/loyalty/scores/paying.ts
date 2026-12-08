@@ -1,6 +1,5 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { z } from 'zod';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { inSequence } from '#/modules/shared.ts';
@@ -9,7 +8,7 @@ import type { PointOwner } from '../schemas.ts';
 import { queueRestate } from './jobs.ts';
 import { type Plan, planOf, spendsOf } from './plan.ts';
 import { keepSpends, restateQuietly } from './restate.ts';
-import { lockPoints, rowsOf, settle, type Target } from './standing.ts';
+import { lockPoints, refusalOf, rowsOf, settle, type Target } from './standing.ts';
 
 // Paying with points before a save commits: the save's last step pays in core what the record
 // pays more with points, so core refusing stops the save. A save that fails after core took the
@@ -54,19 +53,6 @@ const checkRules = async (
       throw refuse(`${title} pays once the balance reaches ${String(type.minBalance)} points`);
     }
   }
-};
-
-const Insufficient = z.object({ available: z.number() });
-
-/** Core's refusal, in words a member acts on. */
-export const refusalOf = (error: unknown) => {
-  if (!(error instanceof ORPCError) || error.code !== 'INSUFFICIENT_POINTS') return error;
-
-  const data = Insufficient.safeParse(error.data);
-
-  return refuse(
-    `Not enough points: ${data.success ? String(data.data.available) : 'fewer'} available`,
-  );
 };
 
 /** A save about to pay more with points before its job is queued: `payingPoints` queues it. */

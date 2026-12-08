@@ -11,7 +11,7 @@ import { LOYALTY_REFUND_JOB } from '#/loyalty-manifest.ts';
 import { logger } from '#/logger.ts';
 import { Id } from '#/modules/shared.ts';
 import { PointOwner } from './schemas.ts';
-import { refusalOf } from './scores/paying.ts';
+import { refusalOf } from './scores/standing.ts';
 
 // Vouchers and coupon codes bought with points. Core spends the points first, keyed by what is
 // bought, so a refusal gives nothing; then sales gives it, under the id the spend named. A gift

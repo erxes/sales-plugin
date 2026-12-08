@@ -36,6 +36,7 @@ export const TRANSLATIONS = {
     'Voucher used': 'Ваучер ашигласан',
     'Voucher returned': 'Ваучер буцаагдсан',
     'Voucher cancelled': 'Ваучер цуцалсан',
+    'Points payment refused': 'Оноогоор төлөхийг татгалзсан',
     'Give a voucher': 'Ваучер олгох',
     'One voucher of a campaign to the run’s customer or company, within its limit':
       'Аяны нэг ваучерыг харилцагч эсвэл байгууллагад аяны хязгаарын дотор олгоно',

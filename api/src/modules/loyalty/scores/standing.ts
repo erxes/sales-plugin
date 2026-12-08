@@ -2,11 +2,13 @@ import type { LoyaltyEntry } from '@erxes/core-contract';
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { and, eq, ne, sql } from 'drizzle-orm';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { PLUGIN } from '#/config.ts';
-import { core } from '#/core.ts';
+import { core, TIMELINE_OF } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { type EventInput, publishEvent } from '#/db/core-functions.ts';
 import { loyaltySalePoints, type SaleTarget } from '#/db/schema/loyalty.ts';
+import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
 import { logger } from '#/logger.ts';
 import { columnsOf, inSequence } from '#/modules/shared.ts';
 import { paymentTypesOf } from './purchases.ts';
@@ -16,7 +18,7 @@ import { paymentTypesOf } from './purchases.ts';
 // that name the record. `settle` makes core match by writing the difference. Each write is the
 // nth of its slot (the record, earn or spend, the campaign or programme), keyed
 // `<record>:<kind>:<ref>:<n>`: a retry repeats nothing, and a write whose answer was lost counts
-// the next time, as core lists it.
+// the next time, as core lists it. A payment core refuses shows on the record's timeline.
 
 export interface Target {
   targetType: SaleTarget;
@@ -274,6 +276,42 @@ const placesOf = async (tx: Tx, target: Target) => {
 const refusal = (error: unknown) =>
   error instanceof ORPCError && error.status >= 400 && error.status < 500 ? error : null;
 
+const Insufficient = z.object({ available: z.number() });
+
+/** Core's refusal, in words a member acts on. */
+export const refusalOf = <T>(error: T) => {
+  if (!(error instanceof ORPCError) || error.code !== 'INSUFFICIENT_POINTS') return error;
+
+  const data = Insufficient.safeParse(error.data);
+
+  return new ORPCError('BAD_REQUEST', {
+    message: `Not enough points: ${data.success ? String(data.data.available) : 'fewer'} available`,
+  });
+};
+
+/**
+ * A payment core refused, on the record's timeline and its owner's: the record stands paid with
+ * points core never took, until a later restate takes them or a member changes how it was paid.
+ */
+const paymentRefused = (
+  target: Target,
+  write: Exclude<Write, { kind: 'reverse' }>,
+  reason: string,
+): EventInput => {
+  const { key, programId, ownerType, ownerId, points } = write;
+
+  return {
+    type: LOYALTY_EVENTS.paymentRefused,
+    subjectType: ownerType,
+    subjectId: ownerId,
+    entityType: TIMELINE_OF[target.targetType],
+    entityId: target.targetId,
+    summary: `Points payment of ${String(points)} points refused: ${reason}`,
+    payload: { ...target, programId, ownerType, ownerId, points, reason },
+    dedupeKey: `loyalty.payment_refused:${key}:${String(points)}`,
+  };
+};
+
 const send = (orgId: string, target: Target, write: Write) => {
   const loyalty = core.forOrg(orgId).loyalty;
 
@@ -295,13 +333,17 @@ const send = (orgId: string, target: Target, write: Write) => {
 export interface SettleOptions {
   /** Only these writes: a save pays the increases of its payments before it commits. */
   only?: (write: Write) => boolean;
-  /** Throw core's refusal, rather than log it and leave the rows wanting what they want. */
+  /**
+   * Throw core's refusal, rather than log it (a payment's also on the record's timeline) and leave
+   * the rows wanting what they want.
+   */
   strict?: boolean;
 }
 
 /**
- * Makes core match the record's rows, on `tx`, which holds the record's lock. A refusal is logged
- * and the rest go on (`strict` throws it); core out of reach throws, so a job runs it again.
+ * Makes core match the record's rows, on `tx`, which holds the record's lock. A refusal is logged,
+ * a payment's published, and the rest go on (`strict` throws it); core out of reach throws, so a
+ * job runs it again.
  * What a slot would give back waits for what it takes: when core refuses that (a new owner short
  * of points, or one core merged away before sales heard), the points stay where they stand.
  * Rows at nothing that core holds nothing for are forgotten.
@@ -351,6 +393,10 @@ export const settle = async (
       if (write.kind !== 'reverse') held.add(slot);
 
       logger.warn({ err: why, orgId, ...target, write }, 'core refused a record’s points');
+
+      if (write.kind === 'spend') {
+        await publishEvent(tx, paymentRefused(target, write, refusalOf(why).message));
+      }
     }
   });
 

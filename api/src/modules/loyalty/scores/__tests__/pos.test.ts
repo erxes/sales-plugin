@@ -2,7 +2,7 @@ import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { startApp } from '#/test/app.ts';
-import { clientAs, pipelineWith } from '#/test/client.ts';
+import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { loyalty } from '#/test/fake-loyalty.ts';
 import { deliverJobs, deliverQueued } from '#/test/jobs.ts';
@@ -100,9 +100,9 @@ describe('POS order points in core', () => {
     ]);
   });
 
-  it('earns what core takes and leaves a payment it refuses, while the till’s sale stands', async () => {
+  it('earns what core takes, and shows a payment it refuses on the order and its buyer', async () => {
     const org = 'org-sp2';
-    const { program, customer, push, order, points, tea } = await setUp(org);
+    const { client, program, customer, push, order, points, tea } = await setUp(org);
 
     // Between the till's check and its push the customer spent the points elsewhere: the push
     // asks for 60 of the 50 held.
@@ -114,6 +114,8 @@ describe('POS order points in core', () => {
       }),
     );
 
+    const id = saved?.id ?? '';
+
     expect(saved?.error).toBeUndefined();
     await pointsJobs(org);
 
@@ -123,6 +125,34 @@ describe('POS order points in core', () => {
       ['adjust', 50],
       ['earn', 14],
     ]);
+
+    // The till's sale stands paid with points core never took: the order's timeline and the
+    // buyer's say so, and why.
+    expect((await client.posOrders.get({ id })).paidAmounts).toEqual([
+      { type: points, amount: 6_000 },
+    ]);
+    expect(
+      (await eventsOf(org)).filter((event) => event.type === 'sales.loyalty.payment_refused'),
+    ).toMatchObject([
+      {
+        entityType: 'sales.pos_order',
+        entityId: id,
+        subjectId: customer.id,
+        summary: 'Points payment of 60 points refused: Not enough points: 50 available',
+        payload: { programId: program.id, points: 60 },
+      },
+    ]);
+
+    // The office takes the rest in cash: the order pays no points and earns on all 20_000.
+    await client.posOrders.changePayments({
+      id,
+      cashAmount: 20_000,
+      mobileAmount: 0,
+      paidAmounts: [],
+    });
+
+    await pointsJobs(org);
+    expect(pointsOf(org, customer, program.id)).toBe(50 + 20);
   });
 
   it('pays before the office’s change of payments commits, refusing what the rules refuse', async () => {

@@ -1,15 +1,16 @@
 import type { DataField, PluginManifest } from '@erxes/core-contract';
 
-// What loyalty adds to the manifest (`core.ts` spreads it in): its voucher events and their
-// timeline entries, its jobs, and the names of its automation actions and of what their inputs
-// pick (`loyalty-actions.ts` holds the actions). Points and tiers are core's: core publishes
-// their changes (`core.loyalty.changed`).
+// What loyalty adds to the manifest (`core.ts` spreads it in): its voucher events, the points
+// payment core refused, and their timeline entries, its jobs, and the names of its automation
+// actions and of what their inputs pick (`loyalty-actions.ts` holds the actions). Points and
+// tiers are core's: core publishes their changes (`core.loyalty.changed`).
 
 export const LOYALTY_EVENTS = {
   voucherIssued: 'sales.loyalty.voucher_issued',
   voucherUsed: 'sales.loyalty.voucher_used',
   voucherReturned: 'sales.loyalty.voucher_returned',
   voucherCancelled: 'sales.loyalty.voucher_cancelled',
+  paymentRefused: 'sales.loyalty.payment_refused',
 } as const;
 
 /**
@@ -63,12 +64,30 @@ const VOUCHER_DATA: DataField[] = [
   { key: 'expiresAt', label: 'Works until', type: 'date' },
 ];
 
+/** The deal or POS order an event is about. */
+const SALE_DATA: DataField[] = [
+  { key: 'targetType', label: 'Sale type (deal or pos_order)', type: 'text' },
+  { key: 'targetId', label: 'Deal or POS order', type: 'text' },
+];
+
 /** A use also names the sale and, for a bonus voucher, the free units. */
 const VOUCHER_USE_DATA: DataField[] = [
   ...VOUCHER_DATA,
-  { key: 'targetType', label: 'Sale type (deal or pos_order)', type: 'text' },
-  { key: 'targetId', label: 'Deal or POS order', type: 'text' },
+  ...SALE_DATA,
   { key: 'quantity', label: 'Free units', type: 'number' },
+];
+
+/** A refused points payment: the sale, the programme, the points and why (`scores/standing.ts`). */
+const PAYMENT_REFUSED_DATA: DataField[] = [
+  ...SALE_DATA,
+  {
+    key: 'programId',
+    label: 'Loyalty programme',
+    type: 'text',
+    recordType: LOYALTY_RECORD_TYPES.program,
+  },
+  { key: 'points', label: 'Points refused', type: 'number' },
+  { key: 'reason', label: 'Why they were refused', type: 'text' },
 ];
 
 export const LOYALTY_EVENT_TYPES = [
@@ -98,6 +117,13 @@ export const LOYALTY_EVENT_TYPES = [
     record: 'Voucher',
     fields: VOUCHER_DATA,
   },
+  // A sale stands paid with points core would not take: someone settles what it is owed.
+  {
+    type: LOYALTY_EVENTS.paymentRefused,
+    label: 'Loyalty points payment refused',
+    subject: 'customer',
+    fields: PAYMENT_REFUSED_DATA,
+  },
 ] satisfies NonNullable<PluginManifest['events']>;
 
 const GREEN = '#27AE60';
@@ -118,6 +144,12 @@ export const LOYALTY_ACTIVITY_TYPES = [
     type: LOYALTY_EVENTS.voucherCancelled,
     label: 'Voucher cancelled',
     icon: 'IconTicketOff',
+    color: RED,
+  },
+  {
+    type: LOYALTY_EVENTS.paymentRefused,
+    label: 'Points payment refused',
+    icon: 'IconCreditCard',
     color: RED,
   },
 ] satisfies NonNullable<PluginManifest['activityTypes']>;
