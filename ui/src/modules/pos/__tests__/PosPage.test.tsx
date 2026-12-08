@@ -157,6 +157,9 @@ const switchOf = (label: string) =>
     ?.closest('[data-slot="form-item"], div:has(> div > label)')
     ?.querySelector('[role="switch"]');
 
+/** The form's number field of that name. */
+const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+
 describe('a POS’s settings page', () => {
   it('turns on taking loyalty vouchers', async () => {
     await page();
@@ -185,14 +188,17 @@ describe('a POS’s settings page', () => {
         (each) => each.textContent === PROGRAM.name,
       ),
     );
-    await typeInto(
-      document.querySelector<HTMLInputElement>('input[name="paymentTypes.0.minBalance"]'),
-      '500',
-    );
-    await typeInto(
-      document.querySelector<HTMLInputElement>('input[name="paymentTypes.0.maxShare"]'),
-      '30',
-    );
+    await typeInto(field('paymentTypes.0.minBalance'), '2.5');
+    await typeInto(field('paymentTypes.0.maxShare'), '130');
+    await click(button('Save'));
+    await settle();
+
+    expect(document.body.textContent).toContain('A whole number, 1 or more');
+    expect(document.body.textContent).toContain('A percent');
+    expect(sent).toEqual([]);
+
+    await typeInto(field('paymentTypes.0.minBalance'), '500');
+    await typeInto(field('paymentTypes.0.maxShare'), '30');
     await click(button('Save'));
     await settle();
 

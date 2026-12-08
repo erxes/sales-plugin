@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { z } from 'zod';
 import {
   PaymentRulesPicker,
   type PaymentRow,
@@ -15,6 +16,18 @@ import { paths } from '~/layout/paths.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import type { LoyaltyProgram } from '~/lib/types.ts';
 import { NoProgramHint, usePrograms, useReadsPrograms } from './programs.tsx';
+
+/** What a form checks of a programme's row: a least balance in whole points, a share in percent. */
+export const usePointsRowRules = () => {
+  const { t } = useTranslation('sales');
+  const whole = t('whole-number', 'A whole number, 1 or more');
+  const percent = t('percent-needed', 'A percent');
+
+  return z.object({
+    minBalance: z.int(whole).min(1, whole).nullish(),
+    maxShare: z.int(percent).min(1, percent).max(100, percent).nullish(),
+  });
+};
 
 /**
  * One programme sales may pay from: its name and point value, the least balance and the most of a

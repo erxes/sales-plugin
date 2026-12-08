@@ -9,6 +9,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PosDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
+import { usePointsRowRules } from '@/loyalty/ProgramPayments.tsx';
 import { groupsOf, type PosValues, slotsOf, valuesOf } from './posDraft.ts';
 import { POS_FIELD_TABS, usePosTabs } from './PosTabs.tsx';
 
@@ -16,15 +17,18 @@ const useSchema = () => {
   const { t } = useTranslation('sales');
   const needed = t('needed', 'Needed');
   const text = z.string().trim().min(1, needed);
+  const pointsRow = usePointsRowRules();
 
   return z.object({
     name: z.string().trim().min(1, t('name-needed', 'A name is needed')),
     serviceChargePercent: z.number(t('percent-needed', 'A percent')).min(0).max(100),
     maxSkipNumber: z.int(t('whole-number', 'A whole number')).min(0).nullish(),
-    // A programme's row pays with its points: the API gives it its code, and it shows no fields.
+    // A programme's row pays with its points: the API gives it its code, and it shows no code or
+    // title to type.
     paymentTypes: z.array(
       z
         .object({ programId: z.string().nullish(), type: z.string().optional(), title: z.string() })
+        .extend(pointsRow.shape)
         .superRefine((row, context) => {
           if (row.programId) return;
 
