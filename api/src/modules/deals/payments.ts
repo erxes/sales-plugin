@@ -90,12 +90,11 @@ export const assertPayments = (
   const byType = new Map(types.map((type) => [type.type, type]));
   const up = raised(before, after);
 
-  // The deal's customer, else its company, pays with their own points.
-  const paysWithPoints = Object.entries(after.payments).some(
-    ([type, amount]) => amount > 0 && paymentProgram(type) !== null,
-  );
+  // Points pay from the deal's customer, else its company: paying more needs one. What a contact
+  // core deleted since paid stays paid (`dealPointContacts`).
+  const paysMoreWithPoints = up.some((payment) => paymentProgram(payment.type) !== null);
 
-  if (paysWithPoints && !after.customerId && !after.companyId) {
+  if (paysMoreWithPoints && !after.customerId && !after.companyId) {
     refuse('Attach a customer or company to pay with points');
   }
 

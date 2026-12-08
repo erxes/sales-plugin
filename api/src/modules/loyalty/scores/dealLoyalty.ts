@@ -15,7 +15,13 @@ import { PointOwner } from '../schemas.ts';
 import { salesPrograms, tierName, type Program } from '../programs.ts';
 import { tierForPurchase } from './bands.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
-import { dealForPoints, dealOwner, dealPurchase, madeByOrder } from './purchases.ts';
+import {
+  dealForPoints,
+  dealOwner,
+  dealPointContacts,
+  dealPurchase,
+  madeByOrder,
+} from './purchases.ts';
 import { type DealRule, dealRules, pointsAt, type StagePlace, tierAt } from './rules.service.ts';
 import { Skip } from './schemas.ts';
 import { rowsOf } from './standing.ts';
@@ -153,6 +159,7 @@ const readDeal = async (tx: Tx, member: PluginMember, dealId: string) => {
 
   return {
     deal,
+    owner: dealOwner(dealPointContacts(deal, standing)),
     purchase: await dealPurchase(tx, deal),
     campaigns,
     byCampaign,
@@ -191,7 +198,7 @@ const tiersAhead = (read: Read, programs: Program[]) =>
  * runs; a campaign that can't earn for the deal's owner says why instead of failing the rest.
  */
 const pointsAhead = (orgId: string, read: Read, programs: Program[]) => {
-  const owner = dealOwner(read.deal);
+  const owner = read.owner;
 
   const earning = read.campaigns.flatMap(({ id, title, programId }) => {
     const stageIds = read.byCampaign.get(id);
@@ -251,7 +258,7 @@ const ofDeal = readsCore(permission('loyalty.view'), permission('deal.manage'))
     const titleOf = (id: string) => read.campaigns.find((campaign) => campaign.id === id)?.title;
 
     return {
-      owner: dealOwner(read.deal),
+      owner: read.owner,
       standing: read.standing.map(({ ref, ...row }) => ({
         ...row,
         programName: programs.find((program) => program.id === row.programId)?.name ?? null,

@@ -7,6 +7,7 @@ import { notFound } from '#/modules/shared.ts';
 import type { Owner, PointOwner } from '../schemas.ts';
 import { pointsPaid } from './pointPayments.ts';
 import type { Purchase } from './schemas.ts';
+import type { PointsRow } from './standing.ts';
 
 // What a deal or a POS order is to loyalty: a purchase (its amounts and items), its owner, and
 // the payments it made with points. Loyalty's own logic reads only what these return.
@@ -21,6 +22,30 @@ export const dealOwner = (deal: {
   return deal.companyId ? { ownerType: 'company', ownerId: deal.companyId } : null;
 };
 
+type Standing = Pick<PointsRow, 'kind' | 'ownerType' | 'ownerId' | 'points'>;
+
+/** The contact (of `type`) the record's earnings and payments name, the one they hold most for. */
+const namedIn = (rows: Standing[], type?: PointOwner['ownerType']): PointOwner | null => {
+  const [row] = rows
+    .filter((candidate) => candidate.kind !== 'tier' && (!type || candidate.ownerType === type))
+    .toSorted((a, b) => b.points - a.points);
+
+  return row ? { ownerType: row.ownerType, ownerId: row.ownerId } : null;
+};
+
+/**
+ * A deal's customer and company as its points know them (`rows`, what it stands at): a place
+ * the deal left empty keeps the contact its earnings and payments name, so what they paid and
+ * earned stays theirs (core deleted them, or a member took them off) until a contact takes it.
+ */
+export const dealPointContacts = (
+  deal: { customerId: string | null; companyId: string | null },
+  rows: Standing[],
+) => ({
+  customerId: deal.customerId ?? namedIn(rows, 'customer')?.ownerId ?? null,
+  companyId: deal.companyId ?? namedIn(rows, 'company')?.ownerId ?? null,
+});
+
 /** A deal's customer and company. */
 export const dealContacts = (deal: {
   customerId: string | null;
@@ -31,13 +56,17 @@ export const dealContacts = (deal: {
 ];
 
 /** An order's buyer, a customer or a company, earns its points and pays with theirs. */
-export const orderOwner = (order: {
+const orderOwner = (order: {
   buyerType: Owner['ownerType'] | null;
   buyerId: string | null;
 }): PointOwner | null =>
   (order.buyerType === 'customer' || order.buyerType === 'company') && order.buyerId
     ? { ownerType: order.buyerType, ownerId: order.buyerId }
     : null;
+
+/** An order's buyer as its points know them: with none, the one its rows name (`dealPointContacts`). */
+export const orderPointOwner = (order: Parameters<typeof orderOwner>[0], rows: Standing[]) =>
+  orderOwner(order) ?? namedIn(rows);
 
 /** The deal with its pipeline's payment types and where it stands; undefined once removed. */
 export const dealOf = async (tx: Tx, dealId: string) => {

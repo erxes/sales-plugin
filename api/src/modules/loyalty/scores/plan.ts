@@ -6,25 +6,32 @@ import {
   dealContacts,
   dealOf,
   dealOwner,
+  dealPointContacts,
   dealPurchase,
   madeByOrder,
   orderOf,
-  orderOwner,
+  orderPointOwner,
   orderPurchase,
 } from './purchases.ts';
 import { programAmounts } from './pointPayments.ts';
 import { dealRules, pointsAt, tierAt } from './rules.service.ts';
 import type { Purchase } from './schemas.ts';
-import type { Target } from './standing.ts';
+import { rowsOf, type Target } from './standing.ts';
 
-// What a deal or POS order stands for in loyalty now, read from the record alone: whose points,
-// what it pays from each programme, the campaigns it earns under, the tier its amount sets. The
-// record is the source of truth: a restate makes core match this.
+// What a deal or POS order stands for in loyalty now, read from the record (and whom its points
+// name): whose points, what it pays from each programme, the campaigns it earns under, the tier
+// its amount sets. The record is the source of truth: a restate makes core match this.
 
 export interface Plan {
-  /** Whose points: a deal's customer, else its company; an order's buyer. */
+  /**
+   * Whose points: a deal's customer, else its company; an order's buyer. A contact the record no
+   * longer names, with no one in their place, keeps what they paid and earned on it.
+   */
   owner: PointOwner | null;
-  /** Every contact the record has: what one of them earned stands, as an automation earned it. */
+  /**
+   * Every contact the record has, as `owner` reads them: what one of them earned stands, as an
+   * automation earned it.
+   */
   contacts: PointOwner[];
   /** It stands for nothing now: at a refund stage, returned, unpaid, or gone. */
   cleared: boolean;
@@ -72,10 +79,12 @@ const dealPlan = async (tx: Tx, dealId: string): Promise<Plan> => {
   const at = pointsAt(rules, deal);
   const tierRule = tierAt(rules, deal);
   const earning = !(await madeByOrder(tx, dealId));
+  const rows = await rowsOf(tx, { targetType: 'deal', targetId: dealId });
+  const contacts = dealPointContacts(deal, rows);
 
   return {
-    owner: dealOwner(deal),
-    contacts: dealContacts(deal),
+    owner: dealOwner(contacts),
+    contacts: dealContacts(contacts),
     cleared: at.refunds,
     gone: false,
     spends: amountsOf(Object.entries(deal.payments)),
@@ -100,9 +109,14 @@ const orderPlan = async (tx: Tx, orderId: string): Promise<Plan> => {
 
   if (!order) return GONE;
 
+  const owner = orderPointOwner(
+    order,
+    await rowsOf(tx, { targetType: 'pos_order', targetId: orderId }),
+  );
+
   return {
-    owner: orderOwner(order),
-    contacts: [orderOwner(order)].filter((owner) => owner !== null),
+    owner,
+    contacts: owner ? [owner] : [],
     cleared: !order.paidAt || order.status === 'return',
     gone: false,
     spends: amountsOf(order.paidAmounts.map(({ type, amount }) => [type, amount] as const)),
