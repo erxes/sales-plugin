@@ -82,7 +82,7 @@ const ErkhetSettingsGroup = () => {
 };
 
 /**
- * Loyalty's settings, in the order a program is set up: the wallets (core's, in Settings ›
+ * Loyalty's settings, in the order a programme is set up: the programmes (core's, in Settings ›
  * Loyalty), the campaigns that earn into them, the deal stages that set tiers, then coupon and
  * voucher campaigns.
  */
@@ -98,10 +98,10 @@ const LoyaltySettingsGroup = () => {
         <Sidebar.Menu>
           {loyalty && (
             <>
-              {/* Core keeps the wallets; a wallet lists the plugins that use it. */}
+              {/* Core keeps the programmes; a programme lists the plugins that use it. */}
               <NavigationMenuLinkItem
                 to={paths.coreLoyalty}
-                name={t('wallets', 'Wallets')}
+                name={t('programs', 'Programmes')}
                 icon={IconWallet}
               />
               <NavigationMenuLinkItem

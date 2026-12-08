@@ -13,7 +13,7 @@ import {
 import { PROBABILITIES } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { useProbabilityLabel } from '@/loyalty/scores/labels.ts';
-import { WalletSetting } from '@/loyalty/wallets.tsx';
+import { ProgramSetting } from '@/loyalty/programs.tsx';
 import { BandsEditor } from './BandsEditor.tsx';
 import type { RulesDraft } from './dealRuleDraft.ts';
 
@@ -77,11 +77,11 @@ const PlaceField = ({
   );
 };
 
-/** The amount bands that pick the tier, in the rule's wallet. */
+/** The amount bands that pick the tier, in the rule's programme. */
 const BandsField = ({ index, currency }: { index: number; currency: string }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<RulesDraft>();
-  const walletId = useWatch({ control, name: `rules.${index}.walletId` });
+  const programId = useWatch({ control, name: `rules.${index}.programId` });
 
   return (
     <SettingField
@@ -91,7 +91,7 @@ const BandsField = ({ index, currency }: { index: number; currency: string }) =>
     >
       {(field) => (
         <BandsEditor
-          walletId={walletId}
+          programId={programId}
           currency={currency}
           value={field.value}
           onChange={field.onChange}
@@ -101,19 +101,19 @@ const BandsField = ({ index, currency }: { index: number; currency: string }) =>
   );
 };
 
-/** The wallet a tier rule sets: one whose tiers no measure moves in core. */
-const WalletField = ({ index }: { index: number }) => {
+/** The programme a tier rule sets: one whose tiers have no minimum points in core. */
+const ProgramField = ({ index }: { index: number }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<RulesDraft>();
 
   return (
-    <WalletSetting
+    <ProgramSetting
       control={control}
-      name={`rules.${index}.walletId`}
-      label={t('wallet', 'Wallet')}
+      name={`rules.${index}.programId`}
+      label={t('program', 'Programme')}
       description={t(
-        'tier-rule-wallets-hint',
-        'Wallets with tiers that don’t follow purchases over time.',
+        'tier-rule-programs-hint',
+        'Programmes with tiers but no minimum points: sales sets their tiers.',
       )}
       tiers
     />
@@ -186,7 +186,7 @@ const ReachFields = ({ index }: { index: number }) => {
 
 /**
  * One rule: where it reaches and earns. A campaign's rule also gives back; a tier rule names its
- * wallet and the tier each amount sets.
+ * programme and the tier each amount sets.
  */
 export const DealRuleEditor = ({
   gives,
@@ -223,7 +223,7 @@ export const DealRuleEditor = ({
     <div className="space-y-4 rounded-md border p-4">
       <div className="flex items-start gap-2">
         <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
-          {gives === 'tier' && <WalletField index={index} />}
+          {gives === 'tier' && <ProgramField index={index} />}
           <ReachFields index={index} />
           <PlaceField index={index} which="earn" stages={stages} />
           {gives === 'points' && <PlaceField index={index} which="refund" stages={stages} />}

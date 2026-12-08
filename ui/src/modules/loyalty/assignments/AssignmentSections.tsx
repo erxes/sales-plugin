@@ -12,9 +12,14 @@ import {
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { orpc } from '~/orpc.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
-import { setsTiers, useWallets, WalletSetting } from '@/loyalty/wallets.tsx';
+import { ProgramSetting, setsTiers, useProgram } from '@/loyalty/programs.tsx';
 import type { AssignmentDraft } from './assignmentDraft.ts';
-import { ASSIGNMENT_REWARDS, ASSIGNMENT_SCHEDULES, useAssignmentLabels } from './labels.ts';
+import {
+  ASSIGNMENT_REWARDS,
+  ASSIGNMENT_SCHEDULES,
+  TEAM_REWARDS,
+  useAssignmentLabels,
+} from './labels.ts';
 
 export const GeneralSection = () => {
   const { t } = useTranslation('sales');
@@ -38,21 +43,20 @@ export const GeneralSection = () => {
 };
 
 /**
- * The wallet a points or tier reward goes into: one of core's live wallets holding the owners'
- * type, and for a tier, one whose tiers sales sets.
+ * The programme a points or tier reward goes into: one of core's live programmes, and for a tier,
+ * one whose tiers sales sets.
  */
-const RewardWallet = ({ tiered }: { tiered: boolean }) => {
+const RewardProgram = ({ tiered }: { tiered: boolean }) => {
   const { t } = useTranslation('sales');
   const { control, setValue } = useFormContext<AssignmentDraft>();
-  const ownerType = useWatch({ control, name: 'ownerType' });
 
   return (
-    <WalletSetting
+    <ProgramSetting
       control={control}
-      name="walletId"
-      label={t('wallet', 'Wallet')}
+      name="programId"
+      label={t('program', 'Programme')}
       tiers={tiered}
-      fits={(wallet) => wallet.ownerType === ownerType && (!tiered || setsTiers(wallet))}
+      fits={(program) => !tiered || setsTiers(program)}
       onPicked={() => setValue('tier', null)}
     />
   );
@@ -61,8 +65,8 @@ const RewardWallet = ({ tiered }: { tiered: boolean }) => {
 const TierSetting = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<AssignmentDraft>();
-  const walletId = useWatch({ control, name: 'walletId' });
-  const wallet = (useWallets().data ?? []).find((each) => each.id === walletId);
+  const programId = useWatch({ control, name: 'programId' });
+  const program = useProgram(programId);
 
   return (
     <SettingField
@@ -77,9 +81,7 @@ const TierSetting = () => {
           className="w-full"
           label={t('tier', 'Tier')}
           placeholder={t('pick-tier', 'Pick a tier')}
-          options={(wallet?.tiers ?? [])
-            .filter((tier) => !tier.deprecated || tier.key === field.value)
-            .map((tier) => ({ value: tier.key, label: tier.name }))}
+          options={(program?.tiers ?? []).map((tier) => ({ value: tier.key, label: tier.name }))}
           value={field.value}
           onChange={field.onChange}
         />
@@ -157,21 +159,25 @@ const VoucherCampaignSetting = () => {
   );
 };
 
-/** Where the reward comes from: a coupon or voucher campaign, else a wallet. */
+/** Where the reward comes from: a coupon or voucher campaign, else a programme. */
 const RewardSource = ({ reward }: { reward: AssignmentDraft['reward'] }) => {
   if (reward === 'coupon') return <CouponCampaignSetting />;
 
   if (reward === 'voucher') return <VoucherCampaignSetting />;
 
-  return <RewardWallet tiered={reward === 'tier'} />;
+  return <RewardProgram tiered={reward === 'tier'} />;
 };
 
-/** What each owner gets: points into a wallet, their own coupon code, a voucher, or a tier. */
+/**
+ * What each owner gets: points in a programme, their own coupon code, a voucher, or a tier; team
+ * members only a code or a voucher.
+ */
 export const RewardSection = ({ locked }: { locked: boolean }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<AssignmentDraft>();
   const labels = useAssignmentLabels();
-  const reward = useWatch({ control, name: 'reward' });
+  const [reward, ownerType] = useWatch({ control, name: ['reward', 'ownerType'] });
+  const rewards = ownerType === 'user' ? TEAM_REWARDS : ASSIGNMENT_REWARDS;
 
   return (
     <SettingsSection
@@ -190,10 +196,7 @@ export const RewardSection = ({ locked }: { locked: boolean }) => {
                 variant="outline"
                 className="w-full"
                 label={t('reward', 'Reward')}
-                options={ASSIGNMENT_REWARDS.map((value) => ({
-                  value,
-                  label: labels.reward[value],
-                }))}
+                options={rewards.map((value) => ({ value, label: labels.reward[value] }))}
                 value={field.value}
                 onChange={(next) => isOneOf(ASSIGNMENT_REWARDS, next) && field.onChange(next)}
               />
@@ -207,8 +210,8 @@ export const RewardSection = ({ locked }: { locked: boolean }) => {
               control={control}
               name="points"
               label={t('points', 'Points')}
-              min={0}
-              step="any"
+              min={1}
+              step={1}
             />
           </FieldGrid>
         )}

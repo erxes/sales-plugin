@@ -133,7 +133,7 @@ export const usePayDraft = (deal: DealDetail, types: PaymentType[], onSaved: () 
     dropInvoice: (type: string) => setInvoices(invoices.filter((draft) => draft.type !== type)),
     confirm: () => save(rows),
     payRest: () =>
-      save(payRest(rows, deal.currency, leftBy, (type) => Boolean(byType.get(type)?.walletId))),
+      save(payRest(rows, deal.currency, leftBy, (type) => Boolean(byType.get(type)?.programId))),
   };
 };
 

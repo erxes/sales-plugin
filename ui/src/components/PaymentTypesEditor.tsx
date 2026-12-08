@@ -2,8 +2,7 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { LoyaltyWallet } from '~/lib/types.ts';
-import { WalletPayments } from '@/loyalty/WalletPayments.tsx';
+import { ProgramPayments } from '@/loyalty/ProgramPayments.tsx';
 import { moneyRules, PaymentRulesPicker, type PaymentRow } from './PaymentRulesPicker.tsx';
 import { TextSetting } from './SettingsFields.tsx';
 import { SettingsSection } from './SettingsPage.tsx';
@@ -68,17 +67,15 @@ const MoneyRow = ({
 
 /**
  * Ways to pay a pipeline's deals or a POS's orders besides cash, each may follow rules, and the
- * loyalty wallets they may pay from. `online` offers paying by core's invoices, which only deals
- * do; `walletOwners` are whose points the sales pay with.
+ * loyalty programmes they may pay from. `online` offers paying by core's invoices, which only deals
+ * do.
  */
 export const PaymentTypesEditor = ({
   description,
   online = false,
-  walletOwners = ['customer'],
 }: {
   description: string;
   online?: boolean;
-  walletOwners?: LoyaltyWallet['ownerType'][];
 }) => {
   const { t } = useTranslation('sales');
   // Pipelines' and POS's forms both hold `paymentTypes`.
@@ -104,8 +101,8 @@ export const PaymentTypesEditor = ({
       }
     >
       {payments.fields.map((payment, index) =>
-        // A wallet's row is set under Pay with points.
-        rows[index]?.walletId ? null : (
+        // A programme's row is set under Pay with points.
+        rows[index]?.programId ? null : (
           <MoneyRow
             key={payment.id}
             index={index}
@@ -115,11 +112,10 @@ export const PaymentTypesEditor = ({
           />
         ),
       )}
-      <WalletPayments
+      <ProgramPayments
         rows={rows}
-        ownerTypes={walletOwners}
-        onChange={(walletRows) =>
-          payments.replace([...rows.filter((row) => !row.walletId), ...walletRows])
+        onChange={(programRows) =>
+          payments.replace([...rows.filter((row) => !row.programId), ...programRows])
         }
       />
     </SettingsSection>

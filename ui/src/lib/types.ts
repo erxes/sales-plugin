@@ -158,11 +158,11 @@ export type OrderListInput = Omit<Parameters<Client['posOrders']['list']>[0], 'l
 /** What a list's filter bar holds for its query (erxes-ui's `useListFilterParams()`). */
 export type ListParams = { filter?: string; search?: string };
 
-/** One of core's loyalty wallets that lists Sales in its plugins, as the wallet pickers offer it. */
-export type LoyaltyWallet = Output<Client['loyaltyWallets']['list']>[number];
+/** One of core's loyalty programmes that lists Sales in its plugins, as the pickers offer it. */
+export type LoyaltyProgram = Output<Client['loyaltyPrograms']['list']>[number];
 
-/** Whose points a wallet holds: core's customers, companies or team members. */
-export type OwnerType = LoyaltyWallet['ownerType'];
+/** Who holds vouchers and coupon codes, and whom an assignment reaches. */
+export type OwnerType = Output<Client['vouchers']['get']>['ownerType'];
 
 export type PricingPlan = Output<Client['pricing']['get']>;
 

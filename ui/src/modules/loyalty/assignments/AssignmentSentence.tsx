@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useDates } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { tierNameOf } from '@/loyalty/labels.ts';
-import { useWallets } from '@/loyalty/wallets.tsx';
+import { useProgram } from '@/loyalty/programs.tsx';
 import type { Assignment } from './labels.ts';
 
 type Audience = Pick<Assignment, 'ownerType' | 'audience' | 'segmentId' | 'ownerIds'>;
@@ -48,7 +48,7 @@ const useSegmentName = ({ ownerType, audience, segmentId }: Audience) => {
 const useRewardWords = (assignment: Assignment) => {
   const { t } = useTranslation('sales');
   const format = useFormat();
-  const wallet = (useWallets().data ?? []).find((each) => each.id === assignment.walletId);
+  const program = useProgram(assignment.programId);
 
   const campaigns = useQuery({
     ...orpc.couponCampaigns.list.queryOptions({ input: { limit: 100 } }),
@@ -79,15 +79,15 @@ const useRewardWords = (assignment: Assignment) => {
   }
 
   if (assignment.reward === 'tier') {
-    return t('assignment-gives-tier', 'the {{tier}} tier of {{wallet}}', {
-      tier: tierNameOf(wallet, assignment.tier),
-      wallet: wallet?.name ?? '…',
+    return t('assignment-gives-tier', 'the {{tier}} tier of {{program}}', {
+      tier: tierNameOf(program, assignment.tier),
+      program: program?.name ?? '…',
     });
   }
 
-  return t('assignment-gives-points', '{{points}} points of {{wallet}}', {
+  return t('assignment-gives-points', '{{points}} points of {{program}}', {
     points: format.number(assignment.points ?? 0),
-    wallet: wallet?.name ?? '…',
+    program: program?.name ?? '…',
   });
 };
 

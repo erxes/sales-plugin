@@ -39,7 +39,7 @@ const campaignOf = (fields: Partial<VoucherCampaign> = {}): VoucherCampaign => (
   validityCount: null,
   validityUnit: 'month',
   buyScore: null,
-  buyWalletId: null,
+  buyProgramId: null,
   createdBy: 'user-1',
   updatedBy: null,
   createdAt: now,
@@ -158,7 +158,7 @@ describe('a voucher campaign’s page', () => {
       ownerLimit: null,
       validityCount: null,
       buyScore: null,
-      buyWalletId: null,
+      buyProgramId: null,
     });
   });
 
@@ -174,6 +174,24 @@ describe('a voucher campaign’s page', () => {
     expect(text).toContain('How much it takes off');
     expect(tab('Campaign')?.textContent).toContain('Needs a fix');
     expect(tab('What it gives')?.textContent).toContain('Needs a fix');
+    expect(sent).toEqual([]);
+  });
+
+  it('prices its vouchers in whole points, one or more, from a programme', async () => {
+    await page('new');
+    await settle();
+    await typeInto(input('title'), 'Birthday');
+    await click(button('Next: What it gives'));
+    await typeInto(input('value'), '15');
+    await click(tab('Buying with points'));
+    await typeInto(input('buyScore'), '0');
+    await click(button('Save'));
+    await settle();
+
+    const text = document.body.textContent ?? '';
+
+    expect(text).toContain('A whole number, 1 or more');
+    expect(text).toContain('Pick the programme the points come from');
     expect(sent).toEqual([]);
   });
 

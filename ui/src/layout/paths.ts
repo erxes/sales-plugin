@@ -30,10 +30,10 @@ export const paths = {
   coreIntegrations: '/settings/integrations',
   /** Core's eBarimt configs. */
   coreEbarimt: '/settings/integrations/ebarimt',
-  /** Core's loyalty wallets (Settings › Loyalty), each listing the plugins that use it. */
-  coreLoyalty: '/settings/loyalty',
-  /** One of core's wallets: its spending rules, tiers and plugins. */
-  coreLoyaltyWallet: (id: string) => `/settings/loyalty/wallets/${encodeURIComponent(id)}`,
+  /** Core's loyalty programmes (Settings › Loyalty programmes), each listing the plugins that use it. */
+  coreLoyalty: '/settings/loyalty-programs',
+  /** One of core's programmes: its point value, expiry, tiers and plugins. */
+  coreLoyaltyProgram: (id: string) => `/settings/loyalty-programs/${encodeURIComponent(id)}`,
   erkhetHistory: '/sales/erkhet/history',
   erkhetRemainders: '/sales/erkhet/remainders',
   settingsErkhet: '/sales/settings/erkhet/general',

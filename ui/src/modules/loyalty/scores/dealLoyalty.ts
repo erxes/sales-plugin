@@ -7,7 +7,7 @@ import { orpc } from '~/orpc.ts';
 
 export type DealLoyalty = Awaited<ReturnType<Client['loyaltyPoints']['ofDeal']>>;
 
-/** What the deal stands at in core for one wallet, owner and campaign, earned or paid with. */
+/** What the deal stands at in core for one programme, owner and campaign, earned or paid with. */
 export type Standing = DealLoyalty['standing'][number];
 
 type Ahead = DealLoyalty['earns'][number];
@@ -24,7 +24,7 @@ export const useSeesDealLoyalty = () => {
 /** What the deal earns under the campaign stands in core. */
 export const earnedUnder = (data: DealLoyalty, campaignId: string) =>
   data.standing.some(
-    (row) => row.direction === 'earn' && row.campaignId === campaignId && row.points > 0,
+    (row) => row.kind === 'earn' && row.campaignId === campaignId && row.points > 0,
   );
 
 /** The deal earns under a campaign where it stands, but core doesn't hold the points yet. */
@@ -56,12 +56,10 @@ export const useDealLoyalty = (deal: DealDetail) => {
   });
 };
 
-/** The points the deal stands at in core: earned, and paid with, in every wallet. */
+/** The points the deal stands at in core: earned, and paid with, in every programme. */
 export const pointsTotals = (standing: Standing[]) => {
-  const sum = (direction: Standing['direction']) =>
-    standing
-      .filter((row) => row.direction === direction)
-      .reduce((total, row) => total + row.points, 0);
+  const sum = (kind: Standing['kind']) =>
+    standing.filter((row) => row.kind === kind).reduce((total, row) => total + row.points, 0);
 
   return { earned: sum('earn'), spent: sum('spend') };
 };
@@ -75,7 +73,7 @@ export const useSkipText = () => {
       case 'no-rows':
         return t('skip-no-rows', 'The campaign has no earning rows');
       case 'no-tier-value':
-        return t('skip-no-tier-value', 'Nothing set for the customer’s tier');
+        return t('skip-no-tier-value', 'Nothing set for the owner’s tier');
       case 'conditions-not-met':
         return t('skip-conditions', 'Its rows’ conditions aren’t met');
       case 'no-amount':
@@ -85,7 +83,7 @@ export const useSkipText = () => {
       case 'rounded-to-zero':
         return t('skip-rounded', 'Rounds to zero points');
       case 'not-eligible':
-        return t('skip-not-in-segment', 'The customer isn’t in the campaign’s segment');
+        return t('skip-not-in-segment', 'The owner isn’t in the campaign’s segment');
     }
   };
 };

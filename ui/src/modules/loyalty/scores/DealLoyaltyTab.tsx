@@ -48,15 +48,15 @@ const EarnRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) => {
 
     const why =
       row.error ??
-      (data.customerId ? row.skips.map(skipText).join(' · ') : null) ??
-      t('earn-needs-customer', 'Choose the deal’s customer to earn');
+      (data.owner ? row.skips.map(skipText).join(' · ') : null) ??
+      t('earn-needs-customer', 'Choose the deal’s customer or company to earn');
 
     return (
       <li key={row.campaignId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
         <IconCoins className="mt-0.5 size-4 flex-none text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">
-            {[row.campaignTitle, row.walletName].filter(Boolean).join(' · ')}
+            {[row.campaignTitle, row.programName].filter(Boolean).join(' · ')}
           </span>
           <span className="text-xs text-muted-foreground">
             {here
@@ -86,17 +86,17 @@ const TierAndRefundRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty
   return (
     <>
       {data.tiers.map((row) => (
-        <li key={row.walletId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
+        <li key={row.programId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
           <IconStairsUp className="mt-0.5 size-4 flex-none text-muted-foreground" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">
               {row.tierName
-                ? t('sets-tier', 'Sets {{tier}} in {{wallet}}', {
+                ? t('sets-tier', 'Sets {{tier}} in {{program}}', {
                     tier: row.tierName,
-                    wallet: row.walletName,
+                    program: row.programName,
                   })
-                : t('sets-no-tier', 'No tier of {{wallet}} fits the amount', {
-                    wallet: row.walletName,
+                : t('sets-no-tier', 'No tier of {{program}} fits the amount', {
+                    program: row.programName,
                   })}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -124,25 +124,25 @@ const TierAndRefundRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty
   );
 };
 
-/** A key's line: what it moved, under which campaign, in which wallet. */
+/** A key's line: what it moved, under which campaign, in which programme. */
 const useStandingTitle = () => {
   const { t } = useTranslation('sales');
 
   return (row: Standing) =>
     [
-      row.direction === 'earn'
+      row.kind === 'earn'
         ? t('points-earned', 'Earned')
         : t('paid-with-points', 'Paid with points'),
       row.campaignTitle,
-      row.walletName ?? t('wallet-not-shared', 'A wallet no longer shared with Sales'),
+      row.programName ?? t('program-not-shared', 'A programme no longer shared with Sales'),
     ]
       .filter(Boolean)
       .join(' · ');
 };
 
 /**
- * What the deal stands at in core now, per wallet and campaign: the points it earned and paid
- * with, what core refused of its last change, and when core last answered.
+ * What the deal stands at in core now, per programme and campaign: the points it earned and paid
+ * with, and when it last changed.
  */
 const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) => {
   const { t } = useTranslation('sales');
@@ -155,19 +155,19 @@ const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) =
     <RecordRows loading={false} error={null} empty={!data.standing.length}>
       {data.standing.map((row) => (
         <li
-          key={[row.walletId, row.ownerType, row.ownerId, row.direction, row.campaignId].join(':')}
+          key={[row.programId, row.ownerType, row.ownerId, row.kind, row.campaignId].join(':')}
           className="flex flex-col gap-0.5 px-2 py-1.5 text-xs"
         >
           <span className="flex items-center gap-2">
             <span className="truncate font-medium">{titleOf(row)}</span>
             <span className="ml-auto flex-none tabular-nums">
-              {row.direction === 'earn' ? '+' : '−'}
+              {row.kind === 'earn' ? '+' : '−'}
               {points(row.points)}
             </span>
           </span>
           <span className="flex items-center gap-2 text-muted-foreground">
             <span className="truncate">
-              {row.direction === 'spend'
+              {row.kind === 'spend'
                 ? t('points-pay-amount', 'Pays {{amount}}', {
                     amount: money(row.amount, deal.currency),
                   })
@@ -177,15 +177,14 @@ const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) =
             </span>
             <span className="ml-auto flex-none">{dates.dateTime(row.updatedAt)}</span>
           </span>
-          {row.error && <span className="text-destructive-text">{row.error}</span>}
         </li>
       ))}
     </RecordRows>
   );
 };
 
-/** The points' history is core's, on the customer's Loyalty tab: opened on top in the panel. */
-const HistoryLink = ({ customerId }: { customerId: string }) => {
+/** The points' history is core's, on the owner's Points tab: opened on top in the panel. */
+const HistoryLink = ({ owner }: { owner: NonNullable<DealLoyalty['owner']> }) => {
   const { t } = useTranslation('sales');
   const { open } = useOpenRecord();
 
@@ -194,9 +193,11 @@ const HistoryLink = ({ customerId }: { customerId: string }) => {
       variant="ghost"
       size="sm"
       className="self-start"
-      onClick={() => open({ contentType: 'core:customer', contentId: customerId })}
+      onClick={() => open({ contentType: `core:${owner.ownerType}`, contentId: owner.ownerId })}
     >
-      {t('points-history-on-customer', 'Points history: the customer’s Loyalty tab')}
+      {owner.ownerType === 'customer'
+        ? t('points-history-on-customer', 'Points history: the customer’s Points tab')
+        : t('points-history-on-company', 'Points history: the company’s Points tab')}
     </Button>
   );
 };
@@ -253,14 +254,14 @@ const Body = ({ deal }: { deal: DealDetail }) => {
       )}
       <Heading>{t('points-in-core', 'Points it stands at')}</Heading>
       <StandingRows deal={deal} data={data} />
-      {data.customerId && <HistoryLink customerId={data.customerId} />}
+      {data.owner && <HistoryLink owner={data.owner} />}
     </div>
   );
 };
 
 /**
  * Loyalty on a deal: what it earns where, the tiers it sets, and the points it stands at in core,
- * earned and paid with. The points' history is core's, on the customer.
+ * earned and paid with. The points' history is core's, on the customer or company.
  */
 export const DealLoyaltyTab = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');

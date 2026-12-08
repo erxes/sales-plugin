@@ -59,7 +59,6 @@ export const useScoreLabels = () => {
       total: t('amount-total', 'The whole total'),
     } satisfies Record<ScoreCampaign['earnTable']['amountSource'], string>,
     rounding: {
-      none: t('rounding-none', 'Keep fractions'),
       floor: t('rounding-floor', 'Round down'),
       round: t('rounding-round', 'Round to nearest'),
     } satisfies Record<ScoreCampaign['earnTable']['rounding'], string>,
@@ -70,11 +69,11 @@ export const useScoreLabels = () => {
 export const useScoreCampaigns = () =>
   useQuery(orpc.scoreCampaigns.list.queryOptions({ input: { limit: 100 } }));
 
-/** Score campaigns as picker options, each with its wallet while core still lists it for Sales. */
+/** Score campaigns as picker options, each with its programme while core still lists it for Sales. */
 export const useCampaignOptions = () =>
   (useScoreCampaigns().data?.items ?? []).map((campaign) => ({
     value: campaign.id,
-    label: [campaign.title, campaign.walletName].filter(Boolean).join(' · '),
+    label: [campaign.title, campaign.programName].filter(Boolean).join(' · '),
   }));
 
 /** A stage probability in words: Won, Lost, or the percent. */

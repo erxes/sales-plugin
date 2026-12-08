@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FieldGrid, NumberSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { RestrictionFields } from '@/loyalty/RestrictionFields.tsx';
-import { WalletSetting } from '@/loyalty/wallets.tsx';
+import { ProgramSetting } from '@/loyalty/programs.tsx';
 import {
   OWNER_LIMIT_PERIODS,
   useVoucherLabels,
@@ -113,7 +113,7 @@ export const ValiditySection = () => {
   );
 };
 
-/** The points an owner pays for one voucher, and the wallet they come from. */
+/** The points an owner pays for one voucher, and the programme they come from. */
 export const BuySection = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<CampaignDraft>();
@@ -124,7 +124,7 @@ export const BuySection = () => {
       title={t('voucher-buy', 'Buying with points')}
       description={t(
         'voucher-buy-back-hint',
-        'Owners may buy its vouchers: the points leave their wallet as the voucher is given, and come back if it is cancelled or deleted unused.',
+        'Owners may buy its vouchers with points of a loyalty programme: the points are taken as the voucher is given, and come back if it is cancelled or deleted unused.',
       )}
     >
       <FieldGrid>
@@ -133,13 +133,14 @@ export const BuySection = () => {
           name="buyScore"
           label={t('buy-score', 'Price in points')}
           description={t('voucher-buy-score-hint', 'Empty: its vouchers aren’t for sale.')}
-          min={0}
+          min={1}
+          step={1}
         />
         {buyScore !== null && (
-          <WalletSetting
+          <ProgramSetting
             control={control}
-            name="buyWalletId"
-            label={t('buy-wallet', 'Paid from wallet')}
+            name="buyProgramId"
+            label={t('buy-program', 'Paid from programme')}
           />
         )}
       </FieldGrid>

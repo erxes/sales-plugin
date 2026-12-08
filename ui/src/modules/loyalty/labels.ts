@@ -1,6 +1,6 @@
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import type { LoyaltyWallet, OwnerType } from '~/lib/types.ts';
+import type { LoyaltyProgram, OwnerType } from '~/lib/types.ts';
 
 export const OWNER_TYPES = ['customer', 'company', 'user'] satisfies OwnerType[];
 
@@ -17,9 +17,11 @@ export const useLoyaltyLabels = () => {
   };
 };
 
-/** A tier's name in its wallet, or a dash for none. */
-export const tierNameOf = (wallet: Pick<LoyaltyWallet, 'tiers'> | undefined, key: string | null) =>
-  (key && wallet?.tiers.find((tier) => tier.key === key)?.name) || '—';
+/** A tier's name in its programme, or a dash for none. */
+export const tierNameOf = (
+  program: Pick<LoyaltyProgram, 'tiers'> | undefined,
+  key: string | null,
+) => (key && program?.tiers.find((tier) => tier.key === key)?.name) || '—';
 
 /** Points in the UI's language, grouped as numbers are. */
 export const usePoints = () => useFormat().number;

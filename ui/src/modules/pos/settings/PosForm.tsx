@@ -21,12 +21,12 @@ const useSchema = () => {
     name: z.string().trim().min(1, t('name-needed', 'A name is needed')),
     serviceChargePercent: z.number(t('percent-needed', 'A percent')).min(0).max(100),
     maxSkipNumber: z.int(t('whole-number', 'A whole number')).min(0).nullish(),
-    // A wallet's row pays with its points: the API gives it its code, and it shows no fields.
+    // A programme's row pays with its points: the API gives it its code, and it shows no fields.
     paymentTypes: z.array(
       z
-        .object({ walletId: z.string().nullish(), type: z.string().optional(), title: z.string() })
+        .object({ programId: z.string().nullish(), type: z.string().optional(), title: z.string() })
         .superRefine((row, context) => {
-          if (row.walletId) return;
+          if (row.programId) return;
 
           for (const key of ['type', 'title'] as const) {
             if (!row[key]?.trim())

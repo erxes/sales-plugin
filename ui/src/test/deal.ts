@@ -7,7 +7,7 @@ export const now = new Date('2026-11-20T00:00:00Z');
 
 /** `loyaltyPoints.ofDeal` for a deal no campaign touches: nothing stands in core, nothing ahead. */
 export const noLoyalty: DealLoyalty = {
-  customerId: null,
+  owner: null,
   standing: [],
   earns: [],
   refundStageIds: [],

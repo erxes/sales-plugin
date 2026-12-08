@@ -11,7 +11,7 @@ import { useMutationHandlers } from '~/lib/mutations.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
 import { client, orpc } from '~/orpc.ts';
 import type { DealRule } from '@/loyalty/scores/labels.ts';
-import { WalletsLink } from '@/loyalty/wallets.tsx';
+import { ProgramsLink } from '@/loyalty/programs.tsx';
 import { DealRuleEditor } from './DealRuleEditor.tsx';
 import {
   blankRule,
@@ -57,7 +57,7 @@ const TierRulesForm = ({
         title={t('tier-rules', 'Tiers by deal amount')}
         description={t(
           'tier-rules-hint',
-          'A deal entering these stages sets its customer’s tier in the wallet by the deal’s amount. Where rules overlap, the narrowest counts.',
+          'A deal entering these stages sets its customer’s tier in the programme by the deal’s amount, or its company’s without a customer. Where rules overlap, the narrowest counts.',
         )}
         action={
           canChange && (
@@ -86,22 +86,22 @@ const TierRulesForm = ({
         <p className="text-sm text-muted-foreground">
           {t(
             'tiers-over-time-hint',
-            'To set tiers by what customers bought over a period, give the wallet a tier measure instead.',
+            'To set tiers by the points owners earn, in all or over recent months, give the programme’s tiers minimum points instead.',
           )}{' '}
-          <WalletsLink />
+          <ProgramsLink />
         </p>
       </SettingsSection>
     </SettingsForm>
   );
 };
 
-/** `/sales/settings/loyalty/tier-rules`: the deal stages that set a wallet's tier by the deal's amount. */
+/** `/sales/settings/loyalty/tier-rules`: the deal stages that set a programme's tier by the deal's amount. */
 export const TierRulesPage = () => {
   const { t } = useTranslation('sales');
   const canChange = useMe().can('loyalty_campaign.manage');
   const currency = useOrgCurrency();
   const rules = useQuery(orpc.loyaltyDealRules.list.queryOptions());
-  const tierRules = rules.data?.filter((rule) => rule.walletId);
+  const tierRules = rules.data?.filter((rule) => rule.programId);
 
   return (
     <SettingsPage

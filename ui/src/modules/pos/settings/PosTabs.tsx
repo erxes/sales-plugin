@@ -171,7 +171,6 @@ export const usePosTabs = (pos: PosDetail) => {
       icon: IconCreditCard,
       content: (
         <PaymentTypesEditor
-          walletOwners={['customer', 'company', 'user']}
           description={t(
             'pos-payments-hint',
             'Cash and the card terminal are always offered. Add other ways to pay, such as a bank app or a voucher.',

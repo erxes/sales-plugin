@@ -11,7 +11,7 @@ import {
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { CAMPAIGN_STATUSES, COUPON_KINDS, useCouponLabels } from '@/loyalty/coupons/labels.ts';
 import { RestrictionFields } from '@/loyalty/RestrictionFields.tsx';
-import { WalletSetting } from '@/loyalty/wallets.tsx';
+import { ProgramSetting } from '@/loyalty/programs.tsx';
 import type { CampaignDraft } from './campaignDraft.ts';
 
 export const CampaignSection = () => {
@@ -101,14 +101,15 @@ export const DiscountSection = ({ currency }: { currency: string }) => {
           name="buyScore"
           label={t('buy-score', 'Price in points')}
           description={t('buy-score-hint', 'Empty: customers can’t buy its codes with points.')}
-          min={0}
+          min={1}
+          step={1}
         />
       </FieldGrid>
       {buyScore !== null && (
-        <WalletSetting
+        <ProgramSetting
           control={control}
-          name="buyWalletId"
-          label={t('buy-wallet', 'Paid from wallet')}
+          name="buyProgramId"
+          label={t('buy-program', 'Paid from programme')}
         />
       )}
     </SettingsSection>

@@ -4,7 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import type { LoyaltyWallet, PosDetail } from '~/lib/types.ts';
+import type { LoyaltyProgram, PosDetail } from '~/lib/types.ts';
 import { now } from '~/test/deal.ts';
 import { click, render, tab, typeInto } from '~/test/render.ts';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
@@ -70,17 +70,14 @@ let pos = posOf();
 let sent: Record<string, unknown>[] = [];
 let permissions: string[] = [];
 
-/** A customer wallet without tiers whose points pay any part of a sale. */
-const WALLET = {
-  id: 'wallet-1',
+/** A programme without tiers. */
+const PROGRAM = {
+  id: 'program-1',
   name: 'Points',
-  ownerType: 'customer',
   archived: false,
   pointValue: 100,
-  spendRules: { maxShare: null, minBalance: null, step: null },
   tiers: [],
-  tierMeasure: null,
-} satisfies Partial<LoyaltyWallet>;
+} satisfies Partial<LoyaltyProgram>;
 
 const hrefOf = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
@@ -115,7 +112,7 @@ beforeEach(() => {
 
       if (path === '/rpc/pos/get') return Response.json({ json: pos });
 
-      if (path === '/rpc/loyaltyWallets/list') return Response.json({ json: [WALLET] });
+      if (path === '/rpc/loyaltyPrograms/list') return Response.json({ json: [PROGRAM] });
 
       if (path === '/rpc/payments/options') {
         return Response.json({ json: { gateways: [], ebarimtConfigs: [] } });
@@ -172,7 +169,7 @@ describe('a POS’s settings page', () => {
     expect(sent).toMatchObject([{ id: 'pos-1', acceptVouchers: true, acceptCoupons: false }]);
   });
 
-  it('saves a wallet picked to pay with points, whose row has no code to type', async () => {
+  it('saves a programme picked to pay with points, with the least balance and share sales allows', async () => {
     permissions = [...permissions, 'sales.loyalty.view'];
     await page();
     await settle();
@@ -180,19 +177,32 @@ describe('a POS’s settings page', () => {
     await click(document.getElementById('pay-with-points'));
     await click(
       [...document.querySelectorAll('button')].find((each) =>
-        each.textContent?.startsWith('Wallets: '),
+        each.textContent?.startsWith('Programmes: '),
       ),
     );
     await click(
       [...document.querySelectorAll('[role="option"]')].find(
-        (each) => each.textContent === WALLET.name,
+        (each) => each.textContent === PROGRAM.name,
       ),
+    );
+    await typeInto(
+      document.querySelector<HTMLInputElement>('input[name="paymentTypes.0.minBalance"]'),
+      '500',
+    );
+    await typeInto(
+      document.querySelector<HTMLInputElement>('input[name="paymentTypes.0.maxShare"]'),
+      '30',
     );
     await click(button('Save'));
     await settle();
 
     expect(sent).toMatchObject([
-      { id: 'pos-1', paymentTypes: [{ walletId: WALLET.id, title: WALLET.name }] },
+      {
+        id: 'pos-1',
+        paymentTypes: [
+          { programId: PROGRAM.id, title: PROGRAM.name, minBalance: 500, maxShare: 30 },
+        ],
+      },
     ]);
   });
 

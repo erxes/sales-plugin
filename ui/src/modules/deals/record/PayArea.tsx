@@ -40,7 +40,7 @@ const PayRowLine = ({
           onKeyDown={onEscape}
         />
       )}
-      {multi && !payment?.walletId && (
+      {multi && !payment?.programId && (
         <CurrencySelect
           variant="outline"
           className="w-24"

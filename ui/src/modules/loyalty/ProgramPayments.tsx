@@ -1,84 +1,88 @@
 import { IconWallet } from '@tabler/icons-react';
-import { Label, Switch, useFormat, useMoney } from 'erxes-ui';
+import { Label, Switch, useMoney } from 'erxes-ui';
 import { useState } from 'react';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   PaymentRulesPicker,
   type PaymentRow,
-  WALLET_RULES,
+  POINTS_RULES,
 } from '~/components/PaymentRulesPicker.tsx';
 import { MultiPicker } from '~/components/Picker.tsx';
+import { NumberSetting } from '~/components/SettingsFields.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
-import type { LoyaltyWallet } from '~/lib/types.ts';
-import { NoWalletHint, useReadsWallets, useWallets } from './wallets.tsx';
+import type { LoyaltyProgram } from '~/lib/types.ts';
+import { NoProgramHint, usePrograms, useReadsPrograms } from './programs.tsx';
 
 /**
- * A wallet's spending rules in one line: what a point pays (once the organisation's currency is
- * known), the share, the least balance, the step.
+ * One programme sales may pay from: its name and point value, the least balance and the most of a
+ * sale its points pay (sales applies them before core takes the points), its payment rules, and
+ * where core changes the programme.
  */
-const useSpendLine = () => {
-  const { t } = useTranslation('sales');
-  const { number } = useFormat();
-  const money = useMoney();
-  const currency = useOrgCurrency();
-
-  return (wallet: LoyaltyWallet) => {
-    const { maxShare, minBalance, step } = wallet.spendRules;
-
-    return [
-      currency
-        ? t('point-pays', 'A point pays {{value}}', { value: money(wallet.pointValue, currency) })
-        : null,
-      maxShare === null
-        ? t('any-share', 'any part of a sale')
-        : t('up-to-share', 'up to {{share}}% of a sale', { share: number(maxShare) }),
-      minBalance
-        ? t('from-balance', 'once the balance reaches {{points}}', { points: number(minBalance) })
-        : null,
-      step ? t('in-steps', 'in steps of {{points}} points', { points: number(step) }) : null,
-    ]
-      .filter((part) => part !== null)
-      .join(' · ');
-  };
-};
-
-/**
- * One wallet sales may pay from: its name, its spending rules, its payment rules, and where core
- * changes them.
- */
-const WalletLine = ({
-  wallet,
+const ProgramLine = ({
+  program,
   row,
   index,
 }: {
-  wallet: LoyaltyWallet | undefined;
+  program: LoyaltyProgram | undefined;
   row: PaymentRow;
   /** The row's place in the form's `paymentTypes`. */
   index: number;
 }) => {
   const { t } = useTranslation('sales');
-  const spendLine = useSpendLine();
+  const money = useMoney();
+  const currency = useOrgCurrency();
+  const { control } = useFormContext<{ paymentTypes: PaymentRow[] }>();
 
   return (
-    <div className="flex items-center gap-3 rounded-md border px-3 py-2">
-      <IconWallet className="size-4 shrink-0 text-muted-foreground" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{wallet?.name ?? row.title}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {wallet ? spendLine(wallet) : t('wallet-unavailable', 'This wallet is archived or gone')}
-        </span>
+    <div className="flex flex-col gap-2 rounded-md border px-3 py-2">
+      <div className="flex items-center gap-3">
+        <IconWallet className="size-4 shrink-0 text-muted-foreground" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">{program?.name ?? row.title}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {!program
+              ? t('program-unavailable', 'This programme is archived or gone')
+              : currency
+                ? t('point-pays', 'A point pays {{value}}', {
+                    value: money(program.pointValue, currency),
+                  })
+                : null}
+          </span>
+        </div>
+        <PaymentRulesPicker index={index} row={row} offered={POINTS_RULES} />
+        {program && (
+          <Link
+            to={paths.coreLoyaltyProgram(program.id)}
+            className="shrink-0 text-xs text-primary hover:underline"
+          >
+            {t('program-in-core', 'Programme')}
+          </Link>
+        )}
       </div>
-      <PaymentRulesPicker index={index} row={row} offered={WALLET_RULES} />
-      {wallet && (
-        <Link
-          to={paths.coreLoyaltyWallet(wallet.id)}
-          className="shrink-0 text-xs text-primary hover:underline"
-        >
-          {t('spending-rules', 'Spending rules')}
-        </Link>
-      )}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <NumberSetting
+          control={control}
+          name={`paymentTypes.${index}.minBalance`}
+          label={t('points-min-balance', 'Least balance')}
+          placeholder={t('points-any-balance', 'Any balance')}
+          unit={t('points-unit', 'points')}
+          min={1}
+          step={1}
+        />
+        <NumberSetting
+          control={control}
+          name={`paymentTypes.${index}.maxShare`}
+          label={t('points-max-share', 'Most of a sale')}
+          placeholder={t('points-any-share', 'All of it')}
+          unit="%"
+          min={1}
+          max={100}
+          step={1}
+        />
+      </div>
     </div>
   );
 };
@@ -103,7 +107,7 @@ const PayWithPointsSwitch = ({
         <p className="text-xs text-accent-foreground">
           {t(
             'pay-with-points-hint',
-            'Customers pay part of a sale from a loyalty wallet, by the wallet’s spending rules.',
+            'Customers pay part of a sale with the points of a loyalty programme, within its row’s least balance and share.',
           )}
         </p>
       </div>
@@ -113,44 +117,39 @@ const PayWithPointsSwitch = ({
 };
 
 /**
- * Paying with points: the wallets a pipeline's deals or a POS's orders may pay from, core's that
- * list Sales. Each is a payment row keyed by its wallet; the wallet's own spending rules, set in
- * core, say how much it pays.
+ * Paying with points: the programmes a pipeline's deals or a POS's orders may pay from, core's
+ * that list Sales. Each is a payment row keyed by its programme, with the rules sales applies.
  */
-export const WalletPayments = ({
+export const ProgramPayments = ({
   rows,
-  ownerTypes,
   onChange,
 }: {
-  /** The form's payment types; the wallets' rows are those with a `walletId`. */
+  /** The form's payment types; the programmes' rows are those with a `programId`. */
   rows: PaymentRow[];
-  /** The owners these sales have: a deal pays with its customer's points. */
-  ownerTypes: LoyaltyWallet['ownerType'][];
-  /** Sets the wallets' rows. */
-  onChange: (walletRows: PaymentRow[]) => void;
+  /** Sets the programmes' rows. */
+  onChange: (programRows: PaymentRow[]) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const visible = useReadsWallets();
-  const wallets = useWallets();
+  const visible = useReadsPrograms();
+  const programs = usePrograms();
 
-  // Turned on with no wallet picked yet still shows the picker.
+  // Turned on with no programme picked yet still shows the picker.
   const [opened, setOpened] = useState(false);
 
   if (!visible) return null;
 
-  const all = wallets.data ?? [];
-  const walletRows = rows.flatMap((row, index) => (row.walletId ? [{ row, index }] : []));
-  const on = opened || walletRows.length > 0;
-
-  const offered = all.filter((wallet) => !wallet.archived && ownerTypes.includes(wallet.ownerType));
+  const all = programs.data ?? [];
+  const programRows = rows.flatMap((row, index) => (row.programId ? [{ row, index }] : []));
+  const on = opened || programRows.length > 0;
+  const offered = all.filter((program) => !program.archived);
 
   const pick = (ids: string[]) =>
     onChange(
       ids.map(
-        (walletId) =>
-          rows.find((row) => row.walletId === walletId) ?? {
-            walletId,
-            title: all.find((wallet) => wallet.id === walletId)?.name ?? '',
+        (programId) =>
+          rows.find((row) => row.programId === programId) ?? {
+            programId,
+            title: all.find((program) => program.id === programId)?.name ?? '',
           },
       ),
     );
@@ -165,30 +164,30 @@ export const WalletPayments = ({
           if (!next) onChange([]);
         }}
       />
-      {on && wallets.isSuccess && !offered.length && (
+      {on && programs.isSuccess && !offered.length && (
         <p className="text-xs text-accent-foreground">
-          <NoWalletHint />
+          <NoProgramHint />
         </p>
       )}
       {on && (
         <MultiPicker
           variant="outline"
           className="w-full sm:w-96"
-          label={t('wallets', 'Wallets')}
-          placeholder={t('choose-wallets', 'Choose wallets')}
-          loading={wallets.isLoading}
-          options={offered.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
-          values={walletRows.flatMap(({ row }) => (row.walletId ? [row.walletId] : []))}
+          label={t('programs', 'Programmes')}
+          placeholder={t('choose-programs', 'Choose programmes')}
+          loading={programs.isLoading}
+          options={offered.map((program) => ({ value: program.id, label: program.name }))}
+          values={programRows.flatMap(({ row }) => (row.programId ? [row.programId] : []))}
           onChange={pick}
         />
       )}
       {on &&
-        walletRows.map(({ row, index }) => (
-          <WalletLine
-            key={row.walletId}
+        programRows.map(({ row, index }) => (
+          <ProgramLine
+            key={row.programId}
             row={row}
             index={index}
-            wallet={all.find((wallet) => wallet.id === row.walletId && !wallet.archived)}
+            program={all.find((program) => program.id === row.programId && !program.archived)}
           />
         ))}
     </div>
