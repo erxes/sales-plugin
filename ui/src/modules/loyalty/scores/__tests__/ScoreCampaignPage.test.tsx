@@ -118,6 +118,9 @@ const answers: Record<string, unknown> = {
 
 let sent: z.infer<typeof UpdateBody>['json'][] = [];
 
+/** The earning tables the preview asked the API about, in order. */
+let previewed: string[] = [];
+
 const hrefOf = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
 
@@ -126,6 +129,7 @@ const hrefOf = (input: RequestInfo | URL) => {
 
 beforeEach(() => {
   sent = [];
+  previewed = [];
   setPluginRuntime({
     session: async () => ({
       token: 't',
@@ -140,6 +144,12 @@ beforeEach(() => {
       const path = new URL(hrefOf(input)).pathname;
 
       if (path === '/core/v1/organization') return Response.json({ currency: 'MNT' });
+
+      if (path === '/rpc/scoreCampaigns/tablePreview') {
+        previewed.push(await new Response(init?.body).text());
+
+        return Response.json({ json: [] });
+      }
 
       if (path === '/rpc/scoreCampaigns/update') {
         sent.push(UpdateBody.parse(JSON.parse(await new Response(init?.body).text())).json);
@@ -210,6 +220,17 @@ describe('a score campaign’s page', () => {
         ],
       }),
     ]);
+  });
+
+  it('previews the earning table as it is being edited', async () => {
+    await page();
+    await settle();
+    await click(tab('Earning table'));
+    await typeInto(document.querySelector<HTMLInputElement>('input[name="rows.0.all"]'), '20');
+    await settle();
+
+    expect(previewed.at(-1)).toContain('"programId":"program-1"');
+    expect(previewed.at(-1)).toContain('"values":{"all":20}');
   });
 
   it('asks a new rule for its board, pipeline and stages before saving', async () => {

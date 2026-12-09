@@ -36,7 +36,11 @@ const SAVE_AFTER_MS = 400;
  */
 const taskOf = (deal: TimelineDeal, today: Date): GanttTask => {
   const start = deal.startDate ?? deal.closeDate ?? today;
-  const end = deal.closeDate ?? new Date(start.getTime() + DAY - 1);
+
+  // Both dates: start to close. Only one (a close date alone started and ended the bar on the same
+  // instant, a sliver) or none: that whole day.
+  const end =
+    deal.startDate && deal.closeDate ? deal.closeDate : new Date(start.getTime() + DAY - 1);
 
   return {
     id: deal.id,

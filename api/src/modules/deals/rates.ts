@@ -38,13 +38,21 @@ export const todaysRates = async (
     wanted.map(async (currency) => {
       const found = await activeRate(orgId, day, currency, base);
 
-      if (!found || found.mainCurrency !== base) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: `No ${currency} rate against ${base} on or before ${day}: add one in Settings › Exchange rates`,
-        });
+      if (found && found.mainCurrency === base) {
+        return { currency, rate: found.rate, rateDate: found.date, baseCurrency: base };
       }
 
-      return { currency, rate: found.rate, rateDate: found.date, baseCurrency: base };
+      // Core may hold the pair the other way round (a USD deal in an MNT organisation: 1 USD is
+      // worth ₮3,455), so a ₮ line takes its inverse.
+      const inverse = await activeRate(orgId, day, base, currency);
+
+      if (inverse && inverse.mainCurrency === currency && inverse.rate > 0) {
+        return { currency, rate: 1 / inverse.rate, rateDate: inverse.date, baseCurrency: base };
+      }
+
+      throw new ORPCError('BAD_REQUEST', {
+        message: `No ${currency} rate against ${base} on or before ${day}: add one in Settings › Exchange rates`,
+      });
     }),
   );
 };
