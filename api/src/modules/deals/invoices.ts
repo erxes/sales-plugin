@@ -249,6 +249,7 @@ const create = callsCore(permission('deal.manage'))
         description: (deal.number ? `${deal.number} ${deal.name}` : deal.name).slice(0, 255),
         referenceType: REFERENCE_TYPE,
         referenceId: deal.id,
+        ...(deal.number && { referenceNumber: deal.number }),
         metadata: { paymentType: type.type, createdBy: member.userId },
         // Sales issues its own eBarimt receipts for the deal.
         taxReceipt: false,

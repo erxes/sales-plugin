@@ -4,8 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { asc, eq } from 'drizzle-orm';
 import { config } from '#/config.ts';
 import { core } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
-import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
+import { withOrg } from '#/db/client.ts';
 import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
 import {
@@ -24,11 +23,13 @@ import {
   pickEbarimt,
 } from '#/modules/payments/payments.service.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
+import { receiptGroups, taxOfLines } from '#/modules/ebarimt/tax.ts';
 import { withPosBase } from '#/modules/pricing/pos.ts';
 import { columnsOf } from '#/modules/shared.ts';
 import { convertAmount } from '#/money.ts';
 import { passwordHashes } from '../passwords.ts';
 import { posFor } from '../pos.service.ts';
+import type { ReceiptTax } from './contract.ts';
 import { tillUsers } from './users.ts';
 
 type Group = typeof productGroups.$inferSelect;
@@ -136,30 +137,60 @@ const inOrgCurrency = async ({ orgId, posId }: PosRef, currency: string) => {
     ).flat();
 };
 
-/** Sales' product rules and its active groups, which the till's receipts are taxed by. */
-const receiptRules = async (tx: Tx) => ({
-  rules: await tx
-    .select({
-      kind: ebarimtProductRules.kind,
-      productIds: ebarimtProductRules.productIds,
-      categoryIds: ebarimtProductRules.categoryIds,
-      excludeProductIds: ebarimtProductRules.excludeProductIds,
-      excludeCategoryIds: ebarimtProductRules.excludeCategoryIds,
-      stageIds: ebarimtProductRules.stageIds,
-      taxType: ebarimtProductRules.taxType,
-      taxCode: ebarimtProductRules.taxCode,
-      taxPercent: ebarimtProductRules.taxPercent,
-    })
-    .from(ebarimtProductRules)
-    .orderBy(asc(ebarimtProductRules.createdAt)),
-  groups: await tx
-    .select({
-      mainProductId: ebarimtProductGroups.mainProductId,
-      subProductId: ebarimtProductGroups.subProductId,
-    })
-    .from(ebarimtProductGroups)
-    .where(eq(ebarimtProductGroups.active, true))
-    .orderBy(asc(ebarimtProductGroups.order)),
+/**
+ * How the till taxes what it sells, asked of core once per sync: the POS's eBarimt config, each
+ * of the products core's product rules tax otherwise, and core's groups of those products.
+ */
+const receiptTaxOf = async (
+  orgId: string,
+  ebarimtId: string,
+  productIds: string[],
+): Promise<ReceiptTax> => {
+  const ids = [...new Set(productIds)];
+
+  const [tax, groups] = await Promise.all([
+    taxOfLines(orgId, ebarimtId, ids),
+    receiptGroups(orgId),
+  ]);
+
+  const sold = new Set(ids);
+
+  return {
+    taxInfo: tax.taxInfo,
+    products: Object.fromEntries(
+      ids.flatMap((id, index) => {
+        const exception = tax.lines[index];
+
+        return exception ? [[id, exception] as const] : [];
+      }),
+    ),
+    groups: groups.filter((group) => sold.has(group.mainProductId) && sold.has(group.subProductId)),
+  };
+};
+
+/**
+ * Retired with `receiptRules`: `receiptTax` for hubs before it, which tax by sales' old rules and
+ * by `ebarimt`'s percents. A product taxed otherwise is a rule of its own.
+ */
+const forOldHubs = (tax: ReceiptTax | null) => ({
+  percents: {
+    vatPercent: tax?.taxInfo.vatPercent ?? 0,
+    cityTaxPercent: tax?.taxInfo.ctaxPercent ?? 0,
+  },
+  receiptRules: {
+    rules: Object.entries(tax?.products ?? {}).map(([productId, line]) => ({
+      kind: line.taxType ? ('vat' as const) : ('ctax' as const),
+      productIds: [productId],
+      categoryIds: [],
+      excludeProductIds: [],
+      excludeCategoryIds: [],
+      stageIds: [],
+      taxType: line.taxType,
+      taxCode: line.taxCode,
+      taxPercent: line.taxType ? null : line.ctaxPercent,
+    })),
+    groups: tax?.groups ?? [],
+  },
 });
 
 /**
@@ -175,10 +206,10 @@ export const pingCore = async ({ orgId }: PosRef) => {
 /**
  * Everything a POS client needs to sell: its settings, its menu with core's
  * products, its tables, the products its settings name (service charge,
- * category add-ons), its eBarimt config with sales' product rules, and its payment gateways.
+ * category add-ons), its eBarimt config and how core taxes what it sells, and its payment gateways.
  */
 export const clientConfig = async ({ orgId, posId }: PosRef) => {
-  const { settings, groups, slots, hashes, rules } = await withOrg(orgId, async (tx) => {
+  const { settings, groups, slots, hashes } = await withOrg(orgId, async (tx) => {
     await tx.update(pos).set({ lastSyncedAt: new Date() }).where(eq(pos.id, posId));
 
     const found = await posFor(tx, posId);
@@ -196,7 +227,6 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
         .from(posSlots)
         .where(eq(posSlots.posId, posId))
         .orderBy(asc(posSlots.code)),
-      rules: await receiptRules(tx),
     };
   });
 
@@ -216,9 +246,23 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
 
   const extraIds = settings.categoryProducts.map((mapping) => mapping.productId);
   const [gateways, configs] = await Promise.all([activeGateways(orgId), ebarimtConfigsOf(orgId)]);
-  const ebarimt = pickEbarimt(configs, settings.ebarimtId);
+  const picked = pickEbarimt(configs, settings.ebarimtId);
+  const ebarimt = picked?.status === 'active' ? picked : null;
 
   if (settings.serviceChargeProductId) extraIds.push(settings.serviceChargeProductId);
+
+  const extraProducts = extraIds.length
+    ? await priced([...(await lookupProducts(orgId, extraIds)).values()])
+    : [];
+
+  const receiptTax = ebarimt
+    ? await receiptTaxOf(orgId, ebarimt.id, [
+        ...menu.flatMap((group) => group.products.map((product) => product.id)),
+        ...extraProducts.map((product) => product.id),
+      ])
+    : null;
+
+  const old = forOldHubs(receiptTax);
 
   return {
     pos: settings,
@@ -233,12 +277,11 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
     users: await tillUsers(orgId, settings, hashes),
     /** The POS's settings page in erxes, for the till's "Go to Settings". */
     settingsUrl: `${config.coreUiOrigin}/sales/settings/pos/${posId}`,
-    extraProducts: extraIds.length
-      ? await priced([...(await lookupProducts(orgId, extraIds)).values()])
-      : [],
-    // Only what the hub needs: core's own fields (gateway settings, tax rules) stay in core.
-    ebarimt: ebarimt?.status === 'active' ? EbarimtTaxpayer.parse(ebarimt) : null,
-    receiptRules: rules,
+    extraProducts,
+    // Only what the hub needs: core's own fields (gateway settings) stay in core.
+    ebarimt: ebarimt && { ...EbarimtTaxpayer.parse(ebarimt), ...old.percents },
+    receiptTax,
+    receiptRules: old.receiptRules,
     paymentGateways: offeredGateways(gateways, settings.paymentGatewayIds).gateways.map((gateway) =>
       OfferedGateway.parse(gateway),
     ),

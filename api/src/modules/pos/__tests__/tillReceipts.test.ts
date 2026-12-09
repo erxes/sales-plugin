@@ -4,7 +4,7 @@ import { ClientConfig } from '#/modules/pos/client/contract.ts';
 import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf } from '#/test/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
+import { addEbarimtConfig, addProductGroup, setProductTax } from '#/test/fake-ebarimt.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 
 // A POS hub issues its receipts at the shop's PosAPI and pushes them with the order: sales keeps
@@ -26,9 +26,9 @@ const setUp = async (orgId: string) => {
   const client = clientAs(orgId);
   const config = addEbarimtConfig(orgId, { posApiUrl: posApi.url });
   const tea = await addProduct(orgId, { name: 'Tea', price: 5_500 });
-  const { token } = await client.pos.create({ name: 'Till', issueEbarimt: true });
+  const { id: posId, token } = await client.pos.create({ name: 'Till', issueEbarimt: true });
 
-  return { client, token, tea, ebarimtId: config.id };
+  return { client, posId, token, tea, ebarimtId: config.id };
 };
 
 const issued = (ebarimtId: string) => ({
@@ -62,36 +62,78 @@ const paidOrder = (productId: string, fields: Record<string, unknown> = {}) => (
 });
 
 describe('receipts a till pushes with its orders', () => {
-  it('get the product rules and groups that tax sales’ own receipts, in the config', async () => {
-    const { client, token, tea } = await setUp('org-tr0');
+  it('get core’s eBarimt tax of what the till sells, and its groups, in the config', async () => {
+    const { client, posId, token, tea, ebarimtId } = await setUp('org-tr0');
     const cake = await addProduct('org-tr0', { name: 'Cake', price: 9_000 });
+    const juice = await addProduct('org-tr0', { name: 'Juice', price: 4_000 });
+    const elsewhere = await addProduct('org-tr0', { name: 'Not on the menu', price: 1_000 });
+    const teaTax = { taxType: 'VAT_FREE' as const, taxCode: '305', ctaxPercent: null };
+    const juiceTax = { taxType: null, taxCode: null, ctaxPercent: 1 };
 
-    await client.ebarimtRules.create({
-      title: 'Tea is VAT-free',
-      kind: 'vat',
-      productIds: [tea.id],
-      taxType: 'VAT_FREE',
-      taxCode: '305',
+    await client.pos.setProductGroups({
+      posId,
+      groups: [{ name: 'Menu', productIds: [tea.id, cake.id, juice.id] }],
     });
-    await client.ebarimtGroups.create({ mainProductId: cake.id, subProductId: tea.id });
+    setProductTax('org-tr0', tea.id, teaTax);
+    setProductTax('org-tr0', juice.id, juiceTax);
+    setProductTax('org-tr0', elsewhere.id, teaTax);
+    addProductGroup('org-tr0', { mainProductId: cake.id, subProductId: tea.id });
+    addProductGroup('org-tr0', { mainProductId: elsewhere.id, subProductId: tea.id });
 
-    const { json } = await app.callPos(token, '/config');
+    const config = ClientConfig.parse((await app.callPos(token, '/config')).json);
 
-    expect(ClientConfig.parse(json).receiptRules).toEqual({
+    // Only the menu's products, and only those taxed otherwise than the config.
+    expect(config.receiptTax).toEqual({
+      taxInfo: { ebarimtId, hasVat: true, vatPercent: 10, hasCtax: false, ctaxPercent: 0 },
+      products: { [tea.id]: teaTax, [juice.id]: juiceTax },
+      groups: [{ mainProductId: cake.id, subProductId: tea.id }],
+    });
+    // Hubs before `receiptTax` get the same as rules, one for each product taxed otherwise.
+    expect(config.receiptRules).toEqual({
       rules: [
-        {
+        expect.objectContaining({
           kind: 'vat',
           productIds: [tea.id],
-          categoryIds: [],
-          excludeProductIds: [],
-          excludeCategoryIds: [],
-          stageIds: [],
           taxType: 'VAT_FREE',
           taxCode: '305',
           taxPercent: null,
-        },
+        }),
+        expect.objectContaining({ kind: 'ctax', productIds: [juice.id], taxPercent: 1 }),
       ],
       groups: [{ mainProductId: cake.id, subProductId: tea.id }],
+    });
+    expect(config.ebarimt).toMatchObject({ vatPercent: 10, cityTaxPercent: 0 });
+  });
+
+  it('keeps the tax the till sold an order with, on the order and its lines', async () => {
+    const { client, token, tea } = await setUp('org-tr-tax');
+
+    const taxInfo = {
+      ebarimtId: 'cfg-1',
+      hasVat: true,
+      vatPercent: 10,
+      hasCtax: false,
+      ctaxPercent: 0,
+    };
+
+    const lineTax = { taxType: 'VAT_FREE', taxCode: '305', ctaxPercent: null };
+
+    await app.callPos(token, '/orders', {
+      orders: [
+        paidOrder(tea.id, {
+          taxInfo,
+          lines: [
+            { productId: tea.id, name: 'Tea', quantity: 2, unitPrice: 5_500, taxInfo: lineTax },
+          ],
+        }),
+      ],
+    });
+
+    const [order] = (await client.posOrders.list({})).items;
+
+    await expect(client.posOrders.get({ id: order?.id ?? '' })).resolves.toMatchObject({
+      taxInfo,
+      lines: [{ taxInfo: lineTax }],
     });
   });
 

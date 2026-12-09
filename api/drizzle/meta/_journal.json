@@ -218,6 +218,13 @@
       "when": 1796364884163,
       "tag": "0030_ebarimt_taxpayer_bridge",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796807192597,
+      "tag": "0031_sale_tax_info",
+      "breakpoints": true
     }
   ]
 }

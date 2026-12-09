@@ -15,10 +15,12 @@ import {
   createdAt,
   emptyTextArray,
   id,
+  lineTaxInfo,
   money,
   orgId,
   paymentChoice,
   quantity,
+  saleTaxInfo,
   updatedAt,
 } from '../columns.ts';
 import { table } from '../table.ts';
@@ -149,8 +151,8 @@ export const pos = table(
     lastSyncedAt: timestamp({ withTimezone: true }),
     /**
      * Counts the changes to what its till pulls: its settings, menu, tables and till passwords,
-     * and the organisation's products, pricing plans and receipt rules
-     * (`modules/pos/client/revision.ts`). Its hub pulls the config again when this moves.
+     * and the organisation's products and pricing plans (`modules/pos/client/revision.ts`). Its
+     * hub pulls the config again when this moves.
      */
     configRevision: integer().notNull().default(0),
     createdBy: text().notNull(),
@@ -300,6 +302,8 @@ export const posOrders = table(
     deliveryDealId: text(),
     /** What accounting answered when it last posted the order: `success` or why it could not. */
     accountingResponse: text(),
+    /** How the till taxed it when it was paid, from core's eBarimt; its lines keep their exceptions. */
+    taxInfo: saleTaxInfo(),
     /** When the POS took it. */
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -341,6 +345,7 @@ export const posOrderLines = table(
     isTake: boolean().notNull().default(false),
     description: text(),
     order: integer().notNull().default(0),
+    taxInfo: lineTaxInfo(),
     createdAt: createdAt(),
   },
   (t) => [

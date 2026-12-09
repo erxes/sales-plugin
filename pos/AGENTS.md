@@ -45,3 +45,6 @@ ported.
   CI pushes it to Docker Hub as `erxes/sales-pos-hub`; `deploy/compose.yaml` runs it in a shop.
 - eBarimt: the hub issues receipts at the shop's PosAPI with sales' builder
   (`@sales/api/ebarimt`), never the sales API, and pushes them with their order (`server/src/ebarimt`).
+  It taxes them as core's eBarimt does: the config's `receiptTax` (the POS's VAT and city tax, the
+  products core's product rules tax otherwise, core's product groups), kept on the order and its
+  lines when it is paid (`taxInfo`), so its receipt and erxes see the tax it was sold with.

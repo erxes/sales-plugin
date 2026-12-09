@@ -51,6 +51,7 @@ export const createTillInvoice = async (ref: PosRef, input: z.infer<typeof TillI
       description: `${till.name} ${input.number}`.slice(0, 255),
       referenceType: REFERENCE_TYPE,
       referenceId: input.orderId,
+      referenceNumber: input.number,
       metadata: { posId: ref.posId, number: input.number },
       taxReceipt: false,
     })

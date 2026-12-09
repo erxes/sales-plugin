@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { takeSold } from '#/remainders/remainders.ts';
 import { issuesReceipts, queueReceipt, queueReturns, sendWaiting } from '#/ebarimt/issue.ts';
 import { cancelWaitingInvoices } from '#/invoices/invoices.ts';
-import { db } from '#/db/client.ts';
+import { db, type Tx } from '#/db/client.ts';
 import { logger } from '#/logger.ts';
 import { logOrder } from '#/logs/write.ts';
 import { orderItems, orders, SALE_TYPES } from '#/db/schema.ts';
@@ -76,6 +76,31 @@ export const clearPayments = (till: Till, id: string) =>
       .where(eq(orders.id, id));
   });
 
+/**
+ * The paid order keeps how eBarimt taxes it now (the POS's `receiptTax`): its receipt, and erxes
+ * once it is pushed, take that tax whatever the config says later.
+ */
+const keepTax = async (tx: Tx, till: Till, order: OrderDetail) => {
+  const tax = till.config.receiptTax;
+
+  if (!tax) return;
+
+  const excepted = [...new Set(order.items.map((item) => item.productId))].flatMap((productId) => {
+    const exception = tax.products[productId];
+
+    return exception ? [{ productId, exception }] : [];
+  });
+
+  await Promise.all(
+    excepted.map(({ productId, exception }) =>
+      tx
+        .update(orderItems)
+        .set({ taxInfo: exception })
+        .where(and(eq(orderItems.orderId, order.id), eq(orderItems.productId, productId))),
+    ),
+  );
+};
+
 const markPaid = async (
   till: Till,
   order: OrderDetail,
@@ -86,6 +111,7 @@ const markPaid = async (
 
   await db.transaction(async (tx) => {
     await takeSold(tx, till.posId, order.items);
+    await keepTax(tx, till, order);
 
     if (buyer && issuesReceipts(till)) await queueReceipt(tx, till, order.id, buyer);
 
@@ -93,6 +119,7 @@ const markPaid = async (
       .update(orders)
       .set({
         ...fields,
+        taxInfo: till.config.receiptTax?.taxInfo ?? null,
         paidAt: now,
         updatedAt: now,
         syncState: 'pending',

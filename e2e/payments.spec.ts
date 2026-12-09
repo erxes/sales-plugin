@@ -47,6 +47,8 @@ const ebarimtNamed = async (api: Api, name: string) =>
         merchantTin: '12345678901',
         districtCode: '0101',
         classificationCode: '1234567',
+        hasVat: true,
+        hasCityTax: false,
         isDefault: false,
       }),
   );

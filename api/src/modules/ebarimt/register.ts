@@ -56,6 +56,8 @@ const recordedOf = (receipt: Receipt, previousId: string | null) => ({
   response: receipt.response ?? undefined,
   referenceType: receipt.contentType,
   referenceId: receipt.contentId,
+  // The number people know the deal or order by: core's activity finds the receipt by it.
+  referenceNumber: text(receipt.number),
   dedupeKey: receipt.key,
   settingsId: receipt.ebarimtId ?? undefined,
   previousId: previousId ?? undefined,

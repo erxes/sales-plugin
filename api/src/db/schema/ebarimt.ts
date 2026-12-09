@@ -32,8 +32,6 @@ export const RECEIPT_ISSUERS = ['sales', 'till'] as const;
 /** `unsent`: built but kept off PosAPI (skip mode, or lines taxed NOT_SEND). */
 export const RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unsent'] as const;
 
-export const Code = z.string().trim().max(50);
-export const Percent = z.number().min(0).max(100);
 const PropertyKey = z.string().trim().min(1).max(100);
 
 /** Who the receipt is for, read from the deal. */
@@ -137,9 +135,8 @@ export const ebarimtStageConfigs = table(
 );
 
 /**
- * Taxes some products differently: `vat` sets their tax type and code,
- * `ctax` their city tax. Matched by core product and category ids (core
- * products have no tags, so the old tag filters are gone).
+ * Retired: core's eBarimt product rules (Settings › Integrations › eBarimt) tax sales' receipts
+ * through `ebarimt.taxInfo`. Kept unread, with the rules members made here before.
  */
 export const ebarimtProductRules = table(
   'ebarimt_product_rules',
@@ -166,7 +163,10 @@ export const ebarimtProductRules = table(
   (t) => [index('sales_ebarimt_product_rules_org_kind_idx').on(t.orgId, t.kind)],
 );
 
-/** A main product sold with a sub product: one receipt line for both. */
+/**
+ * Retired: core's eBarimt product groups put a main and a sub product on one receipt line, for
+ * sales' receipts too (`ebarimt.productGroups`). Kept unread, with the groups made here before.
+ */
 export const ebarimtProductGroups = table(
   'ebarimt_product_groups',
   {

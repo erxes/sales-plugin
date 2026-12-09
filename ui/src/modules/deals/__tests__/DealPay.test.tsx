@@ -61,6 +61,7 @@ const lineOf = (id: string, amount: number): DealLine => ({
   startDate: null,
   endDate: null,
   order: 0,
+  taxInfo: null,
   createdAt: now,
   updatedAt: now,
 });

@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
 import { addCompany, addProduct } from '#/test/fake-core.ts';
-import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
+import { addEbarimtConfig, addProductGroup, setProductTax } from '#/test/fake-ebarimt.ts';
 import { addRate } from '#/test/fake-rates.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 import { deliverJobs } from '#/test/jobs.ts';
@@ -163,23 +163,15 @@ describe('ebarimt receipts', () => {
     ]);
   });
 
-  it('lets product rules change VAT and city tax per line', async () => {
+  it('taxes each line as core’s eBarimt product rules say, and keeps the tax on the deal', async () => {
     const { client, open, paid, phone } = await setUp('org-r3');
     const book = await addProduct('org-r3', { name: 'Book', price: 50_000 });
+    const bookTax = { taxType: 'VAT_FREE' as const, taxCode: '305', ctaxPercent: null };
+    const phoneTax = { taxType: null, taxCode: null, ctaxPercent: 2 };
 
-    await client.ebarimtRules.create({
-      title: 'Books',
-      kind: 'vat',
-      taxType: 'VAT_FREE',
-      taxCode: '305',
-      productIds: [book.id],
-    });
-    await client.ebarimtRules.create({
-      title: 'Phones',
-      kind: 'ctax',
-      taxPercent: 2,
-      productIds: [phone.id],
-    });
+    // Core's rules: books VAT-free, and phones a city tax of their own on a config without one.
+    setProductTax('org-r3', book.id, bookTax);
+    setProductTax('org-r3', phone.id, phoneTax);
 
     const deal = await client.deals.create({
       stageId: open,
@@ -204,6 +196,36 @@ describe('ebarimt receipts', () => {
       { taxType: 'VAT_ABLE', totalVAT: 98.21 },
       { taxType: 'VAT_FREE', totalVAT: 0, items: [{ name: 'Book', taxProductCode: '305' }] },
     ]);
+
+    // The deal keeps its config's tax, and each line only how it differs.
+    await expect(client.deals.get({ id: deal.id })).resolves.toMatchObject({
+      taxInfo: { hasVat: true, vatPercent: 10, hasCtax: false, ctaxPercent: 0 },
+      lines: [{ taxInfo: phoneTax }, { taxInfo: bookTax }],
+    });
+  });
+
+  it('charges no VAT on a config that charges none, whatever its percent', async () => {
+    const { client, open, paid, phone } = await setUp('org-r3-novat');
+
+    addEbarimtConfig('org-r3-novat', {
+      posApiUrl: posApi.url,
+      isDefault: true,
+      hasVat: false,
+      vatPercent: 10,
+    });
+
+    const deal = await client.deals.create({
+      stageId: open,
+      name: 'No VAT',
+      lines: [{ productId: phone.id, quantity: 1 }],
+    });
+
+    await client.deals.move({ id: deal.id, stageId: paid });
+
+    expect((await client.ebarimt.receipts({ contentId: deal.id })).items).toMatchObject([
+      { status: 'success', totalAmount: 110_000, totalVat: 0 },
+    ]);
+    expect(posApi.puts.at(-1)).toMatchObject({ totalVAT: 0, receipts: [{ totalVAT: 0 }] });
   });
 
   it('keeps a refused receipt as failed without failing the move, and sends it again', async () => {
@@ -282,23 +304,35 @@ describe('ebarimt receipts', () => {
     expect(first?.inactiveAt).not.toBeNull();
   });
 
-  it('sells a product group as one line', async () => {
+  it('sells a core product group as one line, when both are taxed alike', async () => {
     const { client, paid, phone } = await setUp('org-r6');
     const cover = await addProduct('org-r6', { name: 'Cover', price: 10_000 });
 
-    await client.ebarimtGroups.create({ mainProductId: phone.id, subProductId: cover.id });
-    await client.deals.create({
+    const bundle = {
       stageId: paid,
       name: 'Bundle',
       lines: [
         { productId: phone.id, quantity: 1 },
         { productId: cover.id, quantity: 2 },
       ],
-    });
+    };
 
+    addProductGroup('org-r6', { mainProductId: phone.id, subProductId: cover.id });
+    await client.deals.create(bundle);
+
+    // The pair takes the phone's place; the cover left over keeps its own line.
     expect(posApi.puts.at(-1)?.receipts[0]?.items).toMatchObject([
-      { name: 'Cover', qty: 1, totalAmount: 100 },
       { name: 'P1 - Phone', qty: 1, totalAmount: 1200 },
+      { name: 'Cover', qty: 1, totalAmount: 100 },
+    ]);
+
+    // A VAT-free cover would go on the phone's VAT: it keeps its own line and tax.
+    setProductTax('org-r6', cover.id, { taxType: 'VAT_FREE', taxCode: '305', ctaxPercent: null });
+    await client.deals.create(bundle);
+
+    expect(posApi.puts.at(-1)?.receipts).toMatchObject([
+      { taxType: 'VAT_ABLE', items: [{ name: 'P1 - Phone', qty: 1, totalAmount: 1100 }] },
+      { taxType: 'VAT_FREE', items: [{ name: 'Cover', qty: 2, totalAmount: 200 }] },
     ]);
   });
 

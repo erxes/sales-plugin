@@ -2,22 +2,17 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
   CONTENT_TYPES,
-  ebarimtProductGroups,
-  ebarimtProductRules,
   ebarimtReceipts,
   ebarimtSettings,
   ebarimtStageConfigs,
   RECEIPT_KINDS,
   RECEIPT_STATUSES,
   STAGE_CONFIG_KINDS,
-  TAX_TYPES,
   BuyerRules,
-  Code,
-  Percent,
   ReceiptOverrides,
 } from '#/db/schema/ebarimt.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
-import { Id, Ids, Name } from '#/modules/shared.ts';
+import { Id, Name } from '#/modules/shared.ts';
 
 export const SettingsRow = createSelectSchema(ebarimtSettings).pick({
   checkTaxpayerUrl: true,
@@ -30,8 +25,6 @@ export const SettingsRow = createSelectSchema(ebarimtSettings).pick({
 });
 
 export const StageConfigRow = createSelectSchema(ebarimtStageConfigs).omit({ orgId: true });
-export const RuleRow = createSelectSchema(ebarimtProductRules).omit({ orgId: true });
-export const GroupRow = createSelectSchema(ebarimtProductGroups).omit({ orgId: true });
 export const ReceiptRow = createSelectSchema(ebarimtReceipts).omit({ orgId: true });
 
 /**
@@ -60,46 +53,6 @@ export const StageConfig = z.object({
   title: Name,
   overrides: ReceiptOverrides.default({}),
 });
-
-const RuleFields = {
-  title: Name,
-  productIds: Ids.default([]),
-  categoryIds: Ids.default([]),
-  excludeProductIds: Ids.default([]),
-  excludeCategoryIds: Ids.default([]),
-  stageIds: Ids.default([]),
-};
-
-/** A `vat` rule sets a tax type (and code); a `ctax` rule sets a city tax percent. */
-export const ProductRule = z
-  .discriminatedUnion('kind', [
-    z.object({
-      ...RuleFields,
-      kind: z.literal('vat'),
-      taxType: z.enum(TAX_TYPES),
-      taxCode: Code.nullish(),
-    }),
-    z.object({
-      ...RuleFields,
-      kind: z.literal('ctax'),
-      taxPercent: Percent,
-      taxCode: Code.nullish(),
-    }),
-  ])
-  .refine((rule) => rule.productIds.length || rule.categoryIds.length, {
-    message: 'Pick products or categories the rule applies to',
-  });
-
-export const ProductGroup = z
-  .object({
-    mainProductId: Id,
-    subProductId: Id,
-    order: z.number().default(0),
-    active: z.boolean().default(true),
-  })
-  .refine((group) => group.mainProductId !== group.subProductId, {
-    message: 'The main and sub product must differ',
-  });
 
 export const ReceiptFilters = z.object({
   contentType: z.enum(CONTENT_TYPES).optional(),

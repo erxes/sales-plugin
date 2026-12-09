@@ -145,6 +145,7 @@ describe('POS orders’ receipts', () => {
       qrData: 'qr-till',
       referenceType: 'pos_order',
       referenceId: items[0]?.contentId,
+      referenceNumber: 'N-o1',
       settingsId: ebarimtId,
       request: { totalAmount: 110 },
       response: { status: 'SUCCESS' },

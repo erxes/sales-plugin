@@ -1,5 +1,5 @@
 import { type BuildConfig, buildReceipts, type Buyer, type ProductInfo } from '@sales/api/ebarimt';
-import type { ClientConfig } from '@sales/api/pos-client';
+import type { ClientConfig, ReceiptTax } from '@sales/api/pos-client';
 import type { OrderDetail } from '#/orders/queries.ts';
 
 // What the hub's receipt holds, built from the paid order and the POS's config with the builder
@@ -7,20 +7,8 @@ import type { OrderDetail } from '#/orders/queries.ts';
 
 type Taxpayer = NonNullable<ClientConfig['ebarimt']>;
 
-/** Each product the POS sells, with its category and the category's ancestors. */
+/** Each product the POS sells, as the receipt names it. */
 const productsOf = (config: ClientConfig) => {
-  const parentOf = new Map(config.categories.map((category) => [category.id, category.parentId]));
-
-  const pathOf = (categoryId: string | null) => {
-    const path: string[] = [];
-
-    for (let at = categoryId; at && !path.includes(at); at = parentOf.get(at) ?? null) {
-      path.push(at);
-    }
-
-    return path;
-  };
-
   const products = [
     ...config.productGroups.flatMap((group) => group.products),
     ...config.extraProducts,
@@ -29,12 +17,7 @@ const productsOf = (config: ClientConfig) => {
   return new Map<string, ProductInfo>(
     products.map((product) => [
       product.id,
-      {
-        code: product.code,
-        barcode: product.barcode,
-        unit: product.unit,
-        categoryPath: pathOf(product.categoryId),
-      },
+      { code: product.code, barcode: product.barcode, unit: product.unit },
     ]),
   );
 };
@@ -55,14 +38,12 @@ const paymentsOf = (order: OrderDetail) => {
   return payments;
 };
 
-/** The merchant and its taxes from core's config; every payment but cash is by card, as before. */
+/** The merchant from core's config; every payment but cash is by card, as before. */
 const configOf = (taxpayer: Taxpayer, payments: Record<string, number>): BuildConfig => ({
   merchantTin: taxpayer.merchantTin,
   districtCode: taxpayer.districtCode,
   branchNo: taxpayer.branchNo,
   posNo: taxpayer.posNo,
-  vatPercent: taxpayer.vatPercent,
-  cityTaxPercent: taxpayer.cityTaxPercent,
   classificationCode: taxpayer.classificationCode,
   paymentCodes: Object.fromEntries(
     Object.keys(payments)
@@ -72,14 +53,25 @@ const configOf = (taxpayer: Taxpayer, payments: Record<string, number>): BuildCo
   preTaxPaymentTypes: [],
 });
 
+/**
+ * The order's tax: as it was paid, else (paid before the hub took core's taxes) the POS's now.
+ * A line keeps its exception to it.
+ */
+const taxOf = (order: OrderDetail, tax: ReceiptTax) => ({
+  taxInfo: order.taxInfo ?? tax.taxInfo,
+  lineTax: (item: OrderDetail['items'][number]) =>
+    order.taxInfo ? item.taxInfo : (tax.products[item.productId] ?? null),
+});
+
 /** The receipt PosAPI gets for the paid order, and its lines taxed NOT_SEND kept apart. */
 export const buildSale = (
   config: ClientConfig,
-  taxpayer: Taxpayer,
+  { taxpayer, tax }: { taxpayer: Taxpayer; tax: ReceiptTax },
   order: OrderDetail,
   buyer: Buyer,
 ) => {
   const payments = paymentsOf(order);
+  const { taxInfo, lineTax } = taxOf(order, tax);
 
   return buildReceipts({
     content: {
@@ -93,6 +85,7 @@ export const buildSale = (
         unitPrice: item.unitPrice,
         discount: item.discount,
         amount: Math.round(item.quantity * item.unitPrice) - item.discount,
+        taxInfo: lineTax(item),
       })),
       payments,
       unreceipted: config.pos.paymentTypes
@@ -100,11 +93,10 @@ export const buildSale = (
         .map((type) => type.type),
     },
     config: configOf(taxpayer, payments),
-    rules: config.receiptRules.rules,
-    groups: config.receiptRules.groups,
+    taxInfo,
+    groups: tax.groups,
     products: productsOf(config),
     buyer,
-    stageId: null,
     inactiveId: null,
   });
 };

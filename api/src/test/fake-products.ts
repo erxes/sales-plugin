@@ -24,38 +24,44 @@ const assertCategory = (data: Catalog, categoryId: string | null | undefined) =>
   }
 };
 
+/** A product core would make from `input`. */
+const newProduct = (input: ProductFields & { name: string }): ProductWithValues => ({
+  id: randomUUID(),
+  kind: 'goods',
+  status: 'active',
+  code: null,
+  barcode: null,
+  categoryId: null,
+  description: null,
+  unit: 'pcs',
+  price: 0,
+  currency: 'MNT',
+  imageIds: [],
+  weightGrams: null,
+  lengthMm: null,
+  widthMm: null,
+  heightMm: null,
+  plugins: ['ecommerce'],
+  values: {},
+  archivedAt: null,
+  ...input,
+  shortName: input.shortName ?? null,
+  subUnits: input.subUnits ?? [],
+  barcodes: input.barcodes ?? [],
+  parentId: input.parentId ?? null,
+  variantOptions: input.variantOptions ?? {},
+  tagIds: input.tagIds ?? [],
+  createdAt: now(),
+  updatedAt: now(),
+});
+
 /** Core's products: codes are unique, and a category must exist. */
 export const products = (data: Catalog) => ({
   create: async (input: ProductFields & { name: string }) => {
     assertCodeFree(data, input.code);
     assertCategory(data, input.categoryId);
 
-    const product: ProductWithValues = {
-      id: randomUUID(),
-      kind: 'goods',
-      status: 'active',
-      code: null,
-      barcode: null,
-      categoryId: null,
-      description: null,
-      unit: 'pcs',
-      price: 0,
-      currency: 'MNT',
-      imageIds: [],
-      weightGrams: null,
-      lengthMm: null,
-      widthMm: null,
-      heightMm: null,
-      plugins: ['ecommerce'],
-      values: {},
-      archivedAt: null,
-      ...input,
-      parentId: input.parentId ?? null,
-      variantOptions: input.variantOptions ?? {},
-      tagIds: input.tagIds ?? [],
-      createdAt: now(),
-      updatedAt: now(),
-    };
+    const product = newProduct(input);
 
     data.products.set(product.id, product);
 

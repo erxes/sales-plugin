@@ -20,16 +20,15 @@ export const paths = {
   settingsEbarimtStages: '/sales/settings/ebarimt/stages',
   /** A list entry's settings page; `new` for a blank one. */
   settingsEbarimtStage: (id: string) => `/sales/settings/ebarimt/stages/${id}`,
-  settingsEbarimtRules: '/sales/settings/ebarimt/rules',
-  settingsEbarimtRule: (id: string) => `/sales/settings/ebarimt/rules/${id}`,
-  settingsEbarimtGroups: '/sales/settings/ebarimt/groups',
-  settingsEbarimtGroup: (id: string) => `/sales/settings/ebarimt/groups/${id}`,
   /** Core's settings page for branches and departments, outside the plugin. */
   coreStructure: '/settings/structure',
   /** Core's payment gateways and other connections. */
   coreIntegrations: '/settings/integrations',
   /** Core's eBarimt configs. */
   coreEbarimt: '/settings/integrations/ebarimt',
+  /** Core's eBarimt product rules and groups, which tax and pair sales' receipts too. */
+  coreEbarimtRules: '/settings/integrations/ebarimt?tab=product-rules',
+  coreEbarimtGroups: '/settings/integrations/ebarimt?tab=product-groups',
   erkhetHistory: '/sales/erkhet/history',
   erkhetRemainders: '/sales/erkhet/remainders',
   settingsErkhet: '/sales/settings/erkhet/general',

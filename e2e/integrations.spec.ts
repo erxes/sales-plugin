@@ -1,18 +1,8 @@
 import { expectAccessible, unique } from './fixtures.ts';
-import {
-  expect,
-  LOADED,
-  openSettingsRow,
-  pick,
-  pipelineWith,
-  productIn,
-  removeRow,
-  saved,
-  test,
-} from './integrations.ts';
+import { expect, LOADED, pipelineWith, removeRow, saved, test } from './integrations.ts';
 
-// eBarimt's settings pages: how the organisation's receipts are built, the stages that issue
-// receipts, tax rules and product groups.
+// eBarimt's settings pages: how the organisation's receipts are built and the stages that issue
+// receipts. Tax rules and product groups are core's.
 
 test('eBarimt general settings are checked, saved and kept', async ({
   page,
@@ -121,116 +111,16 @@ test('eBarimt stages are added, edited and deleted', async ({ page, sales, error
   expect(errors).toEqual([]);
 });
 
-test('eBarimt tax rules are added, edited and deleted', async ({ page, api, sales, errors }) => {
-  const { stage } = await pipelineWith(sales, ['Paid']);
-
-  const config = await sales.ebarimt.saveStageConfig({
-    stageId: stage('Paid')?.id ?? '',
-    kind: 'put',
-    title: `Paid ${unique()}`,
-  });
-
-  const product = await productIn(api, 'Bread');
-  const category = await api.productCategories.create({ name: `Bakery ${unique()}` });
-  const title = `Zero VAT ${unique()}`;
-
-  await page.goto('/sales/settings/ebarimt/rules');
-  await page.getByRole('button', { name: 'Add rule' }).first().click();
-  await page.getByLabel('Title').fill(title);
-
-  // Without products or categories the rule is refused under its field.
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Pick products or categories the rule applies to.')).toBeVisible();
-
-  await page.getByRole('combobox', { name: 'Tax type' }).click();
-  await page.getByRole('option', { name: '0% VAT' }).click();
-  await page.getByLabel('Tax code').fill('305');
-  await pick(page, 'Only in these stages', config.title, config.title);
-  await pick(page, 'Products', product.name, product.name);
-  await pick(page, 'Categories', category.name, category.name);
-  await expect(page.getByLabel('Title')).toHaveValue(title);
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page).toHaveURL(/\/ebarimt\/rules$/);
-  await expect(page.getByRole('row', { name: title })).toContainText(
-    '0% VAT 305 · 1 products, 1 categories',
-  );
-  await expect(
-    sales.ebarimtRules.list().then((all) => all.find((rule) => rule.title === title)),
-  ).resolves.toMatchObject({
-    kind: 'vat',
-    taxType: 'VAT_ZERO',
-    taxCode: '305',
-    productIds: [product.id],
-    categoryIds: [category.id],
-    stageIds: [config.stageId],
-  });
-
-  // Made a city tax rule, it keeps its products and stages.
-  await openSettingsRow(page, title);
-  await expect(page.getByLabel('Tax code')).toHaveValue('305', LOADED);
-  await page.getByRole('combobox', { name: 'Kind' }).click();
-  await page.getByRole('option', { name: 'City tax' }).click();
-  await page.getByLabel('City tax percent').fill('2');
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page).toHaveURL(/\/ebarimt\/rules$/);
-  await expect(page.getByRole('row', { name: title })).toContainText(
-    'City tax 2% · 1 products, 1 categories',
-  );
-  await expect(
-    sales.ebarimtRules.list().then((all) => all.find((rule) => rule.title === title)),
-  ).resolves.toMatchObject({ kind: 'ctax', taxPercent: 2, stageIds: [config.stageId] });
-
-  await removeRow(page, title);
-  expect(errors).toEqual([]);
-});
-
-test('eBarimt product groups are added, edited and deleted', async ({
+test('eBarimt tax rules and product groups open core’s, which tax sales’ receipts too', async ({
   page,
-  api,
-  sales,
   errors,
 }) => {
-  const main = await productIn(api, 'Phone');
-  const sub = await productIn(api, 'Charger');
-  const title = `${main.name} + ${sub.name}`;
+  await page.goto('/sales/settings/ebarimt/general');
+  await page.getByRole('link', { name: 'Tax rules' }).click();
+  await expect(page).toHaveURL(/\/settings\/integrations\/ebarimt\?tab=product-rules$/);
 
-  await page.goto('/sales/settings/ebarimt/groups');
-  await page.getByRole('button', { name: 'Add group' }).first().click();
-  await pick(page, 'Main product', main.name, main.name);
-  await pick(page, 'Sub product', main.name, main.name);
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Pick a product other than the main one')).toBeVisible();
-
-  await pick(page, 'Sub product', sub.name, sub.name);
-  await page.getByLabel('Order').fill('1');
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page).toHaveURL(/\/ebarimt\/groups$/);
-  await expect(page.getByRole('row', { name: title })).toContainText('Active');
-
-  // The count above the list reads as a number of groups: "1 group", "2 groups".
-  const count = (await sales.ebarimtGroups.list()).length;
-
-  await expect(page.getByText(/^\d+ groups?$/)).toHaveText(
-    count === 1 ? '1 group' : `${String(count)} groups`,
-  );
-
-  await openSettingsRow(page, title);
-  await expect(page.getByLabel('Order')).toHaveValue('1', LOADED);
-  await page.getByRole('switch', { name: 'Active' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page).toHaveURL(/\/ebarimt\/groups$/);
-  await expect(page.getByRole('row', { name: title })).toContainText('Inactive');
-  await expect(
-    sales.ebarimtGroups.list().then((all) => all.find((group) => group.mainProductId === main.id)),
-  ).resolves.toMatchObject({ subProductId: sub.id, order: 1, active: false });
-
-  await removeRow(page, title);
+  await page.goto('/sales/settings/ebarimt/general');
+  await page.getByRole('link', { name: 'Product groups' }).click();
+  await expect(page).toHaveURL(/\/settings\/integrations\/ebarimt\?tab=product-groups$/);
   expect(errors).toEqual([]);
 });

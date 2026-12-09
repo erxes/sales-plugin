@@ -13,7 +13,7 @@ export const nextRevision = { configRevision: sql`${pos.configRevision} + 1` };
 
 /**
  * A change its tills read, made outside the POS's own row: the POSes `which` picks pull their
- * config again, or every POS of the organisation (products, pricing plans, receipt rules).
+ * config again, or every POS of the organisation (products, pricing plans).
  */
 export const configChanged = async (tx: Tx, which?: SQL) => {
   await tx.update(pos).set(nextRevision).where(which);

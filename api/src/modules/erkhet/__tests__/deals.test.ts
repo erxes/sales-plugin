@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith, unitIn } from '#/test/client.ts';
 import { addCompany, addCustomer, addProduct, addUser } from '#/test/fake-core.ts';
+import { addEbarimtConfig, setProductTax } from '#/test/fake-ebarimt.ts';
 import { startErkhet } from '#/test/fake-erkhet.ts';
 import { connect, orderInfo, runErkhetJobs } from './helpers.ts';
 
@@ -139,6 +140,43 @@ describe('erkhet for deals', () => {
     });
     await expect(client.erkhet.syncLogs({ contentId: deal.id })).resolves.toMatchObject({
       totalCount: 1,
+    });
+  });
+
+  it('sends each line with the tax core’s eBarimt gives it, and keeps that on the deal', async () => {
+    const orgId = 'org-ed-tax';
+    const { client, phone, open, sold } = await setUp(orgId);
+    const book = await addProduct(orgId, { name: 'Book', price: 50_000, code: 'B1' });
+    const config = addEbarimtConfig(orgId, { posApiUrl: 'http://pos.test' });
+    const bookTax = { taxType: 'VAT_FREE' as const, taxCode: '305', ctaxPercent: null };
+    const phoneTax = { taxType: null, taxCode: null, ctaxPercent: 2 };
+
+    setProductTax(orgId, book.id, bookTax);
+    setProductTax(orgId, phone.id, phoneTax);
+
+    const deal = await client.deals.create({
+      stageId: open,
+      name: 'Phone and a book',
+      lines: [
+        { productId: phone.id, quantity: 1 },
+        { productId: book.id, quantity: 1 },
+      ],
+    });
+
+    await client.deals.move({ id: deal.id, stageId: sold });
+
+    // A VAT-free line takes its type and code, a city-taxed one its percent.
+    expect(orderInfo(erkhet.received.at(-1)?.payload ?? {})).toMatchObject({
+      hasVat: true,
+      hasCitytax: true,
+      details: [
+        { inventoryCode: 'P1', taxRule: { citytaxPercent: 2 } },
+        { inventoryCode: 'B1', taxRule: { taxType: 'VAT_FREE', taxCode: '305' } },
+      ],
+    });
+    await expect(client.deals.get({ id: deal.id })).resolves.toMatchObject({
+      taxInfo: { ebarimtId: config.id, hasVat: true, vatPercent: 10 },
+      lines: [{ taxInfo: phoneTax }, { taxInfo: bookTax }],
     });
   });
 

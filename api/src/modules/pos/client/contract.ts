@@ -1,6 +1,12 @@
-import { Invoice, Product, ProductCategory } from '@erxes/core-contract';
+import {
+  EbarimtLineTaxInfo,
+  EbarimtTaxInfo,
+  Invoice,
+  Product,
+  ProductCategory,
+} from '@erxes/core-contract';
 import { z } from 'zod';
-import { GroupRow, RuleRow } from '#/modules/ebarimt/schemas.ts';
+import { RULE_KINDS, TAX_TYPES } from '#/db/schema/ebarimt.ts';
 import { AccountDetail } from '#/modules/loyalty/schemas.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
@@ -28,22 +34,42 @@ export const TillUser = z.object({
   passwordHash: z.string(),
 });
 
-/** Sales' product rules and groups: they tax the till's receipts as they tax sales' own. */
-export const ReceiptRules = z.object({
+const ReceiptGroup = z.object({ mainProductId: z.string(), subProductId: z.string() });
+
+/**
+ * How the till taxes its sales, as core's eBarimt taxes core's own: the POS's eBarimt config's VAT
+ * and city tax, the menu's products core's product rules tax otherwise, and core's product groups
+ * of the menu's products, in the order they apply.
+ */
+export const ReceiptTax = z.object({
+  taxInfo: EbarimtTaxInfo,
+  /** By product id; a product not here is taxed as `taxInfo`. */
+  products: z.record(z.string(), EbarimtLineTaxInfo),
+  groups: z.array(ReceiptGroup),
+});
+
+export type ReceiptTax = z.infer<typeof ReceiptTax>;
+
+/**
+ * Retired: how hubs before `receiptTax` tax their receipts, with `ebarimt`'s percents. Sales sends
+ * them `receiptTax` as rules, one for each product taxed otherwise. Goes once every hub reads
+ * `receiptTax`.
+ */
+const ReceiptRules = z.object({
   rules: z.array(
-    RuleRow.pick({
-      kind: true,
-      productIds: true,
-      categoryIds: true,
-      excludeProductIds: true,
-      excludeCategoryIds: true,
-      stageIds: true,
-      taxType: true,
-      taxCode: true,
-      taxPercent: true,
+    z.object({
+      kind: z.enum(RULE_KINDS),
+      productIds: z.array(z.string()),
+      categoryIds: z.array(z.string()),
+      excludeProductIds: z.array(z.string()),
+      excludeCategoryIds: z.array(z.string()),
+      stageIds: z.array(z.string()),
+      taxType: z.enum(TAX_TYPES).nullable(),
+      taxCode: z.string().nullable(),
+      taxPercent: z.number().nullable(),
     }),
   ),
-  groups: z.array(GroupRow.pick({ mainProductId: true, subProductId: true })),
+  groups: z.array(ReceiptGroup),
 });
 
 /** `GET /pos-client/config`: the POS's settings, menu, tables and till users. */
@@ -60,6 +86,8 @@ export const ClientConfig = z.object({
   extraProducts: z.array(WireProduct),
   /** Core's eBarimt config the POS's receipts come from, its PosAPI and merchant; null: none, or off. */
   ebarimt: EbarimtTaxpayer.nullable(),
+  /** Null with `ebarimt`. */
+  receiptTax: ReceiptTax.nullable(),
   receiptRules: ReceiptRules,
   /** The gateways the till offers, first shown first: the POS's own, else every active one. */
   paymentGateways: z.array(OfferedGateway),

@@ -50,6 +50,7 @@ interface InvoiceInput {
   description: string;
   referenceType: string;
   referenceId: string;
+  referenceNumber?: string;
   metadata?: Record<string, unknown>;
   taxReceipt?: boolean;
 }
@@ -69,9 +70,12 @@ export const fakePayments = (orgId: string) => ({
       // None asked for: the organisation's default.
       gatewayId: input.gatewayId ?? 'gateway-test',
       method: 'gateway',
+      methodSplit: null,
+      pointsAmount: null,
       source: 'sales',
       referenceType: input.referenceType,
       referenceId: input.referenceId,
+      referenceNumber: input.referenceNumber ?? null,
       amount: input.amount,
       currency: input.currency ?? 'MNT',
       description: input.description,

@@ -41,6 +41,7 @@ const lineOf = (
   startDate: null,
   endDate: null,
   order: 0,
+  taxInfo: null,
   createdAt: now,
   updatedAt: now,
 });

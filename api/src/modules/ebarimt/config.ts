@@ -39,8 +39,6 @@ export const receiptConfig = (
   districtCode: taxpayer.districtCode,
   posNo: taxpayer.posNo,
   branchNo: taxpayer.branchNo,
-  vatPercent: taxpayer.vatPercent,
-  cityTaxPercent: taxpayer.cityTaxPercent,
   classificationCode: taxpayer.classificationCode,
   checkTaxpayerUrl: behaviour.checkTaxpayerUrl,
   skip: overrides.skip ?? behaviour.skip,

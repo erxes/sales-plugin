@@ -44,6 +44,8 @@ describe('a till’s invoices', () => {
       {
         referenceType: 'pos_order',
         referenceId: 'till-order-1',
+        // Core's eBarimt activity finds the order's receipts by the number the till prints.
+        referenceNumber: '20261125_0001',
         taxReceipt: false,
         description: 'Till 20261125_0001',
       },

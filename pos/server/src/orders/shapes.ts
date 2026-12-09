@@ -67,12 +67,13 @@ const OrderItemRow = createSelectSchema(orderItems, { discounts: z.array(LineDis
 /** An order with its lines, in the till's order. */
 export const OrderWithItems = OrderRow.extend({ items: z.array(OrderItemRow) });
 
-/** A line as the hub prices it, before it has an order: a new one has no id yet. */
+/** A line as the hub prices it, before it has an order: a new one has no id yet, nor a tax. */
 export const PricedLine = OrderItemRow.omit({
   id: true,
   orderId: true,
   position: true,
   createdAt: true,
+  taxInfo: true,
 }).extend({ id: Id.optional() });
 
 /** The cart priced as saving it would, and why a coupon or the pricing plans did not price it. */

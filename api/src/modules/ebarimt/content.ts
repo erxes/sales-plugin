@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import type { CONTENT_TYPES } from '#/db/schema/ebarimt.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
@@ -7,6 +7,7 @@ import { pipelines, stages, type PaymentType } from '#/db/schema/pipelines.ts';
 import type { posOrders } from '#/db/schema/pos.ts';
 import type { ReceiptContent } from './build.ts';
 import type { BuyerSource } from './buyer.ts';
+import { taxOfLines } from './tax.ts';
 
 /** What a receipt is built from: the sale as it is now. */
 export interface Sale {
@@ -40,6 +41,7 @@ const lineOf = (line: ReceiptContent['lines'][number]) => ({
   unitPrice: line.unitPrice,
   discount: line.discount,
   amount: line.amount,
+  taxInfo: line.taxInfo,
 });
 
 /** The payment types whose share takes no receipt. */
@@ -94,3 +96,46 @@ export const saleOf = (
   orgId: string,
   receipt: { contentType: (typeof CONTENT_TYPES)[number]; contentId: string },
 ) => (receipt.contentType === 'deal' ? dealSale(orgId, receipt.contentId) : Promise.resolve(null));
+
+/**
+ * Taxes the deal's lines by core's eBarimt (config `ebarimtId`, else the default) as they are now,
+ * and keeps the answer on the deal and its lines: the receipt, Erkhet and whoever reads the deal
+ * then see one tax. Call it outside a transaction.
+ */
+export const taxDeal = async (
+  orgId: string,
+  dealId: string,
+  ebarimtId: string | null,
+  lines: { id: string; productId: string | null }[],
+) => {
+  const tax = await taxOfLines(
+    orgId,
+    ebarimtId,
+    lines.map((line) => line.productId),
+  );
+
+  // One write for each exception, and one for the lines taxed as the deal.
+  const byTax = Map.groupBy(
+    lines.map((line, index) => ({ id: line.id, taxInfo: tax.lines[index] ?? null })),
+    (line) => JSON.stringify(line.taxInfo),
+  );
+
+  await withOrg(orgId, async (tx) => {
+    await tx.update(deals).set({ taxInfo: tax.taxInfo }).where(eq(deals.id, dealId));
+    await Promise.all(
+      [...byTax.values()].map((same) =>
+        tx
+          .update(dealLines)
+          .set({ taxInfo: same[0]?.taxInfo ?? null })
+          .where(
+            inArray(
+              dealLines.id,
+              same.map((line) => line.id),
+            ),
+          ),
+      ),
+    );
+  });
+
+  return tax;
+};

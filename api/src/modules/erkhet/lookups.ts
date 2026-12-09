@@ -1,25 +1,14 @@
 import { inArray } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { ebarimtProductRules } from '#/db/schema/ebarimt.ts';
 import { teams } from '#/db/schema/teams.ts';
 import { logger } from '#/logger.ts';
-import { categoryTree, lookupProducts } from '#/modules/deals/catalog.ts';
+import { lookupProducts } from '#/modules/deals/catalog.ts';
 import { looksLikeCompanyNo } from '#/modules/ebarimt/posapi.ts';
 import { goneFromCore } from '#/modules/shared.ts';
-import { ruleCovers } from '#/modules/ebarimt/lines.ts';
-import type { TaxRule } from './payloads.ts';
 
 // What a document needs from core and from sales' own tables. Core's calls run
 // outside any transaction; the table reads take the caller's.
-
-export type Rule = typeof ebarimtProductRules.$inferSelect;
-
-/** The eBarimt rules a stage or POS names. */
-export const rulesOf = (tx: Tx, ids: string[]) =>
-  ids.length
-    ? tx.select().from(ebarimtProductRules).where(inArray(ebarimtProductRules.id, ids))
-    : Promise.resolve([]);
 
 /** Branch and department codes by id, from sales' copy of core's units. */
 export const teamCodes = async (tx: Tx, ids: (string | null)[]) => {
@@ -44,39 +33,11 @@ export const otherCode = (
     ? `${codes.get(line.branchId ?? '') ?? ''}_${codes.get(line.departmentId ?? '') ?? ''}`
     : '';
 
-/** Products by id with the code Erkhet knows them by, and their taxes from the rules. */
-export const productsFor = async (
-  orgId: string,
-  productIds: string[],
-  rules: Rule[],
-  stageId: string | null,
-) => {
-  const found = await lookupProducts(orgId, productIds);
-
-  const byCategory = rules.some(
-    (rule) => rule.categoryIds.length || rule.excludeCategoryIds.length,
+/** The code Erkhet knows each product by, by product id; empty for a product without one. */
+export const productCodes = async (orgId: string, productIds: string[]) =>
+  new Map(
+    [...(await lookupProducts(orgId, productIds))].map(([id, product]) => [id, product.code ?? '']),
   );
-
-  const pathOf = byCategory ? await categoryTree(orgId) : () => [];
-
-  return new Map(
-    [...found].map(([id, product]) => {
-      const covering = rules.filter((rule) =>
-        ruleCovers(rule, id, pathOf(product.categoryId), stageId),
-      );
-
-      const vat = covering.find((rule) => rule.kind === 'vat');
-      const cityTax = covering.find((rule) => rule.kind === 'ctax');
-
-      const taxRule: TaxRule = {
-        ...(vat && { taxType: vat.taxType ?? undefined, taxCode: vat.taxCode }),
-        ...(cityTax && { citytaxCode: cityTax.taxCode, citytaxPercent: cityTax.taxPercent ?? 0 }),
-      };
-
-      return [id, { code: product.code ?? '', taxRule }];
-    }),
-  );
-};
 
 /** The buyer's code, and whether it is a company with a registration number (bill type 3). */
 export const buyerOf = async (

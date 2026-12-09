@@ -69,6 +69,7 @@ const lineOf = (fields: Partial<DealLine>): DealLine => ({
   startDate: null,
   endDate: null,
   order: 0,
+  taxInfo: null,
   createdAt: now,
   updatedAt: now,
   ...fields,

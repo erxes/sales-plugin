@@ -135,14 +135,14 @@ const describe = (error: unknown) =>
 
 /** Builds the receipt from the paid order and sends it to PosAPI; what happened stays on it. */
 const issue = async (till: Till, receipt: Receipt, order: OrderDetail) => {
-  const taxpayer = till.config.ebarimt;
+  const { ebarimt: taxpayer, receiptTax: tax } = till.config;
 
-  if (!taxpayer) throw new Error('eBarimt is off for this POS: sync its config');
+  if (!taxpayer || !tax) throw new Error('eBarimt is off for this POS: sync its config');
 
   if (till.config.currency !== 'MNT') throw new Error('eBarimt takes receipts in MNT only');
 
   const buyer = await buyerOf(till, receipt);
-  const built = buildSale(till.config, taxpayer, order, buyer);
+  const built = buildSale(till.config, { taxpayer, tax }, order, buyer);
   const fields = { ...buyer, ebarimtId: taxpayer.id };
 
   if (built.sent && built.unsent) {
