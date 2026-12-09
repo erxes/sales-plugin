@@ -25,6 +25,15 @@ export const behaviourOf = async (tx: Tx) => {
 type Behaviour = Awaited<ReturnType<typeof behaviourOf>>;
 
 /**
+ * The VAT and city tax a config charges: a tax its switch turns off is none, whatever percent the
+ * config keeps for it.
+ */
+export const chargedTaxes = (taxpayer: EbarimtSettings) => ({
+  vatPercent: taxpayer.hasVat ? taxpayer.vatPercent : 0,
+  cityTaxPercent: taxpayer.hasCityTax ? taxpayer.cityTaxPercent : 0,
+});
+
+/**
  * The settings a receipt is built with: core's eBarimt config (its PosAPI and merchant), sales'
  * own settings, then its stage's changes.
  */
@@ -39,8 +48,7 @@ export const receiptConfig = (
   districtCode: taxpayer.districtCode,
   posNo: taxpayer.posNo,
   branchNo: taxpayer.branchNo,
-  vatPercent: taxpayer.vatPercent,
-  cityTaxPercent: taxpayer.cityTaxPercent,
+  ...chargedTaxes(taxpayer),
   classificationCode: taxpayer.classificationCode,
   checkTaxpayerUrl: behaviour.checkTaxpayerUrl,
   skip: overrides.skip ?? behaviour.skip,

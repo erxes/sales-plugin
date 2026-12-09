@@ -206,6 +206,33 @@ describe('ebarimt receipts', () => {
     ]);
   });
 
+  it('charges no VAT or city tax that core’s config turns off, whatever percent it keeps', async () => {
+    const { client, open, paid, phone } = await setUp('org-r8');
+
+    // The organisation's default from now on: a merchant outside VAT and city tax.
+    addEbarimtConfig('org-r8', {
+      posApiUrl: posApi.url,
+      isDefault: true,
+      hasVat: false,
+      vatPercent: 10,
+      hasCityTax: false,
+      cityTaxPercent: 2,
+    });
+
+    const deal = await client.deals.create({
+      stageId: open,
+      name: 'Outside VAT',
+      lines: [{ productId: phone.id, quantity: 1 }],
+    });
+
+    await client.deals.move({ id: deal.id, stageId: paid });
+
+    expect((await client.ebarimt.receipts({ contentId: deal.id })).items).toMatchObject([
+      { status: 'success', totalAmount: 110_000, totalVat: 0, totalCityTax: 0 },
+    ]);
+    expect(posApi.puts.at(-1)).toMatchObject({ totalAmount: 1100, totalVAT: 0, totalCityTax: 0 });
+  });
+
   it('keeps a refused receipt as failed without failing the move, and sends it again', async () => {
     const { client, open, paid, phone } = await setUp('org-r4');
 

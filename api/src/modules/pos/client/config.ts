@@ -8,6 +8,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { ebarimtProductGroups, ebarimtProductRules } from '#/db/schema/ebarimt.ts';
 import { pos, posSlots, productGroups } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
+import { chargedTaxes } from '#/modules/ebarimt/config.ts';
 import {
   activeRate,
   lookupProducts,
@@ -237,7 +238,10 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
       ? await priced([...(await lookupProducts(orgId, extraIds)).values()])
       : [],
     // Only what the hub needs: core's own fields (gateway settings, tax rules) stay in core.
-    ebarimt: ebarimt?.status === 'active' ? EbarimtTaxpayer.parse(ebarimt) : null,
+    ebarimt:
+      ebarimt?.status === 'active'
+        ? EbarimtTaxpayer.parse({ ...ebarimt, ...chargedTaxes(ebarimt) })
+        : null,
     receiptRules: rules,
     paymentGateways: offeredGateways(gateways, settings.paymentGatewayIds).gateways.map((gateway) =>
       OfferedGateway.parse(gateway),

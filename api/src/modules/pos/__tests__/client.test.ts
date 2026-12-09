@@ -140,6 +140,10 @@ describe('pos client', () => {
       { id: qpay.id, key: 'qpay', name: 'QPay main', integrationName: 'QPay', pays: 'bank-qr' },
     ]);
 
+    // A tax core's config switches off is none on the till's receipts, whatever its percent.
+    editEbarimtConfig(orgId, branch.id, { hasVat: false, hasCityTax: false, cityTaxPercent: 2 });
+    expect((await pulled()).ebarimt).toMatchObject({ vatPercent: 0, cityTaxPercent: 0 });
+
     // A config turned off in core issues nothing: the hub gets none.
     editEbarimtConfig(orgId, branch.id, { status: 'disabled' });
     expect((await pulled()).ebarimt).toBeNull();
