@@ -88,62 +88,6 @@ describe('receipts a till pushes with its orders', () => {
       products: { [tea.id]: teaTax, [juice.id]: juiceTax },
       groups: [{ mainProductId: cake.id, subProductId: tea.id }],
     });
-
-    // Hubs before `receiptTax` get the same as rules, one for each product taxed otherwise.
-    const covering = {
-      categoryIds: [],
-      excludeProductIds: [],
-      excludeCategoryIds: [],
-      stageIds: [],
-    };
-
-    expect(config.receiptRules).toEqual({
-      rules: [
-        {
-          ...covering,
-          kind: 'vat',
-          productIds: [tea.id],
-          taxType: 'VAT_FREE',
-          taxCode: '305',
-          taxPercent: null,
-        },
-        {
-          ...covering,
-          kind: 'ctax',
-          productIds: [juice.id],
-          taxType: null,
-          taxCode: null,
-          taxPercent: 1,
-        },
-      ],
-      groups: [{ mainProductId: cake.id, subProductId: tea.id }],
-    });
-    expect(config.ebarimt).toMatchObject({ vatPercent: 10, cityTaxPercent: 0 });
-  });
-
-  it('tells hubs before `receiptTax` the percents their config charges, not the ones it keeps', async () => {
-    const orgId = 'org-tr-novat';
-    const { token } = await setUp(orgId);
-
-    // Off is no such tax, whatever percent the config still holds.
-    addEbarimtConfig(orgId, {
-      posApiUrl: posApi.url,
-      isDefault: true,
-      hasVat: false,
-      vatPercent: 10,
-      hasCityTax: true,
-      cityTaxPercent: 1,
-    });
-
-    const config = ClientConfig.parse((await app.callPos(token, '/config')).json);
-
-    expect(config.receiptTax?.taxInfo).toMatchObject({
-      hasVat: false,
-      vatPercent: 0,
-      hasCtax: true,
-      ctaxPercent: 1,
-    });
-    expect(config.ebarimt).toMatchObject({ vatPercent: 0, cityTaxPercent: 1 });
   });
 
   it('asks core about a menu of any size, a call’s worth of products at a time', async () => {

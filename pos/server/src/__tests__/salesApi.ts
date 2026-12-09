@@ -146,7 +146,6 @@ export const config = (
   extraProducts: [],
   ebarimt: null,
   receiptTax: null,
-  receiptRules: { rules: [], groups: [] },
   paymentGateways: [],
 });
 

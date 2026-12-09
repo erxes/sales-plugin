@@ -6,7 +6,6 @@ import {
   ProductCategory,
 } from '@erxes/core-contract';
 import { z } from 'zod';
-import { RULE_KINDS, TAX_TYPES } from '#/db/schema/ebarimt.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
@@ -49,28 +48,6 @@ export const ReceiptTax = z.object({
 
 export type ReceiptTax = z.infer<typeof ReceiptTax>;
 
-/**
- * Retired: how hubs before `receiptTax` tax their receipts, with `ebarimt`'s percents. Sales sends
- * them `receiptTax` as rules, one for each product taxed otherwise. Goes once every hub reads
- * `receiptTax`.
- */
-const ReceiptRules = z.object({
-  rules: z.array(
-    z.object({
-      kind: z.enum(RULE_KINDS),
-      productIds: z.array(z.string()),
-      categoryIds: z.array(z.string()),
-      excludeProductIds: z.array(z.string()),
-      excludeCategoryIds: z.array(z.string()),
-      stageIds: z.array(z.string()),
-      taxType: z.enum(TAX_TYPES).nullable(),
-      taxCode: z.string().nullable(),
-      taxPercent: z.number().nullable(),
-    }),
-  ),
-  groups: z.array(ReceiptGroup),
-});
-
 /** `GET /pos-client/config`: the POS's settings, menu, tables and till users. */
 export const ClientConfig = z.object({
   pos: Pos.extend({ lastSyncedAt: When.nullable(), createdAt: When, updatedAt: When }),
@@ -87,7 +64,6 @@ export const ClientConfig = z.object({
   ebarimt: EbarimtTaxpayer.nullable(),
   /** Null with `ebarimt`. */
   receiptTax: ReceiptTax.nullable(),
-  receiptRules: ReceiptRules,
   /** The gateways the till offers, first shown first: the POS's own, else every active one. */
   paymentGateways: z.array(OfferedGateway),
 });

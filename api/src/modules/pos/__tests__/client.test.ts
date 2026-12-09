@@ -130,8 +130,6 @@ describe('pos client', () => {
       posNo: '3',
       districtCode: '0101',
       branchNo: '',
-      vatPercent: 10,
-      cityTaxPercent: 0,
       classificationCode: '1234567',
     });
     // A turned-off gateway is left out; what core keeps on its own (settings) never goes.
@@ -142,7 +140,12 @@ describe('pos client', () => {
 
     // A tax core's config switches off is none on the till's receipts, whatever its percent.
     editEbarimtConfig(orgId, branch.id, { hasVat: false, hasCityTax: false, cityTaxPercent: 2 });
-    expect((await pulled()).ebarimt).toMatchObject({ vatPercent: 0, cityTaxPercent: 0 });
+    expect((await pulled()).receiptTax?.taxInfo).toMatchObject({
+      hasVat: false,
+      vatPercent: 0,
+      hasCtax: false,
+      ctaxPercent: 0,
+    });
 
     // A config turned off in core issues nothing: the hub gets none.
     editEbarimtConfig(orgId, branch.id, { status: 'disabled' });

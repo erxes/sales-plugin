@@ -169,31 +169,6 @@ const receiptTaxOf = async (
 };
 
 /**
- * Retired with `receiptRules`: `receiptTax` for hubs before it, which tax by sales' old rules and
- * by `ebarimt`'s percents. A product taxed otherwise is a rule of its own.
- */
-const forOldHubs = (tax: ReceiptTax | null) => ({
-  percents: {
-    vatPercent: tax?.taxInfo.vatPercent ?? 0,
-    cityTaxPercent: tax?.taxInfo.ctaxPercent ?? 0,
-  },
-  receiptRules: {
-    rules: Object.entries(tax?.products ?? {}).map(([productId, line]) => ({
-      kind: line.taxType ? ('vat' as const) : ('ctax' as const),
-      productIds: [productId],
-      categoryIds: [],
-      excludeProductIds: [],
-      excludeCategoryIds: [],
-      stageIds: [],
-      taxType: line.taxType,
-      taxCode: line.taxCode,
-      taxPercent: line.taxType ? null : line.ctaxPercent,
-    })),
-    groups: tax?.groups ?? [],
-  },
-});
-
-/**
  * Whether erxes can serve the till now: core answers for the POS's organisation, uncached. A 503
  * when it doesn't, so the till turns off what needs erxes (buyers, loyalty, online payments).
  */
@@ -262,8 +237,6 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
       ])
     : null;
 
-  const old = forOldHubs(receiptTax);
-
   return {
     pos: settings,
     currency,
@@ -279,9 +252,8 @@ export const clientConfig = async ({ orgId, posId }: PosRef) => {
     settingsUrl: `${config.coreUiOrigin}/sales/settings/pos/${posId}`,
     extraProducts,
     // Only what the hub needs: core's own fields (gateway settings) stay in core.
-    ebarimt: ebarimt && { ...EbarimtTaxpayer.parse(ebarimt), ...old.percents },
+    ebarimt: ebarimt && EbarimtTaxpayer.parse(ebarimt),
     receiptTax,
-    receiptRules: old.receiptRules,
     paymentGateways: offeredGateways(gateways, settings.paymentGatewayIds).gateways.map((gateway) =>
       OfferedGateway.parse(gateway),
     ),

@@ -20,8 +20,6 @@ const TAXPAYER = {
   posNo: '',
   districtCode: '0101',
   branchNo: '',
-  vatPercent: 10,
-  cityTaxPercent: 1,
   classificationCode: '1234567',
 };
 
