@@ -56,7 +56,6 @@ const pairOnce = (rest: Entry[], group: ReceiptGroup) => {
 
   main.pairs.push({
     ...main.line,
-    id: `${main.line.id}@${sub.line.id}`,
     quantity,
     unitPrice: main.line.unitPrice + sub.line.unitPrice,
     amount: mainPart.amount + subPart.amount,

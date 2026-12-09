@@ -228,6 +228,9 @@ export const addProductGroup = (
 /** Organisations whose core keeps its product groups from plugins, as cores before #11261 do. */
 export const groupsKept = new Set<string>();
 
+/** Organisations whose core can't list its product groups now, as when it restarts. */
+export const groupsDown = new Set<string>();
+
 /** Core's `ebarimt.productGroups`, one page of `limit` from after `cursor` (a group's id). */
 const productGroups = (
   orgId: string,
@@ -236,6 +239,8 @@ const productGroups = (
   if (groupsKept.has(orgId)) {
     throw new ORPCError('MEMBERS_ONLY', { status: 400, message: 'Plugins cannot do this' });
   }
+
+  if (groupsDown.has(orgId)) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
 
   const all = (groups.get(orgId) ?? []).filter(
     (group) => input.isActive === undefined || group.isActive === input.isActive,

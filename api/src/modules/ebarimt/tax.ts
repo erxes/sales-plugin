@@ -27,12 +27,13 @@ export interface SaleTax {
 /** A main product sold with a sub product, on one receipt line. */
 export type ReceiptGroup = Pick<EbarimtProductGroup, 'mainProductId' | 'subProductId'>;
 
-const chunks = <T>(items: T[], size: number) =>
-  items.length
-    ? Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
-        items.slice(index * size, (index + 1) * size),
-      )
-    : [[]];
+/** `items` a call's worth at a time; always one call, as an empty sale still has its config's tax. */
+const chunks = <T>(items: T[], size: number): [T[], ...T[][]] => [
+  items.slice(0, size),
+  ...Array.from({ length: Math.max(0, Math.ceil(items.length / size) - 1) }, (_, index) =>
+    items.slice((index + 1) * size, (index + 2) * size),
+  ),
+];
 
 /**
  * The sale's tax by config `ebarimtId` (null: the organisation's default) and the exception of
@@ -46,22 +47,18 @@ export const taxOfLines = async (
 ): Promise<SaleTax> => {
   const client = core.forOrg(orgId);
 
-  const answers = await Promise.all(
-    chunks(productIds, LINES_PER_CALL).map((ids) =>
-      client.ebarimt
-        .taxInfo({
-          ...(ebarimtId && { ebarimtId }),
-          lines: ids.map((productId) => ({ productId })),
-        })
-        .catch(passCoreError('eBarimt')),
-    ),
-  );
+  const ask = (ids: (string | null)[]) =>
+    client.ebarimt
+      .taxInfo({ ...(ebarimtId && { ebarimtId }), lines: ids.map((productId) => ({ productId })) })
+      .catch(passCoreError('eBarimt'));
 
-  const [first] = answers;
+  const [head, ...tail] = chunks(productIds, LINES_PER_CALL);
+  const [first, ...more] = await Promise.all([ask(head), ...tail.map(ask)]);
 
-  if (!first) throw new Error('eBarimt gave no tax for the sale');
-
-  return { taxInfo: first.taxInfo, lines: answers.flatMap((answer) => answer.lines) };
+  return {
+    taxInfo: first.taxInfo,
+    lines: [first, ...more].flatMap((answer) => answer.lines),
+  };
 };
 
 /**

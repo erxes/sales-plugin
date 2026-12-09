@@ -107,7 +107,9 @@ describe('erkhet for deals', () => {
       billType: 3,
       customerCode: '1234567',
       workerEmail: 'seller@shop.mn',
+      // Erkhet's settings charge neither, and no line has an eBarimt tax of its own.
       hasVat: false,
+      hasCitytax: false,
       details: [
         {
           count: 2,

@@ -4,6 +4,7 @@ import { addProduct } from '#/test/fake-core.ts';
 import {
   addEbarimtConfig,
   addProductGroup,
+  groupsDown,
   groupsKept,
   setProductTax,
 } from '#/test/fake-ebarimt.ts';
@@ -119,6 +120,53 @@ describe('a deal receipt’s taxes', () => {
       { taxType: 'VAT_ABLE', items: [{ name: 'P1 - Phone', qty: 1, totalAmount: 1100 }] },
       { taxType: 'VAT_FREE', items: [{ name: 'Cover', qty: 2, totalAmount: 200 }] },
     ]);
+  });
+
+  it('pairs the first main line that has a sub line, and leaves other lines as they are', async () => {
+    const orgId = 'org-r6-order';
+    const { client, paid, phone } = await setUp(orgId);
+    const cover = await addProduct(orgId, { name: 'Cover', price: 10_000 });
+    const charger = await addProduct(orgId, { name: 'Charger', price: 20_000 });
+
+    addProductGroup(orgId, { mainProductId: phone.id, subProductId: cover.id });
+    await client.deals.create({
+      stageId: paid,
+      name: 'Two phones, one cover',
+      lines: [
+        { productId: phone.id, quantity: 1 },
+        { productId: charger.id, quantity: 1 },
+        { productId: phone.id, quantity: 2 },
+        { productId: cover.id, quantity: 1 },
+      ],
+    });
+
+    expect(posApi.puts.at(-1)?.receipts[0]?.items).toMatchObject([
+      { name: 'P1 - Phone', qty: 1, totalAmount: 1200 },
+      { name: 'Charger', qty: 1, totalAmount: 200 },
+      { name: 'P1 - Phone', qty: 2, totalAmount: 2200 },
+    ]);
+  });
+
+  it('keeps the receipt failed, to send again, while core can’t list its groups', async () => {
+    const orgId = 'org-r6-groups-down';
+    const { client, paid, phone } = await setUp(orgId);
+
+    groupsDown.add(orgId);
+
+    const deal = await client.deals.create({
+      stageId: paid,
+      name: 'Core restarting',
+      lines: [{ productId: phone.id, quantity: 1 }],
+    });
+
+    const [failed] = (await client.ebarimt.receipts({ contentId: deal.id })).items;
+
+    expect(failed).toMatchObject({ status: 'failed' });
+
+    groupsDown.delete(orgId);
+    await expect(client.ebarimt.resend({ id: failed?.id ?? '' })).resolves.toMatchObject({
+      status: 'success',
+    });
   });
 
   it('issues receipts with no pairing while core keeps its groups from plugins', async () => {
