@@ -66,36 +66,6 @@ test('a stage is set to issue receipts', async ({ page, sales, errors }) => {
   expect(errors).toEqual([]);
 });
 
-test('a VAT-free rule is added for a category', async ({ page, api, sales, errors }) => {
-  const category = await api.productCategories.create({ name: `Books ${unique()}` });
-  const title = `Books VAT-free ${unique()}`;
-
-  await page.goto('/sales/settings/ebarimt/rules');
-  await pageAction(page, 'Add rule').click();
-
-  await expect(page).toHaveURL(/\/new$/);
-
-  await page.getByLabel('Title').fill(title);
-  await page.getByRole('button', { name: /^Categories:/ }).click();
-  await page.getByPlaceholder('Search').fill(category.name);
-  await page.getByRole('option', { name: category.name }).click();
-  await page.getByLabel('Title').click();
-  await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page.getByText(title)).toBeVisible();
-  await expect(sales.ebarimtRules.list()).resolves.toContainEqual(
-    expect.objectContaining({
-      title,
-      kind: 'vat',
-      taxType: 'VAT_FREE',
-      categoryIds: [category.id],
-    }),
-  );
-  await expectAccessible(page);
-  expect(errors).toEqual([]);
-});
-
 test('the receipts page lists receipts with their totals', async ({ page, errors }) => {
   await page.goto('/sales/ebarimt/receipts');
   await expect(

@@ -50,11 +50,7 @@ export const CATALOG = [
   ['pos_cover.view', 'See cash-up reports', GROUPS.pos],
   ['pos_cover.manage', 'Note on and remove cash-up reports', GROUPS.pos],
   ['ebarimt.view', 'See eBarimt settings and tax receipts', GROUPS.ebarimt],
-  [
-    'ebarimt.manage',
-    'Change eBarimt settings and product rules, resend and return receipts',
-    GROUPS.ebarimt,
-  ],
+  ['ebarimt.manage', 'Change eBarimt settings, resend and return receipts', GROUPS.ebarimt],
   ['erkhet.view', 'See Erkhet settings, what went to Erkhet and its stock', GROUPS.erkhet],
   ['erkhet.manage', 'Change Erkhet settings and send deals and POS orders again', GROUPS.erkhet],
   [

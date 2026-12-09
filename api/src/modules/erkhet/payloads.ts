@@ -1,3 +1,4 @@
+import type { EbarimtLineTaxInfo } from '@erxes/core-contract';
 import type {
   ERKHET_DATE_KINDS,
   ERKHET_PAY_FIELDS,
@@ -11,13 +12,18 @@ type PayField = (typeof ERKHET_PAY_FIELDS)[number];
 
 const toTugrik = (minor: number) => Math.round(minor) / 100;
 
-/** Erkhet's taxes for a product, from the eBarimt rules the stage or POS names. */
+/** Erkhet's taxes for a line: how eBarimt taxes it otherwise than its sale. */
 export interface TaxRule {
   taxType?: string;
   taxCode?: string | null;
-  citytaxCode?: string | null;
   citytaxPercent?: number;
 }
+
+/** The line's exception to its sale's eBarimt `taxInfo`, as Erkhet takes it; none: `{}`. */
+export const taxRuleOf = (line: EbarimtLineTaxInfo | null): TaxRule => ({
+  ...(line?.taxType && { taxType: line.taxType, taxCode: line.taxCode }),
+  ...(typeof line?.ctaxPercent === 'number' && { citytaxPercent: line.ctaxPercent }),
+});
 
 /** A sold line, amounts in the smallest unit; `amount` is what the buyer pays for it. */
 export interface Line {
@@ -174,14 +180,14 @@ export const saleOrder = (sale: Sale, config: PayConfig) => {
     0,
   );
 
-  const taxed = (key: 'taxType' | 'citytaxCode') => sale.lines.some((line) => line.taxRule[key]);
+  const taxed = (key: keyof TaxRule) => sale.lines.some((line) => line.taxRule[key]);
 
   return {
     ...sale.date,
     orderId: sale.orderId,
     number: sale.number,
     hasVat: sale.hasVat || taxed('taxType'),
-    hasCitytax: sale.hasCityTax || taxed('citytaxCode'),
+    hasCitytax: sale.hasCityTax || taxed('citytaxPercent'),
     billType: sale.billType,
     customerCode: sale.customerCode,
     description: sale.description,

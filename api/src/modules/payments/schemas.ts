@@ -31,8 +31,6 @@ export const EbarimtTaxpayer = EbarimtSettings.pick({
   posNo: true,
   districtCode: true,
   branchNo: true,
-  vatPercent: true,
-  cityTaxPercent: true,
   classificationCode: true,
 });
 

@@ -38,6 +38,8 @@ const setUp = async (orgId: string) => {
       { type: 'card', title: 'Card' },
       { type: 'qpay', title: 'QPay', online: true },
     ],
+    numberFormat: 'D-',
+    numberSize: 3,
   });
 
   const phone = await addProduct(orgId, { name: 'Phone', price: 100_000 });
@@ -105,10 +107,11 @@ describe('online invoices on deals', () => {
       status: 'pending',
       payment: { shortUrl: `https://pay.test/${invoice.id}` },
     });
-    // Sales issues the deal's eBarimt receipt itself.
+    // Sales issues the deal's eBarimt receipt itself; core's activity finds it by the deal's number.
     expect(asked(orgId, invoice.id)).toMatchObject({
       referenceType: 'deal',
       referenceId: deal.id,
+      referenceNumber: 'D-001',
       taxReceipt: false,
       metadata: { paymentType: 'qpay' },
     });

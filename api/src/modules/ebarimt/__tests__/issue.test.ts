@@ -1,12 +1,12 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
-import { clientAs, eventsOf, pipelineWith } from '#/test/client.ts';
+import { clientAs, eventsOf } from '#/test/client.ts';
 import { addCompany, addProduct } from '#/test/fake-core.ts';
-import { addEbarimtConfig } from '#/test/fake-ebarimt.ts';
 import { addRate } from '#/test/fake-rates.ts';
 import { startPosApi } from '#/test/fake-posapi.ts';
 import { deliverJobs } from '#/test/jobs.ts';
+import { receiptPipeline } from './helpers.ts';
 
 // Core signs each job; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -36,32 +36,7 @@ afterAll(async () => {
 });
 
 /** eBarimt on, a pipeline whose Paid stage issues receipts and Returned stage returns them. */
-const setUp = async (orgId: string) => {
-  const client = clientAs(orgId);
-  const { pipeline, stages } = await pipelineWith(client, ['New', 'Paid', 'Returned']);
-  const [open, paid, returned] = stages.map((stage) => stage.id);
-
-  addEbarimtConfig(orgId, { posApiUrl: posApi.url });
-  await client.ebarimt.saveSettings({ checkTaxpayerUrl: posApi.checkTaxpayerUrl });
-  await client.ebarimt.saveStageConfig({ stageId: paid ?? '', kind: 'put', title: 'Paid' });
-  await client.ebarimt.saveStageConfig({
-    stageId: returned ?? '',
-    kind: 'return',
-    title: 'Returned',
-  });
-
-  const phone = await addProduct(orgId, { name: 'Phone', price: 110_000, code: 'P1' });
-
-  return {
-    client,
-    pipeline,
-    stages,
-    open: open ?? '',
-    paid: paid ?? '',
-    returned: returned ?? '',
-    phone,
-  };
-};
+const setUp = (orgId: string) => receiptPipeline(orgId, posApi);
 
 describe('ebarimt receipts', () => {
   it('issues one receipt when a deal enters a configured stage', async () => {
@@ -163,76 +138,6 @@ describe('ebarimt receipts', () => {
     ]);
   });
 
-  it('lets product rules change VAT and city tax per line', async () => {
-    const { client, open, paid, phone } = await setUp('org-r3');
-    const book = await addProduct('org-r3', { name: 'Book', price: 50_000 });
-
-    await client.ebarimtRules.create({
-      title: 'Books',
-      kind: 'vat',
-      taxType: 'VAT_FREE',
-      taxCode: '305',
-      productIds: [book.id],
-    });
-    await client.ebarimtRules.create({
-      title: 'Phones',
-      kind: 'ctax',
-      taxPercent: 2,
-      productIds: [phone.id],
-    });
-
-    const deal = await client.deals.create({
-      stageId: open,
-      name: 'Mixed',
-      lines: [
-        { productId: phone.id, quantity: 1 },
-        { productId: book.id, quantity: 1 },
-      ],
-    });
-
-    await client.deals.move({ id: deal.id, stageId: paid });
-
-    const [receipt] = (await client.ebarimt.receipts({ contentId: deal.id })).items;
-
-    // 110,000 with 10% VAT and 2% city tax inside: 110,000 × 10 / 112 and × 2 / 112.
-    expect(receipt).toMatchObject({
-      totalAmount: 160_000,
-      totalVat: 9821,
-      totalCityTax: 1964,
-    });
-    expect(posApi.puts.at(-1)?.receipts).toMatchObject([
-      { taxType: 'VAT_ABLE', totalVAT: 98.21 },
-      { taxType: 'VAT_FREE', totalVAT: 0, items: [{ name: 'Book', taxProductCode: '305' }] },
-    ]);
-  });
-
-  it('charges no VAT or city tax that core’s config turns off, whatever percent it keeps', async () => {
-    const { client, open, paid, phone } = await setUp('org-r8');
-
-    // The organisation's default from now on: a merchant outside VAT and city tax.
-    addEbarimtConfig('org-r8', {
-      posApiUrl: posApi.url,
-      isDefault: true,
-      hasVat: false,
-      vatPercent: 10,
-      hasCityTax: false,
-      cityTaxPercent: 2,
-    });
-
-    const deal = await client.deals.create({
-      stageId: open,
-      name: 'Outside VAT',
-      lines: [{ productId: phone.id, quantity: 1 }],
-    });
-
-    await client.deals.move({ id: deal.id, stageId: paid });
-
-    expect((await client.ebarimt.receipts({ contentId: deal.id })).items).toMatchObject([
-      { status: 'success', totalAmount: 110_000, totalVat: 0, totalCityTax: 0 },
-    ]);
-    expect(posApi.puts.at(-1)).toMatchObject({ totalAmount: 1100, totalVAT: 0, totalCityTax: 0 });
-  });
-
   it('keeps a refused receipt as failed without failing the move, and sends it again', async () => {
     const { client, open, paid, phone } = await setUp('org-r4');
 
@@ -307,26 +212,6 @@ describe('ebarimt receipts', () => {
     expect(posApi.puts.at(-1)?.inactiveId).toBe(first?.billId);
     expect(second).toMatchObject({ status: 'success', replacesId: first?.id, inactiveAt: null });
     expect(first?.inactiveAt).not.toBeNull();
-  });
-
-  it('sells a product group as one line', async () => {
-    const { client, paid, phone } = await setUp('org-r6');
-    const cover = await addProduct('org-r6', { name: 'Cover', price: 10_000 });
-
-    await client.ebarimtGroups.create({ mainProductId: phone.id, subProductId: cover.id });
-    await client.deals.create({
-      stageId: paid,
-      name: 'Bundle',
-      lines: [
-        { productId: phone.id, quantity: 1 },
-        { productId: cover.id, quantity: 2 },
-      ],
-    });
-
-    expect(posApi.puts.at(-1)?.receipts[0]?.items).toMatchObject([
-      { name: 'Cover', qty: 1, totalAmount: 100 },
-      { name: 'P1 - Phone', qty: 1, totalAmount: 1200 },
-    ]);
   });
 
   it('leaves out lines in other currencies and the share a no-receipt payment paid', async () => {

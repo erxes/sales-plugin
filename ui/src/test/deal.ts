@@ -60,6 +60,7 @@ export const dealOf = (fields: Partial<DealDetail> = {}): DealDetail => ({
   currency: 'MNT',
   timeTrack: null,
   relations: [],
+  taxInfo: null,
   archivedAt: null,
   createdBy: 'user-1',
   updatedBy: null,

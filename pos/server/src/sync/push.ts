@@ -51,6 +51,7 @@ const wireOrder = (
   paidAmounts: order.paidAmounts,
   deliveryInfo: order.deliveryInfo,
   returnInfo: order.returnInfo,
+  taxInfo: order.taxInfo,
   // An inner receipt is the hub's own; sales decides from the buyer.
   billTo:
     order.billType === 'company' && order.registerNumber
@@ -69,6 +70,7 @@ const wireOrder = (
     isPackage: item.isPackage,
     isTake: item.isTake,
     description: item.description,
+    taxInfo: item.taxInfo,
   })),
   // Always sent: the hub issues its orders' receipts, so sales sends none of its own.
   receipts: issued.map(wireReceipt),

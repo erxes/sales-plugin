@@ -1,28 +1,17 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { EbarimtLineTaxInfo } from '@erxes/core-contract';
 import type { dealLines } from '#/db/schema/deals.ts';
-import type { ebarimtProductRules, TAX_TYPES } from '#/db/schema/ebarimt.ts';
+import type { ReceiptGroup } from './tax.ts';
 
 /**
  * A sold line, in the smallest unit: `amount` is what the buyer pays for it. A deal's line or a
- * POS order's, which keep these columns alike.
+ * POS order's, which keep these columns alike, with its exception to the sale's eBarimt
+ * `taxInfo` (null: taxed as the sale).
  */
 export type SaleLine = Pick<
   typeof dealLines.$inferSelect,
   'id' | 'productId' | 'name' | 'quantity' | 'unitPrice' | 'discount' | 'amount'
->;
-
-/** What a product rule decides by: the products and stages it covers, and the tax it sets. */
-export type TaxRule = Pick<
-  typeof ebarimtProductRules.$inferSelect,
-  | 'kind'
-  | 'productIds'
-  | 'categoryIds'
-  | 'excludeProductIds'
-  | 'excludeCategoryIds'
-  | 'stageIds'
-  | 'taxType'
-  | 'taxCode'
-  | 'taxPercent'
->;
+> & { taxInfo: EbarimtLineTaxInfo | null };
 
 const EPSILON = 1e-9;
 
@@ -33,116 +22,79 @@ const part = (line: SaleLine, quantity: number) => {
   return { amount: Math.round(line.amount * share), discount: Math.round(line.discount * share) };
 };
 
-/**
- * Sells a main product and its sub product as one line, as product groups say:
- * as many of the pair as both lines hold; what is left stays on its own line.
- */
-export const combineGroups = (
-  lines: SaleLine[],
-  groups: { mainProductId: string; subProductId: string }[],
-) => {
-  let rest = lines;
-  const combined: SaleLine[] = [];
-
-  for (const group of groups) {
-    const main = rest.find((line) => line.productId === group.mainProductId);
-    const sub = rest.find((line) => line.productId === group.subProductId);
-
-    if (!main || !sub) continue;
-
-    const quantity = Math.min(main.quantity, sub.quantity);
-    const mainPart = part(main, quantity);
-    const subPart = part(sub, quantity);
-
-    combined.push({
-      ...main,
-      id: `${main.id}@${sub.id}`,
-      quantity,
-      unitPrice: main.unitPrice + sub.unitPrice,
-      amount: mainPart.amount + subPart.amount,
-      discount: mainPart.discount + subPart.discount,
-    });
-
-    const taken = new Map([
-      [main, mainPart],
-      [sub, subPart],
-    ]);
-
-    rest = rest.flatMap((line) => {
-      const used = taken.get(line);
-
-      if (!used) return [line];
-
-      const left = line.quantity - quantity;
-
-      return left > EPSILON
-        ? [
-            {
-              ...line,
-              quantity: left,
-              amount: line.amount - used.amount,
-              discount: line.discount - used.discount,
-            },
-          ]
-        : [];
-    });
-  }
-
-  return [...rest, ...combined];
-};
-
-const overlaps = (a: string[], b: string[]) => a.some((value) => b.includes(value));
-
-/** The rule covers the product: listed or in a listed category, and not excluded. */
-export const ruleCovers = (
-  rule: TaxRule,
-  productId: string,
-  categoryPath: string[],
-  stageId: string | null,
-) => {
-  if (rule.stageIds.length && !(stageId && rule.stageIds.includes(stageId))) return false;
-
-  const included = rule.productIds.includes(productId) || overlaps(rule.categoryIds, categoryPath);
-
-  const excluded =
-    rule.excludeProductIds.includes(productId) || overlaps(rule.excludeCategoryIds, categoryPath);
-
-  return included && !excluded;
-};
-
-export interface LineTax {
-  taxType: (typeof TAX_TYPES)[number];
-  taxCode: string | null;
-  vatPercent: number;
-  cityTaxPercent: number;
+interface Entry {
+  line: SaleLine;
+  /** What the line sold with a group's sub product, as one line each time. */
+  pairs: SaleLine[];
 }
 
 /**
- * How a line is taxed: VAT and city tax from the settings unless a rule covers
- * its product. Only VAT_ABLE lines carry VAT and city tax.
+ * The group's first main and sub line still holding some and taxed alike, put together as one
+ * line on the main line's place; null when there is none. A pair is taxed as its main line, so a
+ * sub product taxed otherwise (VAT-free, left off) stays on its own line.
  */
-export const lineTax = (
-  rules: TaxRule[],
-  config: { vatPercent: number; cityTaxPercent: number },
-  product: { id: string; categoryPath: string[] } | null,
-  stageId: string | null,
-): LineTax => {
-  const matching = product
-    ? rules.filter((rule) => ruleCovers(rule, product.id, product.categoryPath, stageId))
-    : [];
+const pairOnce = (rest: Entry[], group: ReceiptGroup) => {
+  const holding = (productId: string) =>
+    rest.filter(({ line }) => line.productId === productId && line.quantity > EPSILON);
 
-  const vat = matching.find((rule) => rule.kind === 'vat');
-  const cityTax = matching.find((rule) => rule.kind === 'ctax');
-  const taxType = vat?.taxType ?? 'VAT_ABLE';
+  const subs = holding(group.subProductId);
+  let main: Entry | undefined;
+  let sub: Entry | undefined;
 
-  if (taxType !== 'VAT_ABLE') {
-    return { taxType, taxCode: vat?.taxCode ?? null, vatPercent: 0, cityTaxPercent: 0 };
+  for (const each of holding(group.mainProductId)) {
+    main = each;
+    sub = subs.find(({ line }) => isDeepStrictEqual(line.taxInfo, each.line.taxInfo));
+
+    if (sub) break;
   }
 
-  return {
-    taxType,
-    taxCode: vat?.taxCode ?? null,
-    vatPercent: config.vatPercent,
-    cityTaxPercent: cityTax?.taxPercent ?? config.cityTaxPercent,
-  };
+  if (!main || !sub) return null;
+
+  const quantity = Math.min(main.line.quantity, sub.line.quantity);
+  const mainPart = part(main.line, quantity);
+  const subPart = part(sub.line, quantity);
+
+  main.pairs.push({
+    ...main.line,
+    quantity,
+    unitPrice: main.line.unitPrice + sub.line.unitPrice,
+    amount: mainPart.amount + subPart.amount,
+    discount: mainPart.discount + subPart.discount,
+  });
+
+  const taken = new Map([
+    [main, mainPart],
+    [sub, subPart],
+  ]);
+
+  return rest.map((entry) => {
+    const used = taken.get(entry);
+
+    if (!used) return entry;
+
+    return {
+      ...entry,
+      line: {
+        ...entry.line,
+        quantity: entry.line.quantity - quantity,
+        amount: entry.line.amount - used.amount,
+        discount: entry.line.discount - used.discount,
+      },
+    };
+  });
+};
+
+/**
+ * Sells a main product and its sub product as one line, as core's product groups say and as
+ * core's own receipts do: in the groups' order, as many of the pair as both lines hold, until
+ * either product has no line left taxed alike. What is left of either stays on its own line.
+ */
+export const combineGroups = (lines: SaleLine[], groups: ReceiptGroup[]) => {
+  let rest: Entry[] = lines.map((line) => ({ line, pairs: [] }));
+
+  for (const group of groups) {
+    for (let next = pairOnce(rest, group); next; next = pairOnce(rest, group)) rest = next;
+  }
+
+  return rest.flatMap(({ line, pairs }) => [...pairs, ...(line.quantity > EPSILON ? [line] : [])]);
 };

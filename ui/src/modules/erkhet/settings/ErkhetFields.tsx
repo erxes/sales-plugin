@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { Form, Select } from 'erxes-ui';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { MultiPicker } from '~/components/Picker.tsx';
 import {
   ChoiceSetting,
   FieldGrid,
@@ -12,7 +10,6 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import type { PayField } from '~/lib/types.ts';
-import { orpc } from '~/orpc.ts';
 import { PAY_FIELDS, useErkhetLabels } from '@/erkhet/labels.ts';
 
 const INHERIT = 'inherit';
@@ -47,39 +44,6 @@ const InheritedSwitch = <T extends FieldValues>({
             <Select.Item value="off">{t('no', 'No')}</Select.Item>
           </Select.Content>
         </Select>
-      )}
-    </SettingField>
-  );
-};
-
-/** The eBarimt tax rules whose products this sends with their tax. */
-const RulesSetting = () => {
-  const { t } = useTranslation('sales');
-  const { control } = useFormContext<{ ruleIds: string[] }>();
-  const rules = useQuery(orpc.ebarimtRules.list.queryOptions());
-  const options = (rules.data ?? []).map((rule) => ({ value: rule.id, label: rule.title }));
-
-  return (
-    <SettingField
-      control={control}
-      name="ruleIds"
-      label={t('erkhet-tax-rules', 'Tax rules')}
-      description={t(
-        'erkhet-tax-rules-hint',
-        "Products these eBarimt rules cover go with the rule's tax.",
-      )}
-    >
-      {(field) => (
-        <MultiPicker
-          variant="outline"
-          className="w-full"
-          label={t('erkhet-tax-rules', 'Tax rules')}
-          placeholder={t('no-tax-rules', 'None')}
-          loading={rules.isPending}
-          options={options}
-          values={field.value}
-          onChange={field.onChange}
-        />
       )}
     </SettingField>
   );
@@ -156,7 +120,7 @@ const PayFieldsSection = ({
   );
 };
 
-type Taxes = { hasVat: boolean | null; hasCityTax: boolean | null; ruleIds: string[] };
+type Taxes = { hasVat: boolean | null; hasCityTax: boolean | null };
 
 /** A POS's or stage's taxes and payment fields; left empty, each keeps the General settings. */
 export const OverrideSections = ({ types }: { types: { type: string; title: string }[] }) => {
@@ -177,7 +141,6 @@ export const OverrideSections = ({ types }: { types: { type: string; title: stri
             label={t('has-city-tax', 'City tax')}
           />
         </FieldGrid>
-        <RulesSetting />
       </SettingsSection>
       <PayFieldsSection types={types} inheritDefault />
     </>

@@ -110,14 +110,6 @@ const seed = async (orgId: string): Promise<Seeded> => {
     },
   ]);
 
-  const rule = await client.ebarimtRules.create({
-    title: 'Books',
-    kind: 'vat',
-    taxType: 'VAT_FREE',
-    taxCode: '305',
-    productIds: [product.id],
-  });
-
   return {
     category: category.id,
     product: product.id,
@@ -137,7 +129,6 @@ const seed = async (orgId: string): Promise<Seeded> => {
     checklistItem: item?.id ?? '',
     pos: pos.id,
     order: (order && 'id' in order && order.id) || '',
-    rule: rule.id,
   };
 };
 

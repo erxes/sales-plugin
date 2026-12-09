@@ -1,3 +1,4 @@
+import { EbarimtLineTaxInfo, EbarimtTaxInfo } from '@erxes/core-contract';
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
@@ -22,6 +23,8 @@ const ClientLine = z.object({
   isPackage: z.boolean().default(false),
   isTake: z.boolean().default(false),
   description: Text.nullish(),
+  /** The line's exception to its order's `taxInfo`; none: taxed as the order. */
+  taxInfo: EbarimtLineTaxInfo.nullish(),
 });
 
 /**
@@ -74,6 +77,8 @@ export const ClientOrder = Payments.extend({
   dueAt: When.nullish(),
   returnInfo: ReturnInfo.nullish(),
   deliveryInfo: DeliveryInfo.nullish(),
+  /** How the till taxed it when it was paid, by core's eBarimt (`receiptTax`); none: untaxed. */
+  taxInfo: EbarimtTaxInfo.nullish(),
   /** The eBarimt receipt the buyer asked for; none: decided from the buyer. */
   billTo: z
     .discriminatedUnion('type', [

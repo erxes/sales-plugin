@@ -15,15 +15,24 @@ import {
   MoveRule,
 } from '#/db/schema/erkhet.ts';
 import { FilterParam } from '@erxes/plugin-sdk/filter';
-import { Id, Ids, Name } from '#/modules/shared.ts';
+import { Id, Name } from '#/modules/shared.ts';
 
 /** The settings as members see them: the secret and token stay on the server. */
 export const SettingsRow = createSelectSchema(erkhetSettings)
   .omit({ orgId: true, apiSecret: true, apiToken: true })
   .extend({ hasSecret: z.boolean() });
 
-export const StageConfigRow = createSelectSchema(erkhetStageConfigs).omit({ orgId: true });
-export const PosConfigRow = createSelectSchema(erkhetPosConfigs).omit({ orgId: true });
+// `ruleIds` are retired: a line's tax comes from its sale's eBarimt `taxInfo`.
+export const StageConfigRow = createSelectSchema(erkhetStageConfigs).omit({
+  orgId: true,
+  ruleIds: true,
+});
+
+export const PosConfigRow = createSelectSchema(erkhetPosConfigs).omit({
+  orgId: true,
+  ruleIds: true,
+});
+
 export const SyncLogRow = createSelectSchema(erkhetSyncLogs).omit({ orgId: true });
 
 const Email = z.email().max(200);
@@ -66,7 +75,6 @@ export const StageConfig = z.object({
   returnKind: z.enum(ERKHET_RETURN_KINDS).default('note'),
   hasVat: z.boolean().nullish(),
   hasCityTax: z.boolean().nullish(),
-  ruleIds: Ids.default([]),
   moveRules: z.array(MoveRule).max(200).default([]),
   responseField: z.string().trim().min(1).max(100).nullish(),
 });
@@ -81,7 +89,6 @@ export const PosConfig = z.object({
   location: Code.default(''),
   hasVat: z.boolean().nullish(),
   hasCityTax: z.boolean().nullish(),
-  ruleIds: Ids.default([]),
 });
 
 export const SyncLogFilters = z.object({

@@ -1,6 +1,8 @@
+import { type EbarimtTaxInfo, taxOfLine } from '@erxes/core-contract';
 import type { TAX_TYPES } from '#/db/schema/ebarimt.ts';
 import type { ReceiptConfig } from './config.ts';
-import { combineGroups, lineTax, type SaleLine, type TaxRule } from './lines.ts';
+import { combineGroups, type SaleLine } from './lines.ts';
+import type { ReceiptGroup } from './tax.ts';
 
 // Builds the PosAPI 3.0 receipt. The plugin keeps money in the smallest unit;
 // PosAPI takes tögrög with two decimals, so amounts are divided by 100 only here.
@@ -28,6 +30,7 @@ export interface Buyer {
 export interface ReceiptContent {
   number: string | null;
   date: Date;
+  /** Each with its exception to the sale's `taxInfo`. */
   lines: SaleLine[];
   /** Amount paid by payment type, in the smallest unit. */
   payments: Record<string, number>;
@@ -40,18 +43,15 @@ export interface ProductInfo {
   code: string | null;
   barcode: string | null;
   unit: string | null;
-  categoryPath: string[];
 }
 
-/** What the builder reads of the settings: the merchant, its taxes and the payment codes. */
+/** What the builder reads of the settings: the merchant and the payment codes. */
 export type BuildConfig = Pick<
   ReceiptConfig,
   | 'merchantTin'
   | 'districtCode'
   | 'branchNo'
   | 'posNo'
-  | 'vatPercent'
-  | 'cityTaxPercent'
   | 'classificationCode'
   | 'paymentCodes'
   | 'preTaxPaymentTypes'
@@ -60,11 +60,12 @@ export type BuildConfig = Pick<
 export interface BuildInput {
   content: ReceiptContent;
   config: BuildConfig;
-  rules: TaxRule[];
-  groups: { mainProductId: string; subProductId: string }[];
+  /** How eBarimt taxes the sale: its config's VAT and city tax (`ebarimt.taxInfo`). */
+  taxInfo: EbarimtTaxInfo;
+  /** Core's active product groups, in the order they apply. */
+  groups: ReceiptGroup[];
   products: Map<string, ProductInfo>;
   buyer: Buyer;
-  stageId: string | null;
   /** The bill this receipt replaces. */
   inactiveId: string | null;
   today?: Date;
@@ -111,24 +112,17 @@ const itemsOf = (input: BuildInput): Item[] => {
   );
 
   return withoutPrepaid(grouped, input.content, input.config).map((line) => {
-    const product = (line.productId && input.products.get(line.productId)) || null;
-
-    const tax = lineTax(
-      input.rules,
-      input.config,
-      product && line.productId ? { id: line.productId, categoryPath: product.categoryPath } : null,
-      input.stageId,
-    );
-
-    const percent = 100 + tax.vatPercent + tax.cityTaxPercent;
+    // The function core's receipts tax lines by, so this receipt and core's can't differ.
+    const { vatPercent, ctaxPercent } = taxOfLine(input.taxInfo, line.taxInfo);
+    const percent = 100 + vatPercent + ctaxPercent;
 
     return {
-      taxType: tax.taxType,
-      taxCode: tax.taxCode,
+      taxType: line.taxInfo?.taxType ?? 'VAT_ABLE',
+      taxCode: line.taxInfo?.taxCode ?? null,
       line,
-      product,
-      vat: Math.round((line.amount * tax.vatPercent) / percent),
-      cityTax: Math.round((line.amount * tax.cityTaxPercent) / percent),
+      product: (line.productId && input.products.get(line.productId)) || null,
+      vat: Math.round((line.amount * vatPercent) / percent),
+      cityTax: Math.round((line.amount * ctaxPercent) / percent),
     };
   });
 };

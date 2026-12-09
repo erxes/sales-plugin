@@ -1,12 +1,15 @@
+import type { EbarimtLineTaxInfo } from '@erxes/core-contract';
 import { and, asc, eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { dealLines, deals } from '#/db/schema/deals.ts';
+import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { inDealCurrency } from '#/modules/deals/lines.service.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { paymentsOf } from '#/modules/ebarimt/content.ts';
+import { paymentsOf, taxDeal } from '#/modules/ebarimt/content.ts';
+import { ebarimtConfigsOf, pickEbarimt } from '#/modules/payments/payments.service.ts';
 import { posConfigOf, stageConfigOf } from './config.ts';
 import type { Credentials } from './erkhet-api.ts';
-import { buyerOf, emailsOf, otherCode, productsFor, rulesOf, teamCodes } from './lookups.ts';
+import { buyerOf, emailsOf, otherCode, productCodes, teamCodes } from './lookups.ts';
 import {
   dateOf,
   erkhetDate,
@@ -15,6 +18,7 @@ import {
   posReturnOrder,
   returnOrder,
   saleOrder,
+  taxRuleOf,
 } from './payloads.ts';
 
 // Builds what a sync log sends from the deal or POS order as it is now, so a
@@ -48,22 +52,28 @@ const assertMnt = (currency: string) => {
   if (currency !== 'MNT') throw new NotSendable('Erkhet takes documents in MNT only');
 };
 
-type Products = Awaited<ReturnType<typeof productsFor>>;
-
 /** Lines Erkhet knows: with a product that has a code. */
-const linesOf = <T extends { productId: string | null }>(rows: T[], products: Products) =>
+const linesOf = <T extends { productId: string | null }>(rows: T[], codes: Map<string, string>) =>
   rows.flatMap((row) => {
-    const product = row.productId ? products.get(row.productId) : undefined;
+    const code = row.productId ? codes.get(row.productId) : undefined;
 
-    return product?.code ? [{ row, product }] : [];
+    return code ? [{ row, code }] : [];
   });
 
 const loadDeal = (orgId: string, dealId: string, stageId: string) =>
   withOrg(orgId, async (tx) => {
-    const [deal] = await tx.select().from(deals).where(eq(deals.id, dealId));
+    const [found] = await tx
+      .select({ deal: deals, ebarimtId: pipelines.ebarimtId })
+      .from(deals)
+      .innerJoin(stages, eq(stages.id, deals.stageId))
+      .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
+      .where(eq(deals.id, dealId));
+
     const config = await stageConfigOf(tx, stageId);
 
-    if (!deal) throw new NotSendable('The deal is gone');
+    if (!found) throw new NotSendable('The deal is gone');
+
+    const { deal } = found;
 
     if (!config) throw new NotSendable('The stage no longer sends deals to Erkhet');
 
@@ -78,24 +88,44 @@ const loadDeal = (orgId: string, dealId: string, stageId: string) =>
 
     return {
       deal,
+      /** The pipeline's eBarimt config; null: the organisation's default. */
+      ebarimtId: found.ebarimtId,
       config,
       lines,
-      rules: await rulesOf(tx, config.ruleIds),
       codes: await teamCodes(tx, [...ruleTeams, ...lineTeams]),
     };
   });
 
 type LoadedDeal = Awaited<ReturnType<typeof loadDeal>>;
 
-/** The deal's used lines Erkhet knows, with their taxes, units and sellers. */
-const soldLines = async (orgId: string, stageId: string, loaded: LoadedDeal) => {
-  const { deal, lines, rules, codes } = loaded;
+type LineTaxes = Map<string, EbarimtLineTaxInfo | null>;
 
-  const products = await productsFor(
+const untaxed = (): LineTaxes => new Map();
+
+/**
+ * The deal sold now: its lines taxed by core's eBarimt and kept on the deal, with the config its
+ * last receipt used, else its pipeline's. None while the organisation has no eBarimt.
+ */
+const saleTaxes = async (
+  orgId: string,
+  { deal, ebarimtId, lines }: LoadedDeal,
+): Promise<LineTaxes> => {
+  const config = pickEbarimt(await ebarimtConfigsOf(orgId), deal.taxInfo?.ebarimtId, ebarimtId);
+
+  if (!config) return untaxed();
+
+  const tax = await taxDeal(orgId, deal.id, config.id, lines);
+
+  return new Map(lines.map((line, index) => [line.id, tax.lines[index] ?? null]));
+};
+
+/** The deal's used lines Erkhet knows, with their taxes (a sale's), units and sellers. */
+const soldLines = async (orgId: string, loaded: LoadedDeal, taxes: LineTaxes) => {
+  const { deal, lines, codes } = loaded;
+
+  const products = await productCodes(
     orgId,
     lines.flatMap((line) => (line.productId ? [line.productId] : [])),
-    rules,
-    stageId,
   );
 
   const emails = await emailsOf(orgId, [
@@ -103,14 +133,14 @@ const soldLines = async (orgId: string, stageId: string, loaded: LoadedDeal) => 
     ...lines.map((line) => line.assignedUserId),
   ]);
 
-  const sold: Line[] = linesOf(lines, products).map(({ row, product }) => ({
-    productCode: product.code,
+  const sold: Line[] = linesOf(lines, products).map(({ row, code }) => ({
+    productCode: code,
     quantity: row.quantity,
     amount: row.amount,
     discount: row.discount,
     otherCode: otherCode(codes, row),
     workerEmail: row.assignedUserId ? (emails.get(row.assignedUserId) ?? null) : null,
-    taxRule: product.taxRule,
+    taxRule: taxRuleOf(taxes.get(row.id) ?? null),
   }));
 
   return { sold, dealEmail: emails.get(deal.assignedUserIds[0] ?? '') ?? null };
@@ -141,7 +171,9 @@ export const dealDocument = async (
 
   assertMnt(deal.currency);
 
-  const { sold, dealEmail } = await soldLines(orgId, stageId, loaded);
+  // Only a sale carries taxes; a move moves stock.
+  const taxes = stage.kind === 'sale' ? await saleTaxes(orgId, loaded) : untaxed();
+  const { sold, dealEmail } = await soldLines(orgId, loaded, taxes);
   const buyer = await buyerOf(orgId, deal);
 
   const common = {
@@ -207,18 +239,12 @@ const loadOrder = (orgId: string, orderId: string) =>
       .where(eq(posOrderLines.orderId, orderId))
       .orderBy(asc(posOrderLines.order));
 
-    return {
-      order,
-      config,
-      lines,
-      posName: till?.name ?? '',
-      rules: await rulesOf(tx, config.ruleIds),
-    };
+    return { order, config, lines, posName: till?.name ?? '' };
   });
 
 /** The POS order's sale, or its return once returned. */
 export const posOrderDocument = async (orgId: string, orderId: string): Promise<Document> => {
-  const { order, config, lines, posName, rules } = await loadOrder(orgId, orderId);
+  const { order, config, lines, posName } = await loadOrder(orgId, orderId);
   const base = { credentials: config.credentials, responseField: null };
 
   if (order.status === 'return') {
@@ -234,11 +260,9 @@ export const posOrderDocument = async (orgId: string, orderId: string): Promise<
 
   assertMnt(order.currency);
 
-  const products = await productsFor(
+  const products = await productCodes(
     orgId,
     lines.map((line) => line.productId),
-    rules,
-    null,
   );
 
   const buyer = await buyerOf(orgId, {
@@ -260,14 +284,15 @@ export const posOrderDocument = async (orgId: string, orderId: string): Promise<
     hasVat: config.hasVat,
     hasCityTax: config.hasCityTax,
     payments: paymentsOf(order),
-    lines: linesOf(lines, products).map(({ row, product }) => ({
-      productCode: product.code,
+    // As the till taxed it when it was paid.
+    lines: linesOf(lines, products).map(({ row, code }) => ({
+      productCode: code,
       quantity: row.quantity,
       amount: row.amount,
       discount: row.discount,
       otherCode: '',
       workerEmail,
-      taxRule: product.taxRule,
+      taxRule: taxRuleOf(row.taxInfo),
     })),
   };
 

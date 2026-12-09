@@ -81,14 +81,6 @@ export type StageConfigInput = Parameters<Client['ebarimt']['saveStageConfig']>[
 
 export type Overrides = NonNullable<StageConfigInput['overrides']>;
 
-export type ProductRule = Output<Client['ebarimtRules']['list']>[number];
-
-export type RuleInput = Parameters<Client['ebarimtRules']['create']>[0];
-
-export type ProductGroup = Output<Client['ebarimtGroups']['list']>[number];
-
-export type GroupInput = Parameters<Client['ebarimtGroups']['create']>[0];
-
 export type Receipt = Output<Client['ebarimt']['receipts']>['items'][number];
 
 export type ReceiptDetail = Output<Client['ebarimt']['receipt']>;
@@ -96,8 +88,6 @@ export type ReceiptDetail = Output<Client['ebarimt']['receipt']>;
 export type ReceiptStatus = Receipt['status'];
 
 export type ContentType = Receipt['contentType'];
-
-export type TaxType = NonNullable<ProductRule['taxType']>;
 
 export type PaymentCode = NonNullable<Overrides['paymentCodes']>[string];
 

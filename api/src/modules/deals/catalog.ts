@@ -1,4 +1,4 @@
-import type { Product, View } from '@erxes/core-contract';
+import type { View } from '@erxes/core-contract';
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { core } from '#/core.ts';
@@ -121,16 +121,16 @@ export const withSubcategories = async (orgId: string, ids: string[]) => {
   return [...parents.keys()].filter((id) => pathOf(id).some((above) => wanted.has(above)));
 };
 
-type ProductPage = {
-  data: Product[];
+type Page<T> = {
+  data: T[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
 };
 
-/** Every page of one of core's product lists, from `cursor` on. */
-export const allPages = async (
-  fetchPage: (cursor?: string) => Promise<ProductPage>,
+/** Every page of one of core's lists, from `cursor` on. */
+export const allPages = async <T>(
+  fetchPage: (cursor?: string) => Promise<Page<T>>,
   cursor?: string,
-): Promise<Product[]> => {
+): Promise<T[]> => {
   const page = await fetchPage(cursor);
 
   if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return page.data;

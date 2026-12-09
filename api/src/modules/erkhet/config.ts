@@ -33,7 +33,6 @@ const merged = (settings: ErkhetSettings, own: StageConfig | PosConfig, preTaxTy
   userEmail: own.userEmail ?? settings.userEmail,
   hasVat: own.hasVat ?? settings.hasVat,
   hasCityTax: own.hasCityTax ?? settings.hasCityTax,
-  ruleIds: own.ruleIds,
   defaultCustomer: settings.defaultCustomer,
   pay: {
     defaultPay: own.defaultPay ?? settings.defaultPay,

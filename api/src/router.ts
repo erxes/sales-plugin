@@ -7,7 +7,6 @@ import { lineFigureProcedures } from '#/modules/deals/line-figures.ts';
 import { lineProcedures } from '#/modules/deals/lines.ts';
 import { rateProcedures } from '#/modules/deals/rates.ts';
 import { receiptProcedures } from '#/modules/ebarimt/receipts.ts';
-import { groupProcedures, ruleProcedures } from '#/modules/ebarimt/rules.ts';
 import { settingsProcedures } from '#/modules/ebarimt/settings.ts';
 import { erkhetSyncProcedures } from '#/modules/erkhet/history.ts';
 import { erkhetSettingsProcedures } from '#/modules/erkhet/settings.ts';
@@ -57,8 +56,6 @@ export const router = {
   posCovers: posCoverProcedures,
   papa: papaProcedures,
   ebarimt: { ...settingsProcedures, ...receiptProcedures },
-  ebarimtRules: ruleProcedures,
-  ebarimtGroups: groupProcedures,
   erkhet: { ...erkhetSettingsProcedures, ...erkhetSyncProcedures },
   loyaltyPrograms: loyaltyProgramProcedures,
   loyaltyAssignments: loyaltyAssignmentProcedures,

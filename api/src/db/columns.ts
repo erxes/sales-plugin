@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { EbarimtLineTaxInfo, EbarimtTaxInfo } from '@erxes/core-contract';
 import { sql } from 'drizzle-orm';
-import { bigint, doublePrecision, numeric, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, doublePrecision, jsonb, numeric, text, timestamp } from 'drizzle-orm/pg-core';
 
 /** A text id; imported records keep theirs. */
 export const id = () =>
@@ -43,3 +44,12 @@ export const paymentChoice = () => ({
 
 /** Ordering in a list: a row moved between two others takes the midpoint. */
 export const sortOrder = () => doublePrecision().notNull().default(0);
+
+/**
+ * How eBarimt taxed the sale when it was made, as core's `ebarimt.taxInfo` answered: its config's
+ * VAT and city tax. Null while it is not taxed: no receipt yet, or no eBarimt.
+ */
+export const saleTaxInfo = () => jsonb().$type<EbarimtTaxInfo>();
+
+/** The line's exception to its sale's `taxInfo` (VAT-free, 0 %, left off, a city tax); null: none. */
+export const lineTaxInfo = () => jsonb().$type<EbarimtLineTaxInfo>();

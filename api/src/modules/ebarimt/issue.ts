@@ -1,10 +1,10 @@
 import { ORPCError } from '@orpc/server';
-import { and, asc, desc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import { EVENTS, TIMELINE_OF } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent, subjectOf } from '#/db/core-functions.ts';
-import { ebarimtProductGroups, ebarimtProductRules, ebarimtReceipts } from '#/db/schema/ebarimt.ts';
-import { categoryTree, lookupProducts } from '#/modules/deals/catalog.ts';
+import { ebarimtReceipts } from '#/db/schema/ebarimt.ts';
+import { lookupProducts } from '#/modules/deals/catalog.ts';
 import { logger } from '#/logger.ts';
 import {
   type BuiltReceipt,
@@ -22,9 +22,10 @@ import {
   receiptConfig,
   stageAction,
 } from './config.ts';
-import { type Sale, saleOf } from './content.ts';
+import { type Sale, saleOf, taxDeal } from './content.ts';
 import { putReceipt } from './posapi.ts';
 import { queueRecord, recordQuietly } from './register.ts';
+import { receiptGroups } from './tax.ts';
 
 export type Receipt = typeof ebarimtReceipts.$inferSelect;
 
@@ -71,8 +72,8 @@ const activeReceipts = (receipt: Receipt) =>
   );
 
 /**
- * Sales' side of the receipt: its settings and its stage's changes, the rules and groups, and
- * the receipt it replaces; null when its stage no longer issues receipts.
+ * Sales' side of the receipt: its settings and its stage's changes, and the receipt it replaces;
+ * null when its stage no longer issues receipts.
  */
 const prepare = (orgId: string, receipt: Receipt) =>
   withOrg(orgId, async (tx) => {
@@ -91,61 +92,54 @@ const prepare = (orgId: string, receipt: Receipt) =>
       behaviour: await behaviourOf(tx),
       overrides: action?.overrides ?? {},
       previous: previous ?? null,
-      rules: await tx
-        .select()
-        .from(ebarimtProductRules)
-        .orderBy(asc(ebarimtProductRules.createdAt)),
-      groups: await tx
-        .select()
-        .from(ebarimtProductGroups)
-        .where(eq(ebarimtProductGroups.active, true))
-        .orderBy(asc(ebarimtProductGroups.order)),
     };
   });
 
 type Prepared = NonNullable<Awaited<ReturnType<typeof prepare>>> & { config: ReceiptConfig };
 
-/** Core's products on the lines, with each one's category and its ancestors. */
-const productsOf = async (orgId: string, lines: ReceiptContent['lines'], categories: boolean) => {
+/** Core's products on the lines, as the receipt names them. */
+const productsOf = async (orgId: string, lines: ReceiptContent['lines']) => {
   const ids = lines.flatMap((line) => (line.productId ? [line.productId] : []));
   const found = await lookupProducts(orgId, ids);
-  const pathOf = categories ? await categoryTree(orgId) : () => [];
-  const info = new Map<string, ProductInfo>();
 
-  for (const [id, product] of found) {
-    info.set(id, {
-      code: product.code,
-      barcode: product.barcode,
-      unit: product.unit,
-      categoryPath: pathOf(product.categoryId),
-    });
-  }
-
-  return info;
+  return new Map<string, ProductInfo>(
+    [...found].map(([id, product]) => [
+      id,
+      { code: product.code, barcode: product.barcode, unit: product.unit },
+    ]),
+  );
 };
 
 const fieldsOf = (built: BuiltReceipt) => ({ ...built.totals, request: built.request });
 
-/** Who it is for and what it holds; throws when it can't be built. */
+/**
+ * Who it is for and what it holds, taxed by core's eBarimt as the sale is now (kept on the deal);
+ * throws when it can't be built.
+ */
 const build = async (orgId: string, receipt: Receipt, sale: Sale, prepared: Prepared) => {
   if (sale.currency !== 'MNT') throw new Error('eBarimt takes receipts in MNT only');
 
-  const { config, rules } = prepared;
+  const { config } = prepared;
+  const { lines } = sale.content;
 
-  const products = await productsOf(
-    orgId,
-    sale.content.lines,
-    rules.some((rule) => rule.categoryIds.length || rule.excludeCategoryIds.length),
-  );
+  const [tax, groups, products] = await Promise.all([
+    taxDeal(orgId, receipt.contentId, config.ebarimtId, lines),
+    receiptGroups(orgId),
+    productsOf(orgId, lines),
+  ]);
 
   const buyer = await findBuyer(orgId, config, sale.content);
 
   const built = buildReceipts({
-    ...prepared,
-    content: sale.content,
+    config,
+    content: {
+      ...sale.content,
+      lines: lines.map((line, index) => ({ ...line, taxInfo: tax.lines[index] ?? null })),
+    },
+    taxInfo: tax.taxInfo,
+    groups,
     products,
     buyer,
-    stageId: receipt.stageId,
     inactiveId: prepared.previous?.billId ?? null,
   });
 

@@ -38,8 +38,10 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       and the hub checks a sign-in itself, so it works offline. Same email and password screen.
 - [x] eBarimt. Old: the posclient called the shop's PosAPI (`ebarimtUrl/rest/receipt`), which
       works offline and prints the receipt at the till. New: the hub does the same with the
-      config's eBarimt config (`posApiUrl`, merchant, VAT and city tax) and sales' product rules
-      and groups (`receiptRules`), built by sales' own builder (`@sales/api/ebarimt`). Settling a
+      config's eBarimt config (`posApiUrl`, merchant) and how core's eBarimt taxes what it sells
+      (`receiptTax`: the config's VAT and city tax, the products core's product rules tax
+      otherwise, core's product groups), kept on the order when it is paid and built by sales'
+      own builder (`@sales/api/ebarimt`). Settling a
       paid order makes the receipt in its transaction, then sends it: a person's with the buyer's
       8-digit code as consumer number, or a company's under the tax number of its register; lines
       taxed NOT_SEND print as an inner receipt. A refusal or an unreachable PosAPI keeps the sale

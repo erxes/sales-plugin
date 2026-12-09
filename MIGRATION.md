@@ -193,8 +193,8 @@ Code in `api/src/modules/ebarimt`, tables in `api/src/db/schema/ebarimt.ts`.
 - [x] config `EBARIMT` → `sales_ebarimt_settings`, one row per organisation; off until saved (`ebarimt.settings`, `ebarimt.saveSettings`)
 - [x] configs `stageInEbarimt`, `returnStageInEbarimt` → `sales_ebarimt_stage_configs`, one per stage, `put` or `return`, with overrides of the settings, payment codes and prepaid (`preTax`) payment types (`ebarimt.stageConfigs`, `ebarimt.saveStageConfig`, `ebarimt.removeStageConfig`)
 - [x] config `dealBillType` → `buyer` rules: a deal property picks person or company, another holds the registration number; else the deal's company code
-- [x] collection `ebarimt_product_rules` → `sales_ebarimt_product_rules` by core product and category ids; tag filters dropped (core products have no tags); rules apply to every stage unless `stageIds` limits them (`ebarimtRules.*`)
-- [x] collection `ebarimt_product_groups` → `sales_ebarimt_product_groups` (`ebarimtGroups.*`)
+- [x] collection `ebarimt_product_rules` → core's eBarimt product rules (Settings › Integrations › eBarimt), which `ebarimt.taxInfo` answers for a sale's lines; the deal or POS order and its lines keep the answer (`taxInfo`). Sales' own `sales_ebarimt_product_rules` is retired and unread; a stage that taxed otherwise picks its own eBarimt config
+- [x] collection `ebarimt_product_groups` → core's eBarimt product groups (`ebarimt.productGroups`); `sales_ebarimt_product_groups` is retired and unread
 - [x] collection `putresponses` → `sales_ebarimt_receipts`, amounts in the smallest unit, `content_type` deal or pos_order, return and replace links (`ebarimt.receipts`, `ebarimt.receipt`, `ebarimt.receiptTotals`)
 - [x] `afterMutations` on deal move → `queueDealReceipt` in `moveDeal` and `createDeal`, run after commit; one receipt per stage entry (unique `key`); a failure is stored on the receipt and logged, never fails the move
 - [x] `PutResponses.putData` → `issueReceipt(orgId, { contentType, contentId, key, ... })`, reusable by POS orders; re-entering a stage replaces the earlier receipt (`inactiveId`)
@@ -221,7 +221,7 @@ settings at `/sales/settings/erkhet`, history at `/sales/erkhet/history`, stock 
 - [x] `afterMutPosOrder` → `queuePosErkhet` when the POS client pushes a paid order, and its return once returned
 - [x] retries → core's job `erkhet.sync` sends again while Erkhet is unreachable; a refusal waits for a member's `erkhet.retry`
 - [x] products, customers and companies to Erkhet (`productToErkhet`, `customerToErkhet`) → core's `core.product.*`, `core.customer.*`, `core.company.*` events; entries without a code are skipped
-- [x] tax data (`productsByTaxType`, `ebarimtData`) → the eBarimt tax rules the stage or POS names, and the eBarimt stage's prepaid payment types
+- [x] tax data (`productsByTaxType`, `ebarimtData`) → each line's exception to the sale's eBarimt `taxInfo` (a deal's asked of core when it is sent, a POS order's as its till taxed it), and the eBarimt stage's prepaid payment types
 - [x] `toCheckSynced` → `erkhet.checkSynced`, and "Check in Erkhet" on a sync
 - [x] `toSyncDeals`, `toSyncOrders` → `erkhet.syncDeals`, `erkhet.syncOrders` (API only; no UI yet)
 - [x] `syncHistories`, `syncHistoriesCount` → `erkhet.syncLogs` with the filter bar

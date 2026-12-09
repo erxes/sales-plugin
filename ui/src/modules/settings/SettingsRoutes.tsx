@@ -24,11 +24,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useMe } from '~/lib/me.ts';
 import { BoardsPage } from '@/pipelines/BoardsPage.tsx';
 import { EbarimtGeneralPage } from '@/ebarimt/settings/GeneralSettings.tsx';
-import { GroupPage } from '@/ebarimt/settings/GroupPage.tsx';
-import { GroupsPage } from '@/ebarimt/settings/GroupsPage.tsx';
-import { RulePage } from '@/ebarimt/settings/RulePage.tsx';
 import { StageConfigPage } from '@/ebarimt/settings/StageConfigPage.tsx';
-import { RulesPage } from '@/ebarimt/settings/RulesPage.tsx';
 import { StageConfigsPage } from '@/ebarimt/settings/StageConfigsPage.tsx';
 import { PipelinePage } from '@/pipelines/PipelinePage.tsx';
 import { CampaignPage } from '@/loyalty/coupons/settings/CampaignPage.tsx';
@@ -186,7 +182,10 @@ const SalesSettingsGroup = () => {
   );
 };
 
-/** eBarimt's settings: the connection, the stages that issue receipts, tax rules and product groups. */
+/**
+ * eBarimt's settings: how sales builds receipts and the stages that issue them. Tax rules and
+ * product groups are core's (Settings › Integrations › eBarimt): they tax sales' receipts too.
+ */
 const EbarimtSettingsGroup = () => {
   const { t } = useTranslation('sales');
 
@@ -206,12 +205,12 @@ const EbarimtSettingsGroup = () => {
             icon={FIELD_ICONS.stage}
           />
           <NavigationMenuLinkItem
-            to={paths.settingsEbarimtRules}
+            to={paths.coreEbarimtRules}
             name={t('tax-rules', 'Tax rules')}
             icon={IconPercentage}
           />
           <NavigationMenuLinkItem
-            to={paths.settingsEbarimtGroups}
+            to={paths.coreEbarimtGroups}
             name={t('product-groups', 'Product groups')}
             icon={IconBoxMultiple}
           />
@@ -272,10 +271,6 @@ export const SettingsRoutes = () => {
         <Route path="ebarimt/general" element={<EbarimtGeneralPage />} />
         <Route path="ebarimt/stages" element={<StageConfigsPage />} />
         <Route path="ebarimt/stages/:id" element={<StageConfigPage />} />
-        <Route path="ebarimt/rules" element={<RulesPage />} />
-        <Route path="ebarimt/rules/:id" element={<RulePage />} />
-        <Route path="ebarimt/groups" element={<GroupsPage />} />
-        <Route path="ebarimt/groups/:id" element={<GroupPage />} />
         <Route path="erkhet/general" element={<ErkhetGeneralPage />} />
         <Route path="erkhet/stages" element={<ErkhetStagesPage />} />
         <Route path="erkhet/stages/:id" element={<ErkhetStagePage />} />

@@ -145,7 +145,7 @@ export const config = (
   settingsUrl: 'http://erxes.test/sales/settings/pos/pos-1',
   extraProducts: [],
   ebarimt: null,
-  receiptRules: { rules: [], groups: [] },
+  receiptTax: null,
   paymentGateways: [],
 });
 

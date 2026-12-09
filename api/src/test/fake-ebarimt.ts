@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { EbarimtReceipt, EbarimtSettings, RecordedReceipt } from '@erxes/core-contract';
+import type {
+  EbarimtLineTaxInfo,
+  EbarimtProductGroup,
+  EbarimtReceipt,
+  EbarimtSettings,
+  RecordedReceipt,
+} from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
 /** Core's eBarimt configs, per organisation, the default first, for `fakeCore`. */
@@ -135,7 +141,135 @@ const record = (orgId: string, input: RecordedReceipt) => {
   return { receipt, created: true };
 };
 
+/** What core's product rules make of each product, per organisation: its exception, if any. */
+const productTaxes = new Map<string, Map<string, EbarimtLineTaxInfo>>();
+
+const productTaxesOf = (orgId: string) => {
+  let found = productTaxes.get(orgId);
+
+  if (!found) {
+    found = new Map();
+    productTaxes.set(orgId, found);
+  }
+
+  return found;
+};
+
+/** Taxes the product otherwise, as a product rule in core would (null: as its sale). */
+export const setProductTax = (
+  orgId: string,
+  productId: string,
+  exception: EbarimtLineTaxInfo | null,
+) => {
+  if (exception) productTaxesOf(orgId).set(productId, exception);
+  else productTaxesOf(orgId).delete(productId);
+};
+
+/** `down` makes core's eBarimt taxes out of reach, as core restarting. */
+export const taxes = { down: false };
+
+/** Core's `ebarimt.taxInfo`: the config's base, and each line's exception by its product. */
+const taxInfo = (
+  orgId: string,
+  input: { ebarimtId?: string; lines: { productId?: string | null }[] },
+) => {
+  if (taxes.down) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+
+  const config = configsOf(orgId).find((each) =>
+    input.ebarimtId ? each.id === input.ebarimtId : each.isDefault,
+  );
+
+  if (!config && input.ebarimtId) throw new ORPCError('NOT_FOUND', { status: 404 });
+
+  if (!config) throw new ORPCError('EBARIMT_NOT_SET_UP', { status: 409 });
+
+  return {
+    taxInfo: {
+      ebarimtId: config.id,
+      hasVat: config.hasVat,
+      vatPercent: config.hasVat ? config.vatPercent : 0,
+      hasCtax: config.hasCityTax,
+      ctaxPercent: config.hasCityTax ? config.cityTaxPercent : 0,
+    },
+    lines: input.lines.map(
+      (line) => (line.productId && productTaxesOf(orgId).get(line.productId)) || null,
+    ),
+  };
+};
+
+/** Core's product groups, per organisation, in the order they apply. */
+const groups = new Map<string, EbarimtProductGroup[]>();
+
+/** Puts a main and a sub product on one receipt line, as Settings › Integrations › eBarimt would. */
+export const addProductGroup = (
+  orgId: string,
+  fields: Pick<EbarimtProductGroup, 'mainProductId' | 'subProductId'> &
+    Partial<EbarimtProductGroup>,
+) => {
+  const now = new Date().toISOString();
+
+  const group: EbarimtProductGroup = {
+    id: randomUUID(),
+    sortOrder: 0,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+    ...fields,
+  };
+
+  groups.set(
+    orgId,
+    [...(groups.get(orgId) ?? []), group].toSorted((a, b) => a.sortOrder - b.sortOrder),
+  );
+
+  return group;
+};
+
+/** Organisations whose core keeps its product groups from plugins, as cores before #11261 do. */
+export const groupsKept = new Set<string>();
+
+/** Organisations whose core can't list its product groups now, as when it restarts. */
+export const groupsDown = new Set<string>();
+
+/** Core's `ebarimt.productGroups`, one page of `limit` from after `cursor` (a group's id). */
+const productGroups = (
+  orgId: string,
+  input: { isActive?: boolean; limit?: number; cursor?: string },
+) => {
+  if (groupsKept.has(orgId)) {
+    throw new ORPCError('MEMBERS_ONLY', { status: 400, message: 'Plugins cannot do this' });
+  }
+
+  if (groupsDown.has(orgId)) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+
+  const all = (groups.get(orgId) ?? []).filter(
+    (group) => input.isActive === undefined || group.isActive === input.isActive,
+  );
+
+  const from = input.cursor ? all.findIndex((group) => group.id === input.cursor) + 1 : 0;
+  const data = all.slice(from, from + (input.limit ?? 30));
+  const last = data.at(-1);
+
+  return {
+    data: data.map((group) => ({
+      ...group,
+      main: { code: null, name: group.mainProductId },
+      sub: { code: null, name: group.subProductId },
+    })),
+    pageInfo: {
+      hasNextPage: from + data.length < all.length,
+      hasPreviousPage: from > 0,
+      startCursor: data[0]?.id ?? null,
+      endCursor: last?.id ?? null,
+    },
+  };
+};
+
 export const fakeEbarimt = (orgId: string) => ({
   configs: async () => ({ data: configsOf(orgId) }),
   recordReceipt: async (input: RecordedReceipt) => record(orgId, input),
+  taxInfo: async (input: { ebarimtId?: string; lines: { productId?: string | null }[] }) =>
+    taxInfo(orgId, input),
+  productGroups: async (input: { isActive?: boolean; limit?: number; cursor?: string }) =>
+    productGroups(orgId, input),
 });

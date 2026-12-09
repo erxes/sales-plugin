@@ -8,7 +8,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import type { LineDiscount, PaidAmount, ReturnInfo } from '#/orders/shapes.ts';
-import type { CoverDetail, DeliveryInfo, TillInvoice } from '@sales/api/pos-client';
+import type { CoverDetail, DeliveryInfo, ReceiptTax, TillInvoice } from '@sales/api/pos-client';
 import type { LogChange } from '#/logs/shapes.ts';
 
 /** A POS this hub sells for: the token erxes showed once, and the config it last pulled. */
@@ -126,6 +126,11 @@ export const orders = sqliteTable(
     createdAt: integer({ mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
     paidAt: integer({ mode: 'timestamp_ms' }),
+    /**
+     * How eBarimt taxed it when it was paid: the POS's `receiptTax` then. Null: no eBarimt, or paid
+     * before the hub took core's taxes.
+     */
+    taxInfo: text({ mode: 'json' }).$type<ReceiptTax['taxInfo']>(),
     /** The outbox: paid orders go to the sales API, and again whenever they change. */
     syncState: text({ enum: SYNC_STATES }).notNull().default('local'),
     syncError: text(),
@@ -168,6 +173,8 @@ export const orderItems = sqliteTable(
     status: text({ enum: ITEM_STATUSES }).notNull().default('new'),
     description: text(),
     position: integer().notNull(),
+    /** Its exception to its order's `taxInfo`, set when the order is paid; null: taxed as the order. */
+    taxInfo: text({ mode: 'json' }).$type<ReceiptTax['products'][string]>(),
     createdAt: integer({ mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [index('order_items_order_idx').on(t.orderId, t.position)],

@@ -120,7 +120,7 @@ export const erkhetStageConfigs = table(
     /** Null: the settings' choice. */
     hasVat: boolean(),
     hasCityTax: boolean(),
-    /** eBarimt rules whose tax type and code go with the lines they cover. */
+    /** Retired: each line's tax comes from the deal's eBarimt `taxInfo`. */
     ruleIds: text().array().notNull().default(emptyTextArray),
     moveRules: jsonb().$type<z.infer<typeof MoveRule>[]>().notNull().default([]),
     /** A deal property that gets Erkhet's answer when it refuses. */
@@ -155,6 +155,7 @@ export const erkhetPosConfigs = table(
     location: text().notNull().default(''),
     hasVat: boolean(),
     hasCityTax: boolean(),
+    /** Retired: each line's tax comes from the order's eBarimt `taxInfo`. */
     ruleIds: text().array().notNull().default(emptyTextArray),
     createdBy: text().notNull(),
     createdAt: createdAt(),

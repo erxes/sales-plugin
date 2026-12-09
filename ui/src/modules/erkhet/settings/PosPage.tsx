@@ -34,7 +34,6 @@ const valuesOf = (config?: ErkhetPosConfig): Values => ({
   location: config?.location ?? '',
   hasVat: config?.hasVat ?? null,
   hasCityTax: config?.hasCityTax ?? null,
-  ruleIds: config?.ruleIds ?? [],
 });
 
 const useSchema = () => {

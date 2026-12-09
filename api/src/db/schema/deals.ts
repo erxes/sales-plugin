@@ -14,9 +14,11 @@ import {
   createdAt,
   emptyTextArray,
   id,
+  lineTaxInfo,
   money,
   orgId,
   quantity,
+  saleTaxInfo,
   sortOrder,
   updatedAt,
 } from '../columns.ts';
@@ -105,6 +107,8 @@ export const deals = table(
     currency: text().notNull(),
     timeTrack: jsonb().$type<TimeTrack>(),
     relations: jsonb().$type<DealRelation[]>().notNull().default([]),
+    /** How its last eBarimt receipt or Erkhet sale taxed it; its lines keep their exceptions. */
+    taxInfo: saleTaxInfo(),
     archivedAt: timestamp({ withTimezone: true }),
     createdBy: text().notNull(),
     updatedBy: text(),
@@ -181,6 +185,7 @@ export const dealLines = table(
     startDate: timestamp({ withTimezone: true }),
     endDate: timestamp({ withTimezone: true }),
     order: sortOrder(),
+    taxInfo: lineTaxInfo(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

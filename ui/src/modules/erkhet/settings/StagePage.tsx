@@ -37,7 +37,6 @@ const valuesOf = (config?: ErkhetStageConfig): Values => ({
   returnKind: config?.returnKind ?? 'note',
   hasVat: config?.hasVat ?? null,
   hasCityTax: config?.hasCityTax ?? null,
-  ruleIds: config?.ruleIds ?? [],
   moveRules: config?.moveRules ?? [],
   responseField: config?.responseField ?? '',
 });

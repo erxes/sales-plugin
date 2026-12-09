@@ -78,8 +78,6 @@ const kindOf = (field: string, parent: string, path: string): string | null => {
         pos: 'pos',
         posOrders: 'order',
         posCovers: 'cover',
-        ebarimtRules: 'rule',
-        ebarimtGroups: 'group',
       }[group] ?? null
     );
   }
@@ -104,7 +102,6 @@ const kindOf = (field: string, parent: string, path: string): string | null => {
     [/^checklist/, 'checklist'],
     [/^pos/, 'pos'],
     [/^order/, 'order'],
-    [/^rule/, 'rule'],
     [/user|member|admin|cashier|broker/i, 'user'],
   ];
 

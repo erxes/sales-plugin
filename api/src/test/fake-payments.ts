@@ -50,6 +50,7 @@ interface InvoiceInput {
   description: string;
   referenceType: string;
   referenceId: string;
+  referenceNumber?: string;
   metadata?: Record<string, unknown>;
   taxReceipt?: boolean;
 }
@@ -75,7 +76,7 @@ export const fakePayments = (orgId: string) => ({
       source: 'sales',
       referenceType: input.referenceType,
       referenceId: input.referenceId,
-      referenceNumber: null,
+      referenceNumber: input.referenceNumber ?? null,
       amount: input.amount,
       currency: input.currency ?? 'MNT',
       description: input.description,

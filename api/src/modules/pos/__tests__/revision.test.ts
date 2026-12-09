@@ -80,7 +80,7 @@ describe("a POS's config revision", () => {
     expect(await revisionOf(bar.token)).toBe(0);
   });
 
-  it('moves for every POS when prices, receipt rules or a product change', async () => {
+  it('moves for every POS when prices or a product change', async () => {
     const orgId = 'org-rev3';
     const client = clientAs(orgId);
     const tea = await addProduct(orgId, { name: 'Tea', price: 1_000 });
@@ -123,22 +123,6 @@ describe("a POS's config revision", () => {
       ),
     ).toBe(true);
     expect(await moves(till.token, () => client.pricing.remove({ id: plan.id }))).toBe(true);
-
-    expect(
-      await moves(till.token, () =>
-        client.ebarimtRules.create({
-          title: 'Books',
-          kind: 'ctax',
-          taxPercent: 1,
-          categoryIds: ['b'],
-        }),
-      ),
-    ).toBe(true);
-    expect(
-      await moves(till.token, () =>
-        client.ebarimtGroups.create({ mainProductId: tea.id, subProductId: 'cup' }),
-      ),
-    ).toBe(true);
 
     // Core changed the product: its price may be on the menu.
     expect(

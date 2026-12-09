@@ -20,32 +20,19 @@ const TAXPAYER = {
   posNo: '',
   districtCode: '0101',
   branchNo: '',
-  vatPercent: 10,
-  cityTaxPercent: 1,
   classificationCode: '1234567',
 };
 
-/** Tea (p2) is VAT-free under sales' product rule. */
-const RULES = {
-  rules: [
-    {
-      kind: 'vat',
-      productIds: ['p2'],
-      categoryIds: [],
-      excludeProductIds: [],
-      excludeCategoryIds: [],
-      stageIds: [],
-      taxType: 'VAT_FREE',
-      taxCode: '305',
-      taxPercent: null,
-    },
-  ],
+/** How core's eBarimt taxes what the POS sells: VAT and city tax, and tea (p2) VAT-free by a rule. */
+const TAX = {
+  taxInfo: { ebarimtId: 'ebarimt-1', hasVat: true, vatPercent: 10, hasCtax: true, ctaxPercent: 1 },
+  products: { p2: { taxType: 'VAT_FREE', taxCode: '305', ctaxPercent: null } },
   groups: [],
 };
 
 /** A till whose POS issues receipts at the stand-in PosAPI. */
 const issuing = (pos: Record<string, unknown> = {}) =>
-  till({ issueEbarimt: true, ...pos }, { ebarimt: TAXPAYER, receiptRules: RULES });
+  till({ issueEbarimt: true, ...pos }, { ebarimt: TAXPAYER, receiptTax: TAX });
 
 /** A latte and a tea paid in cash, then settled as `settle` asks. */
 const sell = async (
@@ -82,7 +69,7 @@ afterAll(() => {
 });
 
 describe('eBarimt receipts the hub issues', () => {
-  it('issues a person’s receipt at PosAPI, taxed by the config and sales’ rules', async () => {
+  it('issues a person’s receipt at PosAPI, taxed as core’s eBarimt taxes what the POS sells', async () => {
     const api = await issuing();
     const order = await sell(api, { consumerNo: '12345678' });
 
@@ -181,9 +168,15 @@ describe('eBarimt receipts the hub issues', () => {
 
     await pushOutbox();
 
+    // The tax it was paid with goes too, each line's exception on the line.
     expect(pushed.orders).toMatchObject([
       {
         id: order.id,
+        taxInfo: TAX.taxInfo,
+        lines: [
+          { productId: 'p1', taxInfo: null },
+          { productId: 'p2', taxInfo: TAX.products.p2 },
+        ],
         receipts: [{ kind: 'put', status: 'success', billId: 'bill-1', ebarimtId: 'ebarimt-1' }],
       },
     ]);
@@ -231,14 +224,14 @@ describe('eBarimt receipts the hub issues', () => {
     });
   });
 
-  it('issues none for a POS that doesn’t, and says so in the push', async () => {
-    const api = await till({}, { ebarimt: TAXPAYER, receiptRules: RULES });
+  it('issues none for a POS that doesn’t, and says so in the push, still taxed', async () => {
+    const api = await till({}, { ebarimt: TAXPAYER, receiptTax: TAX });
     const order = await sell(api);
 
     await pushOutbox();
 
     expect(posApi.puts).toEqual([]);
     await expect(api.receipts.ofOrder({ orderId: order.id })).resolves.toEqual([]);
-    expect(pushed.orders).toMatchObject([{ id: order.id, receipts: [] }]);
+    expect(pushed.orders).toMatchObject([{ id: order.id, taxInfo: TAX.taxInfo, receipts: [] }]);
   });
 });

@@ -1,6 +1,11 @@
-import { Invoice, Product, ProductCategory } from '@erxes/core-contract';
+import {
+  EbarimtLineTaxInfo,
+  EbarimtTaxInfo,
+  Invoice,
+  Product,
+  ProductCategory,
+} from '@erxes/core-contract';
 import { z } from 'zod';
-import { GroupRow, RuleRow } from '#/modules/ebarimt/schemas.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
@@ -27,23 +32,21 @@ export const TillUser = z.object({
   passwordHash: z.string(),
 });
 
-/** Sales' product rules and groups: they tax the till's receipts as they tax sales' own. */
-export const ReceiptRules = z.object({
-  rules: z.array(
-    RuleRow.pick({
-      kind: true,
-      productIds: true,
-      categoryIds: true,
-      excludeProductIds: true,
-      excludeCategoryIds: true,
-      stageIds: true,
-      taxType: true,
-      taxCode: true,
-      taxPercent: true,
-    }),
-  ),
-  groups: z.array(GroupRow.pick({ mainProductId: true, subProductId: true })),
+const ReceiptGroup = z.object({ mainProductId: z.string(), subProductId: z.string() });
+
+/**
+ * How the till taxes its sales, as core's eBarimt taxes core's own: the POS's eBarimt config's VAT
+ * and city tax, the menu's products core's product rules tax otherwise, and core's product groups
+ * of the menu's products, in the order they apply.
+ */
+export const ReceiptTax = z.object({
+  taxInfo: EbarimtTaxInfo,
+  /** By product id; a product not here is taxed as `taxInfo`. */
+  products: z.record(z.string(), EbarimtLineTaxInfo),
+  groups: z.array(ReceiptGroup),
 });
+
+export type ReceiptTax = z.infer<typeof ReceiptTax>;
 
 /** `GET /pos-client/config`: the POS's settings, menu, tables and till users. */
 export const ClientConfig = z.object({
@@ -59,7 +62,8 @@ export const ClientConfig = z.object({
   extraProducts: z.array(WireProduct),
   /** Core's eBarimt config the POS's receipts come from, its PosAPI and merchant; null: none, or off. */
   ebarimt: EbarimtTaxpayer.nullable(),
-  receiptRules: ReceiptRules,
+  /** Null with `ebarimt`. */
+  receiptTax: ReceiptTax.nullable(),
   /** The gateways the till offers, first shown first: the POS's own, else every active one. */
   paymentGateways: z.array(OfferedGateway),
 });
