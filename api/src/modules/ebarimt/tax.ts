@@ -1,6 +1,8 @@
 import type { EbarimtLineTaxInfo, EbarimtProductGroup, EbarimtTaxInfo } from '@erxes/core-contract';
 import { passCoreError } from '@erxes/plugin-sdk';
+import { ORPCError } from '@orpc/server';
 import { core } from '#/core.ts';
+import { logger } from '#/logger.ts';
 import { allPages } from '#/modules/deals/catalog.ts';
 
 // Sales taxes its receipts as core taxes its own: by the sale's eBarimt config and the
@@ -62,6 +64,19 @@ export const taxOfLines = async (
   return { taxInfo: first.taxInfo, lines: answers.flatMap((answer) => answer.lines) };
 };
 
+/**
+ * A core before erxes/erxes#11261 keeps its product groups from plugins (`MEMBERS_ONLY`). Groups
+ * only put two lines on one, never changing a receipt's taxes or totals, so receipts go out
+ * without them until core lets sales read them.
+ */
+const withoutGroups = (orgId: string) => (error: unknown) => {
+  if (!(error instanceof ORPCError) || error.code !== 'MEMBERS_ONLY') throw error;
+
+  logger.warn({ orgId }, 'core keeps eBarimt product groups from plugins: receipts pair no lines');
+
+  return [];
+};
+
 /** The organisation's active product groups, in the order they apply. */
 export const receiptGroups = async (orgId: string): Promise<ReceiptGroup[]> =>
   (
@@ -70,5 +85,5 @@ export const receiptGroups = async (orgId: string): Promise<ReceiptGroup[]> =>
         .forOrg(orgId)
         .ebarimt.productGroups({ isActive: true, limit: GROUPS_PER_PAGE, cursor })
         .catch(passCoreError('eBarimt')),
-    )
+    ).catch(withoutGroups(orgId))
   ).map(({ mainProductId, subProductId }) => ({ mainProductId, subProductId }));
