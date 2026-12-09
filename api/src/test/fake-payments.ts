@@ -75,6 +75,7 @@ export const fakePayments = (orgId: string) => ({
       source: 'sales',
       referenceType: input.referenceType,
       referenceId: input.referenceId,
+      referenceNumber: null,
       amount: input.amount,
       currency: input.currency ?? 'MNT',
       description: input.description,
