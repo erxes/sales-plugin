@@ -3,31 +3,9 @@ import { LOYALTY_ACTIONS, LOYALTY_RECORD_TYPES } from '#/loyalty-manifest.ts';
 
 // Loyalty's automation actions as core's builder shows them (`core.ts` spreads them into the
 // manifest): each one's inputs and what it answers. `modules/loyalty/actions.ts` runs them.
+// Giving points is core's own action (`give_points`).
 
 export const LOYALTY_AUTOMATION_ACTIONS = [
-  {
-    type: LOYALTY_ACTIONS.givePoints,
-    label: 'Give loyalty points',
-    description: 'A set number of points into a wallet of the run’s customer or company',
-    subject: 'any',
-    fields: [
-      {
-        key: 'walletId',
-        label: 'Wallet',
-        type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.wallet,
-        required: true,
-      },
-      { key: 'points', label: 'Points', type: 'number', required: true },
-      { key: 'description', label: 'Description', type: 'text', required: false },
-    ],
-    outputs: [
-      { key: 'entryId', label: 'Entry', type: 'text' },
-      { key: 'points', label: 'Points given', type: 'number' },
-      { key: 'balance', label: 'Balance after', type: 'number' },
-      { key: 'skipped', label: 'Why nothing was given', type: 'text' },
-    ],
-  },
   {
     type: LOYALTY_ACTIONS.earnPoints,
     label: 'Earn loyalty points by a campaign',
@@ -82,10 +60,10 @@ export const LOYALTY_AUTOMATION_ACTIONS = [
     subject: 'any',
     fields: [
       {
-        key: 'walletId',
-        label: 'Wallet',
+        key: 'programId',
+        label: 'Programme',
         type: 'plugin_record',
-        recordType: LOYALTY_RECORD_TYPES.wallet,
+        recordType: LOYALTY_RECORD_TYPES.program,
         required: true,
       },
       {
@@ -93,7 +71,7 @@ export const LOYALTY_AUTOMATION_ACTIONS = [
         label: 'Tier',
         type: 'plugin_record',
         recordType: LOYALTY_RECORD_TYPES.tier,
-        dependsOn: 'walletId',
+        dependsOn: 'programId',
         required: false,
         description: 'A fixed tier; leave it empty to pick by amount',
       },

@@ -55,18 +55,23 @@ export const stageColor = (probability: (typeof PROBABILITIES)[number], order: n
       : (STAGE_COLORS[order % STAGE_COLORS.length] ?? '#64748b');
 
 /**
- * A way a pipeline's deals or a POS's orders are paid (card, transfer, points, QPay). A wallet's
- * row may come in untitled and without a code; the save fills both (`walletPaymentRows`).
+ * A way a pipeline's deals or a POS's orders are paid (card, transfer, points, QPay). A
+ * programme's row may come in untitled and without a code; the save fills both
+ * (`programPaymentRows`).
  */
 export const PaymentType = z.object({
   type: z.string().trim().max(50).default(''),
   title: z.string().trim().max(100).default(''),
   icon: z.string().trim().max(60).optional(),
   /**
-   * Pays with this loyalty wallet's points, under its spending rules. Its `type` is
-   * `loyalty_<walletId>`, so a payment names its wallet whatever the rows say later.
+   * Pays with the points of this loyalty programme of core's. Its `type` is
+   * `loyalty_<programId>`, so a payment names its programme whatever the rows say later.
    */
-  walletId: Id.nullish(),
+  programId: Id.nullish(),
+  /** Points pay once the owner's balance reaches this many. */
+  minBalance: z.int().min(1).max(1e9).nullish(),
+  /** Points pay at most this percent of a sale. */
+  maxShare: z.int().min(1).max(100).nullish(),
   /** Paid by an online invoice from core's payment gateways, never typed in. */
   online: z.boolean().optional(),
   /** Only for a sale with a customer. */

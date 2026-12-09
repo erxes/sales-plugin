@@ -4,7 +4,15 @@ import { DatabaseError, Pool } from 'pg';
 import { config, PLUGIN } from '#/config.ts';
 import { logger } from '#/logger.ts';
 
-export const pool = new Pool({ connectionString: config.dataUrl, application_name: PLUGIN });
+/**
+ * pg's 10 connections. A request that waits 10 s for one fails instead of queueing for good, so a
+ * saturated pool fails requests and the plugin goes on once connections come back.
+ */
+export const pool = new Pool({
+  connectionString: config.dataUrl,
+  application_name: PLUGIN,
+  connectionTimeoutMillis: 10_000,
+});
 
 // An idle connection that breaks (Postgres restarted, a failover) is dropped and replaced. Without
 // a listener, its error would end the process.

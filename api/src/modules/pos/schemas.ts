@@ -108,7 +108,7 @@ export const PosFields = z.object({
   acceptVouchers: z.boolean().default(false),
   /** Paid orders earn this score campaign's points for their buyer. */
   earnCampaignId: Id.nullish(),
-  /** Paid orders set the buyer's tier in this wallet by the order's amount. */
+  /** Paid orders set the buyer's tier in this programme by the order's amount. */
   earnTier: PosEarnTier.nullish(),
   waitingScreen: WaitingScreen.default({}),
   kioskMachine: Settings.default({}),

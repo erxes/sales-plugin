@@ -2,14 +2,10 @@ import {
   IconAlertTriangle,
   IconBuildingWarehouse,
   IconChevronDown,
-  IconCoins,
-  IconAward,
   IconGift,
   IconGiftCard,
   IconHistory,
-  IconLayoutDashboard,
   IconLayoutKanban,
-  IconReceipt,
   IconReceiptTax,
   IconTicket,
 } from '@tabler/icons-react';
@@ -113,113 +109,89 @@ const EbarimtGroup = () => {
   );
 };
 
-/** What went to Erkhet, and its stock; the history only for members who may see it. */
-const ErkhetGroup = () => {
-  const { t } = useTranslation('sales');
-  const { pathname } = useLocation();
-  const me = useMe();
+type LinkItem = { to: string; icon: typeof IconGift; label: string };
 
-  const items = [
-    me.sees('erkhet.view') && {
-      to: paths.erkhetHistory,
-      icon: IconHistory,
-      label: t('erkhet-history', 'Sync history'),
-    },
-    {
-      to: paths.erkhetRemainders,
-      icon: IconBuildingWarehouse,
-      label: t('erkhet-remainders', 'Stock'),
-    },
-  ].filter((item) => item !== false);
+/** A labelled group of page links; the one whose page is open shows as active. */
+const LinkGroup = ({ label, items }: { label: string; items: (LinkItem | false)[] }) => {
+  const { pathname } = useLocation();
 
   return (
     <Sidebar.Group>
-      <Sidebar.GroupLabel>{t('erkhet', 'Erkhet')}</Sidebar.GroupLabel>
+      <Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {items.map((item) => (
-            <Sidebar.MenuItem key={item.to}>
-              <Sidebar.MenuButton
-                render={<Link to={item.to} />}
-                isActive={pathname.startsWith(item.to)}
-              >
-                <item.icon />
-                <span>{item.label}</span>
-              </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
-          ))}
+          {items
+            .filter((item): item is LinkItem => item !== false)
+            .map((item) => (
+              <Sidebar.MenuItem key={item.to}>
+                <Sidebar.MenuButton
+                  render={<Link to={item.to} />}
+                  isActive={pathname.startsWith(item.to)}
+                >
+                  <item.icon />
+                  <span>{item.label}</span>
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            ))}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
   );
 };
 
-type LoyaltyItem = { to: string; also?: string; icon: typeof IconAward; label: string };
+/** What went to Erkhet, and its stock; the history only for members who may see it. */
+const ErkhetGroup = () => {
+  const { t } = useTranslation('sales');
+  const me = useMe();
 
-/** Loyalty's pages, each for members who may see it: the overview first. */
+  return (
+    <LinkGroup
+      label={t('erkhet', 'Erkhet')}
+      items={[
+        me.sees('erkhet.view') && {
+          to: paths.erkhetHistory,
+          icon: IconHistory,
+          label: t('erkhet-history', 'Sync history'),
+        },
+        {
+          to: paths.erkhetRemainders,
+          icon: IconBuildingWarehouse,
+          label: t('erkhet-remainders', 'Stock'),
+        },
+      ]}
+    />
+  );
+};
+
+/**
+ * Loyalty's pages, each for members who may see it. Accounts and their points are core's, in
+ * its own Loyalty pages.
+ */
 const LoyaltyGroup = () => {
   const { t } = useTranslation('sales');
   const me = useMe();
-  const { pathname } = useLocation();
-  const loyalty = me.sees('loyalty.view');
-
-  const items = [
-    loyalty && {
-      to: paths.loyaltyOverview,
-      icon: IconLayoutDashboard,
-      label: t('overview', 'Overview'),
-    },
-    loyalty && { to: paths.loyaltyAccounts, icon: IconAward, label: t('accounts', 'Accounts') },
-    loyalty && {
-      to: paths.dealPoints,
-      also: paths.dealPointInsights,
-      icon: IconCoins,
-      label: t('deal-points', 'Deal points'),
-    },
-    loyalty && {
-      to: paths.posPoints,
-      also: paths.posPointInsights,
-      icon: IconReceipt,
-      label: t('pos-points', 'POS points'),
-    },
-    me.sees('coupon.view') && {
-      to: paths.coupons,
-      icon: IconTicket,
-      label: t('coupons', 'Coupons'),
-    },
-    me.sees('voucher.view') && {
-      to: paths.vouchers,
-      icon: IconGiftCard,
-      label: t('vouchers', 'Vouchers'),
-    },
-    loyalty && {
-      to: paths.loyaltyAssignments,
-      icon: IconGift,
-      label: t('loyalty-assignments', 'Assignments'),
-    },
-  ].filter((item): item is LoyaltyItem => item !== false);
 
   return (
-    <Sidebar.Group>
-      <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
-      <Sidebar.GroupContent>
-        <Sidebar.Menu>
-          {items.map((item) => (
-            <Sidebar.MenuItem key={item.to}>
-              <Sidebar.MenuButton
-                render={<Link to={item.to} />}
-                isActive={[item.to, item.also].some(
-                  (path) => path !== undefined && pathname.startsWith(path),
-                )}
-              >
-                <item.icon />
-                <span>{item.label}</span>
-              </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
-          ))}
-        </Sidebar.Menu>
-      </Sidebar.GroupContent>
-    </Sidebar.Group>
+    <LinkGroup
+      label={t('loyalty', 'Loyalty')}
+      items={[
+        me.sees('coupon.view') && {
+          to: paths.coupons,
+          icon: IconTicket,
+          label: t('coupons', 'Coupons'),
+        },
+        me.sees('voucher.view') && {
+          to: paths.vouchers,
+          icon: IconGiftCard,
+          label: t('vouchers', 'Vouchers'),
+        },
+        me.sees('loyalty.view') && {
+          to: paths.loyaltyAssignments,
+          icon: IconGift,
+          label: t('loyalty-assignments', 'Assignments'),
+        },
+      ]}
+    />
   );
 };
 

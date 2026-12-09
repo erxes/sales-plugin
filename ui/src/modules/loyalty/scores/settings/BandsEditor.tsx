@@ -3,7 +3,7 @@ import { Button, fromAmountInput, Input, toAmountInput } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Picker, type PickerOption } from '~/components/Picker.tsx';
 import { PlainField } from '~/components/SettingsFields.tsx';
-import { useWalletTiers } from './CampaignSections.tsx';
+import { useProgramTiers } from '@/loyalty/programs.tsx';
 
 export type Band = { tier: string; min?: number | null; max?: number | null };
 
@@ -91,18 +91,18 @@ const BandRow = ({
  * sets it. Amounts are kept in the smallest unit and typed in the main one.
  */
 export const BandsEditor = ({
-  walletId,
+  programId,
   currency,
   value,
   onChange,
 }: {
-  walletId: string | null;
+  programId: string | null;
   currency: string;
   value: Band[];
   onChange: (bands: Band[]) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const options = useWalletTiers(walletId).map((tier) => ({ value: tier.key, label: tier.name }));
+  const options = useProgramTiers(programId).map((tier) => ({ value: tier.key, label: tier.name }));
   const taken = (tier: string) => value.some((band) => band.tier === tier);
   const free = options.find((option) => !taken(option.value));
 

@@ -104,10 +104,10 @@ export const openVouchers = async (page: Page, search: string) => {
   await filterBy(page, 'Search', search);
 };
 
-/** The customer's Loyalty tab, from core's contacts list narrowed to `search`. */
-export const openLoyaltyTab = async (page: Page, customer: string, search: string) => {
+/** The customer's Vouchers tab, from core's contacts list narrowed to `search`. */
+export const openVouchersTab = async (page: Page, customer: string, search: string) => {
   await page.goto('/contacts/customers');
   await filterBy(page, 'Search', search);
   await openRow(page, customer);
-  await openPanelTab(panelOf(page), 'Loyalty');
+  await openPanelTab(panelOf(page), 'Vouchers');
 };

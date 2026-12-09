@@ -75,8 +75,8 @@ export const SelectPaymentType = () => {
   const { config } = useConfig();
   const { unpaid } = useActiveOrder();
   const online = useOnline();
-  const types = config.pos.paymentTypes.filter((one) => one.type && !one.walletId);
-  const wallets = config.pos.paymentTypes.filter((one) => one.walletId);
+  const types = config.pos.paymentTypes.filter((one) => one.type && !one.programId);
+  const programs = config.pos.paymentTypes.filter((one) => one.programId);
 
   return (
     <>
@@ -92,9 +92,9 @@ export const SelectPaymentType = () => {
           />
         ))}
       </div>
-      {wallets.length > 0 && (
+      {programs.length > 0 && (
         <Group title="Оноогоор · интернэт шаардлагатай">
-          {wallets.map((one) => (
+          {programs.map((one) => (
             <PointsTerm key={one.type} title={one.title || one.type} type={one.type} />
           ))}
         </Group>

@@ -1,30 +1,29 @@
 import type { DataField, PluginManifest } from '@erxes/core-contract';
 
-// What loyalty adds to the manifest (`core.ts` spreads it in): its events, their timeline
-// entries, the record timeline of an account, its jobs, and the names of its automation actions
-// and of what their inputs pick (`loyalty-actions.ts` holds the actions).
+// What loyalty adds to the manifest (`core.ts` spreads it in): its voucher events, the points
+// payment core refused, and their timeline entries, its jobs, and the names of its automation
+// actions and of what their inputs pick (`loyalty-actions.ts` holds the actions). Points and
+// tiers are core's: core publishes their changes (`core.loyalty.changed`).
 
 export const LOYALTY_EVENTS = {
-  pointsAdded: 'sales.loyalty.points_added',
-  pointsSpent: 'sales.loyalty.points_spent',
-  pointsRefunded: 'sales.loyalty.points_refunded',
-  pointsExpired: 'sales.loyalty.points_expired',
-  pointsReset: 'sales.loyalty.points_reset',
-  tierChanged: 'sales.loyalty.tier_changed',
-  tierReset: 'sales.loyalty.tier_reset',
-  accountFrozen: 'sales.loyalty.account_frozen',
-  accountUnfrozen: 'sales.loyalty.account_unfrozen',
   voucherIssued: 'sales.loyalty.voucher_issued',
   voucherUsed: 'sales.loyalty.voucher_used',
   voucherReturned: 'sales.loyalty.voucher_returned',
   voucherCancelled: 'sales.loyalty.voucher_cancelled',
+  paymentRefused: 'sales.loyalty.payment_refused',
 } as const;
 
-/** A loyalty account's Activity tab in core. */
-export const LOYALTY_TIMELINE = 'sales.loyalty_account';
+/**
+ * `<api>/jobs/loyalty.points`: a deal's or POS order's points restated in core after it commits
+ * (`modules/loyalty/scores/jobs.ts`).
+ */
+export const LOYALTY_POINTS_JOB = 'loyalty.points';
 
-/** `<api>/jobs/loyalty.periods`: hourly per organisation, releases, expires and resets (`modules/loyalty/runs.ts`). */
-export const LOYALTY_PERIOD_JOB = 'loyalty.periods';
+/**
+ * `<api>/jobs/loyalty.refund`: gives back the points of a voucher or coupon code bought with them
+ * that was never given (`modules/loyalty/buying.ts`).
+ */
+export const LOYALTY_REFUND_JOB = 'loyalty.refund';
 
 /**
  * `<api>/jobs/loyalty.assign`: hourly per organisation, starts the assignments that are due; a
@@ -34,41 +33,22 @@ export const LOYALTY_ASSIGN_JOB = 'loyalty.assign';
 
 /** The automation actions loyalty answers (`modules/loyalty/actions.ts`). */
 export const LOYALTY_ACTIONS = {
-  givePoints: 'sales.loyalty.give_points',
   earnPoints: 'sales.loyalty.earn_points',
   setTier: 'sales.loyalty.set_tier',
   giveVoucher: 'sales.loyalty.give_voucher',
 } as const;
 
 /**
- * What the wallet, tier and campaign inputs of the actions and conditions pick
+ * What the programme, tier and campaign inputs of the actions pick
  * (`GET <api>/automations/records/<type>`).
  */
 export const LOYALTY_RECORD_TYPES = {
-  wallet: 'loyalty_wallet',
+  program: 'loyalty_program',
   tier: 'loyalty_tier',
   campaign: 'loyalty_score_campaign',
   earnRow: 'loyalty_earn_row',
   voucherCampaign: 'loyalty_voucher_campaign',
 } as const;
-
-const POINTS_DATA: DataField[] = [
-  { key: 'walletId', label: 'Wallet', type: 'text', recordType: LOYALTY_RECORD_TYPES.wallet },
-  { key: 'walletName', label: 'Wallet name', type: 'text' },
-  { key: 'points', label: 'Points', type: 'number' },
-  { key: 'balance', label: 'Balance after', type: 'number' },
-];
-
-/** What "Tier changed" carries: automation conditions pick the wallet, tier and direction. */
-const TIER_DATA: DataField[] = [
-  { key: 'walletId', label: 'Wallet', type: 'text', recordType: LOYALTY_RECORD_TYPES.wallet },
-  { key: 'walletName', label: 'Wallet name', type: 'text' },
-  { key: 'fromTier', label: 'Previous tier', type: 'text' },
-  { key: 'fromTierName', label: 'Previous tier name', type: 'text' },
-  { key: 'toTier', label: 'New tier', type: 'text' },
-  { key: 'toTierName', label: 'New tier name', type: 'text' },
-  { key: 'direction', label: 'Direction (up or down)', type: 'text' },
-];
 
 /** What the voucher events carry (`modules/loyalty/vouchers/history.ts`). */
 const VOUCHER_DATA: DataField[] = [
@@ -84,31 +64,34 @@ const VOUCHER_DATA: DataField[] = [
   { key: 'expiresAt', label: 'Works until', type: 'date' },
 ];
 
+/** The deal or POS order an event is about. */
+const SALE_DATA: DataField[] = [
+  { key: 'targetType', label: 'Sale type (deal or pos_order)', type: 'text' },
+  { key: 'targetId', label: 'Deal or POS order', type: 'text' },
+];
+
 /** A use also names the sale and, for a bonus voucher, the free units. */
 const VOUCHER_USE_DATA: DataField[] = [
   ...VOUCHER_DATA,
-  { key: 'targetType', label: 'Sale type (deal or pos_order)', type: 'text' },
-  { key: 'targetId', label: 'Deal or POS order', type: 'text' },
+  ...SALE_DATA,
   { key: 'quantity', label: 'Free units', type: 'number' },
 ];
 
-export const LOYALTY_EVENT_TYPES = [
-  { type: LOYALTY_EVENTS.pointsAdded, label: 'Loyalty points added', fields: POINTS_DATA },
-  { type: LOYALTY_EVENTS.pointsSpent, label: 'Loyalty points spent', fields: POINTS_DATA },
-  { type: LOYALTY_EVENTS.pointsRefunded, label: 'Loyalty points refunded', fields: POINTS_DATA },
-  { type: LOYALTY_EVENTS.pointsExpired, label: 'Loyalty points expired', fields: POINTS_DATA },
-  { type: LOYALTY_EVENTS.pointsReset, label: 'Loyalty balance reset', fields: POINTS_DATA },
-  // A trigger: a period reset moves everyone at once, so it is its own event.
+/** A refused points payment: the sale, the programme, the points and why (`scores/standing.ts`). */
+const PAYMENT_REFUSED_DATA: DataField[] = [
+  ...SALE_DATA,
   {
-    type: LOYALTY_EVENTS.tierChanged,
-    label: 'Loyalty tier changed',
-    subject: 'customer',
-    fields: TIER_DATA,
+    key: 'programId',
+    label: 'Loyalty programme',
+    type: 'text',
+    recordType: LOYALTY_RECORD_TYPES.program,
   },
-  { type: LOYALTY_EVENTS.tierReset, label: 'Loyalty tier reset', fields: TIER_DATA },
-  { type: LOYALTY_EVENTS.accountFrozen, label: 'Loyalty account frozen' },
-  { type: LOYALTY_EVENTS.accountUnfrozen, label: 'Loyalty account unfrozen' },
-  // A trigger too: what a customer was given starts the automation that tells them.
+  { key: 'points', label: 'Points refused', type: 'number' },
+  { key: 'reason', label: 'Why they were refused', type: 'text' },
+];
+
+export const LOYALTY_EVENT_TYPES = [
+  // A trigger: what a customer was given starts the automation that tells them.
   {
     type: LOYALTY_EVENTS.voucherIssued,
     label: 'Loyalty voucher given',
@@ -134,34 +117,21 @@ export const LOYALTY_EVENT_TYPES = [
     record: 'Voucher',
     fields: VOUCHER_DATA,
   },
+  // A sale stands paid with points core would not take: someone settles what it is owed.
+  {
+    type: LOYALTY_EVENTS.paymentRefused,
+    label: 'Loyalty points payment refused',
+    subject: 'customer',
+    fields: PAYMENT_REFUSED_DATA,
+  },
 ] satisfies NonNullable<PluginManifest['events']>;
 
 const GREEN = '#27AE60';
 const RED = '#EA475D';
 const BLUE = '#3B85F4';
 const GREY = '#888888';
-const PURPLE = '#7C3AED';
 
 export const LOYALTY_ACTIVITY_TYPES = [
-  { type: LOYALTY_EVENTS.pointsAdded, label: 'Points added', icon: 'IconCoins', color: GREEN },
-  { type: LOYALTY_EVENTS.pointsSpent, label: 'Points spent', icon: 'IconCoins', color: BLUE },
-  {
-    type: LOYALTY_EVENTS.pointsRefunded,
-    label: 'Points refunded',
-    icon: 'IconArrowBackUp',
-    color: GREY,
-  },
-  { type: LOYALTY_EVENTS.pointsExpired, label: 'Points expired', icon: 'IconClock', color: RED },
-  { type: LOYALTY_EVENTS.pointsReset, label: 'Balance reset', icon: 'IconRefresh', color: GREY },
-  { type: LOYALTY_EVENTS.tierChanged, label: 'Tier changed', icon: 'IconAward', color: PURPLE },
-  { type: LOYALTY_EVENTS.tierReset, label: 'Tier reset', icon: 'IconAward', color: GREY },
-  { type: LOYALTY_EVENTS.accountFrozen, label: 'Account frozen', icon: 'IconLock', color: RED },
-  {
-    type: LOYALTY_EVENTS.accountUnfrozen,
-    label: 'Account unfrozen',
-    icon: 'IconLockOpen',
-    color: GREEN,
-  },
   { type: LOYALTY_EVENTS.voucherIssued, label: 'Voucher given', icon: 'IconTicket', color: GREEN },
   { type: LOYALTY_EVENTS.voucherUsed, label: 'Voucher used', icon: 'IconTicket', color: BLUE },
   {
@@ -174,6 +144,12 @@ export const LOYALTY_ACTIVITY_TYPES = [
     type: LOYALTY_EVENTS.voucherCancelled,
     label: 'Voucher cancelled',
     icon: 'IconTicketOff',
+    color: RED,
+  },
+  {
+    type: LOYALTY_EVENTS.paymentRefused,
+    label: 'Points payment refused',
+    icon: 'IconCreditCard',
     color: RED,
   },
 ] satisfies NonNullable<PluginManifest['activityTypes']>;

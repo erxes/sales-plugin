@@ -42,6 +42,7 @@ export const deliverEvent = (
       entityId: ids.entityId ?? null,
       actorType: 'user',
       actorId: 'u1',
+      agentKeyId: null,
       payload,
       summary: null,
       link: null,

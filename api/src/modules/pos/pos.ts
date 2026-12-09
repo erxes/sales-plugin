@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { audit } from '#/db/core-functions.ts';
-import { OWNER_TYPES } from '#/db/schema/loyalty.ts';
 import { pos, posOrders, posSlots, posTokens, productGroups } from '#/db/schema/pos.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { columnsOf, found, Id, Removed } from '#/modules/shared.ts';
 import { assertCampaigns, assertTierBands } from '#/modules/loyalty/scores/campaigns.service.ts';
-import { walletPaymentRows } from '#/modules/loyalty/scores/pointPayments.ts';
+import { programPaymentRows } from '#/modules/loyalty/scores/paymentRows.ts';
+import { type Program, programsNamed } from '#/modules/loyalty/programs.ts';
 import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
@@ -71,80 +71,94 @@ const get = reads(view)
     };
   });
 
+type Fields = z.infer<typeof PosFields>;
+
+/** Core's programmes for sales, when the POS names one: its tier's or a payment type's. */
+const programsOf = (orgId: string, fields: Fields) =>
+  programsNamed(orgId, [
+    fields.earnTier?.programId,
+    ...fields.paymentTypes.map((row) => row.programId),
+  ]);
+
 /**
- * The fields a save writes: the teams, score campaign, tier wallet and payment wallets the POS
- * names are this organisation's, and its wallets' payment types are keyed by wallet.
+ * The fields a save writes: the teams and score campaign the POS names are this organisation's,
+ * its tier and payment programmes core's that list sales (`programs`), and its programmes'
+ * payment types are keyed by programme.
  */
-const posValues = async (tx: Tx, fields: z.infer<typeof PosFields>) => {
+const posValues = async (tx: Tx, fields: Fields, programs: Program[]) => {
   await assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
   await assertCampaigns(tx, [fields.earnCampaignId]);
 
-  if (fields.earnTier) await assertTierBands(tx, fields.earnTier.walletId, fields.earnTier.bands);
+  if (fields.earnTier) assertTierBands(programs, fields.earnTier.programId, fields.earnTier.bands);
 
-  // A till sells to customers, companies and staff alike.
-  return {
-    ...fields,
-    paymentTypes: await walletPaymentRows(tx, fields.paymentTypes, OWNER_TYPES),
-  };
+  return { ...fields, paymentTypes: programPaymentRows(programs, fields.paymentTypes) };
 };
 
 /** Creates a POS and its client token; the token is shown this once. */
-const create = writes(manage)
+const create = callsCore(manage)
   .route({ summary: 'Create a POS and its client token; the token is shown only this once' })
   .input(PosFields)
   .output(Pos.extend({ token: z.string() }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const values = await posValues(tx, input);
+  .handler(async ({ input, context: { member, inOrg } }) => {
+    const programs = await programsOf(member.orgId, input);
 
-    const created = one(
-      await tx
-        .insert(pos)
-        .values({ ...values, orgId: member.orgId, createdBy: member.userId })
-        .returning(columns),
-    );
+    return inOrg(async (tx) => {
+      const values = await posValues(tx, input, programs);
 
-    const token = await issueToken(tx, member.orgId, created.id);
+      const created = one(
+        await tx
+          .insert(pos)
+          .values({ ...values, orgId: member.orgId, createdBy: member.userId })
+          .returning(columns),
+      );
 
-    await audit(tx, member.userId, {
-      action: 'pos.created',
-      targetType: 'pos',
-      targetId: created.id,
-      label: created.name,
+      const token = await issueToken(tx, member.orgId, created.id);
+
+      await audit(tx, member.userId, {
+        action: 'pos.created',
+        targetType: 'pos',
+        targetId: created.id,
+        label: created.name,
+      });
+
+      return { ...created, token };
     });
-
-    return { ...created, token };
   });
 
 /** Replaces the POS's settings with the form's. */
-const update = writes(manage)
+const update = callsCore(manage)
   .route({ summary: "Replace a POS's settings with the ones given" })
   .input(PosFields.extend({ id: Id }))
   .output(Pos)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
-    const before = await posFor(tx, id);
+  .handler(async ({ input: { id, ...fields }, context: { member, inOrg } }) => {
+    const programs = await programsOf(member.orgId, fields);
 
-    const values = await posValues(tx, fields);
+    return inOrg(async (tx) => {
+      const before = await posFor(tx, id);
 
-    const updated = one(
-      await tx
-        .update(pos)
-        .set({ ...values, ...nextRevision })
-        .where(eq(pos.id, id))
-        .returning(columns),
-    );
+      const values = await posValues(tx, fields, programs);
 
-    await audit(tx, member.userId, {
-      action: 'pos.updated',
-      targetType: 'pos',
-      targetId: id,
-      label: updated.name,
-      changes: {
-        before: Object.fromEntries(Object.entries(before).filter(([key]) => key in fields)),
-        after: values,
-      },
+      const updated = one(
+        await tx
+          .update(pos)
+          .set({ ...values, ...nextRevision })
+          .where(eq(pos.id, id))
+          .returning(columns),
+      );
+
+      await audit(tx, member.userId, {
+        action: 'pos.updated',
+        targetType: 'pos',
+        targetId: id,
+        label: updated.name,
+        changes: {
+          before: Object.fromEntries(Object.entries(before).filter(([key]) => key in fields)),
+          after: values,
+        },
+      });
+
+      return updated;
     });
-
-    return updated;
   });
 
 /** A new client token; the POS client signed in with the old one must be set up again. */

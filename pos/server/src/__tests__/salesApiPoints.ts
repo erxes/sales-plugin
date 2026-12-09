@@ -4,8 +4,8 @@ import { ACCOUNT } from './salesApiOffers.ts';
 
 // The stand-in sales API's spending: the buyer pays with the points `ACCOUNT` holds.
 
-/** The POS's points payment type: its wallet's key, and what a point pays (100₮). */
-export const POINTS = { type: 'loyalty_wallet-1', walletId: 'wallet-1', pointValue: 10_000 };
+/** The POS's points payment type: its programme's key, and what a point pays (100₮). */
+export const POINTS = { type: 'loyalty_program-1', programId: 'program-1', pointValue: 10_000 };
 
 const SpendQuery = z.object({
   ownerId: z.string(),
@@ -58,11 +58,10 @@ export const pointsRoutes = (app: Express, buyerId: string) => {
   route('/pos-client/loyalty/spend-limit', (_query, balance) => ({
     status: 200,
     body: {
-      walletName: 'Points',
+      programName: 'Points',
       balance,
       pointValue: POINTS.pointValue,
       maxAmount: balance * POINTS.pointValue,
-      step: null,
       blocked: balance ? null : 'empty',
     },
   }));

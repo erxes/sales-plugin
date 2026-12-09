@@ -17,29 +17,30 @@ import { pointsLimit } from './points.ts';
 // Loyalty is the sales API's, so these need the internet; offline the till shows none of it. Each
 // is its own call, so a slow connection never holds up pricing the cart.
 
-/** The buyer's loyalty account: each wallet's balance, tier, pending points and what expires soon. */
-const account = tillProcedure
+/** The buyer's points in each of erxes' programmes: balance, tier and what expires next. */
+const points = tillProcedure
   .input(LoyaltyOwner)
-  .output(PosLoyaltyAccount.shape.account)
-  .handler(
-    async ({ context: { till }, input }) =>
-      (await callSales(till.token, '/loyalty/owner', PosLoyaltyAccount, input)).account,
+  .output(PosLoyaltyAccount)
+  .handler(({ context: { till }, input }) =>
+    callSales(till.token, '/loyalty/owner', PosLoyaltyAccount, input),
   );
 
 /**
  * What the cart earns its buyer under the POS's earning campaign, priced as saving it would; none
- * without a buyer.
+ * without a customer or company buying.
  */
 const earnPreview = tillProcedure
   .input(OrderInput)
   .output(PosEarnPreviewAnswer.shape.earn)
   .handler(async ({ context: { till }, input }) => {
-    if (!input.buyerId) return null;
+    const ownerType = input.buyerType ?? 'customer';
+
+    if (!input.buyerId || ownerType === 'user') return null;
 
     const { lines, total } = await previewOrder(till, input);
 
     const body: z.input<typeof PosEarnPreview> = {
-      ownerType: input.buyerType ?? 'customer',
+      ownerType,
       ownerId: input.buyerId,
       lines: lines.map(({ productId, quantity, unitPrice, discount }) => ({
         productId,
@@ -62,4 +63,4 @@ const spendLimit = tillProcedure
     pointsLimit(till, await orderDetail(db, till.posId, input.id), input.type),
   );
 
-export const loyaltyProcedures = { account, earnPreview, spendLimit };
+export const loyaltyProcedures = { points, earnPreview, spendLimit };

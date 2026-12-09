@@ -63,9 +63,9 @@ export const CategoryProduct = z.object({
 
 type Settings = Record<string, unknown>;
 
-/** The tier whose band holds a paid order's total, set in the wallet; `onlyUpgrade` never lowers it. */
+/** The tier whose band holds a paid order's total, set in the programme; `onlyUpgrade` never lowers it. */
 export const PosEarnTier = z.object({
-  walletId: Id,
+  programId: Id,
   bands: z
     .array(
       z.object({
@@ -132,7 +132,7 @@ export const pos = table(
     acceptVouchers: boolean().notNull().default(false),
     /** The score campaign a paid order earns from; none: orders earn nothing here. */
     earnCampaignId: text(),
-    /** The tier a paid order's amount sets in a wallet; none: orders leave tiers alone. */
+    /** The tier a paid order's amount sets in a programme; none: orders leave tiers alone. */
     earnTier: jsonb().$type<z.infer<typeof PosEarnTier>>(),
     /** Settings only the POS client reads, kept as it sends them. */
     waitingScreen: jsonb().$type<WaitingScreen>().notNull().default({}),

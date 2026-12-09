@@ -6,13 +6,13 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { posCoverReopenings, posCovers } from '#/db/schema/posCovers.ts';
+import { keptContactId } from '#/modules/contacts/kept.ts';
 import { recordQuietly } from '#/modules/ebarimt/register.ts';
 import { sendQuietly } from '#/modules/erkhet/sync.ts';
 import { orgCurrency } from '#/modules/deals/catalog.ts';
 import { convertLeadsQuietly } from '#/modules/leads/convert.ts';
 import { logger } from '#/logger.ts';
 import { redeemPosCoupon } from '#/modules/loyalty/coupons/pos.ts';
-import { syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { paidTotal } from '../schemas.ts';
 import { coverEntity } from '../activity.ts';
 import { orderEffects, subjectOf } from './effects.ts';
@@ -98,14 +98,25 @@ const writeOrder = async (
   return saved;
 };
 
+/** The pushed order, naming the kept buyer when core merged the till's one away since. */
+const withKeptBuyer = async (tx: Tx, order: ClientOrder) => ({
+  ...order,
+  buyerId:
+    order.buyerType && order.buyerId
+      ? await keptContactId(tx, order.buyerType, order.buyerId)
+      : order.buyerId,
+});
+
 /** Saves the pushed order, or says why it can't change; queues what follows from it. */
 const upsertOrder = async (
   tx: Tx,
   ref: PosRef,
   currency: string,
-  order: ClientOrder,
+  pushed: ClientOrder,
   { prices, covered }: { prices: Priced; covered: Set<string> | null },
 ) => {
+  const order = await withKeptBuyer(tx, pushed);
+
   const {
     id: clientId,
     lines: _lines,
@@ -209,8 +220,6 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
     if (saved.erkhetLogId) await sendQuietly(ref.orgId, saved.erkhetLogId);
 
     if (saved.converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id: saved.id });
-
-    await syncOrderPoints(ref.orgId, saved.id);
 
     await makeOrderDealsQuietly(ref, saved.id);
 

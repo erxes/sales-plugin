@@ -1,5 +1,5 @@
-import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import type { ProductScope } from '~/components/ScopeFields.tsx';
+import { toMain, toSmallest } from '@/loyalty/restrictionsDraft.ts';
 import type {
   EarnRow,
   PointSource,
@@ -36,7 +36,11 @@ export type CampaignDraft = {
   description: string;
   status: ScoreCampaign['status'];
   order: number | null;
-  walletId: string | null;
+  programId: string | null;
+  /** Every this much money (in the currency's main unit, as typed) is one point; null: a point's value. */
+  moneyPerPoint: number | null;
+  /** Only the members of this core segment earn; null: everyone. */
+  earnSegmentId: string | null;
   amountSource: ScoreCampaign['earnTable']['amountSource'];
   rounding: ScoreCampaign['earnTable']['rounding'];
   rows: RowDraft[];
@@ -55,7 +59,9 @@ export const CAMPAIGN_FIELD_TABS: Record<
   description: 'campaign',
   status: 'campaign',
   order: 'campaign',
-  walletId: 'campaign',
+  programId: 'campaign',
+  moneyPerPoint: 'earning',
+  earnSegmentId: 'campaign',
   rules: 'places',
   amountSource: 'earning',
   rounding: 'earning',
@@ -70,12 +76,6 @@ const EMPTY_SCOPE = {
   categoryIds: [],
   excludeCategoryIds: [],
 } satisfies Required<ProductScope>;
-
-const toMain = (amount: number | null, currency: string) =>
-  amount === null ? null : Number(toAmountInput(amount, currency));
-
-const toSmallest = (amount: number | null, currency: string) =>
-  amount === null ? null : fromAmountInput(String(amount), currency);
 
 /** A new row of the kind, valued the same for every tier. */
 export const blankRow = (kind: EarnRow['kind']): RowDraft => ({
@@ -123,9 +123,11 @@ export const campaignDraftOf = (
   description: campaign?.description ?? '',
   status: campaign?.status ?? 'active',
   order: campaign?.order ?? 0,
-  walletId: campaign?.walletId ?? null,
+  programId: campaign?.programId ?? null,
+  moneyPerPoint: toMain(campaign?.moneyPerPoint ?? null, currency),
+  earnSegmentId: campaign?.earnSegmentId ?? null,
   amountSource: campaign?.earnTable.amountSource ?? 'paid',
-  rounding: campaign?.earnTable.rounding ?? 'none',
+  rounding: campaign?.earnTable.rounding ?? 'floor',
   rows: campaign?.earnTable.rows.map((row) => rowDraftOf(row, currency)) ?? [blankRow('base')],
   scope: campaign?.restrictions ?? EMPTY_SCOPE,
   discountCheck: campaign?.discountCheck ?? false,
@@ -172,7 +174,9 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): ScoreCa
   description: draft.description,
   status: draft.status,
   order: draft.order ?? 0,
-  walletId: draft.walletId ?? '',
+  programId: draft.programId ?? '',
+  moneyPerPoint: toSmallest(draft.moneyPerPoint, currency),
+  earnSegmentId: draft.earnSegmentId,
   earnTable: earnTableOf(draft, currency),
   restrictions: draft.scope,
   discountCheck: draft.discountCheck,

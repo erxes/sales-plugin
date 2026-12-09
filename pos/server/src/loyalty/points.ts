@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/server';
 import {
-  paymentWallet,
+  paymentProgram,
   type PosSpendCheck,
   PosSpendCheckAnswer,
   type PosSpendLimit,
@@ -12,13 +12,14 @@ import { type OrderDetail, paidSum } from '#/orders/queries.ts';
 import type { Till } from '#/orders/save.ts';
 import type { PaidAmount } from '#/orders/shapes.ts';
 
-// Paying with the buyer's points. Erxes keeps the balances and each wallet's spending rules, so
-// the till asks the sales API what an order may pay and checks a payment before it takes it;
-// erxes takes the points once the paid order is pushed. Needs the internet.
+// Paying with the buyer's points. Erxes keeps the balances, and sales the least balance and share
+// of each programme's payment type, so the till asks the sales API what an order may pay and
+// checks a payment before it takes it; erxes takes the points once the paid order is pushed.
+// Needs the internet.
 
-/** Whether the payment pays with a wallet's points rather than money. */
+/** Whether the payment pays with a programme's points rather than money. */
 export const paysWithPoints = (payment: Pick<PaidAmount, 'type'>) =>
-  paymentWallet(payment.type) !== null;
+  paymentProgram(payment.type) !== null;
 
 /** What the payments pay with the type. */
 const paidWith = (payments: PaidAmount[], type: string) =>
@@ -26,7 +27,8 @@ const paidWith = (payments: PaidAmount[], type: string) =>
 
 /** The order as the sales API reads its spending: whose points, the total, the payment type. */
 const spendingOf = (order: OrderDetail, type: string): z.input<typeof PosSpendLimit> => {
-  if (!order.buyerType || !order.buyerId) {
+  // A customer or company holds points; a team member buying holds none.
+  if (!order.buyerId || (order.buyerType !== 'customer' && order.buyerType !== 'company')) {
     throw new ORPCError('BAD_REQUEST', { message: 'Оноогоор төлөхөд харилцагч сонгоно уу' });
   }
 
@@ -43,8 +45,8 @@ const online = <T>(call: Promise<T>) =>
   needsInternet(call, 'Оноогоор төлөхөд интернэт хэрэгтэй: холболтоо шалгаад дахин оролдоно уу');
 
 /**
- * How much more of the order the type's wallet may pay, and the buyer's balance in it: what the
- * wallet's rules allow, less what the order already pays with it, up to what is left to pay.
+ * How much more of the order the type's programme may pay, and the buyer's balance in it: what
+ * the type's rules allow, less what the order already pays with it, up to what is left to pay.
  */
 export const pointsLimit = async (till: Till, order: OrderDetail, type: string) => {
   const limit = await online(
@@ -58,8 +60,8 @@ export const pointsLimit = async (till: Till, order: OrderDetail, type: string) 
 };
 
 /**
- * Refuses points payments the wallet's rules or the buyer's balance don't allow, checking all the
- * order would pay with each wallet by the check its push runs, so erxes takes what the till took.
+ * Refuses points payments the type's rules or the buyer's balance don't allow, checking all the
+ * order would pay with each programme as its push will, so erxes takes what the till took.
  */
 export const checkPointsPayments = async (till: Till, order: OrderDetail, adding: PaidAmount[]) => {
   const types = [...new Set(adding.filter(paysWithPoints).map((paid) => paid.type))];
@@ -77,8 +79,8 @@ export const checkPointsPayments = async (till: Till, order: OrderDetail, adding
 };
 
 /**
- * Refuses a return that gives points back as money: erxes gives the points back to their wallet
- * when it takes the return, so what each wallet paid goes back as it was.
+ * Refuses a return that gives points back as money: erxes gives the points back to their
+ * programme when it takes the return, so what each programme paid goes back as it was.
  */
 export const checkPointsReturned = (order: OrderDetail, back: PaidAmount[]) => {
   const types = new Set(

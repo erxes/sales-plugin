@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addCompany, addCustomer } from '#/test/fake-core.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addProgram, givePoints } from '#/test/fake-loyalty.ts';
 import { type Client, campaign, couponOf, dealWith } from './helpers.ts';
 
 // A code given to one owner (bought with their points, or from an assignment) works only on
@@ -15,33 +15,39 @@ afterAll(app.close);
 
 const Saved = z.object({ orders: z.array(z.object({ error: z.string().optional() })) });
 
-/** A code `owner` buys with 10 points of a new wallet of their type. */
+/** A code `owner` buys with 10 points of a new programme in core. */
 const boughtBy = async (
   client: Client,
+  org: string,
   owner: { ownerType: 'customer' | 'company'; ownerId: string },
 ) => {
-  const wallet = await walletIn(client, { ownerType: owner.ownerType });
+  const program = await addProgram(org);
 
-  await client.loyaltyAccounts.adjust({
-    ...owner,
-    walletId: wallet.id,
-    points: 10,
-    description: 'Start',
-  });
+  await givePoints(org, owner, program.id, 10);
 
   const sold = await client.couponCampaigns.create(
-    campaign({ title: `Shop ${owner.ownerType}`, buyScore: 10, buyWalletId: wallet.id }),
+    campaign({ title: `Shop ${owner.ownerType}`, buyScore: 10, buyProgramId: program.id }),
   );
 
   return client.coupons.buy({ ...owner, campaignId: sold.id });
 };
 
 describe('coupons with an owner', () => {
+  it('cost at least a point: core takes no zero points', async () => {
+    const org = 'org-cown0';
+    const client = clientAs(org);
+    const program = await addProgram(org);
+
+    await expect(
+      client.couponCampaigns.create(campaign({ buyScore: 0, buyProgramId: program.id })),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('belong to who bought them and work only on their deals', async () => {
     const org = 'org-cown1';
     const client = clientAs(org);
     const { deal, open, tea, customer } = await dealWith(client, org);
-    const { code } = await boughtBy(client, { ownerType: 'customer', ownerId: customer.id });
+    const { code } = await boughtBy(client, org, { ownerType: 'customer', ownerId: customer.id });
 
     expect(await couponOf(client, code)).toMatchObject({
       ownerType: 'customer',
@@ -75,7 +81,7 @@ describe('coupons with an owner', () => {
     const client = clientAs(org);
     const { open, tea } = await dealWith(client, org);
     const company = addCompany(org, 'Mono');
-    const { code } = await boughtBy(client, { ownerType: 'company', ownerId: company.id });
+    const { code } = await boughtBy(client, org, { ownerType: 'company', ownerId: company.id });
 
     const deal = await client.deals.create({
       stageId: open,
@@ -92,7 +98,7 @@ describe('coupons with an owner', () => {
     const org = 'org-cown3';
     const client = clientAs(org);
     const { tea, customer } = await dealWith(client, org);
-    const { code } = await boughtBy(client, { ownerType: 'customer', ownerId: customer.id });
+    const { code } = await boughtBy(client, org, { ownerType: 'customer', ownerId: customer.id });
     const { token } = await client.pos.create({ name: 'Till', acceptCoupons: true });
     const lines = [{ productId: tea.id, quantity: 1, unitPrice: 10_000 }];
 

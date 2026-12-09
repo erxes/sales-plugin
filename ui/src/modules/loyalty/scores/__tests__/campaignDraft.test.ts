@@ -36,7 +36,9 @@ const campaign: ScoreCampaign = {
   description: 'Every sale earns',
   order: 3,
   status: 'draft',
-  walletId: 'wallet-1',
+  programId: 'program-1',
+  moneyPerPoint: 10_00,
+  earnSegmentId: 'view-vip',
   earnTable: {
     amountSource: 'total',
     rounding: 'floor',
@@ -65,8 +67,7 @@ const campaign: ScoreCampaign = {
   updatedBy: null,
   createdAt: now,
   updatedAt: now,
-  walletName: 'Points',
-  ownerType: 'customer',
+  programName: 'Points',
   dealRules: [],
   posNames: [],
 };
@@ -78,9 +79,11 @@ describe('a score campaign’s draft', () => {
       description: '',
       status: 'active',
       order: 0,
-      walletId: null,
+      programId: null,
+      moneyPerPoint: null,
+      earnSegmentId: null,
       amountSource: 'paid',
-      rounding: 'none',
+      rounding: 'floor',
       rows: [blankRow('base')],
       scope,
       discountCheck: false,
@@ -101,7 +104,9 @@ describe('a score campaign’s draft', () => {
       description: 'Every sale earns',
       status: 'draft',
       order: 3,
-      walletId: 'wallet-1',
+      programId: 'program-1',
+      moneyPerPoint: 10,
+      earnSegmentId: 'view-vip',
       amountSource: 'total',
       rounding: 'floor',
       scope: campaign.restrictions,
@@ -138,7 +143,9 @@ describe('a score campaign’s draft', () => {
       description: 'Every sale earns',
       status: 'draft',
       order: 3,
-      walletId: 'wallet-1',
+      programId: 'program-1',
+      moneyPerPoint: 10_00,
+      earnSegmentId: 'view-vip',
       earnTable: campaign.earnTable,
       restrictions: campaign.restrictions,
       discountCheck: true,
@@ -160,9 +167,13 @@ describe('a score campaign’s draft', () => {
     ]);
   });
 
-  it('saves a blank order as first and no wallet as empty', () => {
+  it('saves a blank order as first, no programme as empty and no money per point as the programme’s', () => {
     const draft = { ...campaignDraftOf(undefined, 'MNT'), order: null };
 
-    expect(campaignInputOf(draft, 'MNT')).toMatchObject({ order: 0, walletId: '' });
+    expect(campaignInputOf(draft, 'MNT')).toMatchObject({
+      order: 0,
+      programId: '',
+      moneyPerPoint: null,
+    });
   });
 });

@@ -15,17 +15,14 @@ const CouponCheck = z.object({
 /** What the hub asked `/pos-client/coupons/check`, in order. */
 export const couponChecks: z.infer<typeof CouponCheck>[] = [];
 
-/** The buyer's account: points in one wallet, a tier, some pending and some expiring soon. */
+/** The buyer's points: one programme, a tier, and some expiring soon. */
 export const ACCOUNT = {
-  status: 'active',
   balances: [
     {
-      walletId: 'wallet-1',
-      walletName: 'Points',
+      programId: 'program-1',
+      programName: 'Points',
       balance: 120,
-      pending: 8,
       tierName: 'Gold',
-      archived: false,
       expiringSoon: 20,
       expiringAt: '2026-12-01T00:00:00.000Z',
     },
@@ -132,7 +129,7 @@ export const offerRoutes = (app: Express, buyerId: string) => {
   app.post('/pos-client/loyalty/owner', (req, res) => {
     const { ownerId } = z.object({ ownerId: z.string() }).parse(req.body);
 
-    res.json({ account: ownerId === buyerId ? ACCOUNT : null });
+    res.json(ownerId === buyerId ? ACCOUNT : { balances: [] });
   });
 
   app.post('/pos-client/loyalty/earn-preview', (req, res) => {
@@ -142,7 +139,7 @@ export const offerRoutes = (app: Express, buyerId: string) => {
     res.json({
       earn: {
         campaignTitle: 'Earn 1%',
-        walletName: 'Points',
+        programName: 'Points',
         points: Math.floor(body.totalAmount / 10_000),
         skips: [],
         error: null,

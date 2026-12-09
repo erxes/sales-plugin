@@ -16,8 +16,8 @@ type PaymentRule = (typeof RULES)[number];
 /** A money row's rules; paying by an online invoice only where core's invoices pay (deals). */
 export const moneyRules = (online: boolean) => RULES.filter((rule) => online || rule !== 'online');
 
-/** Points always need the sale's owner and pay beside money, so a wallet's row takes these. */
-export const WALLET_RULES: PaymentRule[] = ['requireCode', 'skipEbarimt'];
+/** Points always need the sale's owner and pay beside money, so a programme's row takes these. */
+export const POINTS_RULES: PaymentRule[] = ['requireCode', 'skipEbarimt'];
 
 /**
  * A payment type's rules, picked from a list: paid by an online invoice (a pipeline's only), only

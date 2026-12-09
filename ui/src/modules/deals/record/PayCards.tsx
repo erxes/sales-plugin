@@ -43,11 +43,11 @@ const PayCard = ({
   onToggle: (max?: number) => void;
 }) => {
   const { t } = useTranslation('sales');
-  const points = usePointsLimit(deal, payment.walletId);
+  const points = usePointsLimit(deal, payment.programId);
   const noCustomer = !deal.customerId && !deal.companyId;
 
   const blocked =
-    (payment.walletId && (!deal.customerId || points?.maxAmount === 0)) ||
+    (payment.programId && (noCustomer || points?.maxAmount === 0)) ||
     (payment.mustCustomer && noCustomer);
 
   const hints = [
@@ -56,10 +56,10 @@ const PayCard = ({
     payment.skipEbarimt && t('pay-no-receipt', 'No receipt'),
     payment.notSplit && t('pay-alone', 'Pays alone'),
     payment.requireCode && t('pay-needs-code', 'Needs the customer’s code'),
-    (payment.mustCustomer === true || Boolean(payment.walletId)) &&
+    (payment.mustCustomer === true || Boolean(payment.programId)) &&
       noCustomer &&
       t('pay-no-customer', 'No customer chosen'),
-    payment.walletId && deal.customerId && points?.hint,
+    payment.programId && !noCustomer && points?.hint,
   ].filter(Boolean);
 
   const toggle = () => {

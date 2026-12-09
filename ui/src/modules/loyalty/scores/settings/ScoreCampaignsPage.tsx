@@ -51,7 +51,7 @@ export const ScoreCampaignsPage = () => {
   const rows = (campaigns.data?.items ?? []).map((campaign) => ({
     id: campaign.id,
     title: campaign.title,
-    detail: [labels.status[campaign.status], campaign.walletName, earnsAt(campaign)].join(' · '),
+    detail: [labels.status[campaign.status], campaign.programName, earnsAt(campaign)].join(' · '),
   }));
 
   return (
@@ -85,7 +85,7 @@ export const ScoreCampaignsPage = () => {
             title={t('no-score-campaigns', 'No score campaigns yet')}
             description={t(
               'score-campaigns-hint',
-              'A campaign says how many points a purchase earns in a wallet, and at which deal stages and POS.',
+              'A campaign says how many points a purchase earns in a programme, and at which deal stages and POS.',
             )}
             action={
               add && (

@@ -112,8 +112,10 @@ export interface Issue {
   /** The member, or `plugin:<name>`. */
   by: Actor;
   source: (typeof VOUCHER_SOURCES)[number];
-  /** The assignment, automation run or ledger entry it came from. */
+  /** The assignment, automation run, or core's entry of the points that bought it. */
   sourceId?: string | null;
+  /** One owner's voucher id, known before it is given: points that buy it name it in core first. */
+  id?: string;
   /** Its own end; none: the campaign's validity from now, else the campaign's dates. */
   endsAt?: Date | null;
 }
@@ -156,6 +158,7 @@ export const issueVouchers = async (
     .insert(vouchers)
     .values(
       allowed.map((owner) => ({
+        ...(via.id && { id: via.id }),
         orgId,
         campaignId: locked.id,
         ownerType: owner.ownerType,

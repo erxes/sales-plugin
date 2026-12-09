@@ -21,7 +21,7 @@ export type RuleDraft = {
   earnStageIds: string[];
   refundProbability: Probability | null;
   refundStageIds: string[];
-  walletId: string | null;
+  programId: string | null;
   /** Amounts in the smallest unit. */
   bands: { tier: string; min?: number | null; max?: number | null }[];
   onlyUpgrade: boolean;
@@ -37,7 +37,7 @@ export const blankRule = (): RuleDraft => ({
   earnStageIds: [],
   refundProbability: null,
   refundStageIds: [],
-  walletId: null,
+  programId: null,
   bands: [],
   onlyUpgrade: false,
 });
@@ -51,7 +51,7 @@ export const ruleDraftOf = (rule: DealRule): RuleDraft => ({
   earnStageIds: rule.earnStageIds,
   refundProbability: rule.refundProbability,
   refundStageIds: rule.refundStageIds,
-  walletId: rule.walletId,
+  programId: rule.programId,
   bands: rule.bands,
   onlyUpgrade: rule.onlyUpgrade,
 });
@@ -76,7 +76,7 @@ export const pointsRulesOf = (rules: RuleDraft[]): PointsRuleInput[] =>
 export const tierRulesOf = (rules: RuleDraft[]): TierRuleInput[] =>
   rules.map((rule) => ({
     ...placeOf(rule),
-    walletId: rule.walletId ?? '',
+    programId: rule.programId ?? '',
     bands: rule.bands.map((band) => ({
       tier: band.tier,
       min: band.min ?? null,
@@ -96,7 +96,7 @@ export const useRuleSchema = (gives: 'points' | 'tier') => {
       pipelineId: z.string().nullable(),
       earnProbability: z.string().nullable(),
       earnStageIds: z.array(z.string()),
-      walletId: z.string().nullable(),
+      programId: z.string().nullable(),
     })
     .superRefine((rule, context) => {
       const specific = rule.reach === 'specific_stages';
@@ -104,8 +104,8 @@ export const useRuleSchema = (gives: 'points' | 'tier') => {
       const issue = (path: string, message: string) =>
         context.addIssue({ code: 'custom', path: [path], message });
 
-      if (gives === 'tier' && !rule.walletId) {
-        issue('walletId', t('wallet-needed', 'Pick a wallet'));
+      if (gives === 'tier' && !rule.programId) {
+        issue('programId', t('program-needed', 'Pick a programme'));
       }
 
       if (rule.reach !== 'every_board' && !rule.boardId) {

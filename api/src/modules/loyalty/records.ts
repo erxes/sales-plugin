@@ -1,12 +1,13 @@
+import { tiersByThreshold } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, asc, eq, gte, isNull, ne, or } from 'drizzle-orm';
 import { permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { loyaltyWallets } from '#/db/schema/loyalty.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
 import { voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { LOYALTY_RECORD_TYPES } from '#/loyalty-manifest.ts';
 import { runInOrg } from '#/orpc.ts';
+import { salesPrograms } from './programs.ts';
 
 type LoyaltyRecordType = (typeof LOYALTY_RECORD_TYPES)[keyof typeof LOYALTY_RECORD_TYPES];
 
@@ -38,29 +39,26 @@ const campaignRecords = async (tx: Tx, type: LoyaltyRecordType, parent: string) 
   );
 };
 
-/** Active wallets, or a wallet's (`parent`) tiers lowest first; with no `parent` every tier. */
-const walletRecords = async (tx: Tx, type: LoyaltyRecordType, parent: string) => {
-  const wallets = await tx
-    .select({ id: loyaltyWallets.id, name: loyaltyWallets.name, tiers: loyaltyWallets.tiers })
-    .from(loyaltyWallets)
-    .where(
-      parent && type === LOYALTY_RECORD_TYPES.tier
-        ? eq(loyaltyWallets.id, parent)
-        : isNull(loyaltyWallets.archivedAt),
-    )
-    .orderBy(asc(loyaltyWallets.createdAt));
+/**
+ * Core's live programmes for sales whose tiers sales sets (no thresholds), or a programme's
+ * (`parent`) tiers lowest first; with no `parent` every tier.
+ */
+const programRecords = async (orgId: string, type: LoyaltyRecordType, parent: string) => {
+  const programs = (await salesPrograms(orgId)).filter(
+    (program) =>
+      (parent && type === LOYALTY_RECORD_TYPES.tier ? program.id === parent : !program.archived) &&
+      !tiersByThreshold(program.tiers),
+  );
 
-  if (type === LOYALTY_RECORD_TYPES.wallet) {
-    return wallets.map((wallet) => ({ value: wallet.id, label: wallet.name }));
+  if (type === LOYALTY_RECORD_TYPES.program) {
+    return programs.map((program) => ({ value: program.id, label: program.name }));
   }
 
-  return wallets.flatMap((wallet) =>
-    wallet.tiers
-      .filter((tier) => !tier.deprecated)
-      .map((tier) => ({
-        value: tier.key,
-        label: parent ? tier.name : `${wallet.name} · ${tier.name}`,
-      })),
+  return programs.flatMap((program) =>
+    program.tiers.map((tier) => ({
+      value: tier.key,
+      label: parent ? tier.name : `${program.name} · ${tier.name}`,
+    })),
   );
 };
 
@@ -86,8 +84,8 @@ const voucherCampaignRecords = (tx: Tx) => {
 };
 
 /**
- * The choices of the loyalty actions' inputs: wallets and their tiers ("Wallet · Tier" with no
- * `parent`, for conditions), score campaigns and their earning rows, and voucher campaigns.
+ * The choices of the loyalty actions' inputs: core's programmes and their tiers ("Programme ·
+ * Tier" with no `parent`), score campaigns and their earning rows, and voucher campaigns.
  */
 export const loyaltyRecords = (member: PluginMember, type: LoyaltyRecordType, parent: string) => {
   if (type === LOYALTY_RECORD_TYPES.voucherCampaign) {
@@ -96,13 +94,14 @@ export const loyaltyRecords = (member: PluginMember, type: LoyaltyRecordType, pa
       : Promise.resolve([]);
   }
 
-  return member.can(permission('loyalty.view')) ||
-    member.can(permission('loyalty_wallet.manage')) ||
-    member.can(permission('loyalty_campaign.manage'))
-    ? runInOrg(member.orgId, (tx) =>
-        type === LOYALTY_RECORD_TYPES.campaign || type === LOYALTY_RECORD_TYPES.earnRow
-          ? campaignRecords(tx, type, parent)
-          : walletRecords(tx, type, parent),
-      )
-    : Promise.resolve([]);
+  if (
+    !member.can(permission('loyalty.view')) &&
+    !member.can(permission('loyalty_campaign.manage'))
+  ) {
+    return Promise.resolve([]);
+  }
+
+  return type === LOYALTY_RECORD_TYPES.campaign || type === LOYALTY_RECORD_TYPES.earnRow
+    ? runInOrg(member.orgId, (tx) => campaignRecords(tx, type, parent))
+    : programRecords(member.orgId, type, parent);
 };

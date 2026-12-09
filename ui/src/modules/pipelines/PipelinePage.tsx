@@ -15,6 +15,7 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
 import type { PipelineDetail } from '~/lib/types.ts';
 import { client, orpc } from '~/orpc.ts';
+import { usePointsRowRules } from '@/loyalty/ProgramPayments.tsx';
 import { LabelsEditor } from './LabelsEditor.tsx';
 import { PipelineAccess } from './PipelineAccess.tsx';
 import { draftOf, type PipelineDraft } from './pipelineDraft.ts';
@@ -24,11 +25,13 @@ const KEYS = [orpc.pipelines.key(), orpc.boards.key(), orpc.stages.key()];
 
 const useSchema = () => {
   const { t } = useTranslation('sales');
+  const pointsRow = usePointsRowRules();
 
   return z.object({
     name: z.string().trim().min(1, t('name-needed', 'A name is needed')),
     numberSize: z.int(t('whole-number', 'A whole number')).min(0).max(12),
     stages: z.array(z.object({ name: z.string().trim().min(1, t('needed', 'Needed')) })),
+    paymentTypes: z.array(pointsRow),
   });
 };
 

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { now } from '~/test/deal.ts';
-import { click, render } from '~/test/render.ts';
+import { click, render, typeInto } from '~/test/render.ts';
 import { AssignmentPage } from '@/loyalty/assignments/AssignmentPage.tsx';
 import type { Assignment, AssignmentAward } from '@/loyalty/assignments/labels.ts';
 import type { VoucherCampaign } from '@/loyalty/vouchers/labels.ts';
@@ -23,7 +23,7 @@ const assignmentOf = (fields: Partial<Assignment> = {}): Assignment => ({
   segmentId: null,
   ownerIds: ['cust-1', 'cust-2'],
   reward: 'voucher',
-  walletId: null,
+  programId: null,
   points: null,
   couponCampaignId: null,
   voucherCampaignId: 'camp-1',
@@ -87,7 +87,7 @@ const campaign: VoucherCampaign = {
   validityCount: null,
   validityUnit: 'month',
   buyScore: null,
-  buyWalletId: null,
+  buyProgramId: null,
   createdBy: 'user-1',
   updatedBy: null,
   createdAt: now,
@@ -136,6 +136,8 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(hrefOf(input)).pathname;
+
+      if (path === '/core/v1/auth/me') return Response.json({ user: { id: 'user-1' } });
 
       if (path === '/rpc/loyaltyAssignments/update') {
         sent.push(SaveBody.parse(JSON.parse(await new Response(init?.body).text())).json);
@@ -217,7 +219,7 @@ describe('an assignment that gives vouchers', () => {
     assignment = assignmentOf({
       status: 'draft',
       reward: 'points',
-      walletId: 'wallet-1',
+      programId: 'program-1',
       points: 100,
       voucherCampaignId: null,
       lastRunAt: null,
@@ -237,5 +239,52 @@ describe('an assignment that gives vouchers', () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ id: 'as-1', reward: 'voucher', voucherCampaignId: 'camp-1' });
+  });
+});
+
+/** A draft giving 100 points of a programme to two picked customers. */
+const pointsDraft = () =>
+  assignmentOf({
+    status: 'draft',
+    reward: 'points',
+    programId: 'program-1',
+    points: 100,
+    voucherCampaignId: null,
+    lastRunAt: null,
+    awarded: 0,
+  });
+
+describe('an assignment that gives points', () => {
+  it('saves whole points only', async () => {
+    assignment = pointsDraft();
+    await page(vi.fn<Opened>());
+    await typeInto(document.querySelector<HTMLInputElement>('input[name="points"]'), '2.5');
+    await click(button('Save'));
+    await settle();
+
+    expect(document.body.textContent).toContain('Whole points, more than zero');
+    expect(sent).toEqual([]);
+
+    await typeInto(document.querySelector<HTMLInputElement>('input[name="points"]'), '3');
+    await click(button('Save'));
+    await settle();
+
+    expect(sent).toEqual([expect.objectContaining({ reward: 'points', points: 3 })]);
+  });
+
+  it('gives team members a coupon code instead, as they hold no points or tiers', async () => {
+    assignment = pointsDraft();
+    await page(vi.fn<Opened>());
+    await choose('Owner type', 'Team member');
+
+    expect(picker('Reward')?.textContent).toBe('Reward: Coupon');
+
+    await click(picker('Reward'));
+
+    const offered = [...document.querySelectorAll('[role="option"]')].map(
+      (each) => each.textContent,
+    );
+
+    expect(offered).toEqual(['Coupon', 'Voucher']);
   });
 });

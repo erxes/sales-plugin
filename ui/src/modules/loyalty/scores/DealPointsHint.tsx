@@ -17,7 +17,7 @@ export const DealPointsHint = ({ deal }: { deal: DealDetail }) => {
 
   if (!loyalty.data) return null;
 
-  const { earned } = pointsTotals(loyalty.data.entries);
+  const { earned } = pointsTotals(loyalty.data.standing);
 
   const ahead = loyalty.data.earns.filter(
     (row) => (row.points ?? 0) > 0 && !row.stageIds.includes(deal.stageId),

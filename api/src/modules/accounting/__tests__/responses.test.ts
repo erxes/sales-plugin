@@ -50,6 +50,7 @@ const respond = (orgId: string, payload: Record<string, unknown>, source = 'acco
         entityId: null,
         actorType: 'plugin',
         actorId: null,
+        agentKeyId: null,
         payload,
         summary: null,
         link: null,

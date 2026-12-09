@@ -45,8 +45,9 @@ const openOf = async (
 
 /**
  * A customer or company core deleted: deals and POS orders keep their history and drop the
- * link, as when core no longer has the contact. Once that commits, each open deal that had it
- * lets go of the vouchers it no longer holds, one deal at a time. Running it again changes nothing.
+ * link, as when core no longer has the contact; what they paid and earned on them with points
+ * stays theirs (`dealPointContacts`). Once that commits, each open deal that had it lets go of the
+ * vouchers it no longer holds, one deal at a time. Running it again changes nothing.
  */
 export const forgetDeletedContact = async (event: DeliveredEvent) => {
   const id = event.data.subjectId;

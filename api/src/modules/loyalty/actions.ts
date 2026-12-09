@@ -1,28 +1,28 @@
-import type { CoreCall } from '@erxes/plugin-sdk';
+import { type CoreCall, passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import type { Tx } from '#/db/client.ts';
+import { core } from '#/core.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import type { ActionOutput } from '#/db/schema/automations.ts';
+import type { TierBand } from '#/db/schema/scores.ts';
 import { VALIDITY_UNITS, voucherCampaigns } from '#/db/schema/vouchers.ts';
 import { LOYALTY_ACTIONS } from '#/loyalty-manifest.ts';
 import { Id, notFound } from '#/modules/shared.ts';
-import { type FollowUp, runInOrg } from '#/orpc.ts';
-import { mayEarn } from './eligibility.ts';
-import type { Via } from './events.ts';
-import { applyScoreChange } from './ledger.ts';
-import { requalifyEarners } from './qualify/run.ts';
-import { earn, prepareEarn } from './scores/earn.ts';
+import type { FollowUp } from '#/orpc.ts';
+import { assertTiersByHand, liveProgram, salesPrograms } from './programs.ts';
+import { tierForPurchase } from './scores/bands.ts';
+import { type EarnRequest, prepareEarn, previewEarn } from './scores/earn.ts';
 import type { ScoreSkip } from './scores/earnTable.ts';
 import { recordPurchase } from './scores/purchases.ts';
-import type { Owner } from './schemas.ts';
-import type { TierBand } from '#/db/schema/scores.ts';
-import { applyOwnerTier, tierForPurchase } from './tiers.ts';
+import { keepRow, ofSlot, settle, underPointsLock } from './scores/standing.ts';
+import type { PointOwner } from './schemas.ts';
+import { ownerTier, setOwnerTier } from './tiers.ts';
 import { issueVouchers } from './vouchers/lifecycle.ts';
 import { addValidity, type Campaign, expiresAt, notIssuing } from './vouchers/terms.ts';
-import { activeWallet } from './wallets.service.ts';
 
-// Loyalty's automation actions; `modules/automations/actions.ts` runs them once per key.
+// Loyalty's automation actions; `modules/automations/actions.ts` runs them once per key. Giving
+// points by hand is core's own action.
 
 export type Caller = Pick<CoreCall, 'orgId' | 'userId'> &
   Partial<Pick<CoreCall, 'automationId' | 'runId'>>;
@@ -37,12 +37,6 @@ export type Subject = { type: string; id: string } | null | undefined;
 const blank = (value: unknown) => (value === '' || value === null ? undefined : value);
 
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess(blank, schema.optional());
-
-const GivePoints = z.object({
-  walletId: Id,
-  points: z.coerce.number().positive('Points to give must be more than zero').max(1e9),
-  description: optional(z.string().max(500)),
-});
 
 const EarnPoints = z.object({
   campaignId: Id,
@@ -75,7 +69,7 @@ const Bands = z.union([
 ]);
 
 const SetTier = z.object({
-  walletId: Id,
+  programId: Id,
   tier: optional(z.string().max(64)),
   keepHigherTier: optional(
     z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]),
@@ -94,13 +88,13 @@ const GiveVoucher = z.object({
 });
 
 /** The run's customer or company; null for a run about anything else. */
-const subjectOwner = (subject: Subject): Owner | null =>
+const subjectOwner = (subject: Subject): PointOwner | null =>
   subject?.type === 'customer' || subject?.type === 'company'
     ? { ownerType: subject.type, ownerId: subject.id }
     : null;
 
-/** The run's customer or company owns the account; a run without one cannot act. */
-const ownerOf = (subject: Subject): Owner => {
+/** The run's customer or company holds the points; a run without one cannot act. */
+const ownerOf = (subject: Subject): PointOwner => {
   const owner = subjectOwner(subject);
 
   if (!owner) {
@@ -112,53 +106,14 @@ const ownerOf = (subject: Subject): Owner => {
   return owner;
 };
 
-/** An automation acts for its owner; the entries say which automation did it. */
-const automationVia = (caller: Caller): Via => ({
-  createdBy: caller.userId,
-  viaType: 'automation',
-  viaId: caller.automationId ?? null,
-  runId: caller.runId ?? null,
-});
-
+/** `key`: core's Idempotency-Key for the run's step. */
 type Handler = (
   caller: Caller,
   once: Once,
   input: unknown,
   subject: Subject,
+  key: string,
 ) => Promise<ActionOutput>;
-
-/**
- * Gives a set number of points with no campaign: no earning table, tier column or cap. The
- * wallet's own rules still apply: who may earn, frozen accounts and expiry.
- */
-const givePoints: Handler = async (caller, once, input, subject) => {
-  const fields = GivePoints.parse(input);
-  const owner = ownerOf(subject);
-  const wallet = await runInOrg(caller.orgId, (tx) => activeWallet(tx, fields.walletId));
-
-  if (!(await mayEarn(caller.orgId, wallet, owner))) {
-    return { skipped: 'not-eligible', points: 0 };
-  }
-
-  return once(async (tx, afterCommit) => {
-    const via = automationVia(caller);
-
-    const applied = await applyScoreChange(tx, caller.orgId, {
-      walletId: wallet.id,
-      owner,
-      action: 'add',
-      points: fields.points,
-      description: fields.description ?? null,
-      via,
-    });
-
-    afterCommit(() =>
-      requalifyEarners(caller.orgId, { walletId: wallet.id, owners: [owner], via }),
-    );
-
-    return { entryId: applied.entry.id, points: applied.entry.points, balance: applied.next };
-  });
-};
 
 /** Why an earning gave nothing, as the run's history shows it. */
 const describeSkips = (skips: ScoreSkip[]) =>
@@ -171,8 +126,6 @@ const describeSkips = (skips: ScoreSkip[]) =>
           return `conditions not met: ${skip.rows.map((row) => `${row.name} (${row.unmet})`).join(', ')}`;
         case 'no-amount':
           return `no ${skip.amountSource} amount`;
-        case 'held-past-reset':
-          return `spendable only after the next reset (${skip.resetsAt})`;
         default:
           return skip.reason;
       }
@@ -180,16 +133,16 @@ const describeSkips = (skips: ScoreSkip[]) =>
     .join('; ');
 
 /**
- * What a deal or POS order earns the run's owner under a campaign's earning table. A purchase
- * earned again (the deal moved, edited) moves only the difference.
+ * What a deal or POS order earns the run's owner under a campaign's earning table, in core. A
+ * record stands at one earning per campaign: earning again (the deal moved, edited) moves only the
+ * difference. Without a record the points are given once, keyed by the run's step.
  */
-const earnPoints: Handler = async (caller, once, input, subject) => {
+const earnPoints: Handler = async (caller, once, input, subject, key) => {
   const fields = EarnPoints.parse(input);
   const owner = ownerOf(subject);
+  const { purchase, target } = await withOrg(caller.orgId, (tx) => recordPurchase(tx, fields));
 
-  const { purchase, target } = await runInOrg(caller.orgId, (tx) => recordPurchase(tx, fields));
-
-  const request = {
+  const request: EarnRequest = {
     campaignId: fields.campaignId,
     owner,
     purchase,
@@ -198,50 +151,77 @@ const earnPoints: Handler = async (caller, once, input, subject) => {
   };
 
   const prepared = await prepareEarn(caller.orgId, request);
+  const earned = await previewEarn(caller.orgId, request, prepared);
+  const skipped = describeSkips(earned.skips) || 'nothing to earn';
 
-  return once(async (tx, afterCommit): Promise<ActionOutput> => {
-    const via = automationVia(caller);
-    const result = await earn(tx, caller.orgId, request, prepared, via);
+  if (!target) {
+    if (!earned.points) return once(async () => ({ points: 0, skipped }));
 
-    if (!result.entry)
-      return { points: 0, skipped: describeSkips(result.skips) || 'nothing to earn' };
+    const { entry } = await core
+      .forOrg(caller.orgId)
+      .loyalty.earn({
+        programId: prepared.program.id,
+        ...owner,
+        points: earned.points,
+        dedupeKey: `automation:${key}`,
+        note: prepared.campaign.title,
+      })
+      .catch(passCoreError('loyalty'));
 
-    const { walletId } = result.entry;
+    return once(async () => ({ entryId: entry.id, points: earned.points }));
+  }
 
-    afterCommit(() => requalifyEarners(caller.orgId, { walletId, owners: [owner], via }));
+  const row = { kind: 'earn' as const, ref: fields.campaignId, ...owner };
 
-    return { entryId: result.entry.id, points: result.points };
+  await underPointsLock(caller.orgId, target, async (tx) => {
+    await keepRow(tx, caller.orgId, target, row, {
+      programId: prepared.program.id,
+      points: earned.points,
+      amount: earned.amount,
+      basis: earned.basis && { ...earned.basis, automation: true },
+    });
+
+    // Its own earning alone: a write of the record core refuses (a till's points payment) is
+    // the record's to settle, not the step's.
+    await settle(tx, caller.orgId, target, { strict: true, only: ofSlot(target, row) });
   });
+
+  const output: ActionOutput = earned.points ? { points: earned.points } : { points: 0, skipped };
+
+  return once(async () => output);
 };
 
-/** A fixed tier, or the tier whose band holds the purchase amount; loyalty never picks one itself. */
+/**
+ * A fixed tier, or the tier whose amount band holds the purchase, in a programme without
+ * thresholds; with `keepHigherTier` an owner holding a higher one keeps it.
+ */
 const setTier: Handler = async (caller, once, input, subject) => {
   const fields = SetTier.parse(input);
   const owner = ownerOf(subject);
+  const program = liveProgram(await salesPrograms(caller.orgId), fields.programId);
 
-  return once(async (tx): Promise<ActionOutput> => {
-    const wallet = await activeWallet(tx, fields.walletId);
+  assertTiersByHand(program);
 
-    const outcome = fields.tier
-      ? { tier: fields.tier }
-      : tierForPurchase(
-          wallet.tiers,
-          { bands: fields.bands ?? [], startDate: fields.startDate, endDate: fields.endDate },
-          fields.totalAmount ?? null,
-        );
+  const outcome = fields.tier
+    ? { tier: fields.tier }
+    : tierForPurchase(
+        program.tiers,
+        { bands: fields.bands ?? [], startDate: fields.startDate, endDate: fields.endDate },
+        fields.totalAmount ?? null,
+      );
 
-    if ('skip' in outcome) return { changed: false, skipped: outcome.skip };
+  if ('skip' in outcome) return once(async () => ({ changed: false, skipped: outcome.skip }));
 
-    const result = await applyOwnerTier(tx, caller.orgId, {
-      wallet,
-      owner,
-      tier: outcome.tier,
-      keepHigher: fields.keepHigherTier ?? false,
-      via: automationVia(caller),
-    });
+  const fromTier = await ownerTier(caller.orgId, program, owner);
 
-    return { changed: result.changed, fromTier: result.from, toTier: result.to };
+  const toTier = await setOwnerTier(caller.orgId, {
+    program,
+    owner,
+    tier: outcome.tier,
+    onlyUp: fields.keepHigherTier ?? false,
   });
+
+  return once(async () => ({ changed: toTier !== fromTier, fromTier, toTier }));
 };
 
 /** The step's own term from `now`, never past the campaign's finish date of use; null: none. */
@@ -305,7 +285,6 @@ const giveVoucher: Handler = async (caller, once, input, subject) => {
 };
 
 export const LOYALTY_HANDLERS: Record<string, Handler> = {
-  [LOYALTY_ACTIONS.givePoints]: givePoints,
   [LOYALTY_ACTIONS.earnPoints]: earnPoints,
   [LOYALTY_ACTIONS.setTier]: setTier,
   [LOYALTY_ACTIONS.giveVoucher]: giveVoucher,

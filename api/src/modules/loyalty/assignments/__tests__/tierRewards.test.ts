@@ -1,13 +1,14 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
-import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
 import { startApp } from '#/test/app.ts';
-import { clientAs, eventsOf } from '#/test/client.ts';
-import { balanceOf, walletIn } from '../../__tests__/helpers.ts';
+import { clientAs } from '#/test/client.ts';
+import { addProgram, balanceIn, setTierByHand, tiersOf } from '#/test/fake-loyalty.ts';
+import { ownerOf } from '../../__tests__/helpers.ts';
 import { customersIn, drain, pointsTo, segmentOf } from './helpers.ts';
 
-// Assignments and tiers: a tier reward raises owners and keeps a higher tier, and points given
-// raise tiers that follow earned points.
+// Assignments and tiers: a tier reward raises owners in a programme without thresholds, keeping a
+// higher tier; a programme whose tiers follow the points earned takes points, and its tiers are
+// core's to set.
 
 // Core signs each job; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -40,36 +41,20 @@ describe('loyalty assignments and tiers', () => {
   it('raises owners to the tier and keeps a higher one', async () => {
     const org = 'org-ar4';
     const client = clientAs(org);
-    const wallet = await walletIn(client, { tiers: [{ name: 'Silver' }, { name: 'Gold' }] });
-    const [silver, gold] = wallet.tiers;
-    const [fresh, inSilver, inGold] = customersIn(org, 3);
+    const program = await addProgram(org, { tiers: tiersOf('Silver', 'Gold') });
+    const [silver, gold] = program.tiers;
+    const [fresh, inSilver, inGold] = customersIn(org, 3).map(ownerOf);
 
-    const holding = async (ownerId: string, tier: string | undefined) => {
-      const account = await client.loyaltyAccounts.adjust({
-        ownerType: 'customer',
-        ownerId,
-        walletId: wallet.id,
-        points: 1,
-        description: 'Start',
-      });
-
-      await client.loyaltyAccounts.setTier({
-        id: account.id,
-        walletId: wallet.id,
-        tier: tier ?? null,
-      });
-    };
-
-    await holding(inSilver?.id ?? '', silver?.key);
-    await holding(inGold?.id ?? '', gold?.key);
+    await setTierByHand(org, inSilver ?? ownerOf({ id: '' }), program.id, silver?.key ?? '');
+    await setTierByHand(org, inGold ?? ownerOf({ id: '' }), program.id, gold?.key ?? '');
 
     const { id } = await client.loyaltyAssignments.create({
       title: 'Silver for all',
       ownerType: 'customer',
       audience: 'owners',
-      ownerIds: [fresh?.id ?? '', inSilver?.id ?? '', inGold?.id ?? ''],
+      ownerIds: [fresh?.ownerId ?? '', inSilver?.ownerId ?? '', inGold?.ownerId ?? ''],
       reward: 'tier',
-      walletId: wallet.id,
+      programId: program.id,
       tier: silver?.key ?? null,
     });
 
@@ -78,56 +63,49 @@ describe('loyalty assignments and tiers', () => {
 
     const awards = await awardsOf(client, id);
 
-    expect(awards.find((award) => award.ownerId === fresh?.id)).toMatchObject({
+    expect(awards.find((award) => award.ownerId === fresh?.ownerId)).toMatchObject({
       status: 'awarded',
       tier: silver?.key,
     });
-    expect(reasonOf(awards, inSilver?.id ?? '')).toBe('Already in Silver');
-    expect(reasonOf(awards, inGold?.id ?? '')).toBe('Keeps the higher tier Gold');
-    expect(await balanceOf(client, fresh?.id ?? '', wallet.id)).toMatchObject({
-      tier: silver?.key,
-    });
-    expect(await balanceOf(client, inGold?.id ?? '', wallet.id)).toMatchObject({
-      tier: gold?.key,
-    });
-
-    const raised = (await eventsOf(org)).filter(
-      (event) => event.type === LOYALTY_EVENTS.tierChanged && event.subjectId === fresh?.id,
-    );
-
-    // The timeline names the assignment, as it does for points.
-    expect(raised.map((event) => event.summary)).toEqual([
-      `moved ${wallet.name} tier up from no tier to Silver (Silver for all)`,
-    ]);
+    expect(reasonOf(awards, inSilver?.ownerId ?? '')).toBe('Already in Silver');
+    expect(reasonOf(awards, inGold?.ownerId ?? '')).toBe('Keeps the higher tier Gold');
+    expect(balanceIn(org, fresh ?? ownerOf({ id: '' }), program.id).tier).toBe(silver?.key);
+    expect(balanceIn(org, inGold ?? ownerOf({ id: '' }), program.id).tier).toBe(gold?.key);
   });
 
-  it('raises the tiers of a wallet whose tiers follow earned points, once its points are given', async () => {
-    const org = 'org-ar8';
+  it('gives points into a programme whose tiers follow points earned, and no tier', async () => {
+    const org = 'org-ar10';
     const client = clientAs(org);
 
-    const wallet = await walletIn(client, {
+    const program = await addProgram(org, {
       tiers: [
-        { name: 'Member', threshold: null },
-        { name: 'Silver', threshold: 200 },
-        { name: 'Gold', threshold: 1_000 },
+        { key: 'member', name: 'Member', minPoints: 0 },
+        { key: 'gold', name: 'Gold', minPoints: 400 },
       ],
-      tierMeasure: 'earned',
     });
 
-    const silver = wallet.tiers.find((tier) => tier.name === 'Silver');
     const customers = customersIn(org, 2);
     const segment = segmentOf(org, customers);
-    const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
+    const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, program.id));
 
     await client.loyaltyAssignments.activate({ id });
     await drain(app, org);
 
+    // Core raised them by its thresholds.
     for (const customer of customers) {
-      expect(await balanceOf(client, customer.id, wallet.id)).toEqual({
-        balance: 500,
-        pending: 0,
-        tier: silver?.key,
-      });
+      expect(balanceIn(org, ownerOf(customer), program.id)).toEqual({ balance: 500, tier: 'gold' });
     }
+
+    await expect(
+      client.loyaltyAssignments.create({
+        title: 'Gold for all',
+        ownerType: 'customer',
+        audience: 'segment',
+        segmentId: segment.id,
+        reward: 'tier',
+        programId: program.id,
+        tier: 'gold',
+      }),
+    ).rejects.toThrow('tiers follow the points owners earn');
   });
 });

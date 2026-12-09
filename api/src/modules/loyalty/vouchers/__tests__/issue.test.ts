@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { LOYALTY_EVENTS, LOYALTY_TIMELINE } from '#/loyalty-manifest.ts';
+import { LOYALTY_EVENTS } from '#/loyalty-manifest.ts';
 import { auditOf, clientAs, eventsOf } from '#/test/client.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
 import {
   atTime,
   customerIn,
@@ -70,20 +69,10 @@ describe('giving vouchers', () => {
     expect(await auditOf(org)).toContain('sales.voucher.issued');
   });
 
-  it('tells the owner’s loyalty account when they have one, else the owner alone', async () => {
+  it('tells core on each owner, whose timeline shows it', async () => {
     const org = 'org-vi2';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
     const [ann, bat] = [customerIn(org, 'Ann'), customerIn(org, 'Bat')];
-
-    const account = await client.loyaltyAccounts.adjust({
-      ownerType: 'customer',
-      ownerId: ann.id,
-      walletId: wallet.id,
-      points: 5,
-      description: 'Welcome',
-    });
-
     const campaign = await client.voucherCampaigns.create(discountCampaign());
     const { issued } = await issueTo(client, campaign.id, [ann.id, bat.id]);
 
@@ -93,8 +82,8 @@ describe('giving vouchers', () => {
 
     expect(events).toHaveLength(2);
     expect(events.find((event) => event.subjectId === ann.id)).toMatchObject({
-      entityType: LOYALTY_TIMELINE,
-      entityId: account.id,
+      entityType: null,
+      entityId: null,
       summary: 'gave voucher Birthday',
       payload: { campaignId: campaign.id, campaignTitle: 'Birthday', voucherType: 'discount' },
     });

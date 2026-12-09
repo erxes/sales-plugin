@@ -39,7 +39,7 @@ interface EarnBreakdownItem {
 }
 
 export interface EarnContext {
-  /** Money per point of the wallet. */
+  /** Money per point: the campaign's, else the programme's point value. */
   ratio: number;
   pointValue: number;
   tier: string | null;
@@ -58,9 +58,7 @@ export type ScoreSkip =
   | { reason: 'conditions-not-met'; rows: { name: string; unmet: EarnCondition }[] }
   | { reason: 'no-amount'; amountSource: EarnTable['amountSource'] }
   | { reason: 'rounded-to-zero' }
-  /** Spendable only after the next reset, which would clear it first. */
-  | { reason: 'held-past-reset'; availableAt: string; resetsAt: string }
-  /** The wallet lets only a segment's members earn. */
+  /** The campaign lets only a segment's members earn. */
   | { reason: 'not-eligible' };
 
 export const hasProducts = (scope: ProductScope | null | undefined) =>
@@ -114,7 +112,7 @@ const valueFor = (row: EarnRow, tier: string | null) => {
   return own === undefined ? undefined : { value: own, column };
 };
 
-/** Rows count money; the wallet's rate turns it into points. */
+/** Rows count money; the programme's rate turns it into points. */
 const rowPoints = (row: EarnRow, value: number, amount: number, ratio: number) => {
   if (row.kind === 'bonus' && row.valueType === 'fixed') return value;
 
@@ -126,13 +124,9 @@ const rowPoints = (row: EarnRow, value: number, amount: number, ratio: number) =
 const capped = (value: number, cap: number | null) =>
   cap !== null && cap >= 0 ? Math.min(value, cap) : value;
 
-const round = (value: number, rounding: EarnTable['rounding']) => {
-  if (rounding === 'floor') return Math.floor(value);
-
-  if (rounding === 'round') return Math.round(value);
-
-  return roundPoints(value);
-};
+/** Points are whole: the table's total is rounded down, or to the nearest. */
+const round = (value: number, rounding: EarnTable['rounding']) =>
+  rounding === 'round' ? Math.round(value) : Math.floor(roundPoints(value));
 
 const selectedRows = (table: EarnTable, rowKeys?: string[] | null) =>
   table.rows.filter((row) => !rowKeys?.length || rowKeys.includes(row.key));
@@ -310,7 +304,7 @@ export const normalizeEarnTable = (
 export const previewEarnTable = (
   table: Omit<EarnTable, 'rows'> & { rows: EarnRowInput[] },
   amount: number,
-  wallet: { currencyRatio: number; pointValue: number; tiers: { key: string; name: string }[] },
+  program: { moneyPerPoint: number; pointValue: number; tiers: { key: string; name: string }[] },
 ) => {
   const normalized = normalizeEarnTable({
     ...table,
@@ -323,12 +317,12 @@ export const previewEarnTable = (
       })),
   });
 
-  return [{ key: null, name: null }, ...wallet.tiers].map(({ key, name }) => ({
+  return [{ key: null, name: null }, ...program.tiers].map(({ key, name }) => ({
     tierKey: key,
     tierName: name,
     ...evaluateEarnTable(normalized, {
-      ratio: wallet.currencyRatio,
-      pointValue: wallet.pointValue,
+      ratio: program.moneyPerPoint,
+      pointValue: program.pointValue,
       tier: key,
       totalAmount: amount,
       paidAmount: amount,

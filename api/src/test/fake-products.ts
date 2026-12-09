@@ -24,6 +24,30 @@ const assertCategory = (data: Catalog, categoryId: string | null | undefined) =>
   }
 };
 
+/** What a product core makes has before its own fields. */
+const BLANK = {
+  kind: 'goods',
+  status: 'active',
+  shortName: null,
+  code: null,
+  barcode: null,
+  barcodes: [],
+  subUnits: [],
+  categoryId: null,
+  description: null,
+  unit: 'pcs',
+  price: 0,
+  currency: 'MNT',
+  imageIds: [],
+  weightGrams: null,
+  lengthMm: null,
+  widthMm: null,
+  heightMm: null,
+  plugins: ['ecommerce'],
+  values: {},
+  archivedAt: null,
+} satisfies Partial<ProductWithValues>;
+
 /** Core's products: codes are unique, and a category must exist. */
 export const products = (data: Catalog) => ({
   create: async (input: ProductFields & { name: string }) => {
@@ -31,24 +55,8 @@ export const products = (data: Catalog) => ({
     assertCategory(data, input.categoryId);
 
     const product: ProductWithValues = {
+      ...BLANK,
       id: randomUUID(),
-      kind: 'goods',
-      status: 'active',
-      code: null,
-      barcode: null,
-      categoryId: null,
-      description: null,
-      unit: 'pcs',
-      price: 0,
-      currency: 'MNT',
-      imageIds: [],
-      weightGrams: null,
-      lengthMm: null,
-      widthMm: null,
-      heightMm: null,
-      plugins: ['ecommerce'],
-      values: {},
-      archivedAt: null,
       ...input,
       parentId: input.parentId ?? null,
       variantOptions: input.variantOptions ?? {},

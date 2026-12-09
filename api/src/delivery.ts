@@ -16,9 +16,10 @@ import {
   UNIT_EVENTS,
 } from '#/core.ts';
 import { logger } from '#/logger.ts';
-import { LOYALTY_ASSIGN_JOB, LOYALTY_PERIOD_JOB } from '#/loyalty-manifest.ts';
+import { LOYALTY_ASSIGN_JOB, LOYALTY_POINTS_JOB, LOYALTY_REFUND_JOB } from '#/loyalty-manifest.ts';
 import { keepAccountingResponse } from '#/modules/accounting/responses.ts';
 import { forgetDeletedContact } from '#/modules/contacts/deleted.ts';
+import { followMergedContact } from '#/modules/contacts/merged.ts';
 import { applyInvoiceEvent } from '#/modules/deals/invoices.ts';
 import { runEbarimtJob } from '#/modules/ebarimt/jobs.ts';
 import { runRecordJob } from '#/modules/ebarimt/register.ts';
@@ -26,7 +27,8 @@ import { sendCatalogChange } from '#/modules/erkhet/catalog.ts';
 import { runErkhetJob } from '#/modules/erkhet/jobs.ts';
 import { runLeadJob } from '#/modules/leads/jobs.ts';
 import { runAssignJob } from '#/modules/loyalty/assignments/run.ts';
-import { runPeriodJob } from '#/modules/loyalty/runs.ts';
+import { runRefundJob } from '#/modules/loyalty/buying.ts';
+import { runPointsJob } from '#/modules/loyalty/scores/jobs.ts';
 import { runAutoSendJob } from '#/modules/papa/autoSend.ts';
 import { runRefreshJob } from '#/modules/papa/refresh.ts';
 import { productChanged } from '#/modules/pos/client/revision.ts';
@@ -41,7 +43,8 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [ERKHET_JOB, runErkhetJob],
   [EBARIMT_JOB, runEbarimtJob],
   [EBARIMT_RECORD_JOB, runRecordJob],
-  [LOYALTY_PERIOD_JOB, runPeriodJob],
+  [LOYALTY_POINTS_JOB, runPointsJob],
+  [LOYALTY_REFUND_JOB, runRefundJob],
   [LOYALTY_ASSIGN_JOB, runAssignJob],
   [PAPA_SEND_JOB, runAutoSendJob],
   [PAPA_REFRESH_JOB, runRefreshJob],
@@ -107,6 +110,9 @@ export const deliveryRouter = (): Router => {
 
       // A deleted customer or company: deals and POS orders drop the link.
       await forgetDeletedContact(event);
+
+      // Merged customers or companies: what named the others names the kept one.
+      await followMergedContact(event);
 
       // An online invoice paid, refunded or ended: its deal's payment follows.
       if (event.type.startsWith(PAYMENT_EVENTS)) await applyInvoiceEvent(event);

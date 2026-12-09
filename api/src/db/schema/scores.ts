@@ -9,12 +9,11 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { createdAt, emptyTextArray, id, orgId, updatedAt } from '../columns.ts';
+import { createdAt, emptyTextArray, id, money, orgId, updatedAt } from '../columns.ts';
 import { table } from '../table.ts';
-import { loyaltyWallets } from './loyalty.ts';
 import { PROBABILITIES } from './pipelines.ts';
 
-// Score campaigns: how purchases earn points into a wallet, and the deal rules that say at which
+// Score campaigns: how purchases earn points into a programme, and the deal rules that say at which
 // stages deals earn, give back, or set a tier.
 
 /** One tier a purchase of an amount earns, ends inclusive; no `min` or `max`: open on that side. */
@@ -39,7 +38,7 @@ export const SCORE_CAMPAIGN_STATUSES = ['active', 'draft', 'archived'] as const;
 export const EARN_ROW_KINDS = ['base', 'bonus'] as const;
 
 /**
- * How a row's value reads. `percent`: N% of the amount, turned into points by the wallet's
+ * How a row's value reads. `percent`: N% of the amount, turned into points by the campaign's
  * money per point. `multiplier`: on a base row the amount's points times N; on a bonus row the
  * base points times N, of which the base already gave one. `fixed`: N points (bonus rows).
  */
@@ -73,14 +72,13 @@ export interface EarnRow {
 export interface EarnTable {
   /** `paid`: what was paid with money; `total`: the whole purchase. */
   amountSource: 'paid' | 'total';
-  rounding: 'floor' | 'round' | 'none';
+  rounding: 'floor' | 'round';
   rows: EarnRow[];
 }
 
 /**
- * How purchases earn into one wallet: its earning table, and the products that count. Only an
- * active campaign earns; archived ones are kept. The wallet's own spending rules say how its
- * points pay.
+ * How purchases earn into one of core's loyalty programmes: its earning table, and the products
+ * that count. Only an active campaign earns; archived ones are kept.
  */
 export const loyaltyScoreCampaigns = table(
   'loyalty_score_campaigns',
@@ -91,12 +89,16 @@ export const loyaltyScoreCampaigns = table(
     description: text().notNull().default(''),
     order: integer().notNull().default(0),
     status: text({ enum: SCORE_CAMPAIGN_STATUSES }).notNull().default('active'),
-    /** The wallet it earns into; its owner type is the campaign's. */
-    walletId: text().notNull(),
+    /** Core's programme it earns into, one that lists sales. */
+    programId: text().notNull(),
+    /** Every this much money a row counts is one point; null: the programme's point value. */
+    moneyPerPoint: money(),
+    /** Only members of this core segment (a shared view) earn; null lets everyone. */
+    earnSegmentId: text(),
     earnTable: jsonb()
       .$type<EarnTable>()
       .notNull()
-      .default({ amountSource: 'paid', rounding: 'none', rows: [] }),
+      .default({ amountSource: 'paid', rounding: 'floor', rows: [] }),
     /** With a purchase's items, only these products count. */
     restrictions: jsonb()
       .$type<ProductScope>()
@@ -112,11 +114,6 @@ export const loyaltyScoreCampaigns = table(
   (t) => [
     uniqueIndex('sales_loyalty_score_campaigns_org_id_key').on(t.orgId, t.id),
     index('sales_loyalty_score_campaigns_org_order_idx').on(t.orgId, t.order, t.createdAt),
-    foreignKey({
-      columns: [t.orgId, t.walletId],
-      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
-      name: 'sales_loyalty_score_campaigns_wallet_fk',
-    }),
   ],
 );
 
@@ -125,7 +122,7 @@ export const DEAL_RULE_REACHES = ['every_board', 'every_pipeline', 'specific_sta
 
 /**
  * Where deals earn a campaign's points and give them back (`campaignId`), or where they set a
- * wallet's tier by the purchase amount (`walletId` with `bands`). A wider rule names stages by
+ * programme's tier by the purchase amount (`programId` with `bands`). A wider rule names stages by
  * probability, a pipeline's own by id; for one campaign, or for the tier, the narrowest rule
  * reaching a stage decides.
  */
@@ -142,7 +139,8 @@ export const loyaltyDealRules = table(
     refundProbability: text({ enum: PROBABILITIES }),
     refundStageIds: text().array().notNull().default(emptyTextArray),
     campaignId: text(),
-    walletId: text(),
+    /** Core's programme whose tier the rule sets. */
+    programId: text(),
     bands: jsonb().$type<TierBand[]>().notNull().default([]),
     /** A purchase never moves the tier down. */
     onlyUpgrade: boolean().notNull().default(false),
@@ -155,17 +153,12 @@ export const loyaltyDealRules = table(
     index('sales_loyalty_deal_rules_org_created_idx').on(t.orgId, t.createdAt),
     check(
       'sales_loyalty_deal_rules_kind_check',
-      sql`(${t.campaignId} is null) <> (${t.walletId} is null)`,
+      sql`(${t.campaignId} is null) <> (${t.programId} is null)`,
     ),
     foreignKey({
       columns: [t.orgId, t.campaignId],
       foreignColumns: [loyaltyScoreCampaigns.orgId, loyaltyScoreCampaigns.id],
       name: 'sales_loyalty_deal_rules_campaign_fk',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [t.orgId, t.walletId],
-      foreignColumns: [loyaltyWallets.orgId, loyaltyWallets.id],
-      name: 'sales_loyalty_deal_rules_wallet_fk',
     }).onDelete('cascade'),
   ],
 );

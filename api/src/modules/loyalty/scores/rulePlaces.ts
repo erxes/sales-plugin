@@ -20,7 +20,7 @@ type RuleValues = Pick<
   | 'refundProbability'
   | 'refundStageIds'
   | 'campaignId'
-  | 'walletId'
+  | 'programId'
   | 'bands'
   | 'onlyUpgrade'
 > & { id?: string };
@@ -55,7 +55,7 @@ export const pointsRuleValues = (campaignId: string, rule: PointsRuleInput): Rul
     refundProbability: specific ? null : rule.refundProbability,
     refundStageIds: specific ? rule.refundStageIds : [],
     campaignId,
-    walletId: null,
+    programId: null,
     bands: [],
     onlyUpgrade: false,
   };
@@ -68,7 +68,7 @@ export const tierRuleValues = (rule: TierRuleInput): RuleValues => ({
   refundProbability: null,
   refundStageIds: [],
   campaignId: null,
-  walletId: rule.walletId,
+  programId: rule.programId,
   bands: rule.bands,
   onlyUpgrade: rule.onlyUpgrade,
 });

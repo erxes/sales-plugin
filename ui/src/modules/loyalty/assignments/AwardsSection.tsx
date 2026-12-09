@@ -11,7 +11,7 @@ import { orpc } from '~/orpc.ts';
 import { isOneOf } from '@/ebarimt/labels.ts';
 import { tierNameOf } from '@/loyalty/labels.ts';
 import { Owner } from '@/loyalty/Owner.tsx';
-import { useWallets } from '@/loyalty/record/accountRecord.ts';
+import { useProgram } from '@/loyalty/programs.tsx';
 import { useVoucherLabels } from '@/loyalty/vouchers/labels.ts';
 import { VOUCHER_TYPE } from '@/loyalty/vouchers/record/voucherRecord.ts';
 import {
@@ -33,14 +33,14 @@ const VARIANTS = {
 /** What the owner got, or why not; a voucher award shows its voucher (`GivenVoucher`). */
 const useOutcome = (assignment: Assignment) => {
   const { t } = useTranslation('sales');
-  const wallet = (useWallets().data ?? []).find((each) => each.id === assignment.walletId);
+  const program = useProgram(assignment.programId);
 
   return (award: AssignmentAward) => {
     if (award.reason) return award.reason;
 
     if (award.couponCode) return t('award-code', 'Code {{code}}', { code: award.couponCode });
 
-    return award.tier ? tierNameOf(wallet, award.tier) : '';
+    return award.tier ? tierNameOf(program, award.tier) : '';
   };
 };
 

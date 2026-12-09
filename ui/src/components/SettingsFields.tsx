@@ -16,8 +16,8 @@ type Bound<T extends FieldValues, N extends FieldPath<T>> = {
   label: ReactNode;
   /** Read by screen readers only: a row of a list whose columns say what each box is. */
   hideLabel?: boolean;
-  /** A line under the control on what the field does. */
-  description?: string;
+  /** A line under the control on what the field does, or what to do before it can. */
+  description?: ReactNode;
   className?: string;
   /**
    * Laid as a row, as core's Settings › Notifications lays a setting: the label and its hint on

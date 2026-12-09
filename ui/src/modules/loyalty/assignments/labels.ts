@@ -23,6 +23,9 @@ export const ASSIGNMENT_REWARDS = [
   'tier',
 ] as const satisfies Assignment['reward'][];
 
+/** What team members may get: they hold no points or tiers in core's programmes. */
+export const TEAM_REWARDS: Assignment['reward'][] = ['coupon', 'voucher'];
+
 export const ASSIGNMENT_AUDIENCES = [
   'segment',
   'owners',

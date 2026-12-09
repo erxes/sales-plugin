@@ -43,6 +43,7 @@ const useSchema = () => {
       size: whole(t('whole-number', 'A whole number, 1 or more')),
       codeLength: whole(t('whole-number', 'A whole number, 1 or more')),
       usageLimit: whole(t('whole-number', 'A whole number, 1 or more')),
+      buyScore: whole(t('whole-number', 'A whole number, 1 or more')).nullable(),
     })
     .refine((draft) => draft.endDate >= draft.startDate, {
       path: ['endDate'],

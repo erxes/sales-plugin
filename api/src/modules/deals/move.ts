@@ -11,7 +11,8 @@ import { convertLeadsQuietly, queueLeadConversion } from '#/modules/leads/conver
 import { redeemDealCoupon } from '#/modules/loyalty/coupons/deals.ts';
 import { restateDealVouchersQuietly } from '#/modules/loyalty/vouchers/dealRestate.ts';
 import { moveDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
-import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
+import { paymentProgram } from '#/modules/loyalty/scores/pointPayments.ts';
 import { applyPlaces } from '#/modules/places/apply.ts';
 import { assertStageAllows, assertStageExit, stageFor } from '#/modules/pipelines/visibility.ts';
 import { publishCopied, publishStageEntry } from './activity.ts';
@@ -128,7 +129,9 @@ export const copyDeal = async (
       // Made where the original stands now, as its stage history says.
       initialStageId: stage.id,
       payments: Object.fromEntries(
-        Object.entries(deal.payments).filter(([type]) => !paymentWallet(type) && !online.has(type)),
+        Object.entries(deal.payments).filter(
+          ([type]) => !paymentProgram(type) && !online.has(type),
+        ),
       ),
       number: await nextNumber(tx, pipeline.id),
       order: await lastOrder(tx, deal.stageId),
@@ -186,6 +189,8 @@ export const copyDeal = async (
   );
 
   await publishCopied(tx, member, deal, copy);
+  // Where it stands may earn: its own points follow in a job, as a new deal's do.
+  await queueRestate(tx, member.orgId, { targetType: 'deal', targetId: copy.id });
 
   return copy;
 };

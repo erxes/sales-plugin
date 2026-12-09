@@ -17,7 +17,7 @@ const setUp = async (orgId: string) => {
       { type: 'card', title: 'Card' },
       { type: 'transfer', title: 'Transfer', mustCustomer: true },
       { type: 'voucher', title: 'Voucher', notSplit: true },
-      { type: 'wallet', title: 'Wallet', requireCode: true },
+      { type: 'program', title: 'Program', requireCode: true },
       { type: 'qpay', title: 'QPay', online: true },
     ],
   });
@@ -47,26 +47,26 @@ describe('deal payments', () => {
     await expect(pay({ transfer: 10_000 })).rejects.toThrow(
       'Transfer is only for a sale with a customer',
     );
-    await expect(pay({ wallet: 10_000 })).rejects.toThrow("Wallet needs the customer's code");
+    await expect(pay({ program: 10_000 })).rejects.toThrow("Program needs the customer's code");
 
     const customer = addCustomer(orgId, { firstName: 'Ada' });
 
     await client.deals.update({ id: deal.id, customerId: customer.id });
-    await expect(pay({ wallet: 10_000 }, 'someone-else')).rejects.toThrow(
-      "Wallet needs the customer's code",
+    await expect(pay({ program: 10_000 }, 'someone-else')).rejects.toThrow(
+      "Program needs the customer's code",
     );
 
     // Paid nothing, a type is left out; a lower amount needs no code.
-    expect(await pay({ wallet: 10_000, transfer: 20_000, cash: 0 }, customer.id)).toMatchObject({
-      payments: { wallet: 10_000, transfer: 20_000 },
+    expect(await pay({ program: 10_000, transfer: 20_000, cash: 0 }, customer.id)).toMatchObject({
+      payments: { program: 10_000, transfer: 20_000 },
     });
-    expect((await pay({ wallet: 5_000, transfer: 20_000, card: 0 })).payments).toEqual({
-      wallet: 5_000,
+    expect((await pay({ program: 5_000, transfer: 20_000, card: 0 })).payments).toEqual({
+      program: 5_000,
       transfer: 20_000,
     });
 
     // A type that never splits pays alone.
-    await expect(pay({ wallet: 5_000, voucher: 70_000 })).rejects.toThrow(
+    await expect(pay({ program: 5_000, voucher: 70_000 })).rejects.toThrow(
       'Voucher pays alone: take the other payments off',
     );
     await pay({ voucher: 100_000 });
@@ -112,7 +112,7 @@ describe('deal payments', () => {
   it('pays with points only in the deal’s currency', async () => {
     const orgId = 'org-pay3';
     const client = clientAs(orgId);
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, orgId);
     const { deal, points } = await dealIn(client, orgId, campaign);
 
     addRate(orgId, 'USD', 3450);
