@@ -4,6 +4,7 @@ import { publishEvent } from '#/db/core-functions.ts';
 import { queuePosErkhet } from '#/modules/erkhet/hooks.ts';
 import { queueLeadConversion } from '#/modules/leads/convert.ts';
 import { queueAutoSend } from '#/modules/papa/autoSend.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
 import { paidTotal } from '../schemas.ts';
 import { orderEntity } from '../activity.ts';
 import type { PosRef } from './config.ts';
@@ -27,7 +28,7 @@ const changesOf = (order: ClientOrder, before: Before) => ({
 
 /**
  * Publishes what the push did and queues what follows from it, in the order's transaction: the
- * Erkhet document, the buyer's lead conversion and the Papa send. The till issues the order's eBarimt receipts
+ * Erkhet document, the buyer's lead conversion, its loyalty points and the Papa send. The till issues the order's eBarimt receipts
  * and pushes them with it (`receipts.ts`). Returns what to send
  * once it commits.
  */
@@ -74,6 +75,11 @@ export const orderEffects = async (
     if (order.type === 'delivery' && order.status !== 'return') {
       await queueAutoSend(tx, ref.orgId, ref.posId, saved.id);
     }
+  }
+
+  // What it paid with points and earns stands in core once it is paid; a return takes it back.
+  if (changes.paid || changes.returned) {
+    await queueRestate(tx, ref.orgId, { targetType: 'pos_order', targetId: saved.id });
   }
 
   if (changes.returned) {

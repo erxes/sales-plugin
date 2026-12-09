@@ -3,7 +3,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { setContactsDown } from '#/test/fake-core.ts';
-import { balanceOf, walletIn } from '../../__tests__/helpers.ts';
+import { addProgram, loyalty } from '#/test/fake-loyalty.ts';
+import { pointsOf } from '../../__tests__/helpers.ts';
 import { customersIn, drain, pointsTo, segmentOf, tick } from './helpers.ts';
 
 // Core signs each job; here the token `core` stands for a valid signature.
@@ -56,14 +57,14 @@ describe('loyalty assignment schedules', () => {
   it('runs a daily one once a day for the segment’s newcomers, until its end', async () => {
     const org = 'org-asc1';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const [first, second, third] = customersIn(org, 3);
     const segment = segmentOf(org, first ? [first] : []);
 
     clockAt(0);
 
     const { id } = await client.loyaltyAssignments.create(
-      pointsTo(segment.id, wallet.id, {
+      pointsTo(segment.id, program.id, {
         schedule: 'daily',
         endsAt: new Date(start.getTime() + 49 * HOUR),
       }),
@@ -93,23 +94,21 @@ describe('loyalty assignment schedules', () => {
       'Its end date has passed',
     );
 
-    const balances = await Promise.all(
-      [first, second, third].map((customer) => balanceOf(client, customer?.id ?? '', wallet.id)),
-    );
-
-    expect(balances.map((balance) => balance.balance)).toEqual([500, 500, 500]);
+    expect(
+      [first, second, third].map((customer) => pointsOf(org, customer ?? { id: '' }, program.id)),
+    ).toEqual([500, 500, 500]);
   });
 
   it('waits for its time, then runs once', async () => {
     const org = 'org-asc2';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const segment = segmentOf(org, customersIn(org, 2));
 
     clockAt(0);
 
     const { id } = await client.loyaltyAssignments.create(
-      pointsTo(segment.id, wallet.id, { runAt: new Date(start.getTime() + 2 * HOUR) }),
+      pointsTo(segment.id, program.id, { runAt: new Date(start.getTime() + 2 * HOUR) }),
     );
 
     expect(await client.loyaltyAssignments.activate({ id })).toMatchObject({
@@ -125,9 +124,9 @@ describe('loyalty assignment schedules', () => {
   it('ends a run with why when its reward can no longer be given', async () => {
     const org = 'org-asc3';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const segment = segmentOf(org, customersIn(org, 2));
-    const fields = pointsTo(segment.id, wallet.id, { runAt: new Date(start.getTime() + HOUR) });
+    const fields = pointsTo(segment.id, program.id, { runAt: new Date(start.getTime() + HOUR) });
 
     clockAt(0);
 
@@ -135,9 +134,10 @@ describe('loyalty assignment schedules', () => {
     const later = await client.loyaltyAssignments.create(fields);
 
     await client.loyaltyAssignments.activate({ id });
-    await client.loyaltyWallets.archive({ id: wallet.id });
+    // A member archives the programme in core.
+    await loyalty.forOrg(org, { member: 'member-1' }).loyaltyPrograms.archive({ id: program.id });
 
-    const why = `Loyalty wallet "${wallet.name}" is archived`;
+    const why = `Loyalty programme "${program.name}" is archived`;
 
     expect(await tickAt(client, org, id, 2)).toMatchObject([
       { status: 'failed', awarded: 0, error: why },
@@ -149,9 +149,9 @@ describe('loyalty assignment schedules', () => {
   it('carries on once core answers again, and ends the run when its segment is gone', async () => {
     const org = 'org-asc4';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const segment = segmentOf(org, customersIn(org, 2));
-    const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
+    const { id } = await client.loyaltyAssignments.create(pointsTo(segment.id, program.id));
 
     setContactsDown(org, true);
     await client.loyaltyAssignments.activate({ id });
@@ -168,7 +168,7 @@ describe('loyalty assignment schedules', () => {
       { status: 'done', awarded: 2 },
     ]);
 
-    const gone = await client.loyaltyAssignments.create(pointsTo('no-longer-shared', wallet.id));
+    const gone = await client.loyaltyAssignments.create(pointsTo('no-longer-shared', program.id));
 
     await client.loyaltyAssignments.activate({ id: gone.id });
     await drain(app, org);

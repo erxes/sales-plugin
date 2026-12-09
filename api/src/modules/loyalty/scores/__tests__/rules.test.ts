@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs, pipelineWith } from '#/test/client.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addProgram, tiersOf } from '#/test/fake-loyalty.ts';
 import { campaignIn } from './helpers.ts';
 
 // Where deals earn: a campaign saves its points rules with it and shows them by name, beside the
@@ -11,7 +11,7 @@ const refused = (message: string) => ({ code: 'BAD_REQUEST', message });
 describe('where a campaign earns', () => {
   it('saves its deal rules with it, by name, and keeps a saved rule in its place', async () => {
     const client = clientAs('org-ru1');
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, 'org-ru1');
     const { board, pipeline, stages } = await pipelineWith(client, ['New', 'Won', 'Lost']);
     const [, won = '', lost = ''] = stages.map((stage) => stage.id);
 
@@ -29,7 +29,7 @@ describe('where a campaign earns', () => {
       {
         ...atWon,
         campaignId: campaign.id,
-        walletId: null,
+        programId: null,
         earnProbability: null,
         boardName: board.name,
         pipelineName: 'Pipeline',
@@ -69,7 +69,7 @@ describe('where a campaign earns', () => {
 
   it('refuses rules that name stages elsewhere, or reach one place twice', async () => {
     const client = clientAs('org-ru2');
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, 'org-ru2');
     const { board, pipeline, stages } = await pipelineWith(client, ['New', 'Won', 'Lost']);
     const other = await pipelineWith(client, ['Open', 'Won']);
     const [, won = '', lost = ''] = stages.map((stage) => stage.id);
@@ -105,7 +105,7 @@ describe('where a campaign earns', () => {
 
   it('names the POS that earn it', async () => {
     const client = clientAs('org-ru3');
-    const { campaign } = await campaignIn(client);
+    const { campaign } = await campaignIn(client, 'org-ru3');
 
     await client.pos.create({ name: 'Front till', earnCampaignId: campaign.id });
 
@@ -120,11 +120,12 @@ describe('tier rules', () => {
   it('save on their own, leaving campaigns’ rules alone', async () => {
     const client = clientAs('org-ru4');
 
-    const { wallet, campaign } = await campaignIn(
+    const { program, campaign } = await campaignIn(
       client,
+      'org-ru4',
       10,
       {},
-      { tiers: [{ name: 'Silver' }, { name: 'Gold' }] },
+      { tiers: tiersOf('Silver', 'Gold') },
     );
 
     const { board, pipeline, stages } = await pipelineWith(client, ['New', 'Won']);
@@ -141,30 +142,29 @@ describe('tier rules', () => {
         {
           ...place,
           earnStageIds: [won],
-          walletId: wallet.id,
-          bands: [{ tier: wallet.tiers[1]?.key ?? '', min: 10_000, max: null }],
+          programId: program.id,
+          bands: [{ tier: program.tiers[1]?.key ?? '', min: 10_000, max: null }],
         },
       ],
     });
 
-    expect(tiers).toMatchObject([{ walletId: wallet.id, earnStageNames: ['Won'] }]);
+    expect(tiers).toMatchObject([{ programId: program.id, earnStageNames: ['Won'] }]);
 
     await client.loyaltyDealRules.saveTiers({ rules: [] });
 
     expect(await client.loyaltyDealRules.list()).toMatchObject([
-      { campaignId: campaign.id, walletId: null },
+      { campaignId: campaign.id, programId: null },
     ]);
   });
 
-  it('refuse a wallet whose tiers follow purchases over time', async () => {
+  it('refuse a programme whose tiers follow the points owners earn', async () => {
     const client = clientAs('org-ru5');
 
-    const wallet = await walletIn(client, {
+    const program = await addProgram('org-ru5', {
       name: 'Status',
-      tierMeasure: 'spent',
       tiers: [
-        { name: 'Silver', threshold: 0 },
-        { name: 'Gold', threshold: 1_000_000 },
+        { key: 'silver', name: 'Silver', minPoints: 0 },
+        { key: 'gold', name: 'Gold', minPoints: 1000 },
       ],
     });
 
@@ -174,13 +174,13 @@ describe('tier rules', () => {
           {
             reach: 'every_board',
             earnProbability: 'won',
-            walletId: wallet.id,
-            bands: [{ tier: wallet.tiers[0]?.key ?? '', min: 0, max: null }],
+            programId: program.id,
+            bands: [{ tier: 'silver', min: 0, max: null }],
           },
         ],
       }),
     ).rejects.toMatchObject(
-      refused('"Status" tiers follow purchases over time, so deals and orders can’t set them'),
+      refused('"Status" tiers follow the points owners earn, so sales can’t set them'),
     );
   });
 });

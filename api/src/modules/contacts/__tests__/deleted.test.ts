@@ -9,13 +9,23 @@ import {
 import { startApp } from '#/test/app.ts';
 import { clientAs, pipelineWith } from '#/test/client.ts';
 import { addCompany, addCustomer, addProduct, removeContact } from '#/test/fake-core.ts';
+import { balanceIn, givePoints, movesIn } from '#/test/fake-loyalty.ts';
+import { deliverQueued } from '#/test/jobs.ts';
+import { movesOf, ownerOf, pointsOf } from '../../loyalty/__tests__/helpers.ts';
+import { campaignIn, dealIn } from '../../loyalty/scores/__tests__/helpers.ts';
 
-// Core signs events; here the token `core` stands for a valid signature.
+// Core signs its jobs and events; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof Sdk>();
+  const contract = await import('@erxes/core-contract');
 
   return {
     ...sdk,
+    verifyCoreJob: async (authorization: string | undefined, body: string) => {
+      if (authorization !== 'Bearer core') throw new Error('invalid signature');
+
+      return contract.PluginJobDelivery.parse(JSON.parse(body));
+    },
     verifyCoreEvent: async (authorization: string | undefined | null, body: string) => {
       if (authorization !== 'Bearer core') throw new Error('invalid signature');
 
@@ -27,6 +37,8 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 const app = await startApp();
 
 afterAll(app.close);
+
+const pointsJobs = (orgId: string) => deliverQueued(app, orgId, 'loyalty.points');
 
 const paidOrder = (id: string, buyer: { buyerType: string; buyerId: string }) => ({
   id,
@@ -142,6 +154,94 @@ describe('a customer or company core deleted', () => {
     await expect(client.deals.move({ id: deal.id, stageId: won })).resolves.toMatchObject({
       stageId: won,
     });
+  });
+
+  it('keeps what the deleted customer paid and earned on a deal theirs, not its company’s', async () => {
+    const org = 'org-gone-points';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, won, customer, points } = await dealIn(client, org, campaign);
+    const company = addCompany(org, 'Stays LLC');
+    const companyOwner = { ownerType: 'company' as const, ownerId: company.id };
+
+    await givePoints(org, ownerOf(customer), program.id, 150);
+    await client.deals.update({
+      id: deal.id,
+      companyId: company.id,
+      payments: { [points]: 10_000, cash: 10_000 },
+    });
+    await client.deals.move({ id: deal.id, stageId: won });
+    await pointsJobs(org);
+
+    // 100 points paid ₮10_000; 10% of the ₮10_000 paid in cash earned 10.
+    expect(pointsOf(org, customer, program.id)).toBe(60);
+
+    removeContact(org, 'customer', customer.id);
+    await deliverEvent(app, org, 'core.customer.deleted', { subjectId: customer.id });
+
+    // The company holds no points, and an edit that changes no payment saves.
+    await expect(client.deals.update({ id: deal.id, name: 'Renewal' })).resolves.toMatchObject({
+      name: 'Renewal',
+      customerId: null,
+      companyId: company.id,
+    });
+    await pointsJobs(org);
+
+    // Holding points, the company still pays and earns nothing of the deal's.
+    await givePoints(org, companyOwner, program.id, 150);
+    await client.deals.update({ id: deal.id, name: 'Renewal 2026' });
+    await pointsJobs(org);
+
+    expect(balanceIn(org, companyOwner, program.id).balance).toBe(150);
+    expect(movesIn(org, companyOwner)).toEqual([['adjust', 150]]);
+    expect(movesOf(org, customer)).toEqual([
+      ['adjust', 150],
+      ['spend', -100],
+      ['earn', 10],
+    ]);
+
+    const loyalty = await client.loyaltyPoints.ofDeal({ dealId: deal.id });
+
+    expect(loyalty.owner).toEqual(ownerOf(customer));
+    expect(
+      loyalty.standing
+        .toSorted((a, b) => a.kind.localeCompare(b.kind))
+        .map((row) => [row.kind, row.ownerId, row.points]),
+    ).toEqual([
+      ['earn', customer.id, 10],
+      ['spend', customer.id, 100],
+    ]);
+  });
+
+  it('saves a deal the deleted customer alone paid for with points, but takes no more', async () => {
+    const org = 'org-gone-alone';
+    const client = clientAs(org);
+    const { program, campaign } = await campaignIn(client, org);
+    const { deal, customer, points } = await dealIn(client, org, campaign);
+
+    await givePoints(org, ownerOf(customer), program.id, 150);
+    await client.deals.update({ id: deal.id, payments: { [points]: 10_000, cash: 10_000 } });
+
+    removeContact(org, 'customer', customer.id);
+    await deliverEvent(app, org, 'core.customer.deleted', { subjectId: customer.id });
+
+    await expect(client.deals.update({ id: deal.id, name: 'Renewal' })).resolves.toMatchObject({
+      name: 'Renewal',
+      customerId: null,
+      payments: { [points]: 10_000, cash: 10_000 },
+    });
+    await expect(
+      client.deals.update({ id: deal.id, payments: { [points]: 15_000, cash: 5_000 } }),
+    ).rejects.toThrow('Attach a customer or company to pay with points');
+    await pointsJobs(org);
+
+    expect(movesOf(org, customer)).toEqual([
+      ['adjust', 150],
+      ['spend', -100],
+    ]);
+    expect((await client.loyaltyPoints.ofDeal({ dealId: deal.id })).owner).toEqual(
+      ownerOf(customer),
+    );
   });
 
   it('drops only the deleted company', async () => {

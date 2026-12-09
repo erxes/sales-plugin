@@ -207,8 +207,9 @@ describe('a voucher’s panel', () => {
     });
     await panel();
     await vi.waitFor(() => expect(button('Cancel voucher')).toBeDefined());
+    // The product's name comes in its own query, after the voucher.
+    await vi.waitFor(() => expect(text()).toContain('2 × Coffee free'));
 
-    expect(text()).toContain('2 × Coffee free');
     expect(text()).toContain('1 / 2');
     expect(button('Mark used')).toBeUndefined();
     expect(button('Voucher actions')).toBeUndefined();

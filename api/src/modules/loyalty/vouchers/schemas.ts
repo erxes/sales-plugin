@@ -45,8 +45,8 @@ const campaignFields = {
   validityUnit: z.enum(VALIDITY_UNITS).default('month'),
   /** Points an owner pays for one voucher; null: not for sale. */
   buyScore: z.int().min(1).max(1_000_000_000).nullable().default(null),
-  /** The wallet whose points buy a voucher; needed with `buyScore`. */
-  buyWalletId: Id.nullable().default(null),
+  /** The programme whose points buy a voucher; needed with `buyScore`. */
+  buyProgramId: Id.nullable().default(null),
 };
 
 export const VoucherCampaignInput = z.object(campaignFields);
@@ -73,7 +73,7 @@ export const VoucherCampaignUpdate = z
     validityCount: z.int().min(1).max(1000).nullable(),
     validityUnit: z.enum(VALIDITY_UNITS),
     buyScore: z.int().min(1).max(1_000_000_000).nullable(),
-    buyWalletId: Id.nullable(),
+    buyProgramId: Id.nullable(),
   })
   .partial()
   .extend({ id: Id });

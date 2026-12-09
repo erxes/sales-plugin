@@ -1,12 +1,13 @@
-import { viaMember } from '#/modules/loyalty/events.ts';
-import { spendOrderPoints, syncOrderPoints } from '#/modules/loyalty/scores/selling.ts';
 import { ORPCError } from '@orpc/server';
 import { and, asc, count, desc, eq, isNotNull, max, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { EVENTS, permission } from '#/core.ts';
 import { audit, publishEvent } from '#/db/core-functions.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
-import { reads, readsCore, writes } from '#/orpc.ts';
+import { PointOwner } from '#/modules/loyalty/schemas.ts';
+import { payingPoints, payPointsFirst } from '#/modules/loyalty/scores/paying.ts';
+import { programAmounts } from '#/modules/loyalty/scores/pointPayments.ts';
+import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { columnsOf, CountedPage, CursorPage, found, Id } from '#/modules/shared.ts';
 import { orderEntity } from './activity.ts';
 import { orderConditions } from './filters.ts';
@@ -212,67 +213,98 @@ const products = readsCore(view)
   .output(CountedPage(ProductSale))
   .handler(({ input, context: { member, inOrg } }) => productSales(member, inOrg, input));
 
-/** Records how a paid order was really paid; the parts must add up to its total. */
-const changePayments = writes(permission('pos_order.change_payments'))
+/** Money each programme's points pay among an order's paid amounts. */
+const pointsByProgram = (paid: Payments['paidAmounts']) =>
+  programAmounts(paid.map(({ type, amount }) => [type, amount] as const));
+
+/**
+ * Records how a paid order was really paid; the parts must add up to its total. Points it pays
+ * with stand in core before it saves, so payments core refuses never save; what it earns
+ * follows in a job.
+ */
+const changePayments = callsCore(permission('pos_order.change_payments'))
   .route({
     summary: 'Change how a paid POS order was paid; the parts must add up to its total',
   })
   .input(Payments.extend({ id: Id }))
   .output(PosOrder)
-  .handler(async ({ input: { id, ...payments }, context: { tx, member, afterCommit } }) => {
-    const order = one(
-      await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),
+  .handler(({ input: { id, ...payments }, context: { member, inOrg } }) => {
+    const target = { targetType: 'pos_order' as const, targetId: id };
+
+    return payingPoints(member.orgId, target, (guarded) =>
+      inOrg(async (tx) => {
+        const order = one(
+          await tx.select(orderColumns).from(posOrders).where(eq(posOrders.id, id)).for('update'),
+        );
+
+        if (order.status === 'return') {
+          throw new ORPCError('CONFLICT', { message: 'This order was returned' });
+        }
+
+        if (paidTotal(payments) !== order.totalAmount) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: `The payments add up to ${paidTotal(payments)}, not the order's ${order.totalAmount}`,
+          });
+        }
+
+        // The buyer, a customer or company, pays more with their own points, as a deal's does.
+        // What a buyer core deleted since paid stays paid.
+        const before = pointsByProgram(order.paidAmounts);
+
+        const paysMore = [...pointsByProgram(payments.paidAmounts)].some(
+          ([programId, amount]) => amount > (before.get(programId) ?? 0),
+        );
+
+        const buyer = PointOwner.safeParse({ ownerType: order.buyerType, ownerId: order.buyerId });
+
+        if (paysMore && !buyer.success) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'Attach a customer or company to pay with points',
+          });
+        }
+
+        const updated = one(
+          await tx
+            .update(posOrders)
+            .set(payments)
+            .where(eq(posOrders.id, id))
+            .returning(orderColumns),
+        );
+
+        await publishEvent(tx, {
+          ...orderEntity(id),
+          type: EVENTS.posOrderPaymentsChanged,
+          payload: {
+            orderId: id,
+            number: order.number,
+            cashAmount: payments.cashAmount,
+            mobileAmount: payments.mobileAmount,
+            totalAmount: order.totalAmount,
+          },
+          summary: `Payments of POS order ${order.number} changed`,
+          actorUserId: member.userId,
+          agentKeyId: member.agentKeyId,
+        });
+        await audit(tx, member.userId, {
+          action: 'pos_order.payments_changed',
+          targetType: 'pos_order',
+          targetId: id,
+          label: order.number,
+          changes: {
+            before: {
+              cashAmount: order.cashAmount,
+              mobileAmount: order.mobileAmount,
+              paidAmounts: order.paidAmounts,
+            },
+            after: payments,
+          },
+        });
+
+        await payPointsFirst(tx, member.orgId, target, guarded);
+
+        return updated;
+      }),
     );
-
-    if (order.status === 'return') {
-      throw new ORPCError('CONFLICT', { message: 'This order was returned' });
-    }
-
-    if (paidTotal(payments) !== order.totalAmount) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `The payments add up to ${paidTotal(payments)}, not the order's ${order.totalAmount}`,
-      });
-    }
-
-    const updated = one(
-      await tx.update(posOrders).set(payments).where(eq(posOrders.id, id)).returning(orderColumns),
-    );
-
-    // Paying with points is checked here, so payments the rules refuse never save; what the
-    // order earns follows the money it paid.
-    await spendOrderPoints(tx, member.orgId, id, viaMember(member));
-    afterCommit(() => syncOrderPoints(member.orgId, id));
-
-    await publishEvent(tx, {
-      ...orderEntity(id),
-      type: EVENTS.posOrderPaymentsChanged,
-      payload: {
-        orderId: id,
-        number: order.number,
-        cashAmount: payments.cashAmount,
-        mobileAmount: payments.mobileAmount,
-        totalAmount: order.totalAmount,
-      },
-      summary: `Payments of POS order ${order.number} changed`,
-      actorUserId: member.userId,
-      agentKeyId: member.agentKeyId,
-    });
-    await audit(tx, member.userId, {
-      action: 'pos_order.payments_changed',
-      targetType: 'pos_order',
-      targetId: id,
-      label: order.number,
-      changes: {
-        before: {
-          cashAmount: order.cashAmount,
-          mobileAmount: order.mobileAmount,
-          paidAmounts: order.paidAmounts,
-        },
-        after: payments,
-      },
-    });
-
-    return updated;
   });
 
 export const posOrderProcedures = {

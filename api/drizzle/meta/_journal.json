@@ -222,8 +222,15 @@
     {
       "idx": 31,
       "version": "7",
-      "when": 1796807192597,
-      "tag": "0031_sale_tax_info",
+      "when": 1796707249978,
+      "tag": "0031_loyalty_on_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796813677199,
+      "tag": "0032_sale_tax_info",
       "breakpoints": true
     }
   ]

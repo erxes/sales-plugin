@@ -9,7 +9,7 @@ import { till } from './till.ts';
 const server = startSalesApi();
 
 /** A POS whose customers may pay with their points. */
-const POS = { paymentTypes: [{ type: POINTS.type, title: 'Points', walletId: POINTS.walletId }] };
+const POS = { paymentTypes: [{ type: POINTS.type, title: 'Points', programId: POINTS.programId }] };
 
 // Bold buys two lattes and a tea (2,100,000); their 120 points pay up to 1,200,000 of it.
 const sale = {
@@ -56,7 +56,7 @@ describe('paying with points', () => {
       api.orders.addPayment({ id: order.id, paidAmounts: points(800_000) }),
     ).rejects.toThrow('Not enough points');
 
-    // Each check is of all the order would pay with the wallet.
+    // Each check is of all the order would pay with the programme.
     expect(spending.checks.map((check) => check.amount)).toEqual([500_000, 1_300_000]);
     expect((await api.orders.detail({ id: order.id })).paidAmounts).toEqual(points(500_000));
   });

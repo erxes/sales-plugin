@@ -100,8 +100,8 @@ const ReturnForm = ({ order, onDone }: { order: Order; onDone: () => void }) => 
   const back = useReturn(onDone);
   const reason = form.formState.errors.description?.message;
 
-  const walletTypes = new Set(
-    config.pos.paymentTypes.filter((type) => type.walletId).map((type) => type.type),
+  const pointTypes = new Set(
+    config.pos.paymentTypes.filter((type) => type.programId).map((type) => type.type),
   );
 
   const submit = ({ cashAmount, amounts: typed, description }: Values) =>
@@ -138,7 +138,7 @@ const ReturnForm = ({ order, onDone }: { order: Order; onDone: () => void }) => 
               icon={IconCreditCard}
               label={paymentLabel(config, type)}
               htmlFor={`return-${type}`}
-              hint={walletTypes.has(type) ? 'Оноо хэтэвчинд нь буцна' : undefined}
+              hint={pointTypes.has(type) ? 'Оноо хөтөлбөрт нь буцна' : undefined}
             >
               <Input
                 id={`return-${type}`}
@@ -146,7 +146,7 @@ const ReturnForm = ({ order, onDone }: { order: Order; onDone: () => void }) => 
                 inputMode="decimal"
                 min={0}
                 step="any"
-                readOnly={walletTypes.has(type)}
+                readOnly={pointTypes.has(type)}
                 className="tabular-nums"
                 {...form.register(`amounts.${index}.amount`)}
               />

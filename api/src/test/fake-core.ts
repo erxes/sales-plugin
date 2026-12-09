@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { blankCustomer } from './fake-customer.ts';
 import { productCategories } from './fake-categories.ts';
 import { fakeEbarimt } from './fake-ebarimt.ts';
+import { loyalty, loyaltyOf } from './fake-loyalty.ts';
 import { fakePayments } from './fake-payments.ts';
 import { fakeExchangeRates } from './fake-rates.ts';
 import { type ProductFields, productFieldsOf, products, renameFieldOf } from './fake-products.ts';
@@ -187,6 +188,7 @@ export const fakeCore = {
       exchangeRates: fakeExchangeRates(orgId),
       dataValues: fakeDataValues(orgId),
       dataFields: productFieldsOf(data),
+      ...loyaltyOf(orgId),
       users: {
         list: async ({ search = '', limit }: { search?: string; limit?: number }) => {
           assertListLimit(limit);
@@ -218,6 +220,23 @@ export const fakeCore = {
   signal: async () => ({ ok: true as const }),
 };
 
+/**
+ * Merges customers or companies in core, as a member merging them there would: the others are
+ * gone, and their points move to the kept one. Core then tells plugins with
+ * `core.<type>.merged`, which a test delivers.
+ */
+export const mergeContacts = (
+  orgId: string,
+  type: 'customer' | 'company',
+  keepId: string,
+  otherIds: string[],
+) => {
+  for (const mergedId of otherIds) {
+    loyalty.merge(orgId, { ownerType: type, keepId, mergedId });
+    removeContact(orgId, type, mergedId);
+  }
+};
+
 /** Puts a customer in core, as if someone had added it there. */
 export const addCustomer = (orgId: string, fields: Partial<Customer>) => {
   const customer = blankCustomer(fields);
@@ -247,6 +266,8 @@ export const removeContact = (orgId: string, type: 'customer' | 'company', id: s
 
   if (type === 'customer') data.customers.delete(id);
   else data.companies.delete(id);
+
+  loyalty.unknownOwner(orgId, { ownerType: type, ownerId: id });
 };
 
 /** Puts a company in core; `code` is its registration number. */

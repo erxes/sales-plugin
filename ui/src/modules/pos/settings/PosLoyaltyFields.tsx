@@ -4,27 +4,38 @@ import { Picker } from '~/components/Picker.tsx';
 import { FieldGrid, SettingField, SwitchSetting } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useOrgCurrency } from '~/lib/people.ts';
-import { useCampaignOptions, useTierWalletOptions } from '@/loyalty/scores/labels.ts';
+import { useCampaignOptions } from '@/loyalty/scores/labels.ts';
 import { BandsEditor } from '@/loyalty/scores/settings/BandsEditor.tsx';
+import { NoProgramHint, setsTiers, useProgramOptions } from '@/loyalty/programs.tsx';
 import type { PosValues } from './posDraft.ts';
 
-/** The wallet and amount bands a paid order sets the buyer's tier by. */
-const TierFields = ({ walletId }: { walletId: string }) => {
+/**
+ * The programme and amount bands a paid order sets the buyer's tier by: one of core's programmes
+ * whose tiers have no minimum points, so sales sets them.
+ */
+const TierFields = ({ programId }: { programId: string }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
-  const wallets = useTierWalletOptions();
+  const programs = useProgramOptions(setsTiers);
   const currency = useOrgCurrency() ?? '';
 
   return (
     <>
       <FieldGrid>
-        <SettingField control={control} name="earnTier.walletId" label={t('wallet', 'Wallet')}>
+        <SettingField
+          control={control}
+          name="earnTier.programId"
+          label={t('program', 'Programme')}
+          description={programs.none ? <NoProgramHint tiers /> : undefined}
+        >
           {(field) => (
             <Picker
               variant="outline"
               className="w-full"
-              label={t('wallet', 'Wallet')}
-              options={wallets}
+              label={t('program', 'Programme')}
+              loading={programs.loading}
+              disabled={programs.none}
+              options={programs.options}
               value={field.value}
               onChange={(value) => field.onChange(value ?? '')}
             />
@@ -44,7 +55,7 @@ const TierFields = ({ walletId }: { walletId: string }) => {
       >
         {(field) => (
           <BandsEditor
-            walletId={walletId}
+            programId={programId}
             currency={currency}
             value={field.value ?? []}
             onChange={field.onChange}
@@ -60,7 +71,7 @@ export const PosLoyaltyFields = () => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
   const campaigns = useCampaignOptions();
-  const wallets = useTierWalletOptions();
+  const programs = useProgramOptions(setsTiers).options;
   const earnTier = useWatch({ control, name: 'earnTier' });
 
   return (
@@ -95,10 +106,10 @@ export const PosLoyaltyFields = () => {
         toggle={{
           isOn: (value) => Boolean(value),
           valueOf: (on) =>
-            on ? { walletId: wallets[0]?.value ?? '', bands: [], onlyUpgrade: true } : null,
+            on ? { programId: programs[0]?.value ?? '', bands: [], onlyUpgrade: true } : null,
         }}
       />
-      {earnTier && <TierFields walletId={earnTier.walletId} />}
+      {earnTier && <TierFields programId={earnTier.programId} />}
     </SettingsSection>
   );
 };

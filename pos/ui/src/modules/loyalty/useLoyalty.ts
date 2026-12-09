@@ -6,20 +6,20 @@ import { orpc } from '@/lib/orpc';
 import { buyerAtom } from '@/store/order.store';
 
 /**
- * The buyer's loyalty account from erxes: none without a buyer, an account, or the internet. Like
- * the earn preview, it is asked again after a failure, so a blip doesn't leave the row empty.
+ * The buyer's points in erxes' programmes: none without a buyer or the internet. Like the earn
+ * preview, it is asked again after a failure, so a blip doesn't leave the row empty.
  */
-export const useLoyaltyAccount = () => {
+export const usePointBalances = () => {
   const buyer = useAtomValue(buyerAtom);
 
   const { data, isLoading } = useQuery({
-    ...orpc.loyalty.account.queryOptions({
+    ...orpc.loyalty.points.queryOptions({
       input: { ownerType: buyer?.kind ?? 'customer', ownerId: buyer?.id ?? '' },
     }),
     enabled: Boolean(buyer),
   });
 
-  return { account: buyer ? (data ?? null) : null, loading: Boolean(buyer) && isLoading };
+  return { balances: buyer ? (data?.balances ?? []) : [], loading: Boolean(buyer) && isLoading };
 };
 
 /** What paying for the cart would earn the buyer, once the cart settles; none when the POS earns nothing. */

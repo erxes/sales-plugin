@@ -18,7 +18,7 @@ export type CampaignDraft = RestrictionsDraft & {
   kind: CouponCampaign['kind'];
   value: number | null;
   buyScore: number | null;
-  buyWalletId: string | null;
+  buyProgramId: string | null;
   /** One code everyone types, instead of generated ones. */
   oneCode: boolean;
   staticCode: string;
@@ -46,7 +46,7 @@ export const CAMPAIGN_FIELD_TABS: Record<
   kind: 'discount',
   value: 'discount',
   buyScore: 'discount',
-  buyWalletId: 'discount',
+  buyProgramId: 'discount',
   minimumSpend: 'restrictions',
   maximumSpend: 'restrictions',
   scope: 'restrictions',
@@ -78,7 +78,7 @@ export const campaignDraftOf = (campaign: CouponCampaign | undefined, currency: 
     value:
       campaign?.kind === 'amount' ? toMain(campaign.value, currency) : (campaign?.value ?? null),
     buyScore: campaign?.buyScore ?? null,
-    buyWalletId: campaign?.buyWalletId ?? null,
+    buyProgramId: campaign?.buyProgramId ?? null,
     ...restrictionsDraftOf(campaign?.restrictions, currency),
     oneCode: Boolean(rule?.staticCode),
     staticCode: rule?.staticCode ?? '',
@@ -104,7 +104,7 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): Campaig
   kind: draft.kind,
   value: (draft.kind === 'amount' ? toSmallest(draft.value, currency) : draft.value) ?? 0,
   buyScore: draft.buyScore,
-  buyWalletId: draft.buyScore === null ? null : draft.buyWalletId,
+  buyProgramId: draft.buyScore === null ? null : draft.buyProgramId,
   restrictions: restrictionsInputOf(draft, currency),
   codeRule: {
     staticCode: draft.oneCode ? draft.staticCode : null,

@@ -36,9 +36,13 @@ const useSchema = () => {
 
   return z.object({
     title: z.string().trim().min(1, t('title-needed', 'A title is needed')),
-    walletId: z
-      .string(t('wallet-needed', 'Pick a wallet'))
-      .min(1, t('wallet-needed', 'Pick a wallet')),
+    programId: z
+      .string(t('program-needed', 'Pick a programme'))
+      .min(1, t('program-needed', 'Pick a programme')),
+    moneyPerPoint: z
+      .number()
+      .positive(t('money-per-point-above-zero', 'More than zero, or empty'))
+      .nullable(),
     rows: z.array(
       z.object({ name: z.string().trim().min(1, t('name-needed', 'A name is needed')) }),
     ),

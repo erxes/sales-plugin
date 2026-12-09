@@ -9,7 +9,7 @@ import {
   stages,
   VISIBILITIES,
 } from '#/db/schema/pipelines.ts';
-import { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
+import { paymentProgram } from '#/modules/loyalty/scores/pointPayments.ts';
 import { Color, Id, Ids, Name } from '#/modules/shared.ts';
 
 export const Pipeline = createSelectSchema(pipelines).omit({ orgId: true });
@@ -63,24 +63,24 @@ export const StageChanges = z
 
 export type StageInput = z.infer<typeof StageInput>;
 
-/** A way to pay as a member saves it: a code and a title unless it pays with a wallet's points. */
+/** A way to pay as a member saves it: a code and a title unless it pays with a programme's points. */
 export const PaymentTypeInput = PaymentType.refine(
-  (payment) => Boolean(payment.walletId || payment.type),
+  (payment) => Boolean(payment.programId || payment.type),
   {
     message: 'Give the payment type a code',
     path: ['type'],
   },
 )
-  .refine((payment) => Boolean(payment.walletId || payment.title), {
+  .refine((payment) => Boolean(payment.programId || payment.title), {
     message: 'Give the payment type a title',
     path: ['title'],
   })
-  .refine((payment) => Boolean(payment.walletId) || !paymentWallet(payment.type), {
-    message: 'Codes starting with loyalty_ belong to wallets',
+  .refine((payment) => Boolean(payment.programId) || !paymentProgram(payment.type), {
+    message: 'Codes starting with loyalty_ belong to loyalty programmes',
     path: ['type'],
   })
   .refine(
-    (payment) => !(payment.online && payment.walletId),
+    (payment) => !(payment.online && payment.programId),
     'A type pays online or with points, not both',
   );
 

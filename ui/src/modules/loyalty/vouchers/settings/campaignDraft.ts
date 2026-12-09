@@ -29,7 +29,7 @@ export type CampaignDraft = RestrictionsDraft & {
   validityCount: number | null;
   validityUnit: VoucherCampaign['validityUnit'];
   buyScore: number | null;
-  buyWalletId: string | null;
+  buyProgramId: string | null;
 };
 
 /** The tab of the campaign's page each field is on. */
@@ -56,7 +56,7 @@ export const CAMPAIGN_FIELD_TABS: Record<
   validityCount: 'limits',
   validityUnit: 'limits',
   buyScore: 'buy',
-  buyWalletId: 'buy',
+  buyProgramId: 'buy',
 };
 
 /** The form's values for a campaign, or a blank discount campaign giving from now on. */
@@ -86,7 +86,7 @@ export const campaignDraftOf = (
   validityCount: campaign?.validityCount ?? null,
   validityUnit: campaign?.validityUnit ?? 'month',
   buyScore: campaign?.buyScore ?? null,
-  buyWalletId: campaign?.buyWalletId ?? null,
+  buyProgramId: campaign?.buyProgramId ?? null,
 });
 
 /**
@@ -111,5 +111,5 @@ export const campaignInputOf = (draft: CampaignDraft, currency: string): Voucher
   validityCount: draft.validityCount,
   validityUnit: draft.validityUnit,
   buyScore: draft.buyScore,
-  buyWalletId: draft.buyScore === null ? null : draft.buyWalletId,
+  buyProgramId: draft.buyScore === null ? null : draft.buyProgramId,
 });

@@ -27,7 +27,7 @@ export const countingOf = (cover: Cover, currency: string): Counting => ({
 export const typesOf = (config: Config, cover: Cover) => [
   ...new Set([
     'cash',
-    ...config.pos.paymentTypes.filter((one) => one.type && !one.walletId).map((one) => one.type),
+    ...config.pos.paymentTypes.filter((one) => one.type && !one.programId).map((one) => one.type),
     ...cover.details.map((detail) => detail.paidType),
   ]),
 ];

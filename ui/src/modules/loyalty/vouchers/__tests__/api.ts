@@ -86,7 +86,7 @@ export const campaignOf = (fields: Partial<VoucherCampaign> = {}): VoucherCampai
   validityCount: null,
   validityUnit: 'month',
   buyScore: null,
-  buyWalletId: null,
+  buyProgramId: null,
   createdBy: 'user-1',
   updatedBy: null,
   createdAt: now,

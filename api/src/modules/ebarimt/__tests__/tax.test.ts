@@ -66,28 +66,31 @@ describe('a deal receipt’s taxes', () => {
     });
   });
 
-  it('charges no VAT on a config that charges none, whatever its percent', async () => {
-    const { client, open, paid, phone } = await setUp('org-r3-novat');
+  it('charges no VAT or city tax that core’s config turns off, whatever percent it keeps', async () => {
+    const { client, open, paid, phone } = await setUp('org-r8');
 
-    addEbarimtConfig('org-r3-novat', {
+    // The organisation's default from now on: a merchant outside VAT and city tax.
+    addEbarimtConfig('org-r8', {
       posApiUrl: posApi.url,
       isDefault: true,
       hasVat: false,
       vatPercent: 10,
+      hasCityTax: false,
+      cityTaxPercent: 2,
     });
 
     const deal = await client.deals.create({
       stageId: open,
-      name: 'No VAT',
+      name: 'Outside VAT',
       lines: [{ productId: phone.id, quantity: 1 }],
     });
 
     await client.deals.move({ id: deal.id, stageId: paid });
 
     expect((await client.ebarimt.receipts({ contentId: deal.id })).items).toMatchObject([
-      { status: 'success', totalAmount: 110_000, totalVat: 0 },
+      { status: 'success', totalAmount: 110_000, totalVat: 0, totalCityTax: 0 },
     ]);
-    expect(posApi.puts.at(-1)).toMatchObject({ totalVAT: 0, receipts: [{ totalVAT: 0 }] });
+    expect(posApi.puts.at(-1)).toMatchObject({ totalAmount: 1100, totalVAT: 0, totalCityTax: 0 });
   });
 
   it('sells a core product group as one line, when both are taxed alike', async () => {

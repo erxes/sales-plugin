@@ -7,7 +7,6 @@ import {
 } from '@erxes/core-contract';
 import { z } from 'zod';
 import { RULE_KINDS, TAX_TYPES } from '#/db/schema/ebarimt.ts';
-import { AccountDetail } from '#/modules/loyalty/schemas.ts';
 import { EbarimtTaxpayer, OfferedGateway } from '#/modules/payments/schemas.ts';
 import { Pos, PosProductGroup, PosSlot } from '../schemas.ts';
 
@@ -136,24 +135,18 @@ export const ReopenedAnswer = z.object({ ok: z.boolean() });
 /** `GET /pos-client/ping`: erxes can serve the till now; a 503 while core doesn't answer. */
 export const PosPing = z.object({ ok: z.boolean() });
 
-const WireBalance = AccountDetail.shape.balances.element
-  .pick({
-    walletId: true,
-    walletName: true,
-    balance: true,
-    pending: true,
-    tierName: true,
-    archived: true,
-    expiringSoon: true,
-  })
-  .extend({ expiringAt: When.nullable() });
-
-/** `POST /pos-client/loyalty/owner`: the buyer's account and each wallet's balance; null: none. */
-export const PosLoyaltyAccount = z.object({
-  account: AccountDetail.pick({ status: true })
-    .extend({ balances: z.array(WireBalance) })
-    .nullable(),
+/** One programme's balance as core holds it: the points, the tier's name, the next to expire. */
+const WireBalance = z.object({
+  programId: z.string(),
+  programName: z.string(),
+  balance: z.number(),
+  tierName: z.string().nullable(),
+  expiringSoon: z.number(),
+  expiringAt: When.nullable(),
 });
+
+/** `POST /pos-client/loyalty/owner`: the buyer's balance in each of core's programmes for sales. */
+export const PosLoyaltyAccount = z.object({ balances: z.array(WireBalance) });
 
 /** A customer or company as the till lists it. */
 export const PosBuyer = z.object({
@@ -198,10 +191,10 @@ export {
   SpendLimit as PosSpendLimitAnswer,
 } from '#/modules/loyalty/scores/schemas.ts';
 
-/** The wallet a payment type pays from (`loyalty_<walletId>`); null: it pays with money. */
-export { paymentWallet } from '#/modules/loyalty/scores/pointPayments.ts';
+/** The programme a payment type pays from (`loyalty_<programId>`); null: it pays with money. */
+export { paymentProgram } from '#/modules/loyalty/scores/pointPayments.ts';
 
-export { Owner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
+export { PointOwner as LoyaltyOwner } from '#/modules/loyalty/schemas.ts';
 
 export {
   PosCheck,

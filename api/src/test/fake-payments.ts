@@ -71,6 +71,7 @@ export const fakePayments = (orgId: string) => ({
       gatewayId: input.gatewayId ?? 'gateway-test',
       method: 'gateway',
       methodSplit: null,
+      // Sales records what points pay on its own deals and orders: none of an invoice.
       pointsAmount: null,
       source: 'sales',
       referenceType: input.referenceType,

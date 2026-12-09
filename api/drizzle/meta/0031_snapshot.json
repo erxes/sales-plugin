@@ -1,5 +1,5 @@
 {
-  "id": "8bb281c5-7141-4ae1-8bbd-bf3f582ad05a",
+  "id": "e9228b24-c4a8-41d0-817a-5e2faa9702ea",
   "prevId": "68c32e11-348c-46f8-88a7-c0a8604636f5",
   "version": "7",
   "dialect": "postgresql",
@@ -438,15 +438,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "wallet_id": {
-          "name": "wallet_id",
+        "program_id": {
+          "name": "program_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
         "points": {
           "name": "points",
-          "type": "numeric(18, 4)",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -565,21 +565,6 @@
         }
       },
       "foreignKeys": {
-        "sales_loyalty_assignments_wallet_fk": {
-          "name": "sales_loyalty_assignments_wallet_fk",
-          "tableFrom": "sales_loyalty_assignments",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "sales_loyalty_assignments_coupon_campaign_fk": {
           "name": "sales_loyalty_assignments_coupon_campaign_fk",
           "tableFrom": "sales_loyalty_assignments",
@@ -621,7 +606,7 @@
         },
         "sales_loyalty_assignments_reward_check": {
           "name": "sales_loyalty_assignments_reward_check",
-          "value": "(\"sales_loyalty_assignments\".\"reward\" = 'points' and \"sales_loyalty_assignments\".\"wallet_id\" is not null and \"sales_loyalty_assignments\".\"points\" > 0)\n        or (\"sales_loyalty_assignments\".\"reward\" = 'coupon' and \"sales_loyalty_assignments\".\"coupon_campaign_id\" is not null)\n        or (\"sales_loyalty_assignments\".\"reward\" = 'voucher' and \"sales_loyalty_assignments\".\"voucher_campaign_id\" is not null)\n        or (\"sales_loyalty_assignments\".\"reward\" = 'tier' and \"sales_loyalty_assignments\".\"wallet_id\" is not null and \"sales_loyalty_assignments\".\"tier\" is not null)"
+          "value": "(\"sales_loyalty_assignments\".\"reward\" = 'points' and \"sales_loyalty_assignments\".\"program_id\" is not null and \"sales_loyalty_assignments\".\"points\" > 0)\n        or (\"sales_loyalty_assignments\".\"reward\" = 'coupon' and \"sales_loyalty_assignments\".\"coupon_campaign_id\" is not null)\n        or (\"sales_loyalty_assignments\".\"reward\" = 'voucher' and \"sales_loyalty_assignments\".\"voucher_campaign_id\" is not null)\n        or (\"sales_loyalty_assignments\".\"reward\" = 'tier' and \"sales_loyalty_assignments\".\"program_id\" is not null and \"sales_loyalty_assignments\".\"tier\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -673,6 +658,111 @@
           ]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sales_contact_merges": {
+      "name": "sales_contact_merges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_type": {
+          "name": "contact_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "merged_id": {
+          "name": "merged_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kept_id": {
+          "name": "kept_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {
+        "sales_contact_merges_org_merged_key": {
+          "name": "sales_contact_merges_org_merged_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "merged_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_contact_merges_org_kept_idx": {
+          "name": "sales_contact_merges_org_kept_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kept_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -762,8 +852,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "buy_wallet_id": {
-          "name": "buy_wallet_id",
+        "buy_program_id": {
+          "name": "buy_program_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -839,23 +929,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "sales_loyalty_coupon_campaigns_buy_wallet_fk": {
-          "name": "sales_loyalty_coupon_campaigns_buy_wallet_fk",
-          "tableFrom": "sales_loyalty_coupon_campaigns",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "buy_wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1777,12 +1851,6 @@
           "notNull": true,
           "default": 0
         },
-        "tax_info": {
-          "name": "tax_info",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2200,12 +2268,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "tax_info": {
-          "name": "tax_info",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "archived_at": {
           "name": "archived_at",
@@ -3908,8 +3970,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.sales_loyalty_accounts": {
-      "name": "sales_loyalty_accounts",
+    "public.sales_loyalty_sale_points": {
+      "name": "sales_loyalty_sale_points",
       "schema": "",
       "columns": {
         "id": {
@@ -3924,8 +3986,32 @@
           "primaryKey": false,
           "notNull": true
         },
-        "number": {
-          "name": "number",
+        "target_type": {
+          "name": "target_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ref": {
+          "name": "ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -3942,37 +4028,31 @@
           "primaryKey": false,
           "notNull": true
         },
-        "status": {
-          "name": "status",
-          "type": "text",
+        "points": {
+          "name": "points",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": "'active'"
+          "default": 0
         },
-        "frozen_at": {
-          "name": "frozen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "frozen_by": {
-          "name": "frozen_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "frozen_reason": {
-          "name": "frozen_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
-          "default": "clock_timestamp()"
+          "default": 0
+        },
+        "basis": {
+          "name": "basis",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tier": {
+          "name": "tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -3983,8 +4063,8 @@
         }
       },
       "indexes": {
-        "sales_loyalty_accounts_org_id_key": {
-          "name": "sales_loyalty_accounts_org_id_key",
+        "sales_loyalty_sale_points_org_key": {
+          "name": "sales_loyalty_sale_points_org_key",
           "columns": [
             {
               "expression": "org_id",
@@ -3993,43 +4073,25 @@
               "nulls": "last"
             },
             {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_accounts_org_number_key": {
-          "name": "sales_loyalty_accounts_org_number_key",
-          "columns": [
-            {
-              "expression": "org_id",
+              "expression": "target_type",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "number",
+              "expression": "target_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_accounts_org_owner_key": {
-          "name": "sales_loyalty_accounts_org_owner_key",
-          "columns": [
+            },
             {
-              "expression": "org_id",
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ref",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4052,8 +4114,8 @@
           "method": "btree",
           "with": {}
         },
-        "sales_loyalty_accounts_org_created_idx": {
-          "name": "sales_loyalty_accounts_org_created_idx",
+        "sales_loyalty_sale_points_org_owner_idx": {
+          "name": "sales_loyalty_sale_points_org_owner_idx",
           "columns": [
             {
               "expression": "org_id",
@@ -4062,1212 +4124,25 @@
               "nulls": "last"
             },
             {
-              "expression": "created_at",
+              "expression": "owner_type",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_loyalty_balances": {
-      "name": "sales_loyalty_balances",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "wallet_id": {
-          "name": "wallet_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "balance": {
-          "name": "balance",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "pending": {
-          "name": "pending",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tier": {
-          "name": "tier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tier_since": {
-          "name": "tier_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reset_at": {
-          "name": "reset_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sales_loyalty_balances_org_account_wallet_key": {
-          "name": "sales_loyalty_balances_org_account_wallet_key",
-          "columns": [
-            {
-              "expression": "org_id",
+              "expression": "owner_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "account_id",
+              "expression": "kind",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "wallet_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_balances_org_wallet_idx": {
-          "name": "sales_loyalty_balances_org_wallet_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "wallet_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tier",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_loyalty_balances_account_fk": {
-          "name": "sales_loyalty_balances_account_fk",
-          "tableFrom": "sales_loyalty_balances",
-          "tableTo": "sales_loyalty_accounts",
-          "columnsFrom": [
-            "org_id",
-            "account_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_loyalty_balances_wallet_fk": {
-          "name": "sales_loyalty_balances_wallet_fk",
-          "tableFrom": "sales_loyalty_balances",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_loyalty_entries": {
-      "name": "sales_loyalty_entries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "wallet_id": {
-          "name": "wallet_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "points": {
-          "name": "points",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "balance_before": {
-          "name": "balance_before",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_entry_id": {
-          "name": "source_entry_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replaced_by_entry_id": {
-          "name": "replaced_by_entry_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lot_dates_from": {
-          "name": "lot_dates_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "breakdown": {
-          "name": "breakdown",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_type": {
-          "name": "via_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_id": {
-          "name": "via_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_name": {
-          "name": "via_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        }
-      },
-      "indexes": {
-        "sales_loyalty_entries_org_id_key": {
-          "name": "sales_loyalty_entries_org_id_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_entries_org_account_idx": {
-          "name": "sales_loyalty_entries_org_account_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "wallet_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_entries_org_target_idx": {
-          "name": "sales_loyalty_entries_org_target_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_entries_org_source_idx": {
-          "name": "sales_loyalty_entries_org_source_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source_entry_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_loyalty_entries_account_fk": {
-          "name": "sales_loyalty_entries_account_fk",
-          "tableFrom": "sales_loyalty_entries",
-          "tableTo": "sales_loyalty_accounts",
-          "columnsFrom": [
-            "org_id",
-            "account_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_loyalty_entries_wallet_fk": {
-          "name": "sales_loyalty_entries_wallet_fk",
-          "tableFrom": "sales_loyalty_entries",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_loyalty_lots": {
-      "name": "sales_loyalty_lots",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "wallet_id": {
-          "name": "wallet_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entry_id": {
-          "name": "entry_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "remaining": {
-          "name": "remaining",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "available_at": {
-          "name": "available_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        }
-      },
-      "indexes": {
-        "sales_loyalty_lots_org_balance_idx": {
-          "name": "sales_loyalty_lots_org_balance_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "wallet_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"sales_loyalty_lots\".\"status\" <> 'closed'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_lots_org_available_idx": {
-          "name": "sales_loyalty_lots_org_available_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "available_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"sales_loyalty_lots\".\"status\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_lots_org_expires_idx": {
-          "name": "sales_loyalty_lots_org_expires_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"sales_loyalty_lots\".\"status\" = 'available'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_lots_org_entry_idx": {
-          "name": "sales_loyalty_lots_org_entry_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entry_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_loyalty_lots_account_fk": {
-          "name": "sales_loyalty_lots_account_fk",
-          "tableFrom": "sales_loyalty_lots",
-          "tableTo": "sales_loyalty_accounts",
-          "columnsFrom": [
-            "org_id",
-            "account_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_loyalty_lots_wallet_fk": {
-          "name": "sales_loyalty_lots_wallet_fk",
-          "tableFrom": "sales_loyalty_lots",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_loyalty_period_runs": {
-      "name": "sales_loyalty_period_runs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'running'"
-        },
-        "batches": {
-          "name": "batches",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "released": {
-          "name": "released",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "expired": {
-          "name": "expired",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "reset": {
-          "name": "reset",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "failed": {
-          "name": "failed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "sales_loyalty_period_runs_org_started_idx": {
-          "name": "sales_loyalty_period_runs_org_started_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "started_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_loyalty_tier_logs": {
-      "name": "sales_loyalty_tier_logs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "wallet_id": {
-          "name": "wallet_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_tier": {
-          "name": "from_tier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_tier": {
-          "name": "to_tier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "direction": {
-          "name": "direction",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_type": {
-          "name": "via_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_id": {
-          "name": "via_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_name": {
-          "name": "via_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_name": {
-          "name": "target_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        }
-      },
-      "indexes": {
-        "sales_loyalty_tier_logs_org_account_idx": {
-          "name": "sales_loyalty_tier_logs_org_account_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_tier_logs_org_target_idx": {
-          "name": "sales_loyalty_tier_logs_org_target_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_loyalty_tier_logs_account_fk": {
-          "name": "sales_loyalty_tier_logs_account_fk",
-          "tableFrom": "sales_loyalty_tier_logs",
-          "tableTo": "sales_loyalty_accounts",
-          "columnsFrom": [
-            "org_id",
-            "account_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_loyalty_tier_logs_wallet_fk": {
-          "name": "sales_loyalty_tier_logs_wallet_fk",
-          "tableFrom": "sales_loyalty_tier_logs",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_loyalty_wallets": {
-      "name": "sales_loyalty_wallets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "frozen_blocks": {
-          "name": "frozen_blocks",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'spending'"
-        },
-        "tiers": {
-          "name": "tiers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "reset_period": {
-          "name": "reset_period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'never'"
-        },
-        "reset_tier_to": {
-          "name": "reset_tier_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'keep'"
-        },
-        "reset_since": {
-          "name": "reset_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reset_last_boundary": {
-          "name": "reset_last_boundary",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expiry_mode": {
-          "name": "expiry_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'none'"
-        },
-        "expiry_months": {
-          "name": "expiry_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_days": {
-          "name": "pending_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "currency_ratio": {
-          "name": "currency_ratio",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "point_value": {
-          "name": "point_value",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "earn_segment_id": {
-          "name": "earn_segment_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spend_rules": {
-          "name": "spend_rules",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"minBalance\":null,\"maxShare\":null,\"step\":null}'::jsonb"
-        },
-        "tier_measure": {
-          "name": "tier_measure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tier_window": {
-          "name": "tier_window",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'lifetime'"
-        },
-        "tier_window_months": {
-          "name": "tier_window_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tier_counts_from": {
-          "name": "tier_counts_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tier_only_up": {
-          "name": "tier_only_up",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sales_loyalty_wallets_org_id_key": {
-          "name": "sales_loyalty_wallets_org_id_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_loyalty_wallets_org_created_idx": {
-          "name": "sales_loyalty_wallets_org_created_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
+              "expression": "ref",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7067,12 +5942,6 @@
           "notNull": true,
           "default": 0
         },
-        "tax_info": {
-          "name": "tax_info",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7336,12 +6205,6 @@
         "accounting_response": {
           "name": "accounting_response",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tax_info": {
-          "name": "tax_info",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -8957,8 +7820,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "wallet_id": {
-          "name": "wallet_id",
+        "program_id": {
+          "name": "program_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -9042,21 +7905,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "sales_loyalty_deal_rules_wallet_fk": {
-          "name": "sales_loyalty_deal_rules_wallet_fk",
-          "tableFrom": "sales_loyalty_deal_rules",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9065,7 +7913,7 @@
       "checkConstraints": {
         "sales_loyalty_deal_rules_kind_check": {
           "name": "sales_loyalty_deal_rules_kind_check",
-          "value": "(\"sales_loyalty_deal_rules\".\"campaign_id\" is null) <> (\"sales_loyalty_deal_rules\".\"wallet_id\" is null)"
+          "value": "(\"sales_loyalty_deal_rules\".\"campaign_id\" is null) <> (\"sales_loyalty_deal_rules\".\"program_id\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -9113,18 +7961,30 @@
           "notNull": true,
           "default": "'active'"
         },
-        "wallet_id": {
-          "name": "wallet_id",
+        "program_id": {
+          "name": "program_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "money_per_point": {
+          "name": "money_per_point",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "earn_segment_id": {
+          "name": "earn_segment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "earn_table": {
           "name": "earn_table",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"amountSource\":\"paid\",\"rounding\":\"none\",\"rows\":[]}'::jsonb"
+          "default": "'{\"amountSource\":\"paid\",\"rounding\":\"floor\",\"rows\":[]}'::jsonb"
         },
         "restrictions": {
           "name": "restrictions",
@@ -9217,23 +8077,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "sales_loyalty_score_campaigns_wallet_fk": {
-          "name": "sales_loyalty_score_campaigns_wallet_fk",
-          "tableFrom": "sales_loyalty_score_campaigns",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -9590,8 +8434,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "buy_wallet_id": {
-          "name": "buy_wallet_id",
+        "buy_program_id": {
+          "name": "buy_program_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -9667,23 +8511,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "sales_loyalty_voucher_campaigns_buy_wallet_fk": {
-          "name": "sales_loyalty_voucher_campaigns_buy_wallet_fk",
-          "tableFrom": "sales_loyalty_voucher_campaigns",
-          "tableTo": "sales_loyalty_wallets",
-          "columnsFrom": [
-            "org_id",
-            "buy_wallet_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

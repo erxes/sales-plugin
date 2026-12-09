@@ -33,14 +33,15 @@ export const AssignmentFields = Audience.extend({
   title: Name,
   description: z.string().trim().max(2000).default(''),
   reward: z.enum(ASSIGNMENT_REWARDS),
-  /** The wallet a points or tier reward goes into. */
-  walletId: Id.nullable().default(null),
-  points: z.number().positive('Points must be more than zero').max(1e9).nullable().default(null),
+  /** The programme a points or tier reward goes into. */
+  programId: Id.nullable().default(null),
+  /** Whole points, as core's programmes hold them. */
+  points: z.int().min(1, 'Points must be more than zero').max(1e9).nullable().default(null),
   /** The campaign whose new code each owner gets. */
   couponCampaignId: Id.nullable().default(null),
   /** The campaign whose new voucher each owner gets. */
   voucherCampaignId: Id.nullable().default(null),
-  /** The tier's key in the wallet. */
+  /** The tier's key in the programme. */
   tier: z.string().trim().min(1).max(64).nullable().default(null),
   schedule: z.enum(ASSIGNMENT_SCHEDULES).default('once'),
   /** The first run waits until then; null: it runs once made active. */
@@ -86,7 +87,7 @@ export const AssignmentAward = createSelectSchema(loyaltyAssignmentAwards)
 export const OwnerAward = AssignmentAward.extend({
   title: z.string(),
   reward: z.enum(ASSIGNMENT_REWARDS),
-  walletId: z.string().nullable(),
+  programId: z.string().nullable(),
   points: z.number().nullable(),
 });
 

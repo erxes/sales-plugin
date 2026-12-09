@@ -1,49 +1,59 @@
-import { ORPCError } from '@orpc/server';
-import { and, eq, sql } from 'drizzle-orm';
-import type { Tx } from '#/db/client.ts';
-import { loyaltyEntries } from '#/db/schema/loyalty.ts';
+import { passCoreError } from '@erxes/plugin-sdk';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import { core } from '#/core.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import { type EarnBasis, loyaltySalePoints } from '#/db/schema/loyalty.ts';
 import { coveredProducts } from '#/modules/loyalty/coupons/check.ts';
-import { runInOrg } from '#/orpc.ts';
-import { mayEarn } from '../eligibility.ts';
-import type { Via } from '../events.ts';
-import { applyScoreChange } from '../ledger.ts';
-import { nextPeriodStart, pendingUntil } from '../periods.ts';
-import type { Owner, Wallet } from '../schemas.ts';
-import { settleTarget, standing, standingEntry } from '../targets.ts';
-import { activeCampaign, type Campaign, ownerBalance } from './campaigns.service.ts';
+import { liveProgram, type Program, salesPrograms } from '../programs.ts';
+import type { PointOwner } from '../schemas.ts';
+import { ownerTier } from '../tiers.ts';
+import { activeCampaign, type Campaign } from './campaigns.service.ts';
 import { evaluateEarnTable, explainEmptyEarn, hasProducts, type ScoreSkip } from './earnTable.ts';
 import type { Purchase } from './schemas.ts';
+import type { Target } from './standing.ts';
 
-// Earning under a campaign's table. What needs core (which products a scope covers, who may
-// earn) is asked before the transaction (`prepareEarn`); the rest reads and writes in it, and a
-// preview runs the very same evaluation, so it can never disagree with what is given.
-
-/** The deal or POS order a purchase is, which keeps one standing entry per campaign. */
-export interface EarnTarget {
-  targetType: 'deal' | 'pos_order';
-  targetId: string;
-}
+// What a purchase earns under a campaign's table. What needs core (the programme, the owner's
+// tier, which products a scope covers, who may earn) is asked first (`prepareCampaignEarn`); the
+// rest reads in a transaction. A preview runs the very same evaluation, so it never disagrees with
+// what a record earns.
 
 export interface EarnRequest {
   campaignId: string;
-  owner: Owner;
+  owner: PointOwner;
   purchase: Purchase;
   /** The rows to use; none: every row. */
   rowKeys?: string[] | null;
-  /** None: points given on their own, each time (an automation without a sale). */
-  target: EarnTarget | null;
+  /** None: points given on their own (an automation without a sale). */
+  target: Target | null;
+  /** What the record first earned with under the campaign: kept, so it earns what it earned. */
+  basis?: EarnBasis | null;
 }
 
-/**
- * What core says about the purchase: the items the campaign's restrictions let count, the items
- * each row's products allow, and whether the wallet lets the owner earn. Call it outside a
- * transaction.
- */
-export const prepareEarn = async (orgId: string, request: EarnRequest) => {
-  const { campaign, wallet } = await runInOrg(orgId, (tx) =>
-    activeCampaign(tx, request.campaignId, request.owner),
-  );
+/** Whether the owner may earn: everyone, or the members of the campaign's segment. */
+const inSegment = async (orgId: string, campaign: Campaign, owner: PointOwner) => {
+  if (!campaign.earnSegmentId) return true;
 
+  const { recordIds } = await core
+    .forOrg(orgId)
+    .views.matches({ viewId: campaign.earnSegmentId, recordIds: [owner.ownerId] })
+    .catch(passCoreError('segments'));
+
+  return recordIds.includes(owner.ownerId);
+};
+
+/**
+ * What core says about the purchase under the campaign (`activeCampaign`): its programme and the
+ * owner's tier in it, the items the campaign's restrictions let count, the items each row's
+ * products allow, and whether the owner is in the campaign's segment. `programs` saves asking
+ * core for them again. It reads nothing of sales.
+ */
+export const prepareCampaignEarn = async (
+  orgId: string,
+  campaign: Campaign,
+  request: EarnRequest,
+  programs?: Program[],
+) => {
+  const program = liveProgram(programs ?? (await salesPrograms(orgId)), campaign.programId);
   const productIds = request.purchase.items.map((item) => item.productId);
   const scoped = productIds.length > 0;
 
@@ -55,8 +65,15 @@ export const prepareEarn = async (orgId: string, request: EarnRequest) => {
     ),
   );
 
+  // A purchase that earned before keeps the tier and segment it earned with: neither a tier its
+  // own purchase reached since nor a segment the owner left changes what it earned.
+  const basis = request.basis;
+
   return {
-    eligible: await mayEarn(orgId, wallet, request.owner),
+    campaign,
+    program,
+    tier: basis ? basis.tier : await ownerTier(orgId, program, request.owner),
+    eligible: basis ? basis.eligible : await inSegment(orgId, campaign, request.owner),
     allowed:
       scoped && hasProducts(campaign.restrictions)
         ? await coveredProducts(orgId, campaign.restrictions, productIds)
@@ -65,27 +82,34 @@ export const prepareEarn = async (orgId: string, request: EarnRequest) => {
   };
 };
 
-export type Prepared = Awaited<ReturnType<typeof prepareEarn>>;
+/** `prepareCampaignEarn` for the request's campaign, read first. Call it outside a transaction. */
+export const prepareEarn = async (orgId: string, request: EarnRequest, programs?: Program[]) =>
+  prepareCampaignEarn(
+    orgId,
+    await withOrg(orgId, (tx) => activeCampaign(tx, request.campaignId)),
+    request,
+    programs,
+  );
 
-/** No earning from this campaign is standing on another record. */
-const isFirstPurchase = async (
-  tx: Tx,
-  campaignId: string,
-  owner: Owner,
-  target: EarnTarget | null,
-) => {
+export type Prepared = Awaited<ReturnType<typeof prepareCampaignEarn>>;
+
+/** No other record of the owner earns under the campaign. */
+const isFirstPurchase = async (tx: Tx, request: EarnRequest) => {
+  const p = loyaltySalePoints;
+  const target = request.target;
+
   const [earlier] = await tx
-    .select({ id: loyaltyEntries.id })
-    .from(loyaltyEntries)
+    .select({ id: p.id })
+    .from(p)
     .where(
       and(
-        eq(loyaltyEntries.campaignId, campaignId),
-        eq(loyaltyEntries.ownerType, owner.ownerType),
-        eq(loyaltyEntries.ownerId, owner.ownerId),
-        eq(loyaltyEntries.action, 'add'),
-        standing,
+        eq(p.kind, 'earn'),
+        eq(p.ref, request.campaignId),
+        eq(p.ownerType, request.owner.ownerType),
+        eq(p.ownerId, request.owner.ownerId),
+        gt(p.points, 0),
         target
-          ? sql`(${loyaltyEntries.targetType}, ${loyaltyEntries.targetId}) is distinct from (${target.targetType}, ${target.targetId})`
+          ? sql`(${p.targetType}, ${p.targetId}) is distinct from (${target.targetType}, ${target.targetId})`
           : undefined,
       ),
     )
@@ -94,14 +118,24 @@ const isFirstPurchase = async (
   return !earlier;
 };
 
-const evaluatePurchase = async (
-  tx: Tx,
-  campaign: Campaign,
-  wallet: Wallet,
-  request: EarnRequest,
-  prepared: Prepared,
-) => {
-  const { items } = request.purchase;
+const NO_ROWS: ScoreSkip[] = [{ reason: 'no-rows' }];
+
+const NOT_ELIGIBLE: ScoreSkip[] = [{ reason: 'not-eligible' }];
+
+/**
+ * What the purchase earns under the campaign, written nowhere: whole points, the purchase amount
+ * they count, how the rows counted them, the basis they were worked out with, and why a zero is
+ * one.
+ */
+export const evaluateEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) => {
+  const { campaign, program } = prepared;
+  const table = campaign.earnTable;
+  const { items, totalAmount, paidAmount } = request.purchase;
+  const nothing = { points: 0, amount: totalAmount, breakdown: [], basis: null };
+
+  if (!table.rows.length) return { ...nothing, skips: NO_ROWS };
+
+  if (!prepared.eligible) return { ...nothing, skips: NOT_ELIGIBLE };
 
   const sumOf = (only: Set<string> | null | undefined) =>
     items
@@ -113,156 +147,51 @@ const evaluatePurchase = async (
       )
       .reduce((sum, item) => sum + item.amount, 0);
 
-  const table = campaign.earnTable;
   const counted = sumOf(null);
   const whole = items.reduce((sum, item) => sum + item.amount, 0);
 
   const ctx = {
-    ratio: wallet.currencyRatio,
-    pointValue: wallet.pointValue,
-    tier: (await ownerBalance(tx, request.owner, wallet.id)).tier,
+    ratio: campaign.moneyPerPoint ?? program.pointValue,
+    pointValue: program.pointValue,
+    tier: prepared.tier,
     // Without items the purchase counts as a whole.
-    totalAmount: items.length ? counted : request.purchase.totalAmount,
+    totalAmount: items.length ? counted : totalAmount,
     // What was paid with money, for the items that count only.
-    paidAmount:
-      items.length && whole > 0
-        ? (request.purchase.paidAmount * counted) / whole
-        : request.purchase.paidAmount,
+    paidAmount: items.length && whole > 0 ? (paidAmount * counted) / whole : paidAmount,
     scopedAmounts: Object.fromEntries(
       [...prepared.rows].map(([key, set]) => [key, sumOf(set)] as const),
     ),
     source: request.target?.targetType ?? null,
-    firstPurchase: table.rows.some((row) => row.conditions.firstPurchase)
-      ? await isFirstPurchase(tx, campaign.id, request.owner, request.target)
-      : false,
+    // Decided when the purchase first earns, and kept: a later purchase never makes it a later one.
+    firstPurchase:
+      request.basis?.firstPurchase ??
+      (table.rows.some((row) => row.conditions.firstPurchase)
+        ? await isFirstPurchase(tx, request)
+        : false),
   };
 
-  return {
-    earned: evaluateEarnTable(table, ctx, request.rowKeys),
-    skips: () => explainEmptyEarn(table, ctx, request.rowKeys),
-  };
-};
-
-/**
- * When a purchase's points would wait past the wallet's next reset, which clears them first:
- * such points are not given at all.
- */
-const heldPastReset = (wallet: Wallet, now = new Date()): ScoreSkip | null => {
-  if (wallet.expiryMode !== 'calendar' || wallet.resetPeriod === 'never') return null;
-
-  const availableAt = pendingUntil(wallet, now);
-
-  if (!availableAt) return null;
-
-  const resetsAt = nextPeriodStart(now, wallet.resetPeriod);
-
-  return availableAt >= resetsAt
-    ? {
-        reason: 'held-past-reset',
-        availableAt: availableAt.toISOString(),
-        resetsAt: resetsAt.toISOString(),
-      }
-    : null;
-};
-
-const NO_ROWS: ScoreSkip[] = [{ reason: 'no-rows' }];
-
-const NOT_ELIGIBLE: ScoreSkip[] = [{ reason: 'not-eligible' }];
-
-const earnable = async (tx: Tx, request: EarnRequest) => {
-  const found = await activeCampaign(tx, request.campaignId, request.owner);
-
-  return { ...found, rows: found.campaign.earnTable.rows.length };
-};
-
-/**
- * What the purchase earns, written nowhere; a zero carries its reasons, as an earning that gave
- * nothing would.
- */
-export const previewEarn = async (tx: Tx, request: EarnRequest, prepared: Prepared) => {
-  const { campaign, wallet, rows } = await earnable(tx, request);
-
-  if (!rows) return { points: 0, skips: NO_ROWS };
-
-  if (!prepared.eligible) return { points: 0, skips: NOT_ELIGIBLE };
-
-  const { earned, skips } = await evaluatePurchase(tx, campaign, wallet, request, prepared);
-
-  if (!earned.total) return { points: 0, skips: skips() };
-
-  const held = request.target ? heldPastReset(wallet) : null;
-
-  return held ? { points: 0, skips: [held] } : { points: earned.total, skips: [] };
-};
-
-/**
- * Points the purchase earns under the campaign. For a record one entry stands: earning again
- * after a change moves only the difference, and nothing left takes the standing entry back.
- */
-export const earn = async (
-  tx: Tx,
-  orgId: string,
-  request: EarnRequest,
-  prepared: Prepared,
-  via: Via,
-) => {
-  const { campaign, wallet, rows } = await earnable(tx, request);
-
-  if (!rows) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Set up the earning table of score campaign "${campaign.title}" first`,
-    });
-  }
-
-  if (!prepared.eligible) {
-    return { entry: null, points: 0, skips: NOT_ELIGIBLE };
-  }
-
-  const { target, owner } = request;
-
-  const current = target
-    ? await standingEntry(tx, {
-        walletId: wallet.id,
-        owner,
-        campaignId: campaign.id,
-        ...target,
-        action: 'add',
-      })
-    : undefined;
-
-  const { earned, skips } = await evaluatePurchase(tx, campaign, wallet, request, prepared);
-
-  if (!earned.total && !current) return { entry: null, points: 0, skips: skips() };
-
-  // Held past the next reset, the points would be cleared before they could be spent.
-  const held = earned.total && !current && target ? heldPastReset(wallet) : null;
-
-  if (held) return { entry: null, points: 0, skips: [held] };
-
-  const change = {
-    walletId: wallet.id,
-    owner,
-    campaignId: campaign.id,
-    breakdown: earned.breakdown,
-    via,
+  const basis: EarnBasis = {
+    firstPurchase: ctx.firstPurchase,
+    tier: prepared.tier,
+    eligible: prepared.eligible,
   };
 
-  if (!target) {
-    const { entry } = await applyScoreChange(tx, orgId, {
-      ...change,
-      action: 'add',
-      points: earned.total,
-    });
+  const earned = evaluateEarnTable(table, ctx, request.rowKeys);
+  const amount = Math.round(ctx.totalAmount);
 
-    return { entry, points: entry.points, skips: [] };
+  if (!earned.total) {
+    return {
+      points: 0,
+      amount,
+      breakdown: [],
+      skips: explainEmptyEarn(table, ctx, request.rowKeys),
+      basis,
+    };
   }
 
-  const entry = await settleTarget(tx, orgId, {
-    ...change,
-    ...target,
-    action: 'add',
-    points: earned.total,
-  });
-
-  return { entry, points: entry?.points ?? 0, skips: entry ? [] : skips() };
+  return { points: earned.total, amount, breakdown: earned.breakdown, skips: [], basis };
 };
+
+/** `evaluateEarn` in its own transaction: what a purchase would earn, saving nothing. */
+export const previewEarn = (orgId: string, request: EarnRequest, prepared: Prepared) =>
+  withOrg(orgId, (tx) => evaluateEarn(tx, request, prepared));

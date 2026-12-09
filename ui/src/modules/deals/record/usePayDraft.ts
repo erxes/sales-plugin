@@ -43,12 +43,7 @@ const useSavePayments = (onSaved: () => void) =>
   useMutation(
     orpc.deals.update.mutationOptions(
       useMutationHandlers(
-        [
-          orpc.deals.key(),
-          orpc.stages.key(),
-          orpc.loyaltyAccounts.key(),
-          orpc.scoreCampaigns.key(),
-        ],
+        [orpc.deals.key(), orpc.stages.key(), orpc.loyaltyPoints.key(), orpc.scoreCampaigns.key()],
         onSaved,
       ),
     ),
@@ -138,7 +133,7 @@ export const usePayDraft = (deal: DealDetail, types: PaymentType[], onSaved: () 
     dropInvoice: (type: string) => setInvoices(invoices.filter((draft) => draft.type !== type)),
     confirm: () => save(rows),
     payRest: () =>
-      save(payRest(rows, deal.currency, leftBy, (type) => Boolean(byType.get(type)?.walletId))),
+      save(payRest(rows, deal.currency, leftBy, (type) => Boolean(byType.get(type)?.programId))),
   };
 };
 

@@ -12,12 +12,15 @@ import { OWNER_TYPES, useLoyaltyLabels } from '@/loyalty/labels.ts';
 import { ContactsPicker } from '@/pricing/fields.tsx';
 import type { AssignmentDraft } from './assignmentDraft.ts';
 import { useReach } from './AssignmentSentence.tsx';
-import { ASSIGNMENT_AUDIENCES, useAssignmentLabels } from './labels.ts';
+import { ASSIGNMENT_AUDIENCES, TEAM_REWARDS, useAssignmentLabels } from './labels.ts';
 
-/** Whose owners it reaches; a new type clears who was picked and the wallet, which held the old one. */
+/**
+ * Whose owners it reaches; a new type clears who was picked. Team members hold no points or tiers,
+ * so they get a coupon code instead.
+ */
 const OwnerTypeSetting = () => {
   const { t } = useTranslation('sales');
-  const { control, setValue } = useFormContext<AssignmentDraft>();
+  const { control, setValue, getValues } = useFormContext<AssignmentDraft>();
   const labels = useLoyaltyLabels();
 
   return (
@@ -35,11 +38,13 @@ const OwnerTypeSetting = () => {
             field.onChange(next);
             setValue('segmentId', null);
             setValue('ownerIds', []);
-            setValue('walletId', null);
-            setValue('tier', null);
+
+            if (next !== 'user') return;
 
             // Team members come in no segment: they are picked.
-            if (next === 'user') setValue('audience', 'owners');
+            setValue('audience', 'owners');
+
+            if (!TEAM_REWARDS.includes(getValues('reward'))) setValue('reward', 'coupon');
           }}
         />
       )}

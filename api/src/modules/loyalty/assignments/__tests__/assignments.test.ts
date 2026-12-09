@@ -3,7 +3,7 @@ import { ALL_PERMISSIONS, permission } from '#/core.ts';
 import { auditOf, clientAs } from '#/test/client.ts';
 import { addCompany } from '#/test/fake-core.ts';
 import { campaign, staticCoupon } from '../../coupons/__tests__/helpers.ts';
-import { walletIn } from '../../__tests__/helpers.ts';
+import { addProgram, tiersOf } from '#/test/fake-loyalty.ts';
 import { discountCampaign } from '../../vouchers/__tests__/helpers.ts';
 import { customersIn, pointsTo, segmentOf } from './helpers.ts';
 
@@ -11,11 +11,11 @@ describe('loyalty assignments', () => {
   it('saves a draft that gives what its audience, reward and schedule need, and nothing else', async () => {
     const org = 'org-as1';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const segment = segmentOf(org, customersIn(org, 3));
 
     const created = await client.loyaltyAssignments.create(
-      pointsTo(segment.id, wallet.id, {
+      pointsTo(segment.id, program.id, {
         // Picked owners and a tier are not what a points reward to a segment uses.
         ownerIds: ['someone'],
         tier: 'gold',
@@ -31,7 +31,7 @@ describe('loyalty assignments', () => {
       segmentId: segment.id,
       ownerIds: [],
       reward: 'points',
-      walletId: wallet.id,
+      programId: program.id,
       points: 500,
       tier: null,
       couponCampaignId: null,
@@ -51,7 +51,7 @@ describe('loyalty assignments', () => {
     expect(await auditOf(org)).toContain('sales.loyalty_assignment.created');
 
     const picked = await client.loyaltyAssignments.create(
-      pointsTo(segment.id, wallet.id, { audience: 'owners', ownerIds: ['a', 'b', 'a'] }),
+      pointsTo(segment.id, program.id, { audience: 'owners', ownerIds: ['a', 'b', 'a'] }),
     );
 
     expect(picked).toMatchObject({ audience: 'owners', segmentId: null, ownerIds: ['a', 'b'] });
@@ -60,27 +60,41 @@ describe('loyalty assignments', () => {
   it('says what is missing or wrong before saving', async () => {
     const org = 'org-as2';
     const client = clientAs(org);
-    const wallet = await walletIn(client, { tiers: [{ name: 'Silver' }] });
+    const program = await addProgram(org, { tiers: tiersOf('Silver') });
     const segment = segmentOf(org, customersIn(org, 1));
     const shared = await staticCoupon(client, 'ALL');
 
     const create = (fields: Parameters<typeof pointsTo>[2]) =>
-      client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id, fields));
+      client.loyaltyAssignments.create(pointsTo(segment.id, program.id, fields));
 
     await expect(create({ audience: 'owners' })).rejects.toThrow('Pick who gets it');
     await expect(create({ segmentId: null })).rejects.toThrow('Pick a segment');
     await expect(create({ ownerType: 'user' })).rejects.toThrow(
       'Team members have no segments: pick them instead',
     );
-    // A company can't hold a customer wallet's points.
-    await expect(create({ ownerType: 'company' })).rejects.toThrow(
-      `Wallet "${wallet.name}" holds customer balances, not company`,
-    );
-    await expect(create({ walletId: null })).rejects.toThrow('Pick a wallet');
+    // Team members hold no points.
+    await expect(
+      create({ audience: 'owners', ownerIds: ['u1'], ownerType: 'user' }),
+    ).rejects.toThrow('Team members hold no points: give them a coupon or a voucher');
+    await expect(create({ programId: null })).rejects.toThrow('Pick a programme');
+    // Core's programme must list sales, and its tiers be set by sales for a tier reward.
+    const unshared = await addProgram(org, { plugins: ['ecommerce'] });
+
+    await expect(create({ programId: unshared.id })).rejects.toThrow('no longer lists Sales');
+
+    const measured = await addProgram(org, {
+      tiers: [{ key: 'silver', name: 'Silver', minPoints: 0 }],
+    });
+
+    await expect(
+      create({ programId: measured.id, reward: 'tier', tier: 'silver' }),
+    ).rejects.toThrow(`"${measured.name}" tiers follow the points owners earn`);
     await expect(create({ points: null })).rejects.toThrow('Points must be more than zero');
     await expect(create({ points: 0 })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    // Points are whole.
+    await expect(create({ points: 2.5 })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(create({ reward: 'tier', tier: 'gold' })).rejects.toThrow(
-      `"gold" is not a tier of ${wallet.name}`,
+      `"gold" is not a tier of ${program.name}`,
     );
     await expect(create({ reward: 'coupon' })).rejects.toThrow('Pick a coupon campaign');
     await expect(create({ reward: 'coupon', couponCampaignId: shared.id })).rejects.toThrow(
@@ -97,7 +111,7 @@ describe('loyalty assignments', () => {
       }),
     ).rejects.toThrow('The end comes after the first run');
 
-    const [silver] = wallet.tiers;
+    const [silver] = program.tiers;
     const tier = await create({ reward: 'tier', tier: silver?.key ?? null, points: 7 });
 
     expect(tier).toMatchObject({ reward: 'tier', tier: silver?.key, points: null });
@@ -105,7 +119,7 @@ describe('loyalty assignments', () => {
     const codes = await client.couponCampaigns.create(campaign({ title: 'Gift' }));
     const coupon = await create({ reward: 'coupon', couponCampaignId: codes.id });
 
-    expect(coupon).toMatchObject({ reward: 'coupon', walletId: null, couponCampaignId: codes.id });
+    expect(coupon).toMatchObject({ reward: 'coupon', programId: null, couponCampaignId: codes.id });
 
     await expect(create({ reward: 'voucher' })).rejects.toThrow('Pick a voucher campaign');
     await expect(
@@ -131,7 +145,7 @@ describe('loyalty assignments', () => {
 
     expect(voucher).toMatchObject({
       reward: 'voucher',
-      walletId: null,
+      programId: null,
       points: null,
       couponCampaignId: null,
       voucherCampaignId: vouchers.id,
@@ -141,10 +155,10 @@ describe('loyalty assignments', () => {
   it('keeps a draft editable, and archived ones as they are', async () => {
     const org = 'org-as3';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
-    const companies = await walletIn(client, { ownerType: 'company' });
+    const program = await addProgram(org);
+    const companies = await addProgram(org, { name: 'Partners' });
     const segment = segmentOf(org, customersIn(org, 2));
-    const fields = pointsTo(segment.id, wallet.id);
+    const fields = pointsTo(segment.id, program.id);
     const draft = await client.loyaltyAssignments.create(fields);
 
     const changed = await client.loyaltyAssignments.update({
@@ -154,7 +168,7 @@ describe('loyalty assignments', () => {
       ownerType: 'company',
       audience: 'owners',
       ownerIds: [addCompany(org, 'Mono').id],
-      walletId: companies.id,
+      programId: companies.id,
       points: 50,
     });
 
@@ -179,14 +193,14 @@ describe('loyalty assignments', () => {
   it('lists the newest first, by title and status', async () => {
     const org = 'org-as4';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const segment = segmentOf(org, customersIn(org, 1));
     const titles = ['Spring gift', 'Summer gift', 'Birthday points'];
 
     const [spring, summer, birthday] = await titles.reduce<Promise<{ id: string }[]>>(
       async (made, title) => [
         ...(await made),
-        await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id, { title })),
+        await client.loyaltyAssignments.create(pointsTo(segment.id, program.id, { title })),
       ],
       Promise.resolve([]),
     );
@@ -259,9 +273,9 @@ describe('loyalty assignments', () => {
   it('lets members without the permission read but not change or run them', async () => {
     const org = 'org-as6';
     const client = clientAs(org);
-    const wallet = await walletIn(client);
+    const program = await addProgram(org);
     const segment = segmentOf(org, customersIn(org, 1));
-    const draft = await client.loyaltyAssignments.create(pointsTo(segment.id, wallet.id));
+    const draft = await client.loyaltyAssignments.create(pointsTo(segment.id, program.id));
     const manage = permission('loyalty_assignment.manage');
 
     const reader = clientAs(
@@ -272,7 +286,7 @@ describe('loyalty assignments', () => {
 
     expect((await reader.loyaltyAssignments.list({})).items).toHaveLength(1);
     await expect(
-      reader.loyaltyAssignments.create(pointsTo(segment.id, wallet.id)),
+      reader.loyaltyAssignments.create(pointsTo(segment.id, program.id)),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(reader.loyaltyAssignments.activate({ id: draft.id })).rejects.toMatchObject({
       code: 'FORBIDDEN',

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { permission } from '#/core.ts';
 import { auditOf, eventsOf, clientAs, listFilter } from '#/test/client.ts';
 import { addCategory, addProduct } from '#/test/fake-core.ts';
+import { addProgram } from '#/test/fake-loyalty.ts';
 import { saveOrders } from '../client/sync.ts';
 
 const ORG = 'org-o1';
@@ -262,6 +263,61 @@ describe('pos orders', () => {
       entityId: id,
       payload: { orderId: id, cashAmount: 100_000, mobileAmount: 500_000 },
     });
+  });
+
+  it('takes more points only from an order a customer or company bought', async () => {
+    const orgId = 'org-o2';
+    const owner = clientAs(orgId);
+    const program = await addProgram(orgId);
+    const cookie = (await addProduct(orgId, { name: 'Cookie', code: 'K-1' })).id;
+
+    const till = await owner.pos.create({
+      name: 'Kiosk',
+      paymentTypes: [{ programId: program.id }],
+    });
+
+    const points = till.paymentTypes.find((type) => type.programId)?.type ?? '';
+    const sale = { paidAt: new Date('2026-11-10T02:10:00Z'), lines: [line(cookie, 1, 300_000)] };
+
+    // A walk-in's sale and a team member's, each paid in cash; and a walk-in's the till took
+    // points for.
+    const saved = await saveOrders({ orgId, posId: till.id }, [
+      order('k1', { ...sale, cashAmount: 300_000 }),
+      order('k2', { ...sale, cashAmount: 300_000, buyerType: 'user', buyerId: 'cashier-1' }),
+      order('k3', {
+        ...sale,
+        cashAmount: 200_000,
+        paidAmounts: [{ type: points, amount: 100_000 }],
+      }),
+    ]);
+
+    const [walkIn = '', staff = '', tookPoints = ''] = saved.map((result) =>
+      'id' in result && result.id ? result.id : '',
+    );
+
+    for (const id of [walkIn, staff]) {
+      await expect(
+        owner.posOrders.changePayments({
+          id,
+          cashAmount: 200_000,
+          paidAmounts: [{ type: points, amount: 100_000 }],
+        }),
+      ).rejects.toThrow('Attach a customer or company to pay with points');
+
+      expect(await owner.posOrders.get({ id })).toMatchObject({
+        cashAmount: 300_000,
+        paidAmounts: [],
+      });
+    }
+
+    // Points it was paid with stand as they were, with no customer or company: the rest changes.
+    await expect(
+      owner.posOrders.changePayments({
+        id: tookPoints,
+        mobileAmount: 200_000,
+        paidAmounts: [{ type: points, amount: 100_000 }],
+      }),
+    ).resolves.toMatchObject({ cashAmount: 0, mobileAmount: 200_000 });
   });
 
   it('keeps a POS that has orders', async () => {

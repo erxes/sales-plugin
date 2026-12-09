@@ -39,7 +39,6 @@ const useSchema = () => {
   const { t } = useTranslation('sales');
   const whole = t('whole-number', 'A whole number, 1 or more');
   const wholeOrEmpty = z.number(whole).int(whole).min(1, whole).nullable();
-  const points = t('voucher-whole-points', 'A whole number of points');
 
   return z
     .object({
@@ -54,8 +53,8 @@ const useSchema = () => {
       finishDateOfUse: z.date().nullable(),
       ownerLimit: wholeOrEmpty,
       validityCount: wholeOrEmpty,
-      buyScore: z.number(points).int(points).min(0, points).nullable(),
-      buyWalletId: z.string().nullable(),
+      buyScore: wholeOrEmpty,
+      buyProgramId: z.string().nullable(),
     })
     .superRefine((draft, context) => {
       const refuse = (path: string, message: string) =>
@@ -95,8 +94,11 @@ const useSchema = () => {
         );
       }
 
-      if (draft.buyScore !== null && !draft.buyWalletId) {
-        refuse('buyWalletId', t('voucher-wallet-needed', 'Pick the wallet the points come from'));
+      if (draft.buyScore !== null && !draft.buyProgramId) {
+        refuse(
+          'buyProgramId',
+          t('voucher-program-needed', 'Pick the programme the points come from'),
+        );
       }
     });
 };

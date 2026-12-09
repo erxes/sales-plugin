@@ -35,21 +35,22 @@ afterAll(() => {
 });
 
 describe('loyalty', () => {
-  it('reads the buyer’s account from the sales API', async () => {
+  it('reads the buyer’s points from the sales API', async () => {
     const api = await till();
 
-    expect(await api.loyalty.account({ ownerType: 'customer', ownerId: 'cust-1' })).toEqual({
-      ...ACCOUNT,
+    expect(await api.loyalty.points({ ownerType: 'customer', ownerId: 'cust-1' })).toEqual({
       balances: [{ ...ACCOUNT.balances[0], expiringAt: new Date('2026-12-01T00:00:00.000Z') }],
     });
-    expect(await api.loyalty.account({ ownerType: 'customer', ownerId: 'cust-2' })).toBeNull();
+    expect(await api.loyalty.points({ ownerType: 'customer', ownerId: 'cust-2' })).toEqual({
+      balances: [],
+    });
   });
 
   it('asks what the cart earns at the prices saving would give it', async () => {
     const api = await till({ acceptCoupons: true });
     const earn = await api.loyalty.earnPreview({ ...sale, couponCode: COUPON.code });
 
-    expect(earn).toMatchObject({ walletName: 'Points', points: 193, error: null });
+    expect(earn).toMatchObject({ programName: 'Points', points: 193, error: null });
     expect(earnPreviews).toMatchObject([
       {
         ownerId: 'cust-1',

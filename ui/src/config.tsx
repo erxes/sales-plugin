@@ -1,8 +1,6 @@
 import {
   IconAward,
   IconBriefcase2,
-  IconHistory,
-  IconStairsUp,
   IconCashRegister,
   IconChecklist,
   IconGiftCard,
@@ -31,12 +29,6 @@ import {
   POS_ORDER_TIMELINE,
   POS_ORDER_TYPE,
 } from '@/pos/record/posRecords.ts';
-import {
-  accountContacts,
-  accountPath,
-  LOYALTY_ACCOUNT_TIMELINE,
-  LOYALTY_ACCOUNT_TYPE,
-} from '@/loyalty/record/accountRecord.ts';
 import { VOUCHER_TYPE, voucherPath } from '@/loyalty/vouchers/record/voucherRecord.ts';
 import { client, orpc, PLUGIN } from './orpc.ts';
 
@@ -56,11 +48,9 @@ getI18n().addResourceBundle(
     'POS cover': 'Хаалт',
     eBarimt: 'eBarimt',
     Payments: 'Төлбөр',
-    'Loyalty account': 'Лоялти данс',
     Voucher: 'Ваучер',
+    Vouchers: 'Ваучер',
     Loyalty: 'Лоялти',
-    History: 'Түүх',
-    'Tier changes': 'Зэрэглэлийн өөрчлөлт',
     Delivery: 'Хүргэлт',
   },
   true,
@@ -87,9 +77,7 @@ const orderPanel = withText(() => import('@/pos/record/OrderPanel.tsx'));
 const coverPanel = withText(() => import('@/pos/record/CoverPanel.tsx'));
 const deliveryTab = withText(() => import('@/papa/DeliveryTab.tsx'));
 const relationTabs = withText(() => import('@/contacts/RelationTabs.tsx'));
-const accountPanel = withText(() => import('@/loyalty/record/AccountPanel.tsx'));
-const accountTabs = withText(() => import('@/loyalty/record/AccountTabs.tsx'));
-const loyaltyTab = withText(() => import('@/loyalty/LoyaltyTab.tsx'));
+const vouchersTab = withText(() => import('@/loyalty/vouchers/VouchersTab.tsx'));
 const voucherPanel = withText(() => import('@/loyalty/vouchers/record/VoucherPanel.tsx'));
 const voucherNew = withText(() => import('@/loyalty/vouchers/record/VoucherNew.tsx'));
 const dealLoyaltyTab = withText(() => import('@/loyalty/scores/DealLoyaltyTab.tsx'));
@@ -111,15 +99,11 @@ const CoverActions = lazy(async () => ({ default: (await coverPanel()).CoverActi
 const CoverDetail = lazy(async () => ({ default: (await coverPanel()).CoverDetail }));
 const DealsTab = lazy(async () => ({ default: (await relationTabs()).DealsTab }));
 const PosOrdersTab = lazy(async () => ({ default: (await relationTabs()).PosOrdersTab }));
-const AccountTitle = lazy(async () => ({ default: (await accountPanel()).AccountTitle }));
-const AccountDetail = lazy(async () => ({ default: (await accountPanel()).AccountDetail }));
-const AccountHistoryTab = lazy(async () => ({ default: (await accountTabs()).AccountHistoryTab }));
-const AccountTiersTab = lazy(async () => ({ default: (await accountTabs()).AccountTiersTab }));
 const VoucherTitle = lazy(async () => ({ default: (await voucherPanel()).VoucherTitle }));
 const VoucherActions = lazy(async () => ({ default: (await voucherPanel()).VoucherActions }));
 const VoucherDetail = lazy(async () => ({ default: (await voucherPanel()).VoucherDetail }));
 const VoucherNew = lazy(async () => ({ default: (await voucherNew()).VoucherNew }));
-const LoyaltyTab = lazy(async () => ({ default: (await loyaltyTab()).LoyaltyTab }));
+const VouchersTab = lazy(async () => ({ default: (await vouchersTab()).VouchersTab }));
 const DealLoyaltyTab = lazy(async () => ({ default: (await dealLoyaltyTab()).DealLoyaltyTab }));
 
 /** Core's customers and companies, as relation tabs name the records they show on. */
@@ -206,20 +190,6 @@ export const CONFIG: IUIConfig = {
       Detail: CoverDetail,
       activity: POS_COVER_TIMELINE,
     },
-    {
-      contentType: LOYALTY_ACCOUNT_TYPE,
-      title: 'Loyalty account',
-      icon: IconAward,
-      detailPath: accountPath,
-      Title: AccountTitle,
-      Detail: AccountDetail,
-      tabs: [
-        { value: 'history', label: 'History', icon: IconHistory, component: AccountHistoryTab },
-        { value: 'tiers', label: 'Tier changes', icon: IconStairsUp, component: AccountTiersTab },
-      ],
-      contacts: accountContacts,
-      activity: LOYALTY_ACCOUNT_TIMELINE,
-    },
     // Its history is its own: the Detail tab shows every step.
     {
       contentType: VOUCHER_TYPE,
@@ -248,13 +218,13 @@ export const CONFIG: IUIConfig = {
       hosts: CONTACT_TYPES,
       component: PosOrdersTab,
     },
-    // A customer's or company's loyalty account: balances, tiers, history.
+    // A customer's or company's vouchers. Their points are core's own Loyalty tab.
     {
-      name: 'loyalty',
-      title: 'Loyalty',
-      icon: IconAward,
+      name: 'vouchers',
+      title: 'Vouchers',
+      icon: IconGiftCard,
       hosts: CONTACT_TYPES,
-      component: LoyaltyTab,
+      component: VouchersTab,
     },
   ],
 };

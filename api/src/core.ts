@@ -1,6 +1,5 @@
 import { createCoreClient } from '@erxes/plugin-sdk';
 import { config, PLUGIN } from '#/config.ts';
-import { LOYALTY_TIMELINE } from '#/loyalty-manifest.ts';
 
 /**
  * Core, called as this plugin: `core.forOrg(orgId).products.lookup({ ids })`.
@@ -54,11 +53,11 @@ export const CATALOG = [
   ['ebarimt.manage', 'Change eBarimt settings, resend and return receipts', GROUPS.ebarimt],
   ['erkhet.view', 'See Erkhet settings, what went to Erkhet and its stock', GROUPS.erkhet],
   ['erkhet.manage', 'Change Erkhet settings and send deals and POS orders again', GROUPS.erkhet],
-  ['loyalty.view', 'See loyalty wallets, accounts, balances and their history', GROUPS.loyalty],
-  ['loyalty_wallet.manage', 'Create, change and archive loyalty wallets', GROUPS.loyalty],
-  ['loyalty_account.freeze', 'Freeze and unfreeze loyalty accounts', GROUPS.loyalty],
-  ['loyalty_account.set_tier', 'Set a loyalty account’s tier by hand', GROUPS.loyalty],
-  ['loyalty_account.adjust', 'Add or take loyalty points by hand', GROUPS.loyalty],
+  [
+    'loyalty.view',
+    'See score campaigns, deal loyalty rules, assignments and what deals and POS orders earn',
+    GROUPS.loyalty,
+  ],
   [
     'loyalty_campaign.manage',
     'Create, change and archive score campaigns, and where deals earn them',
@@ -178,7 +177,6 @@ export const TIMELINES = {
   deal: 'sales.deal',
   posOrder: 'sales.pos_order',
   posCover: 'sales.pos_cover',
-  loyaltyAccount: LOYALTY_TIMELINE,
 } as const;
 
 /** The deal or POS order an eBarimt receipt is for, as a timeline. */

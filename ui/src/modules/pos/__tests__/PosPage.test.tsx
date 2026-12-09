@@ -4,7 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import type { LoyaltyWallet, PosDetail } from '~/lib/types.ts';
+import type { LoyaltyProgram, PosDetail } from '~/lib/types.ts';
 import { now } from '~/test/deal.ts';
 import { click, render, tab, typeInto } from '~/test/render.ts';
 import { PosPage } from '@/pos/settings/PosPage.tsx';
@@ -70,17 +70,14 @@ let pos = posOf();
 let sent: Record<string, unknown>[] = [];
 let permissions: string[] = [];
 
-/** A customer wallet without tiers whose points pay any part of a sale. */
-const WALLET = {
-  id: 'wallet-1',
+/** A programme without tiers. */
+const PROGRAM = {
+  id: 'program-1',
   name: 'Points',
-  ownerType: 'customer',
-  archivedAt: null,
+  archived: false,
   pointValue: 100,
-  spendRules: { maxShare: null, minBalance: null, step: null },
   tiers: [],
-  tierMeasure: null,
-} satisfies Partial<LoyaltyWallet>;
+} satisfies Partial<LoyaltyProgram>;
 
 const hrefOf = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
@@ -115,7 +112,7 @@ beforeEach(() => {
 
       if (path === '/rpc/pos/get') return Response.json({ json: pos });
 
-      if (path === '/rpc/loyaltyWallets/list') return Response.json({ json: [WALLET] });
+      if (path === '/rpc/loyaltyPrograms/list') return Response.json({ json: [PROGRAM] });
 
       if (path === '/rpc/payments/options') {
         return Response.json({ json: { gateways: [], ebarimtConfigs: [] } });
@@ -160,6 +157,28 @@ const switchOf = (label: string) =>
     ?.closest('[data-slot="form-item"], div:has(> div > label)')
     ?.querySelector('[role="switch"]');
 
+/** The form's number field of that name. */
+const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+
+/** Turns paying with points on and picks the programme, on the POS's Payment types tab. */
+const payWithProgram = async () => {
+  permissions = [...permissions, 'sales.loyalty.view'];
+  await page();
+  await settle();
+  await click(tab('Payment types'));
+  await click(document.getElementById('pay-with-points'));
+  await click(
+    [...document.querySelectorAll('button')].find((each) =>
+      each.textContent?.startsWith('Programmes: '),
+    ),
+  );
+  await click(
+    [...document.querySelectorAll('[role="option"]')].find(
+      (each) => each.textContent === PROGRAM.name,
+    ),
+  );
+};
+
 describe('a POS’s settings page', () => {
   it('turns on taking loyalty vouchers', async () => {
     await page();
@@ -172,28 +191,39 @@ describe('a POS’s settings page', () => {
     expect(sent).toMatchObject([{ id: 'pos-1', acceptVouchers: true, acceptCoupons: false }]);
   });
 
-  it('saves a wallet picked to pay with points, whose row has no code to type', async () => {
-    permissions = [...permissions, 'sales.loyalty.view'];
-    await page();
-    await settle();
-    await click(tab('Payment types'));
-    await click(document.getElementById('pay-with-points'));
-    await click(
-      [...document.querySelectorAll('button')].find((each) =>
-        each.textContent?.startsWith('Wallets: '),
-      ),
-    );
-    await click(
-      [...document.querySelectorAll('[role="option"]')].find(
-        (each) => each.textContent === WALLET.name,
-      ),
-    );
+  it('saves a programme picked to pay with points, with the least balance and share sales allows', async () => {
+    await payWithProgram();
+    await typeInto(field('paymentTypes.0.minBalance'), '500');
+    await typeInto(field('paymentTypes.0.maxShare'), '30');
     await click(button('Save'));
     await settle();
 
     expect(sent).toMatchObject([
-      { id: 'pos-1', paymentTypes: [{ walletId: WALLET.id, title: WALLET.name }] },
+      {
+        id: 'pos-1',
+        paymentTypes: [
+          { programId: PROGRAM.id, title: PROGRAM.name, minBalance: 500, maxShare: 30 },
+        ],
+      },
     ]);
+  });
+
+  it('asks for a least balance in whole points and a share in percent before saving', async () => {
+    pos = posOf({
+      paymentTypes: [{ type: `loyalty_${PROGRAM.id}`, programId: PROGRAM.id, title: PROGRAM.name }],
+    });
+    permissions = [...permissions, 'sales.loyalty.view'];
+    await page();
+    await settle();
+    await click(tab('Payment types'));
+    await typeInto(field('paymentTypes.0.minBalance'), '2.5');
+    await typeInto(field('paymentTypes.0.maxShare'), '130');
+    await click(button('Save'));
+    await settle();
+
+    expect(document.body.textContent).toContain('A whole number, 1 or more');
+    expect(document.body.textContent).toContain('A percent');
+    expect(sent).toEqual([]);
   });
 
   it('keeps taking vouchers when another setting is saved', async () => {

@@ -1,10 +1,8 @@
-import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { pipelines, stages } from '#/db/schema/pipelines.ts';
 import { loyaltyDealRules } from '#/db/schema/scores.ts';
 import { columnsOf } from '#/modules/shared.ts';
 
-// Where deals earn a campaign's points and give them back, and where they set a wallet's tier
+// Where deals earn a campaign's points and give them back, and where they set a programme's tier
 // by the purchase amount. A rule reaches every board's stages, one board's, or one pipeline's
 // own; wider rules name stages by probability. For one campaign, or for the tier, only the
 // narrowest rule reaching a stage counts.
@@ -79,10 +77,10 @@ export const pointsAt = (rules: DealRule[], place: StagePlace) => {
   };
 };
 
-/** The one tier rule a stage sets: the narrowest reaching it, whichever wallet it names. */
+/** The one tier rule a stage sets: the narrowest reaching it, whichever programme it names. */
 export const tierAt = (rules: DealRule[], place: StagePlace) => {
   const [rule] = narrowest(
-    rules.filter((item) => item.walletId),
+    rules.filter((item) => item.programId),
     place,
     () => 'tier',
   );
@@ -92,19 +90,3 @@ export const tierAt = (rules: DealRule[], place: StagePlace) => {
 
 /** Every rule, for a deal's change to read once. */
 export const dealRules = (tx: Tx) => tx.select(columnsOf(loyaltyDealRules)).from(loyaltyDealRules);
-
-/** Where a stage is: its pipeline and board. */
-export const placeOfStage = async (tx: Tx, stageId: string): Promise<StagePlace | null> => {
-  const [place] = await tx
-    .select({
-      stageId: stages.id,
-      probability: stages.probability,
-      pipelineId: pipelines.id,
-      boardId: pipelines.boardId,
-    })
-    .from(stages)
-    .innerJoin(pipelines, eq(pipelines.id, stages.pipelineId))
-    .where(eq(stages.id, stageId));
-
-  return place ?? null;
-};

@@ -24,13 +24,15 @@ const assertCategory = (data: Catalog, categoryId: string | null | undefined) =>
   }
 };
 
-/** A product core would make from `input`. */
-const newProduct = (input: ProductFields & { name: string }): ProductWithValues => ({
-  id: randomUUID(),
+/** What a product core makes has before its own fields. */
+const BLANK = {
   kind: 'goods',
   status: 'active',
+  shortName: null,
   code: null,
   barcode: null,
+  barcodes: [],
+  subUnits: [],
   categoryId: null,
   description: null,
   unit: 'pcs',
@@ -44,16 +46,7 @@ const newProduct = (input: ProductFields & { name: string }): ProductWithValues 
   plugins: ['ecommerce'],
   values: {},
   archivedAt: null,
-  ...input,
-  shortName: input.shortName ?? null,
-  subUnits: input.subUnits ?? [],
-  barcodes: input.barcodes ?? [],
-  parentId: input.parentId ?? null,
-  variantOptions: input.variantOptions ?? {},
-  tagIds: input.tagIds ?? [],
-  createdAt: now(),
-  updatedAt: now(),
-});
+} satisfies Partial<ProductWithValues>;
 
 /** Core's products: codes are unique, and a category must exist. */
 export const products = (data: Catalog) => ({
@@ -61,7 +54,16 @@ export const products = (data: Catalog) => ({
     assertCodeFree(data, input.code);
     assertCategory(data, input.categoryId);
 
-    const product = newProduct(input);
+    const product: ProductWithValues = {
+      ...BLANK,
+      id: randomUUID(),
+      ...input,
+      parentId: input.parentId ?? null,
+      variantOptions: input.variantOptions ?? {},
+      tagIds: input.tagIds ?? [],
+      createdAt: now(),
+      updatedAt: now(),
+    };
 
     data.products.set(product.id, product);
 

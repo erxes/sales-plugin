@@ -11,7 +11,7 @@ import {
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { CAMPAIGN_STATUSES, COUPON_KINDS, useCouponLabels } from '@/loyalty/coupons/labels.ts';
 import { RestrictionFields } from '@/loyalty/RestrictionFields.tsx';
-import { useWalletOptions } from '@/loyalty/scores/labels.ts';
+import { ProgramSetting } from '@/loyalty/programs.tsx';
 import type { CampaignDraft } from './campaignDraft.ts';
 
 export const CampaignSection = () => {
@@ -67,7 +67,6 @@ export const DiscountSection = ({ currency }: { currency: string }) => {
   const { control } = useFormContext<CampaignDraft>();
   const labels = useCouponLabels();
   const [kind, buyScore] = useWatch({ control, name: ['kind', 'buyScore'] });
-  const wallets = useWalletOptions();
 
   return (
     <SettingsSection
@@ -102,26 +101,16 @@ export const DiscountSection = ({ currency }: { currency: string }) => {
           name="buyScore"
           label={t('buy-score', 'Price in points')}
           description={t('buy-score-hint', 'Empty: customers can’t buy its codes with points.')}
-          min={0}
+          min={1}
+          step={1}
         />
       </FieldGrid>
       {buyScore !== null && (
-        <SettingField
+        <ProgramSetting
           control={control}
-          name="buyWalletId"
-          label={t('buy-wallet', 'Paid from wallet')}
-        >
-          {(field) => (
-            <Picker
-              variant="outline"
-              className="w-full"
-              label={t('buy-wallet', 'Paid from wallet')}
-              options={wallets}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        </SettingField>
+          name="buyProgramId"
+          label={t('buy-program', 'Paid from programme')}
+        />
       )}
     </SettingsSection>
   );

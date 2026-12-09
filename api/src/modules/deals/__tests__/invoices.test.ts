@@ -142,6 +142,7 @@ describe('online invoices on deals', () => {
 
     await tell(orgId, 'core.payment.refunded', partly, {
       refundAmount: 20_000,
+      refundPointsAmount: null,
       refundedAmount: 20_000,
     });
     expect((await client.deals.get({ id: deal.id })).payments).toEqual({
@@ -153,6 +154,7 @@ describe('online invoices on deals', () => {
 
     await tell(orgId, 'core.payment.refunded', fully, {
       refundAmount: 40_000,
+      refundPointsAmount: null,
       refundedAmount: 60_000,
     });
     // A late paid event does not undo the refund.

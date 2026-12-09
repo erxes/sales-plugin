@@ -11,8 +11,7 @@ const REASON_TEXT: Record<Skip['reason'], string> = {
   'conditions-not-met': 'нөхцөл хангагдаагүй',
   'no-amount': 'тооцох дүн алга',
   'rounded-to-zero': 'дүн бага тул 0 болсон',
-  'held-past-reset': 'хүлээгдэх хугацаа reset-ээс хойш дуусна',
-  'not-eligible': 'энэ wallet-д оноо авах шаардлага хангаагүй',
+  'not-eligible': 'худалдан авагч кампанит ажлын сегментэд ороогүй',
 };
 
 export const LoyaltyEarnPreview = ({ divided }: { divided: boolean }) => {
@@ -51,7 +50,7 @@ export const LoyaltyEarnPreview = ({ divided }: { divided: boolean }) => {
       className={cn('flex items-start justify-between gap-2 text-xs', divided && 'border-t pt-1')}
     >
       <span className="text-muted-foreground">
-        Энэ худалдан авалтаар{earn.walletName ? ` · ${earn.walletName}` : ''}
+        Энэ худалдан авалтаар{earn.programName ? ` · ${earn.programName}` : ''}
       </span>
       {outcome()}
     </div>

@@ -161,7 +161,7 @@ export const ownerAwards = (tx: Tx, owner: Owner, limit: number) =>
       ...awardColumns,
       title: assignments.title,
       reward: assignments.reward,
-      walletId: assignments.walletId,
+      programId: assignments.programId,
       points: assignments.points,
     })
     .from(awards)

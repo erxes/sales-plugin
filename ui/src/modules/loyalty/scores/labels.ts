@@ -14,9 +14,8 @@ export type EarnRow = ScoreCampaign['earnTable']['rows'][number];
 
 export type DealRule = Output<Client['loyaltyDealRules']['list']>[number];
 
-export type PointSource = Parameters<Client['loyaltyPoints']['list']>[0]['source'];
-
-export type PointRow = Output<Client['loyaltyPoints']['list']>['items'][number];
+/** Where a row's purchases come from: deals or POS orders. */
+export type PointSource = EarnRow['conditions']['sources'][number];
 
 export const SCORE_STATUSES = [
   'active',
@@ -60,7 +59,6 @@ export const useScoreLabels = () => {
       total: t('amount-total', 'The whole total'),
     } satisfies Record<ScoreCampaign['earnTable']['amountSource'], string>,
     rounding: {
-      none: t('rounding-none', 'Keep fractions'),
       floor: t('rounding-floor', 'Round down'),
       round: t('rounding-round', 'Round to nearest'),
     } satisfies Record<ScoreCampaign['earnTable']['rounding'], string>,
@@ -71,30 +69,12 @@ export const useScoreLabels = () => {
 export const useScoreCampaigns = () =>
   useQuery(orpc.scoreCampaigns.list.queryOptions({ input: { limit: 100 } }));
 
-/** Score campaigns as picker options. */
+/** Score campaigns as picker options, each with its programme while core still lists it for Sales. */
 export const useCampaignOptions = () =>
   (useScoreCampaigns().data?.items ?? []).map((campaign) => ({
     value: campaign.id,
-    label: `${campaign.title} · ${campaign.walletName}`,
+    label: [campaign.title, campaign.programName].filter(Boolean).join(' · '),
   }));
-
-const useLiveWallets = () =>
-  (useQuery(orpc.loyaltyWallets.list.queryOptions({ input: {} })).data ?? []).filter(
-    (wallet) => !wallet.archivedAt,
-  );
-
-/** Live wallets as picker options. */
-export const useWalletOptions = () =>
-  useLiveWallets().map((wallet) => ({ value: wallet.id, label: wallet.name }));
-
-/**
- * Wallets a deal or an order may set the tier of, as picker options: live ones with tiers that
- * don't follow purchases over time.
- */
-export const useTierWalletOptions = () =>
-  useLiveWallets()
-    .filter((wallet) => wallet.tiers.length > 0 && !wallet.tierMeasure)
-    .map((wallet) => ({ value: wallet.id, label: wallet.name }));
 
 /** A stage probability in words: Won, Lost, or the percent. */
 export const useProbabilityLabel = () => {

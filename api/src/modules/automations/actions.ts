@@ -14,7 +14,7 @@ import { CreateDeal } from '#/modules/deals/schemas.ts';
 import { queueDealReceipt } from '#/modules/ebarimt/deal-receipts.ts';
 import { queueDealErkhet } from '#/modules/erkhet/hooks.ts';
 import { LOYALTY_HANDLERS } from '#/modules/loyalty/actions.ts';
-import { syncDealPoints } from '#/modules/loyalty/scores/selling.ts';
+import { queueRestate } from '#/modules/loyalty/scores/jobs.ts';
 import { Id, Ids, Name } from '#/modules/shared.ts';
 import { type FollowUp, runInOrg } from '#/orpc.ts';
 
@@ -71,7 +71,13 @@ type Once = (
 
 const HANDLERS: Record<
   string,
-  (caller: Caller, once: Once, input: unknown, subject: Subject) => Promise<ActionOutput>
+  (
+    caller: Caller,
+    once: Once,
+    input: unknown,
+    subject: Subject,
+    key: string,
+  ) => Promise<ActionOutput>
 > = {
   [ACTIONS.dealCreate]: async (caller, once, input, subject) => {
     const member = automationMember(caller);
@@ -88,14 +94,7 @@ const HANDLERS: Record<
 
       await queueDealReceipt(tx, member, deal, afterCommit);
       await queueDealErkhet(tx, member, deal, afterCommit, 'created');
-      await syncDealPoints(
-        tx,
-        caller.orgId,
-        { createdBy: caller.userId },
-        deal.id,
-        undefined,
-        afterCommit,
-      );
+      await queueRestate(tx, caller.orgId, { targetType: 'deal', targetId: deal.id });
 
       return { dealId: deal.id, number: deal.number, name: deal.name };
     });
@@ -146,5 +145,6 @@ export const runAction = async (caller: Caller, type: string, key: string, body:
       }),
     input,
     context.subject,
+    key,
   );
 };

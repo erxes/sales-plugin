@@ -20,8 +20,8 @@ import {
   figure,
   giveTo,
   historyOf,
-  openLoyaltyTab,
   openVouchers,
+  openVouchersTab,
   pickFound,
   voucherChoices,
 } from './vouchers.ts';
@@ -138,11 +138,11 @@ test('a voucher picked on a deal comes off its total and is used once it is won'
   await expect.poll(async () => (await sales.vouchers.get({ id: voucherId })).state).toBe('used');
   await expectAccessible(page);
 
-  // The vouchers page and the customer's Loyalty tab read it used.
+  // The vouchers page and the customer's Vouchers tab read it used.
   await openVouchers(page, tag);
   await expect(rowOf(page, campaign.title).getByRole('cell', { name: 'Used' })).toBeVisible();
   await expectAccessible(page);
-  await openLoyaltyTab(page, customer.name, tag);
+  await openVouchersTab(page, customer.name, tag);
 
   const used = panel.getByRole('button', { name: `${campaign.title} −10% Used` });
 

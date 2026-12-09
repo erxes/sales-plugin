@@ -2,7 +2,6 @@ import {
   IconBoxMultiple,
   IconBuildingBank,
   IconBuildingStore,
-  IconCalendarRepeat,
   IconChevronLeft,
   IconCoins,
   IconDiscount,
@@ -28,9 +27,6 @@ import { EbarimtGeneralPage } from '@/ebarimt/settings/GeneralSettings.tsx';
 import { StageConfigPage } from '@/ebarimt/settings/StageConfigPage.tsx';
 import { StageConfigsPage } from '@/ebarimt/settings/StageConfigsPage.tsx';
 import { PipelinePage } from '@/pipelines/PipelinePage.tsx';
-import { RunsPage } from '@/loyalty/settings/RunsPage.tsx';
-import { WalletPage } from '@/loyalty/settings/WalletPage.tsx';
-import { WalletsPage } from '@/loyalty/settings/WalletsPage.tsx';
 import { CampaignPage } from '@/loyalty/coupons/settings/CampaignPage.tsx';
 import { CampaignsPage } from '@/loyalty/coupons/settings/CampaignsPage.tsx';
 import { TierRulesPage } from '@/loyalty/scores/settings/TierRulesPage.tsx';
@@ -82,25 +78,26 @@ const ErkhetSettingsGroup = () => {
 };
 
 /**
- * Loyalty's settings, in the order a program is set up: wallets, the campaigns that earn into
- * them, the deal stages that set tiers, coupon and voucher campaigns, and the runs that expire
- * and reset.
+ * Loyalty's settings, in the order a programme is set up: the programmes (core's, in Settings ›
+ * Loyalty), the campaigns that earn into them, the deal stages that set tiers, then coupon and
+ * voucher campaigns.
  */
 const LoyaltySettingsGroup = () => {
   const { t } = useTranslation('sales');
   const me = useMe();
-  const wallets = me.sees('loyalty.view') || me.sees('loyalty_wallet.manage');
+  const loyalty = me.sees('loyalty.view');
 
   return (
     <Sidebar.Group>
       <Sidebar.GroupLabel>{t('loyalty', 'Loyalty')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {wallets && (
+          {loyalty && (
             <>
+              {/* Core keeps the programmes; a programme lists the plugins that use it. */}
               <NavigationMenuLinkItem
-                to={paths.settingsLoyaltyWallets}
-                name={t('wallets', 'Wallets')}
+                to={paths.coreLoyalty}
+                name={t('programs', 'Programmes')}
                 icon={IconWallet}
               />
               <NavigationMenuLinkItem
@@ -127,13 +124,6 @@ const LoyaltySettingsGroup = () => {
               to={paths.settingsVoucherCampaigns}
               name={t('voucher-campaigns', 'Voucher campaigns')}
               icon={IconGiftCard}
-            />
-          )}
-          {wallets && (
-            <NavigationMenuLinkItem
-              to={paths.settingsLoyaltyRuns}
-              name={t('period-runs', 'Period runs')}
-              icon={IconCalendarRepeat}
             />
           )}
         </Sidebar.Menu>
@@ -251,10 +241,9 @@ const SettingsSidebar = () => {
         <SalesSettingsGroup />
         {me.sees('ebarimt.view') && <EbarimtSettingsGroup />}
         {me.sees('erkhet.view') && <ErkhetSettingsGroup />}
-        {(me.sees('loyalty.view') ||
-          me.sees('loyalty_wallet.manage') ||
-          me.sees('coupon.view') ||
-          me.sees('voucher.view')) && <LoyaltySettingsGroup />}
+        {(me.sees('loyalty.view') || me.sees('coupon.view') || me.sees('voucher.view')) && (
+          <LoyaltySettingsGroup />
+        )}
       </Sidebar.Content>
     </>
   );
@@ -287,9 +276,6 @@ export const SettingsRoutes = () => {
         <Route path="erkhet/stages/:id" element={<ErkhetStagePage />} />
         <Route path="erkhet/pos" element={<ErkhetPosListPage />} />
         <Route path="erkhet/pos/:id" element={<ErkhetPosPage />} />
-        <Route path="loyalty/wallets" element={<WalletsPage />} />
-        <Route path="loyalty/wallets/:id" element={<WalletPage />} />
-        <Route path="loyalty/runs" element={<RunsPage />} />
         <Route path="loyalty/scores" element={<ScoreCampaignsPage />} />
         <Route path="loyalty/scores/:id" element={<ScoreCampaignPage />} />
         <Route path="loyalty/tier-rules" element={<TierRulesPage />} />

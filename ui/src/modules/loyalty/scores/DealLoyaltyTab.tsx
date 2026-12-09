@@ -1,5 +1,5 @@
 import { IconCircleCheck, IconCoins, IconStairsUp, IconArrowBackUp } from '@tabler/icons-react';
-import { Badge, Spinner, type TRecordSlotProps } from 'erxes-ui';
+import { Badge, Button, Spinner, type TRecordSlotProps, useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { RecordRows } from '~/components/RecordRows.tsx';
@@ -7,13 +7,14 @@ import { ErrorState } from '~/components/States.tsx';
 import { paths } from '~/layout/paths.ts';
 import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
-import { nameOf, useMembers } from '~/lib/people.ts';
 import type { DealDetail } from '~/lib/types.ts';
 import { useDeal, useDealPipeline } from '@/deals/record/dealRecord.ts';
-import { useLoyaltyLabels, usePoints } from '@/loyalty/labels.ts';
+import { usePoints } from '@/loyalty/labels.ts';
 import {
   type DealLoyalty,
+  earnedUnder,
   pointsTotals,
+  type Standing,
   useDealLoyalty,
   useSeesDealLoyalty,
   useSkipText,
@@ -43,19 +44,19 @@ const EarnRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) => {
 
   return data.earns.map((row) => {
     const here = row.stageIds.includes(deal.stageId);
-    const earnedHere = data.entries.some((entry) => entry.campaignId === row.campaignId);
+    const earnedHere = earnedUnder(data, row.campaignId);
 
     const why =
       row.error ??
-      (data.customerId ? row.skips.map(skipText).join(' · ') : null) ??
-      t('earn-needs-customer', 'Choose the deal’s customer to earn');
+      (data.owner ? row.skips.map(skipText).join(' · ') : null) ??
+      t('earn-needs-customer', 'Choose the deal’s customer or company to earn');
 
     return (
       <li key={row.campaignId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
         <IconCoins className="mt-0.5 size-4 flex-none text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">
-            {row.campaignTitle} · {row.walletName}
+            {[row.campaignTitle, row.programName].filter(Boolean).join(' · ')}
           </span>
           <span className="text-xs text-muted-foreground">
             {here
@@ -85,17 +86,17 @@ const TierAndRefundRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty
   return (
     <>
       {data.tiers.map((row) => (
-        <li key={row.walletId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
+        <li key={row.programId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
           <IconStairsUp className="mt-0.5 size-4 flex-none text-muted-foreground" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">
               {row.tierName
-                ? t('sets-tier', 'Sets {{tier}} in {{wallet}}', {
+                ? t('sets-tier', 'Sets {{tier}} in {{program}}', {
                     tier: row.tierName,
-                    wallet: row.walletName,
+                    program: row.programName,
                   })
-                : t('sets-no-tier', 'No tier of {{wallet}} fits the amount', {
-                    wallet: row.walletName,
+                : t('sets-no-tier', 'No tier of {{program}} fits the amount', {
+                    program: row.programName,
                   })}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -123,51 +124,58 @@ const TierAndRefundRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty
   );
 };
 
-/** What the deal moved, oldest first: points and tiers, who did it and when. */
-const HistoryRows = ({ data }: { data: DealLoyalty }) => {
+/** A key's line: what it moved, under which campaign, in which programme. */
+const useStandingTitle = () => {
   const { t } = useTranslation('sales');
-  const labels = useLoyaltyLabels();
+
+  return (row: Standing) =>
+    [
+      row.kind === 'earn'
+        ? t('points-earned', 'Earned')
+        : t('paid-with-points', 'Paid with points'),
+      row.campaignTitle,
+      row.programName ?? t('program-not-shared', 'A programme no longer shared with Sales'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+};
+
+/**
+ * What the deal stands at in core now, per programme and campaign: the points it earned and paid
+ * with, and when it last changed.
+ */
+const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) => {
+  const { t } = useTranslation('sales');
   const points = usePoints();
+  const money = useMoney();
   const dates = useDates();
-  const members = useMembers([...data.entries, ...data.tierLogs].map((row) => row.createdBy));
-  const by = (id: string | null) => (id ? nameOf(members.get(id)) : '');
+  const titleOf = useStandingTitle();
 
   return (
-    <RecordRows loading={false} error={null} empty={!data.entries.length && !data.tierLogs.length}>
-      {data.entries.map((entry) => (
-        <li key={entry.id} className="flex flex-col gap-0.5 px-2 py-1.5 text-xs">
+    <RecordRows loading={false} error={null} empty={!data.standing.length}>
+      {data.standing.map((row) => (
+        <li
+          key={[row.programId, row.ownerType, row.ownerId, row.kind, row.campaignId].join(':')}
+          className="flex flex-col gap-0.5 px-2 py-1.5 text-xs"
+        >
           <span className="flex items-center gap-2">
-            <span className="truncate font-medium">
-              {[labels.action[entry.action], entry.campaignTitle, entry.walletName]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
+            <span className="truncate font-medium">{titleOf(row)}</span>
             <span className="ml-auto flex-none tabular-nums">
-              {entry.points > 0 ? '+' : ''}
-              {points(entry.points)}
+              {row.kind === 'earn' ? '+' : '−'}
+              {points(row.points)}
             </span>
           </span>
           <span className="flex items-center gap-2 text-muted-foreground">
             <span className="truncate">
-              {[entry.description, entry.viaName ?? by(entry.createdBy)]
-                .filter(Boolean)
-                .join(' · ')}
+              {row.kind === 'spend'
+                ? t('points-pay-amount', 'Pays {{amount}}', {
+                    amount: money(row.amount, deal.currency),
+                  })
+                : t('points-for-amount', 'For a purchase of {{amount}}', {
+                    amount: money(row.amount, deal.currency),
+                  })}
             </span>
-            <span className="ml-auto flex-none">{dates.dateTime(entry.createdAt)}</span>
-          </span>
-        </li>
-      ))}
-      {data.tierLogs.map((log) => (
-        <li key={log.id} className="flex items-center gap-2 px-2 py-1.5 text-xs">
-          <span className="truncate font-medium">
-            {t('tier-change-in', '{{from}} → {{to}} in {{wallet}}', {
-              from: log.fromTierName ?? '—',
-              to: log.toTierName ?? '—',
-              wallet: log.walletName,
-            })}
-          </span>
-          <span className="ml-auto flex-none text-muted-foreground">
-            {dates.dateTime(log.createdAt)}
+            <span className="ml-auto flex-none">{dates.dateTime(row.updatedAt)}</span>
           </span>
         </li>
       ))}
@@ -175,11 +183,30 @@ const HistoryRows = ({ data }: { data: DealLoyalty }) => {
   );
 };
 
-/** Earned, spent and net points, by the deal's own entries. */
+/** The points' history is core's, on the owner's Points tab: opened on top in the panel. */
+const HistoryLink = ({ owner }: { owner: NonNullable<DealLoyalty['owner']> }) => {
+  const { t } = useTranslation('sales');
+  const { open } = useOpenRecord();
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="self-start"
+      onClick={() => open({ contentType: `core:${owner.ownerType}`, contentId: owner.ownerId })}
+    >
+      {owner.ownerType === 'customer'
+        ? t('points-history-on-customer', 'Points history: the customer’s Points tab')
+        : t('points-history-on-company', 'Points history: the company’s Points tab')}
+    </Button>
+  );
+};
+
+/** Earned and paid-with points, as the deal stands in core. */
 const Totals = ({ data }: { data: DealLoyalty }) => {
   const { t } = useTranslation('sales');
   const points = usePoints();
-  const { earned, spent } = pointsTotals(data.entries);
+  const { earned, spent } = pointsTotals(data.standing);
 
   return (
     <div className="flex flex-wrap gap-2 px-2 pt-2">
@@ -225,13 +252,17 @@ const Body = ({ deal }: { deal: DealDetail }) => {
           <TierAndRefundRows deal={deal} data={data} />
         </ul>
       )}
-      <Heading>{t('points-history', 'Points history')}</Heading>
-      <HistoryRows data={data} />
+      <Heading>{t('points-in-core', 'Points it stands at')}</Heading>
+      <StandingRows deal={deal} data={data} />
+      {data.owner && <HistoryLink owner={data.owner} />}
     </div>
   );
 };
 
-/** Loyalty on a deal: what it earns where, what it earned, paid and gave back, and its tiers. */
+/**
+ * Loyalty on a deal: what it earns where, the tiers it sets, and the points it stands at in core,
+ * earned and paid with. The points' history is core's, on the customer or company.
+ */
 export const DealLoyaltyTab = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const sees = useSeesDealLoyalty();

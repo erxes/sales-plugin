@@ -8,6 +8,7 @@ import { generateCodes } from './codes.ts';
 /**
  * Makes `count` new codes of the campaign by its code rule; refuses when none could be made (a
  * static code that exists already). Codes given to an `owner` work only on that owner's sales.
+ * `id` names the one code a purchase makes: the points that buy it name it in core first.
  */
 export const issueCodes = async (
   tx: Tx,
@@ -15,6 +16,7 @@ export const issueCodes = async (
   campaign: Pick<typeof couponCampaigns.$inferSelect, 'id' | 'codeRule'>,
   count: number,
   owner: Owner | null = null,
+  id?: string,
 ) => {
   const rule = campaign.codeRule;
 
@@ -33,6 +35,7 @@ export const issueCodes = async (
     .insert(coupons)
     .values(
       codes.map((code) => ({
+        ...(id && count === 1 && { id }),
         orgId,
         campaignId: campaign.id,
         code,

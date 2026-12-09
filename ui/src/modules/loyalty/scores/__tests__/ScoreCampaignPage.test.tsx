@@ -4,6 +4,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
+import type { LoyaltyProgram } from '~/lib/types.ts';
 import { now } from '~/test/deal.ts';
 import { click, render, tab, typeInto } from '~/test/render.ts';
 import type { DealRule, ScoreCampaign } from '@/loyalty/scores/labels.ts';
@@ -11,7 +12,12 @@ import { ScoreCampaignPage } from '@/loyalty/scores/settings/ScoreCampaignPage.t
 
 /** `scoreCampaigns.update`'s body in oRPC's RPC format: the fields this test reads. */
 const UpdateBody = z.object({
-  json: z.object({ id: z.string(), title: z.string(), dealRules: z.array(z.unknown()) }),
+  json: z.object({
+    id: z.string(),
+    title: z.string(),
+    moneyPerPoint: z.number().nullable(),
+    dealRules: z.array(z.unknown()),
+  }),
 });
 
 /** Deals of the Main pipeline earn at Won and give back at Lost. */
@@ -25,7 +31,7 @@ const rule: DealRule = {
   refundProbability: null,
   refundStageIds: ['lost'],
   campaignId: 'camp-1',
-  walletId: null,
+  programId: null,
   bands: [],
   onlyUpgrade: false,
   createdBy: 'user-1',
@@ -44,10 +50,12 @@ const campaign: ScoreCampaign = {
   description: '',
   order: 0,
   status: 'active',
-  walletId: 'wallet-1',
+  programId: 'program-1',
+  moneyPerPoint: null,
+  earnSegmentId: null,
   earnTable: {
     amountSource: 'paid',
-    rounding: 'none',
+    rounding: 'floor',
     rows: [
       {
         key: 'base',
@@ -72,13 +80,22 @@ const campaign: ScoreCampaign = {
   updatedBy: null,
   createdAt: now,
   updatedAt: now,
-  walletName: 'Points',
-  ownerType: 'customer',
+  programName: 'Points',
   dealRules: [rule],
   posNames: ['Front till'],
 };
 
+/** Core's programme the campaign earns into, listing Sales. */
+const program: LoyaltyProgram = {
+  id: 'program-1',
+  name: 'Points',
+  pointValue: 100,
+  tiers: [],
+  archived: false,
+};
+
 const answers: Record<string, unknown> = {
+  '/rpc/loyaltyPrograms/list': [program],
   '/rpc/me': {
     userId: 'user-1',
     permissions: ['sales.loyalty.view', 'sales.loyalty_campaign.manage'],
@@ -212,7 +229,7 @@ describe('a score campaign’s page', () => {
     await typeInto(document.querySelector<HTMLInputElement>('input[name="rows.0.all"]'), '20');
     await settle();
 
-    expect(previewed.at(-1)).toContain('"walletId":"wallet-1"');
+    expect(previewed.at(-1)).toContain('"programId":"program-1"');
     expect(previewed.at(-1)).toContain('"values":{"all":20}');
   });
 
@@ -231,6 +248,22 @@ describe('a score campaign’s page', () => {
     expect(text).toContain('Pick where deals earn');
     expect(tab('Where it earns')?.textContent).toContain('Needs a fix');
     expect(sent).toEqual([]);
+  });
+
+  it('earns at the programme’s point value until it is given its own money per point', async () => {
+    await page();
+    await settle();
+    await click(tab('Earning table'));
+
+    const field = document.querySelector<HTMLInputElement>('input[name="moneyPerPoint"]');
+
+    expect(field?.placeholder).toBe('1');
+
+    await typeInto(field, '25');
+    await click(button('Save'));
+    await settle();
+
+    expect(sent).toEqual([expect.objectContaining({ moneyPerPoint: 25_00 })]);
   });
 
   it('saves no rule once the last is removed, and says deals earn nothing', async () => {

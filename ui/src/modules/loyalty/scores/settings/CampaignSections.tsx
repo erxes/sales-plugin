@@ -1,10 +1,10 @@
+import { orpc as core } from '@erxes/core-contract/client';
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, fromAmountInput, Input, Label, useFormat } from 'erxes-ui';
+import { Button, Form, fromAmountInput, Input, Label, Select, useFormat } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Picker } from '~/components/Picker.tsx';
 import { ScopeFields } from '~/components/ScopeFields.tsx';
 import {
   ChoiceSetting,
@@ -16,32 +16,69 @@ import {
 } from '~/components/SettingsFields.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { orpc } from '~/orpc.ts';
-import { SCORE_STATUSES, useScoreLabels, useWalletOptions } from '@/loyalty/scores/labels.ts';
+import { SCORE_STATUSES, useScoreLabels } from '@/loyalty/scores/labels.ts';
+import { ProgramSetting, useProgram } from '@/loyalty/programs.tsx';
+import { toMain, toSmallest } from '@/loyalty/restrictionsDraft.ts';
 import { blankRow, type CampaignDraft, earnTableOf } from './campaignDraft.ts';
 import { EarnRowEditor } from './EarnRowEditor.tsx';
 
-/** The wallet's live tiers, for the table's columns. */
-export const useWalletTiers = (walletId: string | null) => {
-  const wallet = useQuery({
-    ...orpc.loyaltyWallets.get.queryOptions({ input: { id: walletId ?? '' } }),
-    enabled: Boolean(walletId),
-  });
+const EVERYONE = 'everyone';
 
-  return (wallet.data?.tiers ?? []).filter((tier) => !tier.deprecated);
+/** Who may earn: everyone, or the customers or companies in one of core's shared lists. */
+const SegmentSetting = () => {
+  const { t } = useTranslation('sales');
+  const { control } = useFormContext<CampaignDraft>();
+  const customers = useQuery(core.views.list.queryOptions({ input: { recordType: 'customer' } }));
+  const companies = useQuery(core.views.list.queryOptions({ input: { recordType: 'company' } }));
+  const views = [...(customers.data?.data ?? []), ...(companies.data?.data ?? [])];
+
+  return (
+    <SettingField
+      control={control}
+      name="earnSegmentId"
+      label={t('who-earns', 'Who earns')}
+      description={t(
+        'who-earns-campaign-hint',
+        'A shared list in Contacts. Only its members earn under this campaign.',
+      )}
+    >
+      {(field) => (
+        <Select
+          value={field.value ?? EVERYONE}
+          onValueChange={(value) => field.onChange(value === EVERYONE ? null : value)}
+        >
+          <Form.Control>
+            <Select.Trigger className="h-8">
+              <Select.Value />
+            </Select.Trigger>
+          </Form.Control>
+          <Select.Content>
+            <Select.Item value={EVERYONE}>{t('everyone', 'Everyone')}</Select.Item>
+            {views
+              .filter((view) => view.shared || view.id === field.value)
+              .map((view) => (
+                <Select.Item key={view.id} value={view.id}>
+                  {view.name}
+                </Select.Item>
+              ))}
+          </Select.Content>
+        </Select>
+      )}
+    </SettingField>
+  );
 };
 
 export const GeneralSection = () => {
   const { t } = useTranslation('sales');
-  const { control } = useFormContext<CampaignDraft>();
+  const { control, setValue } = useFormContext<CampaignDraft>();
   const labels = useScoreLabels();
-  const wallets = useWalletOptions();
 
   return (
     <SettingsSection
       title={t('campaign', 'Campaign')}
       description={t(
         'score-campaign-hint',
-        'What the campaign is called and whose points it moves.',
+        'What the campaign is called and the programme it earns in.',
       )}
     >
       <FieldGrid>
@@ -52,26 +89,17 @@ export const GeneralSection = () => {
           label={t('status', 'Status')}
           choices={Object.fromEntries(SCORE_STATUSES.map((value) => [value, labels.status[value]]))}
         />
-        <SettingField
+        <ProgramSetting
           control={control}
-          name="walletId"
-          label={t('wallet', 'Wallet')}
+          name="programId"
+          label={t('program', 'Programme')}
           description={t(
-            'wallet-locked-hint',
-            'Once the campaign has moved points, it stays in its wallet.',
+            'program-locked-hint',
+            'Once the campaign has moved points, it stays in its programme.',
           )}
-        >
-          {(field) => (
-            <Picker
-              variant="outline"
-              className="w-full"
-              label={t('wallet', 'Wallet')}
-              options={wallets}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        </SettingField>
+          onPicked={() => setValue('earnSegmentId', null)}
+        />
+        <SegmentSetting />
         <NumberSetting
           control={control}
           name="order"
@@ -101,17 +129,18 @@ const Preview = ({ currency }: { currency: string }) => {
   // Any change redraws the preview from the form as it stands. The values are watched, not read
   // with getValues: the React Compiler keeps a getValues call's first answer.
   const draft = useDeferredValue(useWatch({ control, compute: (values) => ({ ...values }) }));
-  const walletId = draft.walletId;
+  const programId = draft.programId;
 
   const preview = useQuery({
     ...orpc.scoreCampaigns.tablePreview.queryOptions({
       input: {
-        walletId: walletId ?? '',
+        programId: programId ?? '',
+        moneyPerPoint: toSmallest(draft.moneyPerPoint, currency),
         amount: fromAmountInput(String(amount), currency),
         table: earnTableOf(draft, currency),
       },
     }),
-    enabled: Boolean(walletId),
+    enabled: Boolean(programId),
     placeholderData: (previous) => previous,
   });
 
@@ -129,9 +158,9 @@ const Preview = ({ currency }: { currency: string }) => {
         />
         <span className="text-sm text-muted-foreground">{currency}</span>
       </div>
-      {!walletId && (
+      {!programId && (
         <p className="text-sm text-muted-foreground">
-          {t('pick-wallet-to-preview', 'Pick a wallet to see what it earns.')}
+          {t('pick-program-to-preview', 'Pick a programme to see what it earns.')}
         </p>
       )}
       {(preview.data ?? []).map((tier) => (
@@ -157,7 +186,8 @@ export const EarnTableSection = ({
   const { control } = useFormContext<CampaignDraft>();
   const labels = useScoreLabels();
   const rows = useFieldArray({ control, name: 'rows' });
-  const tiers = useWalletTiers(useWatch({ control, name: 'walletId' }));
+  const program = useProgram(useWatch({ control, name: 'programId' }));
+  const tiers = program?.tiers ?? [];
 
   return (
     <SettingsSection
@@ -167,7 +197,7 @@ export const EarnTableSection = ({
         'The first base row that applies earns; every bonus row that applies adds to it.',
       )}
     >
-      <FieldGrid>
+      <FieldGrid columns={3}>
         <ChoiceSetting
           control={control}
           name="amountSource"
@@ -179,6 +209,19 @@ export const EarnTableSection = ({
           name="rounding"
           label={t('rounding', 'Rounding')}
           choices={labels.rounding}
+        />
+        <NumberSetting
+          control={control}
+          name="moneyPerPoint"
+          label={t('money-per-point', 'Money per point')}
+          description={t(
+            'money-per-point-hint',
+            'Every this much counted earns a point. Empty: what a point pays.',
+          )}
+          placeholder={program ? String(toMain(program.pointValue, currency)) : undefined}
+          unit={currency}
+          min={0}
+          step="any"
         />
       </FieldGrid>
       {rows.fields.map((row, index) => (

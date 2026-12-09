@@ -17,7 +17,7 @@ export type AssignmentDraft = Pick<
   | 'segmentId'
   | 'ownerIds'
   | 'reward'
-  | 'walletId'
+  | 'programId'
   | 'points'
   | 'couponCampaignId'
   | 'voucherCampaignId'
@@ -36,7 +36,7 @@ export const assignmentDraftOf = (assignment?: Assignment): AssignmentDraft => (
   segmentId: assignment?.segmentId ?? null,
   ownerIds: assignment?.ownerIds ?? [],
   reward: assignment?.reward ?? 'points',
-  walletId: assignment?.walletId ?? null,
+  programId: assignment?.programId ?? null,
   points: assignment?.points ?? null,
   couponCampaignId: assignment?.couponCampaignId ?? null,
   voucherCampaignId: assignment?.voucherCampaignId ?? null,
@@ -53,7 +53,7 @@ const Fields = z.object({
   segmentId: z.string().nullable(),
   ownerIds: z.array(z.string()),
   reward: z.enum(ASSIGNMENT_REWARDS),
-  walletId: z.string().nullable(),
+  programId: z.string().nullable(),
   points: z.number().nullable(),
   couponCampaignId: z.string().nullable(),
   voucherCampaignId: z.string().nullable(),
@@ -90,14 +90,15 @@ export const useAssignmentSchema = () => {
       fails: (draft) => draft.audience === 'owners' && !draft.ownerIds.length,
     },
     {
-      path: 'walletId',
-      message: t('pick-wallet', 'Pick a wallet'),
-      fails: (draft) => (draft.reward === 'points' || draft.reward === 'tier') && !draft.walletId,
+      path: 'programId',
+      message: t('pick-program', 'Pick a programme'),
+      fails: (draft) => (draft.reward === 'points' || draft.reward === 'tier') && !draft.programId,
     },
     {
       path: 'points',
-      message: t('points-above-zero', 'Points must be more than zero'),
-      fails: (draft) => draft.reward === 'points' && !(draft.points && draft.points > 0),
+      message: t('points-whole-above-zero', 'Whole points, more than zero'),
+      fails: (draft) =>
+        draft.reward === 'points' && !(Number.isInteger(draft.points) && (draft.points ?? 0) > 0),
     },
     {
       path: 'couponCampaignId',

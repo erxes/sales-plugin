@@ -6,39 +6,42 @@ import { orpc } from '~/orpc.ts';
 import { usePoints } from '@/loyalty/labels.ts';
 
 /**
- * How much of the deal a payment from the wallet may pay, and the balance behind it; nothing
- * until the deal has a customer. The API refuses more than the wallet's spending rules allow.
+ * How much of the deal a payment from the programme may pay, and the balance behind it: its
+ * customer's, else its company's; nothing without either. The API refuses more than the payment
+ * type's rules allow.
  */
-export const usePointsLimit = (deal: DealDetail, walletId: string | null | undefined) => {
+export const usePointsLimit = (deal: DealDetail, programId: string | null | undefined) => {
   const { t } = useTranslation('sales');
   const money = useMoney();
   const points = usePoints();
-  const customerId = deal.customerId;
+
+  const owner = deal.customerId
+    ? { ownerType: 'customer' as const, ownerId: deal.customerId }
+    : { ownerType: 'company' as const, ownerId: deal.companyId ?? '' };
 
   const limit = useQuery({
     ...orpc.loyaltyPoints.spendLimit.queryOptions({
       input: {
-        ownerType: 'customer',
-        ownerId: customerId ?? '',
-        walletId: walletId ?? '',
+        ...owner,
+        programId: programId ?? '',
         totalAmount: deal.totalAmount,
         target: { targetType: 'deal', targetId: deal.id },
       },
     }),
-    enabled: Boolean(customerId && walletId),
+    enabled: Boolean(owner.ownerId && programId),
   });
 
-  if (!walletId || !limit.data) return null;
+  if (!programId || !limit.data) return null;
 
   const { balance, maxAmount, blocked } = limit.data;
 
+  const held = { points: points(balance) };
+
+  // Why the programme pays nothing of this deal.
   const hints = {
-    frozen: t('account-frozen', 'The account is frozen'),
-    belowMin: t('points-below-min', '{{points}} points: below the least to pay', {
-      points: points(balance),
-    }),
-    empty: t('points-empty', '{{points}} points: not enough to pay', { points: points(balance) }),
-  };
+    belowMin: t('points-below-min', '{{points}} points: below the least to pay', held),
+    empty: t('points-empty', '{{points}} points: not enough to pay', held),
+  } satisfies Record<NonNullable<typeof blocked>, string>;
 
   return {
     maxAmount: blocked ? 0 : maxAmount,

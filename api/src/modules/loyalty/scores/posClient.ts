@@ -1,20 +1,25 @@
 import { randomUUID } from 'node:crypto';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
+import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { loyaltyWallets } from '#/db/schema/loyalty.ts';
 import { pos } from '#/db/schema/pos.ts';
 import { loyaltyScoreCampaigns } from '#/db/schema/scores.ts';
+import { keptContactId } from '#/modules/contacts/kept.ts';
+import type { PosLoyaltyAccount } from '#/modules/pos/client/contract.ts';
 import type { PosRef } from '#/modules/pos/client/config.ts';
 import { pushedOrderId } from '#/modules/pos/pos.service.ts';
 import { found } from '#/modules/shared.ts';
-import { ownerAccount } from '../accounts.service.ts';
-import { withBalances } from '../balances.ts';
-import type { Owner } from '../schemas.ts';
+import { liveProgram, salesPrograms, tierName } from '../programs.ts';
+import type { PointOwner } from '../schemas.ts';
 import { type EarnRequest, prepareEarn, previewEarn } from './earn.ts';
-import { paymentWallet } from './pointPayments.ts';
+import { balanceOf } from './paying.ts';
+import { paymentProgram } from './pointPayments.ts';
 import { posPurchase } from './purchases.ts';
+import { paidOn, spendLimit } from './recordPoints.ts';
+import { pointsPaying } from './restate.ts';
 import type {
   PosEarnPreview,
   PosEarnPreviewAnswer,
@@ -23,116 +28,189 @@ import type {
   PosSpendLimit,
   SpendLimit,
 } from './schemas.ts';
-import { checkSpend, spendLimit } from './spend.ts';
 
-// What a POS till asks of loyalty while taking an order: the buyer's points, how much of the
-// order a wallet's payment type may pay, and whether a payment it is about to take may.
+// What a POS till asks of loyalty while taking an order: the buyer's points in core, how much of
+// the order a programme's payment type may pay, and whether a payment it is about to take may.
+// Core takes the points once the paid order is pushed (`restate`). A till names the buyer it had
+// when it took the sale: one core merged away since is the contact core kept, as the push reads.
 
-/** The buyer's account with its balances, pending points, tiers and what expires soon. */
-export const posOwnerSummary = ({ orgId }: PosRef, owner: Owner) =>
-  withOrg(orgId, async (tx) => {
-    const account = await ownerAccount(tx, owner);
+/** The till's buyer as sales knows them now: the kept one, once core merged them away. */
+const keptBuyer = async (tx: Tx, buyer: PointOwner): Promise<PointOwner> => ({
+  ownerType: buyer.ownerType,
+  ownerId: await keptContactId(tx, buyer.ownerType, buyer.ownerId),
+});
 
-    return { account: account ? await withBalances(tx, account) : null };
-  });
+/** The buyer's points in each of core's programmes that list sales: balance, tier, what expires next. */
+export const posOwnerSummary = async (
+  { orgId }: PosRef,
+  buyer: PointOwner,
+): Promise<z.input<typeof PosLoyaltyAccount>> => {
+  const owner = await withOrg(orgId, (tx) => keptBuyer(tx, buyer));
+
+  const [{ data }, programs] = await Promise.all([
+    core.forOrg(orgId).loyalty.balance(owner).catch(passCoreError('loyalty')),
+    salesPrograms(orgId),
+  ]);
+
+  return {
+    balances: data.flatMap((balance) => {
+      const program = programs.find((candidate) => candidate.id === balance.programId);
+
+      return program
+        ? [
+            {
+              programId: program.id,
+              programName: program.name,
+              balance: balance.balance,
+              tierName: tierName(program, balance.tier),
+              expiringSoon: balance.nextExpiry?.points ?? 0,
+              expiringAt: balance.nextExpiry?.at ?? null,
+            },
+          ]
+        : [];
+    }),
+  };
+};
 
 /**
- * The till's sale as spending reads it: the wallet its POS's points payment type pays from, the
- * buyer, the total, and the order once pushed. A type that isn't one of the POS's is refused.
+ * The till's sale as spending reads it: the programme its POS's points payment type pays from,
+ * the payment type, the buyer, and what the order pays from it once pushed. A type that isn't one
+ * of the POS's is refused.
  */
 const posSpending = async (tx: Tx, posId: string, input: z.infer<typeof PosSpendLimit>) => {
   const { paymentTypes } = found('POS')(
     await tx.select({ paymentTypes: pos.paymentTypes }).from(pos).where(eq(pos.id, posId)),
   );
 
-  const walletId = paymentWallet(input.paymentType);
+  const programId = paymentProgram(input.paymentType);
+  const type = paymentTypes.find((row) => programId !== null && row.programId === programId);
 
-  if (!walletId || !paymentTypes.some((row) => row.walletId === walletId)) {
+  if (!programId || !type) {
     throw new ORPCError('BAD_REQUEST', {
       message: `${input.paymentType} is not a points payment of this POS`,
     });
   }
 
+  const owner = await keptBuyer(tx, input);
   const orderId = await pushedOrderId(tx, posId, input.orderClientId);
 
-  return {
-    walletId,
-    owner: { ownerType: input.ownerType, ownerId: input.ownerId },
-    totalAmount: input.totalAmount,
-    target: orderId ? { targetType: 'pos_order' as const, targetId: orderId } : null,
-  };
+  const paid = orderId
+    ? await paidOn(tx, { targetType: 'pos_order', targetId: orderId }, owner, programId)
+    : { points: 0, amount: 0 };
+
+  return { programId, type, owner, paid };
 };
 
-/** The most the order may pay with the payment type's wallet, and the balance behind it. */
-export const posSpendLimit = (
-  { orgId, posId }: PosRef,
+/** The programme, its payment type, the buyer and what the order pays from it already. */
+const spending = async ({ orgId, posId }: PosRef, input: z.infer<typeof PosSpendLimit>) => {
+  const read = await withOrg(orgId, (tx) => posSpending(tx, posId, input));
+  const program = liveProgram(await salesPrograms(orgId), read.programId);
+
+  return { ...read, program };
+};
+
+/** The most the order may pay with the payment type's programme, and the balance behind it. */
+export const posSpendLimit = async (
+  ref: PosRef,
   input: z.infer<typeof PosSpendLimit>,
-): Promise<z.input<typeof SpendLimit>> =>
-  withOrg(orgId, async (tx) => spendLimit(tx, await posSpending(tx, posId, input)));
+): Promise<z.input<typeof SpendLimit>> => {
+  const { program, owner, type, paid } = await spending(ref, input);
+
+  return spendLimit(ref.orgId, program, owner, { totalAmount: input.totalAmount, type, paid });
+};
+
+const refuse = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 /**
- * The points a payment the till is about to take costs, or BAD_REQUEST with the spending rule it
- * breaks: the check its push runs, so a payment taken here is one the push records. Writes nothing.
+ * The points a payment the till is about to take costs, or BAD_REQUEST with the rule it breaks or
+ * the points it lacks: what the push asks core for, so a payment taken here is one core takes.
+ * Writes nothing.
  */
-export const posSpendCheck = (
-  { orgId, posId }: PosRef,
+export const posSpendCheck = async (
+  ref: PosRef,
   input: z.infer<typeof PosSpendCheck>,
-): Promise<z.input<typeof PosSpendCheckAnswer>> =>
-  withOrg(orgId, async (tx) => {
-    const spending = await posSpending(tx, posId, input);
-    const { points } = await checkSpend(tx, { ...spending, pointsPaymentAmount: input.amount });
+): Promise<z.input<typeof PosSpendCheckAnswer>> => {
+  const { program, owner, type, paid } = await spending(ref, input);
+  const points = pointsPaying(paid, input.amount, program) ?? paid.points;
+  const more = points - paid.points;
 
-    return { points };
-  });
+  if (more <= 0) return { points };
 
-/** The POS's earning campaign with its wallet's name, and the till's order once it was pushed. */
-const earningOf = ({ orgId, posId }: PosRef, orderClientId: string | undefined) =>
+  const title = type.title || program.name;
+
+  if (type.maxShare && input.amount * 100 > input.totalAmount * type.maxShare) {
+    throw refuse(`${title} pays at most ${String(type.maxShare)}% of a sale`);
+  }
+
+  const held = await balanceOf(ref.orgId, owner, program.id);
+
+  if (type.minBalance && held + paid.points < type.minBalance) {
+    throw refuse(`${title} pays once the balance reaches ${String(type.minBalance)} points`);
+  }
+
+  if (more > held) {
+    throw refuse(
+      `Not enough points: ${String(Math.max(0, held))} available, ${String(more)} needed`,
+    );
+  }
+
+  return { points };
+};
+
+/** The POS's earning campaign, the buyer, and the till's order once it was pushed. */
+const earningOf = ({ orgId, posId }: PosRef, input: z.infer<typeof PosEarnPreview>) =>
   withOrg(orgId, async (tx) => {
     const [campaign] = await tx
-      .select({
-        id: loyaltyScoreCampaigns.id,
-        title: loyaltyScoreCampaigns.title,
-        walletName: loyaltyWallets.name,
-      })
+      .select({ id: loyaltyScoreCampaigns.id, title: loyaltyScoreCampaigns.title })
       .from(pos)
       .innerJoin(loyaltyScoreCampaigns, eq(loyaltyScoreCampaigns.id, pos.earnCampaignId))
-      .innerJoin(loyaltyWallets, eq(loyaltyWallets.id, loyaltyScoreCampaigns.walletId))
       .where(eq(pos.id, posId));
 
-    return { campaign, orderId: await pushedOrderId(tx, posId, orderClientId) };
+    return {
+      campaign,
+      owner: await keptBuyer(tx, input),
+      orderId: await pushedOrderId(tx, posId, input.orderClientId),
+    };
   });
 
 /**
  * What the till's sale earns its buyer under the POS's earning campaign, by the very evaluation
- * earning runs once the sale is pushed paid; none when the POS earns nothing. A campaign that
+ * its restate runs once the sale is pushed paid; none when the POS earns nothing. A campaign that
  * can't earn for the buyer says why instead of failing.
  */
 export const posEarnPreview = async (
   ref: PosRef,
   input: z.infer<typeof PosEarnPreview>,
 ): Promise<z.input<typeof PosEarnPreviewAnswer>> => {
-  const { campaign, orderId } = await earningOf(ref, input.orderClientId);
+  const { campaign, owner, orderId } = await earningOf(ref, input);
 
   if (!campaign) return { earn: null };
 
   const request: EarnRequest = {
     campaignId: campaign.id,
-    owner: { ownerType: input.ownerType, ownerId: input.ownerId },
+    owner,
     purchase: posPurchase(input.lines, input.totalAmount, []),
-    // A sale not pushed yet has no entries: an id none of them names stands in for it.
+    // A sale not pushed yet stands nowhere: an id nothing names stands in for it.
     target: { targetType: 'pos_order', targetId: orderId ?? randomUUID() },
   };
 
-  const base = { campaignTitle: campaign.title, walletName: campaign.walletName };
-
   try {
     const prepared = await prepareEarn(ref.orgId, request);
-    const preview = await withOrg(ref.orgId, (tx) => previewEarn(tx, request, prepared));
+    const { points, skips } = await previewEarn(ref.orgId, request, prepared);
+    const base = { campaignTitle: campaign.title, programName: prepared.program.name };
 
-    return { earn: { ...base, ...preview, error: null } };
+    return { earn: { ...base, points, skips, error: null } };
   } catch (error) {
     if (!(error instanceof ORPCError) || error.status >= 500) throw error;
 
-    return { earn: { ...base, points: null, skips: [], error: error.message } };
+    return {
+      earn: {
+        campaignTitle: campaign.title,
+        programName: '',
+        points: null,
+        skips: [],
+        error: error.message,
+      },
+    };
   }
 };

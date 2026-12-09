@@ -11,8 +11,6 @@ type Limit = Outputs['loyalty']['spendLimit'];
 const hintOf = (limit: Limit, currency: string) => {
   const points = `${formatNum(limit.balance)} оноо`;
 
-  if (limit.blocked === 'frozen') return 'Онооны данс түр хаагдсан';
-
   if (limit.blocked === 'belowMin') return `${points} · ашиглах доод хэмжээнд хүрээгүй`;
 
   if (limit.maxAmount <= 0) return `${points} · төлөхөд хүрэлцэхгүй`;
