@@ -116,10 +116,11 @@ services:
       CORE_URL: http://api:3400
       PLUGIN_SECRET: ${SALES_PLUGIN_SECRET:?set SALES_PLUGIN_SECRET}
       # Where core and browsers reach the plugin. CI maps the name to 127.0.0.1.
-      PUBLIC_URL: ${SALES_PUBLIC_URL:-http://sales:3399}
+      PORT: ${SALES_PORT:-3399}
+      PUBLIC_URL: ${SALES_PUBLIC_URL:-http://sales:${SALES_PORT:-3399}}
       CORE_UI_URL: ${APP_URL:-http://localhost:8080}
     ports:
-      - '${SALES_PORT:-3399}:3399'
+      - '${SALES_PORT:-3399}:${SALES_PORT:-3399}'
     depends_on:
       plugin-password: { condition: service_completed_successfully }
       api: { condition: service_healthy }
