@@ -22,7 +22,7 @@ concurrency:
 
 env:
   VP_GIT_HOOKS: '0'
-SALES_IMAGE: sales-plugin:ci-${{ github.run_id }}
+  SALES_IMAGE: sales-plugin:ci-${{ github.run_id }}
 jobs:
   static:
     name: Static checks and builds
