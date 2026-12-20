@@ -6,6 +6,7 @@ import {
   coreStock,
   coreStockDoc,
   raceNextSend,
+  setCoreStock,
   setStockDown,
   setStockRefusal,
   stockSent,
@@ -92,6 +93,45 @@ describe('POS orders in core’s stock', () => {
 
     expect(teaLeft()).toBe(5);
     expect(stockSent(orgId)).toEqual([]);
+  });
+});
+
+describe('what the till can sell', () => {
+  it('never sells stock in expired or held lots', async () => {
+    const orgId = 'org-lots1';
+    const { tea, branch, push, take, token } = await setUp(orgId, { checkRemainder: true });
+
+    // Of 5 on hand, one is past its day and one is on hold for a quality check.
+    setCoreStock(orgId, tea.id, { branchId: branch.id }, 5, { expired: 1, held: 1 });
+
+    await expect(app.callPos(token, '/remainders', { productIds: [tea.id] })).resolves.toEqual({
+      status: 200,
+      json: { remainders: [{ productId: tea.id, remainder: 3, remainders: [] }] },
+    });
+
+    await push(unpaid('a', [line(tea.id, 4)]));
+    await expect(take('a')).resolves.toEqual({ short: [{ productId: tea.id, remainder: 3 }] });
+
+    await push(unpaid('a', [line(tea.id, 3)]));
+    await expect(take('a')).resolves.toEqual({ short: [] });
+  });
+
+  it('keeps fractions as core does: 0.1 and 0.2 kg sold leave 2.2 of 2.5', async () => {
+    const orgId = 'org-lots2';
+    const { tea, branch, push, teaLeft, token } = await setUp(orgId);
+
+    setCoreStock(orgId, tea.id, { branchId: branch.id }, 2.5);
+
+    const [sold] = await push(order('a', [line(tea.id, 0.1), line(tea.id, 0.2)]));
+
+    expect(coreStockDoc(orgId, 'pos_order', sold?.id ?? '')?.lines).toEqual([
+      expect.objectContaining({ productId: tea.id, count: -0.3 }),
+    ]);
+    expect(teaLeft()).toBe(2.2);
+    await expect(app.callPos(token, '/remainders', { productIds: [tea.id] })).resolves.toEqual({
+      status: 200,
+      json: { remainders: [{ productId: tea.id, remainder: 2.2, remainders: [] }] },
+    });
   });
 });
 

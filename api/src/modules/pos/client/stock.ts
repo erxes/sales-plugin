@@ -10,6 +10,7 @@ import { categoryTree, pagesOf } from '#/modules/deals/catalog.ts';
 import { countsInErkhet } from '#/modules/erkhet/config.ts';
 import { remainders as erkhetRemainders } from '#/modules/erkhet/stock.ts';
 import {
+  exact,
   goodsOf,
   markStockMoved,
   nextVersion,
@@ -27,9 +28,12 @@ import type { PosStockTake } from './schemas.ts';
 // What the till asks of stock. A POS reads core's stock at its branch and department pair,
 // unless its Erkhet settings name a stock account and location (`countsInErkhet`): then Erkhet's,
 // as before. Core's number for the till is what it can sell: on hand less what other documents
-// reserved.
+// reserved and what sits in expired or held lots, in the product's base unit, fractions kept.
 
-/** What core can sell of each product in the place: on hand less reserved; none held is 0. */
+/**
+ * What core can sell of each product in the place: on hand less reserved, expired and held; a
+ * product the place has none of is 0.
+ */
 const availableIn = async (orgId: string, place: Place, productIds: string[]) => {
   const pages = await Promise.all(
     pagesOf(productIds).map((ids) =>
@@ -43,7 +47,10 @@ const availableIn = async (orgId: string, place: Place, productIds: string[]) =>
   return new Map(
     pages
       .flatMap((page) => page.data)
-      .map((row) => [row.productId, (row.remainder ?? 0) - (row.soonOut ?? 0)]),
+      .map((row) => [
+        row.productId,
+        exact((row.remainder ?? 0) - (row.soonOut ?? 0) - row.expired - row.held),
+      ]),
   );
 };
 

@@ -61,7 +61,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   goods to a POS's new place. A send takes its version before it reads the order, so an old read
   never lands over a newer one; the till's own take tries again newer when it loses. Core's
   refusals no retry changes (`finalCode`) are logged once with the document, not retried. A POS that checks stock has its till call `/pos-client/stock/take` before it closes
-  an order, where core takes the goods with `requireStock` (`modules/pos/client/stock.ts`). The
+  an order, where core takes the goods with `requireStock` (`modules/pos/client/stock.ts`). What
+  the till can sell is core's on hand less what is reserved, expired or held, in the product's base
+  unit with fractions kept to core's 6 places (`exact`). The
   till reads core's stock unless the POS's Erkhet settings name a stock account and location
   (`countsInErkhet`); then Erkhet counts its sales and core moves none of their goods, so a sale
   counts once. Deals move no stock in core: Erkhet counts the goods of the stages it gets.

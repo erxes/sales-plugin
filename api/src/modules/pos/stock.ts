@@ -56,7 +56,12 @@ export const goodsOf = async (orgId: string, productIds: string[]) =>
     ),
   );
 
-/** The lines' quantities of goods, added up by product. */
+/**
+ * A count as core keeps it, to 6 decimal places: 0.1 + 0.2 kg is 0.3, not 0.30000000000000004.
+ */
+export const exact = (count: number) => Math.round(count * 1_000_000) / 1_000_000;
+
+/** The lines' quantities of goods, added up by product, in the product's base unit. */
 export const sumGoods = (
   lines: { productId: string; quantity: number }[],
   goods: (productId: string) => boolean,
@@ -65,7 +70,7 @@ export const sumGoods = (
 
   for (const line of lines) {
     if (goods(line.productId)) {
-      sums.set(line.productId, (sums.get(line.productId) ?? 0) + line.quantity);
+      sums.set(line.productId, exact((sums.get(line.productId) ?? 0) + line.quantity));
     }
   }
 
