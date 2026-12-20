@@ -92,7 +92,10 @@ const Basics = () => {
           control={control}
           name="location"
           label={t('erkhet-location', 'Stock location')}
-          description={t('erkhet-codes-hint', 'Several separated by commas.')}
+          description={t(
+            'erkhet-stock-hint',
+            'Several separated by commas. With an account and location, the till shows and checks Erkhet’s stock instead of erxes’.',
+          )}
         />
       </FieldGrid>
     </SettingsSection>

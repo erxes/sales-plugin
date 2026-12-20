@@ -171,15 +171,19 @@ describe('erkhet stock for the POS client', () => {
     });
   });
 
-  it('says so when the POS has no Erkhet account and location', async () => {
+  it('reads core’s stock when the POS has no Erkhet account and location, by its branch', async () => {
     const orgId = 'org-ep5';
     const client = await connect(orgId, erkhet);
     const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T3' });
-    const { token } = await client.pos.create({ name: 'Till' });
+    const { id: posId, token } = await client.pos.create({ name: 'Till' });
 
-    await expect(
-      app.callPos(token, '/remainders', { productIds: [tea.id] }),
-    ).resolves.toMatchObject({ status: 400 });
+    await client.erkhet.savePosConfig({ posId });
+    erkhet.stock['1301'] = { '01': { T3: 7 } };
+
+    await expect(app.callPos(token, '/remainders', { productIds: [tea.id] })).resolves.toEqual({
+      status: 400,
+      json: { message: 'Pick the POS’s branch in its erxes settings: erxes keeps stock by branch' },
+    });
   });
 });
 

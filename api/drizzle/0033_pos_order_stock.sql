@@ -1,0 +1,1 @@
+ALTER TABLE "sales_pos_orders" ADD COLUMN "stock_moved_at" timestamp with time zone;

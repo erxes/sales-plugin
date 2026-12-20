@@ -1,9 +1,15 @@
-import { type ClientOrder, PushCoverAnswer, PushOrdersAnswer } from '@sales/api/pos-client';
+import {
+  CancelledOrder,
+  type ClientOrder,
+  PushCoverAnswer,
+  PushOrdersAnswer,
+} from '@sales/api/pos-client';
 import { ORPCError } from '@orpc/server';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import { callSales } from '#/configs/cloud.ts';
 import { db } from '#/db/client.ts';
+import { logger } from '#/logger.ts';
 import { covers, orderItems, orders, poses, receipts } from '#/db/schema.ts';
 
 type Order = typeof orders.$inferSelect;
@@ -76,16 +82,9 @@ const wireOrder = (
   receipts: issued.map(wireReceipt),
 });
 
-/** Sends a POS's waiting orders to sales; each is marked synced, or refused with why. */
-const pushOrders = async (posId: string, token: string) => {
-  const waiting = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.posId, posId), eq(orders.syncState, 'pending')))
-    .orderBy(asc(orders.paidAt))
-    .limit(BATCH);
-
-  if (!waiting.length) return 0;
+/** Sends the orders to sales; each is marked synced, or refused with why. Answers the outcomes. */
+const sendOrders = async (token: string, waiting: Order[]) => {
+  if (!waiting.length) return [];
 
   const items = await db
     .select()
@@ -145,7 +144,43 @@ const pushOrders = async (posId: string, token: string) => {
     }),
   );
 
+  return answer.orders;
+};
+
+/** Sends a POS's waiting orders to sales; answers how many it sent. */
+const pushOrders = async (posId: string, token: string) => {
+  const waiting = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.posId, posId), eq(orders.syncState, 'pending')))
+    .orderBy(asc(orders.paidAt))
+    .limit(BATCH);
+
+  await sendOrders(token, waiting);
+
   return waiting.length;
+};
+
+/** Sends one order to sales now, paid or not; answers why sales refused it, or null. */
+export const pushOrder = async (posId: string, token: string, orderId: string) => {
+  const order = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.posId, posId), eq(orders.id, orderId)));
+
+  const [outcome] = await sendOrders(token, order);
+
+  return outcome?.error ?? null;
+};
+
+/** An unpaid order the till cancelled goes in erxes too; out of reach, erxes keeps it. */
+export const cancelInErxes = async (till: { token: string; userId: string }, orderId: string) => {
+  await callSales(till.token, '/orders/cancel', CancelledOrder, {
+    id: orderId,
+    userId: till.userId,
+  }).catch((error: unknown) => {
+    logger.warn({ err: error, orderId }, 'erxes still has the cancelled order');
+  });
 };
 
 const pushCovers = async (posId: string, token: string) => {

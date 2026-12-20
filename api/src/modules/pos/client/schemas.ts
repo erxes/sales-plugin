@@ -146,8 +146,11 @@ export const PosBuyerCreate = z
     path: ['primaryPhone'],
   });
 
-/** `POST /pos-client/remainders`: the products to count in Erkhet, by the POS's account and location. */
+/** `POST /pos-client/remainders`: the products whose stock the till shows. */
 export const PosRemainderQuery = z.object({ productIds: z.array(Id).min(1).max(100) });
+
+/** `POST /pos-client/stock/take`: the order, by the till's id, it is about to close. */
+export const PosStockTake = z.object({ id: Id });
 
 /** `POST /pos-client/invoices`: an invoice for the till's unpaid order, through one of its gateways. */
 export const TillInvoiceCreate = z.object({

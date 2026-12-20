@@ -73,3 +73,13 @@ export const posConfigOf = async (tx: Tx, posId: string) => {
 
   return own?.enabled ? { pos: own, ...merged(settings, own, []) } : null;
 };
+
+/**
+ * Whether the POS's till reads Erkhet's stock rather than core's: its Erkhet settings are on and
+ * name a stock account and location. Every other POS reads core's.
+ */
+export const countsInErkhet = async (tx: Tx, posId: string) => {
+  const config = await posConfigOf(tx, posId);
+
+  return Boolean(config?.pos.account.trim() && config.pos.location.trim());
+};

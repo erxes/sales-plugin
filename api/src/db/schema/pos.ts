@@ -119,7 +119,11 @@ export const pos = table(
     initialCategoryIds: text().array().notNull().default(emptyTextArray),
     kioskExcludeCategoryIds: text().array().notNull().default(emptyTextArray),
     kioskExcludeProductIds: text().array().notNull().default(emptyTextArray),
-    /** Stock: show it, check it before selling (except these categories), keep it. */
+    /**
+     * Stock, in core at the POS's branch and department unless its Erkhet settings name a stock
+     * account and location: show it on the till, refuse to sell more than it (except these
+     * categories), and take every closed order's goods out of core's stock.
+     */
     showRemainder: boolean().notNull().default(false),
     checkRemainder: boolean().notNull().default(false),
     checkExcludeCategoryIds: text().array().notNull().default(emptyTextArray),
@@ -304,6 +308,11 @@ export const posOrders = table(
     accountingResponse: text(),
     /** How the till taxed it when it was paid, from core's eBarimt; its lines keep their exceptions. */
     taxInfo: saleTaxInfo(),
+    /**
+     * When its goods first went to core's stock (`modules/pos/stock.ts`): paid on a POS that keeps
+     * stock, or taken by its till before it was paid. From then on core has it as a document.
+     */
+    stockMovedAt: timestamp({ withTimezone: true }),
     /** When the POS took it. */
     createdAt: createdAt(),
     updatedAt: updatedAt(),

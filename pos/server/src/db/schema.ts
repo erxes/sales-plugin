@@ -24,8 +24,9 @@ export const poses = sqliteTable('poses', {
 });
 
 /**
- * A product's stock in Erkhet, as the hub last fetched it for a POS, less what the hub sold since:
- * the till shows it and, with `checkRemainder`, sells no more than it, offline too.
+ * What the POS can sell of a product, from core's stock (or Erkhet's), as the hub last fetched it,
+ * less what the hub sold since: a copy for when the internet is down. The till shows it and, with
+ * `checkRemainder`, sells no more than it; online, core takes each order's goods as it closes.
  */
 export const remainders = sqliteTable(
   'remainders',

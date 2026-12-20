@@ -21,6 +21,7 @@ import {
   PAPA_SEND_JOB,
   PAYMENT_EVENTS,
   permission,
+  POS_STOCK_JOB,
   TIMELINES,
   UNIT_EVENTS,
   UNITS_JOB,
@@ -76,10 +77,13 @@ export const manifest = {
   // exchange_rates:read: a deal's lines and payments in other currencies, and a POS's products
   // priced in them, count at the day's rate (`modules/deals/rates.ts`, `modules/pos/client/config.ts`).
   // events:read: accounting's answers after it posts deals and POS orders (`modules/accounting`).
+  // inventories:write: a POS order's goods go out of core's stock, and its till takes them with
+  // `requireStock` before it is paid (`modules/pos/stock.ts`); products:read reads the stock.
   scopes: [
     'customers:read',
     'customers:write',
     'exchange_rates:read',
+    'inventories:write',
     'loyalty:read',
     'loyalty:write',
     'payments:read',
@@ -111,6 +115,8 @@ export const manifest = {
     { name: LOYALTY_REFUND_JOB },
     // Hourly: starts the loyalty assignments that are due; each batch of a run is one more.
     { name: LOYALTY_ASSIGN_JOB, cron: '35 * * * *' },
+    // A POS order's goods, sent to core's stock again until core answers.
+    { name: POS_STOCK_JOB },
     { name: PAPA_SEND_JOB },
     // Every two minutes: Papa can't call back yet, so erxes asks about deliveries under way.
     { name: PAPA_REFRESH_JOB, cron: '*/2 * * * *' },

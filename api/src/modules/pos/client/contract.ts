@@ -83,6 +83,9 @@ export const PushOrdersAnswer = z.object({
   ),
 });
 
+/** `POST /pos-client/orders/cancel`: the till's id of the order erxes let go of. */
+export const CancelledOrder = z.object({ clientId: z.string() });
+
 /**
  * `POST /pos-client/invoices`, `/invoices/check` and `/invoices/cancel`: core's invoice for a
  * till's order, with the QR and links the payer opens.
@@ -139,7 +142,10 @@ export type PosBuyer = z.infer<typeof PosBuyer>;
 /** `POST /pos-client/buyers/search`. */
 export const PosBuyers = z.object({ buyers: z.array(PosBuyer) });
 
-/** `POST /pos-client/remainders`: each product's stock in Erkhet, in total and by account and location. */
+/**
+ * `POST /pos-client/remainders`: what the till can sell of each product: core's goods at the
+ * POS's place (on hand less reserved), or Erkhet's stock, in total and by account and location.
+ */
 export const PosRemainders = z.object({
   remainders: z.array(
     z.object({
@@ -150,6 +156,14 @@ export const PosRemainders = z.object({
       ),
     }),
   ),
+});
+
+/**
+ * `POST /pos-client/stock/take`: the products core is short of, with what it can still sell; none
+ * when the order's goods are taken, or there was nothing to check.
+ */
+export const PosStockTaken = z.object({
+  short: z.array(z.object({ productId: z.string(), remainder: z.number() })),
 });
 
 export { CoverDetail, DeliveryInfo, TerminalResult } from '#/db/schema/posPayments.ts';
@@ -184,6 +198,7 @@ export {
   PosBuyerCreate,
   PosBuyerSearch,
   PosRemainderQuery,
+  PosStockTake,
   PushCover,
   PushOrders,
   ReopenedAck,

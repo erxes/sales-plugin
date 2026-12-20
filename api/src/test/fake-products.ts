@@ -46,6 +46,7 @@ const BLANK = {
   plugins: ['ecommerce'],
   values: {},
   archivedAt: null,
+  stockTracking: 'none',
 } satisfies Partial<ProductWithValues>;
 
 /** Core's products: codes are unique, and a category must exist. */

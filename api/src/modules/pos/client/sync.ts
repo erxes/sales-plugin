@@ -20,6 +20,7 @@ import { AFTER_PAID, paidChange } from './paid.ts';
 import type { PosRef } from './config.ts';
 import { makeOrderDealsQuietly } from './deals.ts';
 import { saveTillReceipts } from './receipts.ts';
+import { followOrderStock, queueStockJob, sendStockQuietly } from '../stock.ts';
 import type { CancelOrder, ClientOrder, PushCover, ReopenedAck } from './schemas.ts';
 import { pickedCoverage, releaseOrderVouchers, syncOrderVouchers } from './vouchers.ts';
 
@@ -171,6 +172,14 @@ const upsertOrder = async (
     }
   }
 
+  // Paid or returned now, or changed after its till took its stock: core's document follows.
+  const movesStock =
+    (Boolean(order.paidAt) && !paid) ||
+    (order.status === 'return' && before?.status !== 'return') ||
+    (!paid && Boolean(before?.stockMovedAt));
+
+  const stock = movesStock && (await followOrderStock(tx, ref.orgId, saved.id));
+
   const unrecorded = await saveTillReceipts(
     tx,
     ref,
@@ -181,6 +190,7 @@ const upsertOrder = async (
   return {
     id: saved.id,
     unrecorded,
+    stock,
     ...(await orderEffects(
       tx,
       ref,
@@ -219,6 +229,8 @@ const saveOrder = async (ref: PosRef, currency: string, order: ClientOrder) => {
 
     if (saved.erkhetLogId) await sendQuietly(ref.orgId, saved.erkhetLogId);
 
+    if (saved.stock) await sendStockQuietly(ref.orgId, saved.id);
+
     if (saved.converts) await convertLeadsQuietly(ref.orgId, { kind: 'pos_order', id: saved.id });
 
     await makeOrderDealsQuietly(ref, saved.id);
@@ -251,19 +263,28 @@ export const saveOrders = async (ref: PosRef, orders: ClientOrder[]) => {
 };
 
 /**
- * Deletes an order the till cancelled before it was paid, and lets go of the vouchers it held.
- * One never pushed, or cancelled already, leaves nothing to do; a paid one is returned instead.
+ * Deletes an order the till cancelled before it was paid, and lets go of the vouchers it held and
+ * the stock its till took. One never pushed, or cancelled already, leaves nothing to do; a paid
+ * one is returned instead.
  */
-export const cancelOrder = (ref: PosRef, { id: clientId, userId }: z.infer<typeof CancelOrder>) =>
-  withOrg(ref.orgId, async (tx) => {
+export const cancelOrder = async (
+  ref: PosRef,
+  { id: clientId, userId }: z.infer<typeof CancelOrder>,
+) => {
+  const taken = await withOrg(ref.orgId, async (tx) => {
     await lockOrder(tx, ref.posId, clientId);
 
     const [order] = await tx
-      .select({ id: posOrders.id, number: posOrders.number, paidAt: posOrders.paidAt })
+      .select({
+        id: posOrders.id,
+        number: posOrders.number,
+        paidAt: posOrders.paidAt,
+        stockMovedAt: posOrders.stockMovedAt,
+      })
       .from(posOrders)
       .where(and(eq(posOrders.posId, ref.posId), eq(posOrders.clientId, clientId)));
 
-    if (!order) return { clientId };
+    if (!order) return null;
 
     if (order.paidAt) {
       throw new ORPCError('CONFLICT', {
@@ -272,10 +293,19 @@ export const cancelOrder = (ref: PosRef, { id: clientId, userId }: z.infer<typeo
     }
 
     await releaseOrderVouchers(tx, ref, order.id, userId);
+
+    // Core gives back what its till took: the order gone, its document has no lines.
+    if (order.stockMovedAt) await queueStockJob(tx, ref.orgId, order.id);
+
     await tx.delete(posOrders).where(eq(posOrders.id, order.id));
 
-    return { clientId };
+    return order.stockMovedAt ? order.id : null;
   });
+
+  if (taken) await sendStockQuietly(ref.orgId, taken);
+
+  return { clientId };
+};
 
 /**
  * Saves a cash-up the POS client confirmed; the office's note is kept. One the office had sent

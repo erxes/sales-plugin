@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { takeSold } from '#/remainders/remainders.ts';
+import { takeStock } from '#/remainders/take.ts';
 import { issuesReceipts, queueReceipt, queueReturns, sendWaiting } from '#/ebarimt/issue.ts';
 import { cancelWaitingInvoices } from '#/invoices/invoices.ts';
 import { db, type Tx } from '#/db/client.ts';
@@ -9,7 +10,7 @@ import { logger } from '#/logger.ts';
 import { logOrder } from '#/logs/write.ts';
 import { orderItems, orders, SALE_TYPES } from '#/db/schema.ts';
 import { checkPointsPayments, checkPointsReturned, paysWithPoints } from '#/loyalty/points.ts';
-import { pushOutbox } from '#/sync/push.ts';
+import { cancelInErxes, pushOutbox } from '#/sync/push.ts';
 import { announce } from './events.ts';
 import { orderDetail, type OrderDetail, paidSum } from './queries.ts';
 import type { Till } from './save.ts';
@@ -107,6 +108,8 @@ const markPaid = async (
   fields: Partial<typeof orders.$inferInsert>,
   buyer: ReceiptBuyer | null,
 ) => {
+  await takeStock(till, order.id);
+
   const now = new Date();
 
   await db.transaction(async (tx) => {
@@ -235,6 +238,9 @@ export const cancel = async (till: Till, { id, password }: z.infer<typeof Cancel
   });
 
   announce({ posId: till.posId, orderId: id, kind: 'order' });
+
+  // One erxes has (its till took its stock first) goes there too, giving the stock back.
+  if (before.salesId) await cancelInErxes(till, id);
 
   return { id };
 };

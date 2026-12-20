@@ -10,6 +10,7 @@ import express from 'express';
 import { z } from 'zod';
 import { offerRoutes } from './salesApiOffers.ts';
 import { pointsRoutes } from './salesApiPoints.ts';
+import { stockRoutes } from './salesApiStock.ts';
 
 // A stand-in for the sales API's `/pos-client/config`, on the port vite.config.ts gives the hub.
 
@@ -50,6 +51,7 @@ const product = (id: string, name: string, price: number) => ({
   createdAt: when,
   updatedAt: when,
   archivedAt: null,
+  stockTracking: 'none',
   values: {},
   tagIds: [],
 });
@@ -346,5 +348,7 @@ invoiceRoute('/pos-client/invoices/cancel', (invoice) =>
 offerRoutes(app, BOLD.id);
 
 pointsRoutes(app, BOLD.id);
+
+stockRoutes(app, () => pushed.orders);
 
 export const startSalesApi = () => app.listen(29_417, '127.0.0.1');

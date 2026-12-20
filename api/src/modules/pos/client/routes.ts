@@ -25,10 +25,12 @@ import { posOfToken } from '../tokens.ts';
 import { createBuyer, findBuyerCompany, searchBuyers } from './buyers.ts';
 import { clientConfig, pingCore, type PosRef } from './config.ts';
 import type {
+  CancelledOrder,
   ClientConfig,
   ConfigRevision,
   PosPing,
   PosRemainders,
+  PosStockTaken,
   ReopenedCovers,
 } from './contract.ts';
 import { configRevision } from './revision.ts';
@@ -37,6 +39,7 @@ import {
   PosBuyerCreate,
   PosBuyerSearch,
   PosRemainderQuery,
+  PosStockTake,
   PushCover,
   PushOrders,
   ReopenedAck,
@@ -45,7 +48,7 @@ import {
 } from './schemas.ts';
 import { cancelTillInvoice, checkTillInvoice, createTillInvoice } from './invoices.ts';
 import { CompanyLookup } from '#/modules/ebarimt/schemas.ts';
-import { remainders } from '#/modules/erkhet/stock.ts';
+import { takeTillStock, tillRemainders } from './stock.ts';
 import { cancelOrder, reopenedCovers, saveCover, saveOrders, settleReopened } from './sync.ts';
 
 // The POS client app's routes, mounted at /pos-client. It signs each request
@@ -98,6 +101,40 @@ const post = <T extends z.ZodType>(
     }),
   );
 
+/** What the till asks before it sells: vouchers, coupons, pricing plans and loyalty points. */
+const offerRoutes = (router: express.Router) => {
+  /** The buyer's vouchers: which discount ones the order can pick, and the bonus units left. */
+  post(router, '/vouchers/buyer', PosVoucherQuery, buyerVouchers);
+
+  /** What the picked voucher and the buyer's bonus vouchers take off the order, or why not. */
+  post(router, '/vouchers/check', PosVoucherCheck, checkPosVouchers);
+
+  /** What a loyalty coupon takes off the order, or why it can't be used. */
+  post(router, '/coupons/check', PosCouponCheck, checkPosCoupon);
+
+  /** What pricing plans give the order's lines now, beyond the POS base plans in its prices. */
+  post(router, '/pricing', PosCheck, async (pos, body) => ({
+    lines: await posCheck(pos.orgId, pos.posId, body),
+  }));
+
+  /** The scheduled plans for these products, and when each opens or closes. */
+  post(router, '/pricing/schedule', PosScheduleQuery, async (pos, body) => ({
+    plans: await posScheduleStatus(pos.orgId, pos.posId, body),
+  }));
+
+  /** The buyer's points in each of core's programmes for sales: balances, tiers, what expires next. */
+  post(router, '/loyalty/owner', PointOwner, posOwnerSummary);
+
+  /** How much of the order a points payment type may pay. */
+  post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
+
+  /** Whether the order may pay this much with a points payment type: the points it costs, or why not. */
+  post(router, '/loyalty/spend-check', PosSpendCheck, posSpendCheck);
+
+  /** What the sale earns its buyer under the POS's earning campaign, before it is pushed. */
+  post(router, '/loyalty/earn-preview', PosEarnPreview, posEarnPreview);
+};
+
 export const posClientRoutes = () => {
   const router = express.Router();
 
@@ -138,39 +175,15 @@ export const posClientRoutes = () => {
     orders: await saveOrders(pos, body.orders),
   }));
 
-  /** An order the till cancelled before it was paid: it goes, and lets go of its vouchers. */
-  post(router, '/orders/cancel', CancelOrder, cancelOrder);
+  /** An order the till cancelled before it was paid: it goes, with its vouchers and stock. */
+  post(
+    router,
+    '/orders/cancel',
+    CancelOrder,
+    (pos, body): Promise<z.input<typeof CancelledOrder>> => cancelOrder(pos, body),
+  );
 
-  /** The buyer's vouchers: which discount ones the order can pick, and the bonus units left. */
-  post(router, '/vouchers/buyer', PosVoucherQuery, buyerVouchers);
-
-  /** What the picked voucher and the buyer's bonus vouchers take off the order, or why not. */
-  post(router, '/vouchers/check', PosVoucherCheck, checkPosVouchers);
-
-  /** What a loyalty coupon takes off the order, or why it can't be used. */
-  post(router, '/coupons/check', PosCouponCheck, checkPosCoupon);
-
-  /** What pricing plans give the order's lines now, beyond the POS base plans in its prices. */
-  post(router, '/pricing', PosCheck, async (pos, body) => ({
-    lines: await posCheck(pos.orgId, pos.posId, body),
-  }));
-
-  /** The scheduled plans for these products, and when each opens or closes. */
-  post(router, '/pricing/schedule', PosScheduleQuery, async (pos, body) => ({
-    plans: await posScheduleStatus(pos.orgId, pos.posId, body),
-  }));
-
-  /** The buyer's points in each of core's programmes for sales: balances, tiers, what expires next. */
-  post(router, '/loyalty/owner', PointOwner, posOwnerSummary);
-
-  /** How much of the order a points payment type may pay. */
-  post(router, '/loyalty/spend-limit', PosSpendLimit, posSpendLimit);
-
-  /** Whether the order may pay this much with a points payment type: the points it costs, or why not. */
-  post(router, '/loyalty/spend-check', PosSpendCheck, posSpendCheck);
-
-  /** What the sale earns its buyer under the POS's earning campaign, before it is pushed. */
-  post(router, '/loyalty/earn-preview', PosEarnPreview, posEarnPreview);
+  offerRoutes(router);
 
   /** Core's customers or companies matching the till's search. */
   post(router, '/buyers/search', PosBuyerSearch, async (pos, body) => ({
@@ -183,14 +196,19 @@ export const posClientRoutes = () => {
   /** The company a receipt is made out to, by its registration or tax number. */
   post(router, '/companies/find', CompanyLookup, findBuyerCompany);
 
-  /** Erkhet's stock of these products, in the POS's Erkhet account and location. */
+  /** What the till can sell of these products: core's stock at the POS's place, or Erkhet's. */
   post(
     router,
     '/remainders',
     PosRemainderQuery,
     async (pos, body): Promise<z.input<typeof PosRemainders>> => ({
-      remainders: await remainders(pos.orgId, { productIds: body.productIds, posId: pos.posId }),
+      remainders: await tillRemainders(pos, body.productIds),
     }),
+  );
+
+  /** The till closes an order: core takes its goods when the POS checks stock, or says what is short. */
+  post(router, '/stock/take', PosStockTake, (pos, body): Promise<z.input<typeof PosStockTaken>> =>
+    takeTillStock(pos, body),
   );
 
   /** An online payment: core's invoice for the till's unpaid order, through one of its gateways. */

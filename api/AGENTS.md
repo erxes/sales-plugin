@@ -50,6 +50,14 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   core taxes its own: `ebarimt.taxInfo` for the sale's lines, and core's product groups
   (`modules/ebarimt/tax.ts`). The answer stays on the deal or POS order and its lines (`taxInfo`),
   and Erkhet takes each line's tax from it. Core's `ebarimt` skill (erxes repo) says how.
+- Stock is core's (`stock` skill). A POS order is one core stock document, `pos_order` by its id
+  (`modules/pos/stock.ts`): its goods (core products of kind `goods`) out of its branch and
+  department once paid on a POS that keeps stock (`saveRemainder`), nothing once returned or
+  cancelled; sent whole after its push commits, with a `pos.stock` job made in the push's
+  transaction. A POS that checks stock has its till call `/pos-client/stock/take` before it closes
+  an order, where core takes the goods with `requireStock` (`modules/pos/client/stock.ts`). The
+  till reads core's stock unless the POS's Erkhet settings name a stock account and location
+  (`countsInErkhet`). Deals move no stock.
 - Money is an integer in the currency's smallest unit (`money()`), like core. A deal's lines and
   payments in other currencies count at the one rate it holds for each (`sales_deal_rates`, taken
   from core in `src/modules/deals/rates.ts`); `src/money.ts` converts, for the UI too

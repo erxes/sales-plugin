@@ -69,9 +69,12 @@ the same call `MIGRATION.md` made for `/ecommerce-bulk-operations`.
       gateway's key and the receipt dialog opens. Backing out, settling another way or deleting
       the order cancels a waiting one (`/pos-client/invoices/cancel`). Online only: the dialog
       says so
-- [x] Remainders. `refetchRemainder` read stock from Erkhet. Now `/pos-client/remainders` counts
-      it in the POS's Erkhet account and location; the hub keeps it, takes paid orders off it,
-      and with `checkRemainder` sells no more than it, offline too.
+- [x] Remainders. `refetchRemainder` read stock from Erkhet. Now `/pos-client/remainders` answers
+      what core can sell at the POS's branch and department, or Erkhet's stock when the POS's
+      Erkhet settings name a stock account and location; the hub keeps a copy, takes paid orders
+      off it, and with `checkRemainder` sells no more than it, offline too. Online, closing an
+      order pushes it and asks `/pos-client/stock/take`, where core takes its goods with
+      `requireStock`; short, the till says what is left.
 - [x] Customers. `poscCustomers`, `poscCustomerDetail`, `poscCustomersAdd`, `poscCustomerForm`
       searched and made core contacts. Now `/pos-client/buyers` and `/pos-client/buyers/search`
       reach core through the SDK; offline, the till sells without a buyer. The till's buyer field

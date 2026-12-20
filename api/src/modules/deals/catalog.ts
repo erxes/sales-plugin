@@ -58,7 +58,7 @@ export const activeRate = (orgId: string, day: string, currency: string, base: s
     .catch(passCoreError('exchange rates'));
 
 /** The ids without repeats, in pages of 100: core takes at most that many per call. */
-const pagesOf = (ids: string[]) => {
+export const pagesOf = (ids: string[]) => {
   const unique = [...new Set(ids)];
 
   return Array.from({ length: Math.ceil(unique.length / 100) }, (_, page) =>

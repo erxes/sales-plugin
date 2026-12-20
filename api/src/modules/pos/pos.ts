@@ -81,11 +81,17 @@ const programsOf = (orgId: string, fields: Fields) =>
   ]);
 
 /**
- * The fields a save writes: the teams and score campaign the POS names are this organisation's,
+ * The fields a save writes: a POS that keeps stock has a branch, the teams and score campaign the POS names are this organisation's,
  * its tier and payment programmes core's that list sales (`programs`), and its programmes'
  * payment types are keyed by programme.
  */
 const posValues = async (tx: Tx, fields: Fields, programs: Program[]) => {
+  if (fields.saveRemainder && !fields.branchId) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Pick the POS’s branch to keep its stock: erxes keeps stock by branch',
+    });
+  }
+
   await assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
   await assertCampaigns(tx, [fields.earnCampaignId]);
 

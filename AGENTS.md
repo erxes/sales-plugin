@@ -70,7 +70,10 @@ without line-by-line review.
   tell a public request's organisation.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `ui-patterns` for any page, list, filter or form in `ui/`,
-  `verify` before calling a change done.
+  `stock` for products and anything that moves goods, `verify` before calling a change done.
+- Products and stock are core's: read products from core, send every record that moves goods
+  to core's `stockMoves.replace`, and never keep a product or balance table of your own (`stock`
+  skill).
 - `pos/` is the POS hub that runs in the shop and syncs over `/pos-client`; it ports the old
   posclient (`pos/MIGRATION.md`).
 - This repo ports the old erxes `sales` plugin. Work through

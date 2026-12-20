@@ -151,6 +151,12 @@ export const PAPA_SEND_JOB = 'papa.send';
 /** `<api>/jobs/papa.refresh`: asks Papa about the deliveries under way (`modules/papa/refresh.ts`). */
 export const PAPA_REFRESH_JOB = 'papa.refresh';
 
+/**
+ * `<api>/jobs/pos.stock`: sends a POS order's goods to core's stock as it is saved, until core
+ * answers (`modules/pos/stock.ts`).
+ */
+export const POS_STOCK_JOB = 'pos.stock';
+
 /** Core's invoice events: what an online invoice paid goes on its deal (`modules/deals/invoices.ts`). */
 export const PAYMENT_EVENTS = 'core.payment.';
 

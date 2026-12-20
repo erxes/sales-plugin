@@ -231,7 +231,7 @@ export const RuleFields = () => {
       <SwitchSetting
         control={control}
         name="saveRemainder"
-        label={t('pos-save-remainder', 'Keep stock counts from the till')}
+        label={t('pos-save-remainder', 'Take what the till sells out of erxes stock')}
       />
       <SwitchSetting
         control={control}

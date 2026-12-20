@@ -10,6 +10,7 @@ import {
   LEAD_JOB,
   PAPA_REFRESH_JOB,
   PAPA_SEND_JOB,
+  POS_STOCK_JOB,
   PAYMENT_EVENTS,
   PRODUCT_EVENTS,
   UNITS_JOB,
@@ -32,6 +33,7 @@ import { runPointsJob } from '#/modules/loyalty/scores/jobs.ts';
 import { runAutoSendJob } from '#/modules/papa/autoSend.ts';
 import { runRefreshJob } from '#/modules/papa/refresh.ts';
 import { productChanged } from '#/modules/pos/client/revision.ts';
+import { runStockJob } from '#/modules/pos/stock.ts';
 import { resyncUnits } from '#/modules/teams/sync.ts';
 
 const verify = { coreUrl: config.coreUrl, plugin: PLUGIN };
@@ -46,6 +48,7 @@ const JOBS = new Map<string, (job: PluginJobDelivery) => Promise<void>>([
   [LOYALTY_POINTS_JOB, runPointsJob],
   [LOYALTY_REFUND_JOB, runRefundJob],
   [LOYALTY_ASSIGN_JOB, runAssignJob],
+  [POS_STOCK_JOB, runStockJob],
   [PAPA_SEND_JOB, runAutoSendJob],
   [PAPA_REFRESH_JOB, runRefreshJob],
 ]);
