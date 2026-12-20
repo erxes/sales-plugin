@@ -142,6 +142,8 @@ jobs:
         run: |
           deploy/make-secrets.sh
           deploy/make-env.sh
+          # A runner that is kept keeps its images: pull core's, or an old core is tested.
+          docker compose -f deploy/docker-compose.yml -f e2e/compose.yml --env-file deploy/.env pull api web
           docker compose -f deploy/docker-compose.yml -f e2e/compose.yml --env-file deploy/.env up -d
       - name: Smoke test
         run: deploy/smoke.sh ${{ env.APP_URL }} http://localhost:${{ env.SALES_PORT }}
