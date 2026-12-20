@@ -142,6 +142,68 @@ const shortageOf = (error: unknown) =>
     : undefined;
 
 /**
+ * What the place can't give of the wanted goods, without taking them: every product short by what
+ * is for sale, else the one core named when it refused.
+ */
+const shortIn = async (
+  orgId: string,
+  place: Place,
+  wanted: Map<string, number>,
+  named?: z.infer<typeof Shortage>,
+) => {
+  const available = await availableIn(orgId, place, [...wanted.keys()]);
+
+  const short = [...wanted].flatMap(([productId, quantity]) => {
+    const remainder = available.get(productId) ?? 0;
+
+    return remainder < quantity ? [{ productId, remainder }] : [];
+  });
+
+  return { short: short.length || !named ? short : [named] };
+};
+
+/** How often a take that lost to a newer send of its document tries again, newer still. */
+const STALE_TRIES = 3;
+
+/**
+ * Core takes the lines with `requireStock`. They are what the till closes now, its latest: a
+ * newer send that raced them in (`stale`) is replaced by them at a newer version.
+ */
+const sendTake = async (
+  orgId: string,
+  orderId: string,
+  lines: ReturnType<typeof outLines>,
+  tries = 1,
+): Promise<void> => {
+  const answer = await core.forOrg(orgId).stockMoves.replace({
+    docType: ORDER_DOC,
+    docId: orderId,
+    version: await nextVersion(),
+    requireStock: true,
+    lines,
+  });
+
+  if (answer.result === 'stale' && tries < STALE_TRIES) {
+    await sendTake(orgId, orderId, lines, tries + 1);
+  }
+};
+
+/** Core's refusal of a take as the till should show it. */
+const takeRefusal = (error: unknown) => {
+  if (
+    error instanceof ORPCError &&
+    (error.code === 'EMPTY_STOCK_PLACE' || error.code === 'INVALID_STOCK_PLACE')
+  ) {
+    return new ORPCError('BAD_REQUEST', {
+      message:
+        'erxes can’t keep goods at this POS’s place: give it a branch or department of its own in its erxes settings',
+    });
+  }
+
+  return passCoreError('stock')(error);
+};
+
+/**
  * Core takes the checked goods with `requireStock`, then the order notes its goods are core's
  * and sends its whole document. If that save fails, core gets the document as saved again, which
  * gives the goods back.
@@ -153,19 +215,13 @@ const takeInCore = async (
   wanted: Map<string, number>,
 ) => {
   try {
-    await core.forOrg(orgId).stockMoves.replace({
-      docType: ORDER_DOC,
-      docId: orderId,
-      version: await nextVersion(),
-      requireStock: true,
-      lines: outLines(place, wanted),
-    });
+    await sendTake(orgId, orderId, outLines(place, wanted));
   } catch (error) {
     const short = shortageOf(error);
 
-    if (short) return { short: [short] };
+    if (!short) throw takeRefusal(error);
 
-    return passCoreError('stock')(error);
+    return shortIn(orgId, place, wanted, short);
   }
 
   try {
@@ -185,19 +241,6 @@ const takeInCore = async (
   await sendStockQuietly(orgId, orderId);
 
   return { short: [] };
-};
-
-/** What the place can't give of the wanted goods, without taking them. */
-const shortIn = async (orgId: string, place: Place, wanted: Map<string, number>) => {
-  const available = await availableIn(orgId, place, [...wanted.keys()]);
-
-  return {
-    short: [...wanted].flatMap(([productId, quantity]) => {
-      const remainder = available.get(productId) ?? 0;
-
-      return remainder < quantity ? [{ productId, remainder }] : [];
-    }),
-  };
 };
 
 /**

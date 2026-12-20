@@ -1,5 +1,6 @@
 import type { PluginJobDelivery, StockMoveLine } from '@erxes/core-contract';
 import { enqueueJob, passCoreError } from '@erxes/plugin-sdk';
+import { ORPCError } from '@orpc/server';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, POS_STOCK_JOB } from '#/core.ts';
@@ -101,11 +102,31 @@ const savedOrder = (orgId: string, orderId: string) =>
     return { order, lines };
   });
 
+/** Core's refusals of a document as saved: no retry changes them. */
+const FINAL_REFUSALS = new Set([
+  'EMPTY_STOCK_PLACE',
+  'INVALID_STOCK_PLACE',
+  'INVALID_PRODUCT',
+  'INVALID_REFERENCE',
+  'UNIT_HOLDS_STOCK',
+  'SERIAL_IN_STOCK',
+  'SERIAL_NUMBER_REQUIRED',
+  'STOCK_KEPT_BY_ACCOUNTING',
+]);
+
+/** The code of core's refusal when no retry changes it; null otherwise. */
+export const finalCode = (error: unknown) =>
+  error instanceof ORPCError && FINAL_REFUSALS.has(String(error.code)) ? String(error.code) : null;
+
 /**
  * Sends core the order's document as its saved rows make it, at the place its goods moved at.
- * Throws while core can't be reached or refuses.
+ * Throws while core can't be reached, so its job tries again; a refusal no retry changes is
+ * logged once with the document instead.
  */
 export const sendOrderStock = async (orgId: string, orderId: string) => {
+  // The version before the read: a send that read older rows always carries a lower version than
+  // one that read newer rows, so core never takes old lines over new ones (`stale`).
+  const version = await nextVersion();
   const { order, lines } = await savedOrder(orgId, orderId);
 
   const goods = lines.length
@@ -120,19 +141,29 @@ export const sendOrderStock = async (orgId: string, orderId: string) => {
     departmentId: order?.departmentId ?? null,
   };
 
-  await core
-    .forOrg(orgId)
-    .stockMoves.replace({
+  const moved = outLines(
+    place,
+    sumGoods(lines, (id) => goods.has(id)),
+  );
+
+  try {
+    await core.forOrg(orgId).stockMoves.replace({
       docType: ORDER_DOC,
       docId: orderId,
-      version: await nextVersion(),
+      version,
       date: (order?.paidAt ?? order?.createdAt)?.toISOString(),
-      lines: outLines(
-        place,
-        sumGoods(lines, (id) => goods.has(id)),
-      ),
-    })
-    .catch(passCoreError('stock'));
+      lines: moved,
+    });
+  } catch (error) {
+    const code = finalCode(error);
+
+    if (!code) return passCoreError('stock')(error);
+
+    logger.error(
+      { err: error, orgId, orderId, docType: ORDER_DOC, version, place, lines: moved, code },
+      'core refused the POS order’s stock document; no retry changes it',
+    );
+  }
 };
 
 /** In the change's transaction: the job that sends the order's document until core has it. */

@@ -58,7 +58,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   paid on a POS that keeps stock (`saveRemainder`), nothing once returned or cancelled; sent whole
   after its push commits, with a `pos.stock` job made in the push's transaction. The order keeps
   the place its goods moved at (`stockBranchId`, `stockDepartmentId`), so a resend never moves
-  goods to a POS's new place. A POS that checks stock has its till call `/pos-client/stock/take` before it closes
+  goods to a POS's new place. A send takes its version before it reads the order, so an old read
+  never lands over a newer one; the till's own take tries again newer when it loses. Core's
+  refusals no retry changes (`finalCode`) are logged once with the document, not retried. A POS that checks stock has its till call `/pos-client/stock/take` before it closes
   an order, where core takes the goods with `requireStock` (`modules/pos/client/stock.ts`). The
   till reads core's stock unless the POS's Erkhet settings name a stock account and location
   (`countsInErkhet`); then Erkhet counts its sales and core moves none of their goods, so a sale

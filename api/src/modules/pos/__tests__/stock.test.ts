@@ -1,21 +1,17 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
-import { eq } from 'drizzle-orm';
 import { POS_STOCK_JOB } from '#/core.ts';
-import { withOrg } from '#/db/client.ts';
-import { pos } from '#/db/schema/pos.ts';
 import { startApp } from '#/test/app.ts';
-import { clientAs, unitIn } from '#/test/client.ts';
-import { addCategory, addProduct } from '#/test/fake-core.ts';
 import {
   coreStock,
   coreStockDoc,
-  setCoreStock,
+  raceNextSend,
   setStockDown,
+  setStockRefusal,
   stockSent,
 } from '#/test/fake-stock.ts';
 import { deliverJobs } from '#/test/jobs.ts';
+import { line, order, setUp as setUpWith, unpaid } from './stockSetup.ts';
 
 // Core signs jobs; here the token `core` stands for a valid signature.
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -36,76 +32,8 @@ const app = await startApp();
 
 afterAll(app.close);
 
-const Saved = z.object({
-  orders: z.array(z.object({ clientId: z.string(), id: z.string().optional() })),
-});
-
-const Taken = z.object({
-  short: z.array(z.object({ productId: z.string(), remainder: z.number() })),
-});
-
-/** A line of `quantity` at `unitPrice`. */
-const line = (productId: string, quantity: number, unitPrice = 1_000) => ({
-  productId,
-  name: productId,
-  quantity,
-  unitPrice,
-});
-
-/** The till's order `id`: paid for its lines' amount, or unpaid. */
-const order = (
-  id: string,
-  lines: ReturnType<typeof line>[],
-  fields: Record<string, unknown> = {},
-) => {
-  const total = lines.reduce((sum, one) => sum + one.quantity * one.unitPrice, 0);
-
-  return {
-    id,
-    number: `N-${id}`,
-    createdAt: '2026-12-20T02:00:00Z',
-    paidAt: '2026-12-20T02:05:00Z',
-    status: 'complete',
-    cashAmount: total,
-    lines,
-    ...fields,
-  };
-};
-
-const unpaid = (id: string, lines: ReturnType<typeof line>[]) =>
-  order(id, lines, { paidAt: null, status: 'new', cashAmount: 0 });
-
-/**
- * An organisation with a branch, tea (goods, 5 in stock), a cooked dish (a service), crisps (goods
- * in a category the POS sells without stock), and a POS there with `settings`.
- */
-const setUp = async (orgId: string, settings: Record<string, unknown> = {}) => {
-  const branch = await unitIn(orgId, { kind: 'branch', name: 'Centre' });
-  const snacks = await addCategory(orgId, 'Snacks');
-  const tea = await addProduct(orgId, { name: 'Tea', price: 5_000 });
-  const dish = await addProduct(orgId, { name: 'Soup', price: 9_000, kind: 'service' });
-  const crisps = await addProduct(orgId, { name: 'Crisps', price: 2_000, categoryId: snacks.id });
-
-  setCoreStock(orgId, tea.id, { branchId: branch.id }, 5);
-
-  const { id: posId, token } = await clientAs(orgId).pos.create({
-    name: 'Till',
-    branchId: branch.id,
-    saveRemainder: true,
-    checkExcludeCategoryIds: [snacks.id],
-    ...settings,
-  });
-
-  const push = async (...orders: Record<string, unknown>[]) =>
-    Saved.parse((await app.callPos(token, '/orders', { orders })).json).orders;
-
-  const take = async (id: string) =>
-    Taken.parse((await app.callPos(token, '/stock/take', { id })).json);
-
-  const teaLeft = () => coreStock(orgId, tea.id, { branchId: branch.id });
-
-  return { branch, tea, dish, crisps, posId, token, push, take, teaLeft };
-};
+const setUp = (orgId: string, settings: Record<string, unknown> = {}) =>
+  setUpWith(app, orgId, settings);
 
 describe('POS orders in core’s stock', () => {
   it('takes a paid order’s goods out of core once, retried or not, and gives them back on return', async () => {
@@ -167,135 +95,47 @@ describe('POS orders in core’s stock', () => {
   });
 });
 
-describe('a POS’s stock place', () => {
-  it('keeps the only POS’s stock at the empty place', async () => {
-    const orgId = 'org-place1';
-    const tea = await addProduct(orgId, { name: 'Tea', price: 5_000 });
+describe('POS stock documents in order, and core’s final refusals', () => {
+  it('never loses a take’s stock check to another send of its document that got there first', async () => {
+    const orgId = 'org-order1';
+    const { tea, branch, push, take, teaLeft } = await setUp(orgId, { checkRemainder: true });
 
-    setCoreStock(orgId, tea.id, {}, 5);
+    await push(unpaid('a', [line(tea.id, 6)]));
+    // An old send of the order's document lands first, at a newer version, taking nothing.
+    raceNextSend(orgId, [{ productId: tea.id, branchId: branch.id, count: 0 }]);
 
-    const { token } = await clientAs(orgId).pos.create({ name: 'Till', saveRemainder: true });
-
-    await app.callPos(token, '/orders', { orders: [order('a', [line(tea.id, 2)])] });
-
-    expect(coreStock(orgId, tea.id)).toBe(3);
-    await expect(app.callPos(token, '/remainders', { productIds: [tea.id] })).resolves.toEqual({
-      status: 200,
-      json: { remainders: [{ productId: tea.id, remainder: 3, remainders: [] }] },
-    });
+    await expect(take('a')).resolves.toEqual({ short: [{ productId: tea.id, remainder: 5 }] });
+    expect(teaLeft()).toBe(5);
   });
 
-  it('asks each of several POSes that use stock for a place, and lets them share one', async () => {
-    const orgId = 'org-place2';
-    const owner = clientAs(orgId);
-    const branch = await unitIn(orgId, { kind: 'branch', name: 'Centre' });
-    const empty = await owner.pos.create({ name: 'Bar', saveRemainder: true });
+  it('stops sending a document core refuses for good, and logs it', async () => {
+    const orgId = 'org-order2';
+    const { tea, push, teaLeft } = await setUp(orgId);
 
-    await expect(
-      owner.pos.create({ name: 'Till', branchId: branch.id, saveRemainder: true }),
-    ).rejects.toMatchObject({ code: 'STOCK_PLACE_EMPTY', data: { name: 'Bar' } });
+    setStockRefusal(orgId, 'INVALID_STOCK_PLACE');
+    await push(order('a', [line(tea.id, 2)]));
 
-    // A POS that uses no stock names any branch.
-    await expect(owner.pos.create({ name: 'Kiosk', branchId: branch.id })).resolves.toBeTruthy();
-
-    await owner.pos.update({ ...(await owner.pos.get({ id: empty.id })), branchId: branch.id });
-
-    await expect(owner.pos.create({ name: 'Till', checkRemainder: true })).rejects.toMatchObject({
-      code: 'STOCK_PLACE_NEEDED',
-      data: { field: 'branchId' },
-    });
-    await expect(
-      owner.pos.create({ name: 'Till', branchId: branch.id, saveRemainder: true }),
-    ).resolves.toMatchObject({ branchId: branch.id, departmentId: null });
+    // Its job is done: core's queue never sends it again for the same refusal.
+    expect(await deliverJobs(app, orgId, POS_STOCK_JOB)).toEqual([204]);
+    setStockRefusal(orgId, null);
+    expect(await deliverJobs(app, orgId, POS_STOCK_JOB, 1, true)).toEqual([]);
+    expect(teaLeft()).toBe(5);
   });
 
-  it('saves the branch and department as one pair: a side left out is none', async () => {
-    const orgId = 'org-place3';
-    const owner = clientAs(orgId);
-    const branch = await unitIn(orgId, { kind: 'branch', name: 'Centre' });
-    const department = await unitIn(orgId, { kind: 'department', name: 'Bar' });
+  it('tells the till in plain words when core won’t keep goods at its POS’s place', async () => {
+    const orgId = 'org-order3';
+    const { tea, push, token } = await setUp(orgId, { checkRemainder: true });
 
-    const till = await owner.pos.create({
-      name: 'Till',
-      branchId: branch.id,
-      departmentId: department.id,
-      saveRemainder: true,
-    });
-
-    const { branchId: _branchId, ...rest } = await owner.pos.get({ id: till.id });
-
-    await expect(owner.pos.update(rest)).resolves.toMatchObject({
-      branchId: null,
-      departmentId: department.id,
-    });
-  });
-
-  it('keeps each order’s goods at the place they moved at, after the POS moves', async () => {
-    const orgId = 'org-place5';
-
-    const { tea, branch, posId, push, take, teaLeft } = await setUp(orgId, {
-      checkRemainder: true,
-    });
-
-    const owner = clientAs(orgId);
-    const east = await unitIn(orgId, { kind: 'branch', name: 'East' });
-
-    const moveTo = async (branchId: string) =>
-      owner.pos.update({ ...(await owner.pos.get({ id: posId })), branchId });
-
-    setCoreStock(orgId, tea.id, { branchId: east.id }, 5);
-
-    // Taken at the centre, then the POS moves east before the cashier is paid.
+    setStockRefusal(orgId, 'EMPTY_STOCK_PLACE');
     await push(unpaid('a', [line(tea.id, 2)]));
-    await take('a');
-    await moveTo(east.id);
-    const [sold] = await push(order('a', [line(tea.id, 2)]));
 
-    expect(teaLeft()).toBe(3);
-    expect(coreStock(orgId, tea.id, { branchId: east.id })).toBe(5);
-
-    // Paid in the east, then the POS moves back: its return comes back to the east.
-    const [eastSale] = await push(order('b', [line(tea.id, 1)]));
-
-    expect(coreStock(orgId, tea.id, { branchId: east.id })).toBe(4);
-    await moveTo(branch.id);
-    await push({
-      ...order('b', [line(tea.id, 1)]),
-      status: 'return',
-      returnInfo: { cashAmount: 1_000, returnedAt: '2026-12-20T03:00:00Z' },
+    await expect(app.callPos(token, '/stock/take', { id: 'a' })).resolves.toMatchObject({
+      status: 400,
+      json: {
+        message:
+          'erxes can’t keep goods at this POS’s place: give it a branch or department of its own in its erxes settings',
+      },
     });
-
-    expect(coreStock(orgId, tea.id, { branchId: east.id })).toBe(5);
-    expect(teaLeft()).toBe(3);
-    expect(coreStockDoc(orgId, 'pos_order', sold?.id ?? '')?.lines).toEqual([
-      expect.objectContaining({ branchId: branch.id, count: -2 }),
-    ]);
-    expect(coreStockDoc(orgId, 'pos_order', eastSale?.id ?? '')?.lines).toEqual([]);
-  });
-
-  it('keeps no stock for a POS waiting for its place, and says so', async () => {
-    const orgId = 'org-place4';
-    const owner = clientAs(orgId);
-    const tea = await addProduct(orgId, { name: 'Tea', price: 5_000 });
-    const branch = await unitIn(orgId, { kind: 'branch', name: 'Centre' });
-    const waiting = await owner.pos.create({ name: 'Bar' });
-
-    await owner.pos.create({ name: 'Till', branchId: branch.id, saveRemainder: true });
-    // A POS from before erxes kept stock: it kept stock with neither a branch nor a department.
-    await withOrg(orgId, (tx) =>
-      tx.update(pos).set({ saveRemainder: true }).where(eq(pos.id, waiting.id)),
-    );
-
-    await expect(owner.pos.get({ id: waiting.id })).resolves.toMatchObject({
-      needsStockPlace: true,
-    });
-
-    await app.callPos(waiting.token, '/orders', { orders: [order('a', [line(tea.id, 2)])] });
-
-    expect(stockSent(orgId)).toEqual([]);
-    await expect(
-      app.callPos(waiting.token, '/remainders', { productIds: [tea.id] }),
-    ).resolves.toMatchObject({ status: 400 });
   });
 });
 
