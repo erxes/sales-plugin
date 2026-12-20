@@ -1,6 +1,6 @@
 import type { PluginJobDelivery, StockMoveLine } from '@erxes/core-contract';
 import { enqueueJob, passCoreError } from '@erxes/plugin-sdk';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, POS_STOCK_JOB } from '#/core.ts';
 import { db, type Tx, withOrg } from '#/db/client.ts';
@@ -70,13 +70,16 @@ export const sumGoods = (
   return sums;
 };
 
-/** The order as saved, and the lines its document moves now: none unless paid or taken, or once returned. */
+/**
+ * The order as saved: the place its goods moved at, and the lines its document moves now, none
+ * until its goods went to core (paid or taken) or once it is returned or gone.
+ */
 const savedOrder = (orgId: string, orderId: string) =>
   withOrg(orgId, async (tx) => {
     const [order] = await tx
       .select({
-        branchId: posOrders.branchId,
-        departmentId: posOrders.departmentId,
+        branchId: posOrders.stockBranchId,
+        departmentId: posOrders.stockDepartmentId,
         status: posOrders.status,
         paidAt: posOrders.paidAt,
         stockMovedAt: posOrders.stockMovedAt,
@@ -85,7 +88,7 @@ const savedOrder = (orgId: string, orderId: string) =>
       .from(posOrders)
       .where(eq(posOrders.id, orderId));
 
-    const moves = order && order.status !== 'return' && Boolean(order.paidAt ?? order.stockMovedAt);
+    const moves = order?.stockMovedAt && order.status !== 'return';
 
     const lines = moves
       ? await tx
@@ -98,7 +101,7 @@ const savedOrder = (orgId: string, orderId: string) =>
   });
 
 /**
- * Sends core the order's document as its saved rows make it, at its branch and department pair.
+ * Sends core the order's document as its saved rows make it, at the place its goods moved at.
  * Throws while core can't be reached or refuses.
  */
 export const sendOrderStock = async (orgId: string, orderId: string) => {
@@ -141,12 +144,19 @@ export const queueStockJob = async (tx: Tx, orgId: string, orderId: string) =>
     dedupeKey: `${orderId}:${String(await nextVersion(tx))}`,
   });
 
-/** In the change's transaction: the order's goods are core's to keep from now on, and its job. */
-export const markStockMoved = async (tx: Tx, orgId: string, orderId: string) => {
+/**
+ * In the change's transaction: the order's goods are core's to keep from now on, at `place`, and
+ * its job. An order whose goods moved already keeps the place they moved at.
+ */
+export const markStockMoved = async (tx: Tx, orgId: string, orderId: string, place: Place) => {
   await tx
     .update(posOrders)
-    .set({ stockMovedAt: sql`coalesce(${posOrders.stockMovedAt}, now())` })
-    .where(eq(posOrders.id, orderId));
+    .set({
+      stockMovedAt: sql`now()`,
+      stockBranchId: place.branchId,
+      stockDepartmentId: place.departmentId,
+    })
+    .where(and(eq(posOrders.id, orderId), isNull(posOrders.stockMovedAt)));
   await queueStockJob(tx, orgId, orderId);
 };
 
@@ -162,6 +172,8 @@ export const followOrderStock = async (tx: Tx, orgId: string, orderId: string) =
       posId: pos.id,
       keeps: pos.saveRemainder,
       waits: waitsForPlace,
+      branchId: pos.branchId,
+      departmentId: pos.departmentId,
       movedAt: posOrders.stockMovedAt,
     })
     .from(posOrders)
@@ -179,7 +191,10 @@ export const followOrderStock = async (tx: Tx, orgId: string, orderId: string) =
     return false;
   }
 
-  await markStockMoved(tx, orgId, orderId);
+  await markStockMoved(tx, orgId, orderId, {
+    branchId: row.branchId,
+    departmentId: row.departmentId,
+  });
 
   return true;
 };

@@ -230,6 +230,49 @@ describe('a POS’s stock place', () => {
     });
   });
 
+  it('keeps each order’s goods at the place they moved at, after the POS moves', async () => {
+    const orgId = 'org-place5';
+
+    const { tea, branch, posId, push, take, teaLeft } = await setUp(orgId, {
+      checkRemainder: true,
+    });
+
+    const owner = clientAs(orgId);
+    const east = await unitIn(orgId, { kind: 'branch', name: 'East' });
+
+    const moveTo = async (branchId: string) =>
+      owner.pos.update({ ...(await owner.pos.get({ id: posId })), branchId });
+
+    setCoreStock(orgId, tea.id, { branchId: east.id }, 5);
+
+    // Taken at the centre, then the POS moves east before the cashier is paid.
+    await push(unpaid('a', [line(tea.id, 2)]));
+    await take('a');
+    await moveTo(east.id);
+    const [sold] = await push(order('a', [line(tea.id, 2)]));
+
+    expect(teaLeft()).toBe(3);
+    expect(coreStock(orgId, tea.id, { branchId: east.id })).toBe(5);
+
+    // Paid in the east, then the POS moves back: its return comes back to the east.
+    const [eastSale] = await push(order('b', [line(tea.id, 1)]));
+
+    expect(coreStock(orgId, tea.id, { branchId: east.id })).toBe(4);
+    await moveTo(branch.id);
+    await push({
+      ...order('b', [line(tea.id, 1)]),
+      status: 'return',
+      returnInfo: { cashAmount: 1_000, returnedAt: '2026-12-20T03:00:00Z' },
+    });
+
+    expect(coreStock(orgId, tea.id, { branchId: east.id })).toBe(5);
+    expect(teaLeft()).toBe(3);
+    expect(coreStockDoc(orgId, 'pos_order', sold?.id ?? '')?.lines).toEqual([
+      expect.objectContaining({ branchId: branch.id, count: -2 }),
+    ]);
+    expect(coreStockDoc(orgId, 'pos_order', eastSale?.id ?? '')?.lines).toEqual([]);
+  });
+
   it('keeps no stock for a POS waiting for its place, and says so', async () => {
     const orgId = 'org-place4';
     const owner = clientAs(orgId);

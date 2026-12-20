@@ -313,6 +313,12 @@ export const posOrders = table(
      * stock, or taken by its till before it was paid. From then on core has it as a document.
      */
     stockMovedAt: timestamp({ withTimezone: true }),
+    /**
+     * The place its goods moved at, its POS's branch and department pair then (both null: the
+     * empty place). Its document is sent there every time, even after the POS moves.
+     */
+    stockBranchId: text(),
+    stockDepartmentId: text(),
     /** When the POS took it. */
     createdAt: createdAt(),
     updatedAt: updatedAt(),

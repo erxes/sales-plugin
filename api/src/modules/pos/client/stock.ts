@@ -86,8 +86,9 @@ const planOf = (ref: PosRef, clientId: string) =>
         id: posOrders.id,
         number: posOrders.number,
         paidAt: posOrders.paidAt,
-        branchId: posOrders.branchId,
-        departmentId: posOrders.departmentId,
+        movedAt: posOrders.stockMovedAt,
+        branchId: posOrders.stockBranchId,
+        departmentId: posOrders.stockDepartmentId,
       })
       .from(posOrders)
       .where(and(eq(posOrders.posId, ref.posId), eq(posOrders.clientId, clientId)));
@@ -168,7 +169,7 @@ const takeInCore = async (
   }
 
   try {
-    await withOrg(orgId, (tx) => markStockMoved(tx, orgId, orderId));
+    await withOrg(orgId, (tx) => markStockMoved(tx, orgId, orderId, place));
   } catch (error) {
     await sendOrderStock(orgId, orderId).catch(async (restoring: unknown) => {
       logger.warn(
@@ -214,10 +215,12 @@ export const takeTillStock = async (ref: PosRef, { id }: z.infer<typeof PosStock
 
   if (order.paidAt || !settings?.check || erkhet) return { short: [] };
 
-  // A POS waiting for its place can't check what it has.
-  await placeFor(ref);
+  // Taken before, its goods stay where they were taken; else at the POS's place now, which one
+  // waiting for its place can't check.
+  const place = order.movedAt
+    ? { branchId: order.branchId, departmentId: order.departmentId }
+    : await placeFor(ref);
 
-  const place = { branchId: order.branchId, departmentId: order.departmentId };
   const wanted = await checkedOf(ref.orgId, lines, settings.excluded);
 
   if (!wanted.size) return { short: [] };

@@ -56,7 +56,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   stock in core. POSes may share a place. A POS order is one core stock document, `pos_order` by
   its id (`modules/pos/stock.ts`): its goods (core products of kind `goods`) out of its place once
   paid on a POS that keeps stock (`saveRemainder`), nothing once returned or cancelled; sent whole
-  after its push commits, with a `pos.stock` job made in the push's transaction. A POS that checks stock has its till call `/pos-client/stock/take` before it closes
+  after its push commits, with a `pos.stock` job made in the push's transaction. The order keeps
+  the place its goods moved at (`stockBranchId`, `stockDepartmentId`), so a resend never moves
+  goods to a POS's new place. A POS that checks stock has its till call `/pos-client/stock/take` before it closes
   an order, where core takes the goods with `requireStock` (`modules/pos/client/stock.ts`). The
   till reads core's stock unless the POS's Erkhet settings name a stock account and location
   (`countsInErkhet`). Deals move no stock.

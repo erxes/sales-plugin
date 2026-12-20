@@ -239,6 +239,13 @@
       "when": 1797756007209,
       "tag": "0033_pos_order_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797778392620,
+      "tag": "0034_pos_order_stock_place",
+      "breakpoints": true
     }
   ]
 }
