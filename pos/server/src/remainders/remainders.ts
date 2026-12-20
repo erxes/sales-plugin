@@ -58,7 +58,10 @@ export const refetchRemainders = async (till: Till) => {
   return { count: fetched.length, fetchedAt: now };
 };
 
-/** Takes a paid order's sold lines off the kept stock, until it is fetched again. */
+/**
+ * Takes a paid order's sold lines off the kept stock, until it is fetched again, to core's 6
+ * decimal places: 0.3 kg less 0.1 and 0.2 leaves 0.
+ */
 export const takeSold = async (
   tx: Tx,
   posId: string,
@@ -70,7 +73,9 @@ export const takeSold = async (
       .map((line) =>
         tx
           .update(remainders)
-          .set({ remainder: sql`${remainders.remainder} - ${line.quantity}` })
+          .set({
+            remainder: sql`round((${remainders.remainder} - ${line.quantity}) * 1000000) / 1000000`,
+          })
           .where(and(eq(remainders.posId, posId), eq(remainders.productId, line.productId))),
       ),
   );

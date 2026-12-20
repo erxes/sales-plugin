@@ -57,6 +57,22 @@ describe('remainders', () => {
     expect(await api.remainders.list()).toMatchObject([{ productId: 'p1', remainder: 3 }]);
   });
 
+  it('keeps fractions exact: 0.3 kg less 0.1 and 0.2 sold is 0', async () => {
+    const api = await till();
+
+    stock.set('p1', 0.3);
+    await api.remainders.refetch();
+
+    for (const quantity of [0.1, 0.2]) {
+      const order = await sell(api, quantity);
+
+      await api.orders.addPayment({ id: order.id, cashAmount: order.totalAmount });
+      await api.orders.settle({ id: order.id });
+    }
+
+    expect(await api.remainders.list()).toMatchObject([{ productId: 'p1', remainder: 0 }]);
+  });
+
   it('sells no more than the stock when the POS checks it', async () => {
     const api = await till({ checkRemainder: true });
 
