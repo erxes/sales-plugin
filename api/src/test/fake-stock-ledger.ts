@@ -27,6 +27,8 @@ export interface Stock {
   docs: Map<string, Doc>;
   base: Map<string, Base>;
   down: boolean;
+  /** How long core takes to answer a replace, in ms; 0 answers at once. */
+  slowMs: number;
   /** Every replace sales sent, in order, with its result. */
   sent: { docType: string; docId: string; version: number; result: string }[];
   /** Lines of another send of the next document core gets, which lands first one version higher. */
@@ -42,6 +44,7 @@ export const stockOf = (orgId: string) => {
     docs: new Map(),
     base: new Map(),
     down: false,
+    slowMs: 0,
     sent: [],
     races: [],
     refusal: null,

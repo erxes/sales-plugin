@@ -30,50 +30,70 @@ interface Replace {
   lines: Line[];
 }
 
-const replace = (stock: Stock, known: (productId: string) => boolean) => async (input: Replace) => {
-  assertUp(stock);
+/** Waits `ms`, as a slow core does; the caller's `signal` gives up first. */
+const lag = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (!ms) {
+      resolve();
 
-  if (stock.refusal) throw new ORPCError(stock.refusal, { status: 409 });
+      return;
+    }
 
-  if (input.lines.some((line) => !known(line.productId))) {
-    throw new ORPCError('INVALID_PRODUCT', { status: 400, message: 'Unknown product' });
-  }
+    const timer = setTimeout(resolve, ms);
 
-  const key = `${input.docType}|${input.docId}`;
-  const race = stock.races.shift();
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'));
+    });
+  });
 
-  if (race) stock.docs.set(key, { version: input.version + 1, lines: race });
+const replace =
+  (stock: Stock, known: (productId: string) => boolean) =>
+  async (input: Replace, options: { signal?: AbortSignal } = {}) => {
+    assertUp(stock);
+    await lag(stock.slowMs, options.signal);
 
-  const old = stock.docs.get(key);
+    if (stock.refusal) throw new ORPCError(stock.refusal, { status: 409 });
 
-  const answer = (result: string, lines: Line[]) => {
-    stock.sent.push({ ...input, result });
+    if (input.lines.some((line) => !known(line.productId))) {
+      throw new ORPCError('INVALID_PRODUCT', { status: 400, message: 'Unknown product' });
+    }
 
-    return {
-      result,
-      data: [...new Set(lines.map(spotOf))].map((spot) => rowOf(stock, spot)),
-      moves: [],
+    const key = `${input.docType}|${input.docId}`;
+    const race = stock.races.shift();
+
+    if (race) stock.docs.set(key, { version: input.version + 1, lines: race });
+
+    const old = stock.docs.get(key);
+
+    const answer = (result: string, lines: Line[]) => {
+      stock.sent.push({ ...input, result });
+
+      return {
+        result,
+        data: [...new Set(lines.map(spotOf))].map((spot) => rowOf(stock, spot)),
+        moves: [],
+      };
     };
+
+    if (old && old.version >= input.version) {
+      return answer(old.version === input.version ? 'unchanged' : 'stale', old.lines);
+    }
+
+    checkEmptyPlace(stock, old?.lines ?? [], input.lines);
+    stock.docs.set(key, { version: input.version, lines: input.lines });
+
+    try {
+      if (input.requireStock) checkTaken(stock, old?.lines ?? [], input.lines);
+    } catch (error) {
+      if (old) stock.docs.set(key, old);
+      else stock.docs.delete(key);
+
+      throw error;
+    }
+
+    return answer('applied', [...(old?.lines ?? []), ...input.lines]);
   };
-
-  if (old && old.version >= input.version) {
-    return answer(old.version === input.version ? 'unchanged' : 'stale', old.lines);
-  }
-
-  checkEmptyPlace(stock, old?.lines ?? [], input.lines);
-  stock.docs.set(key, { version: input.version, lines: input.lines });
-
-  try {
-    if (input.requireStock) checkTaken(stock, old?.lines ?? [], input.lines);
-  } catch (error) {
-    if (old) stock.docs.set(key, old);
-    else stock.docs.delete(key);
-
-    throw error;
-  }
-
-  return answer('applied', [...(old?.lines ?? []), ...input.lines]);
-};
 
 /** `core.forOrg(orgId).stockMoves` and `.productInventories`; `known` says core has the product. */
 export const fakeStock = (orgId: string, known: (productId: string) => boolean) => {
@@ -152,4 +172,9 @@ export const raceNextSend = (orgId: string, lines: Line[]) => {
 /** Core refuses every document with `code` (one no retry changes), or takes them again (null). */
 export const setStockRefusal = (orgId: string, code: string | null) => {
   stockOf(orgId).refusal = code;
+};
+
+/** Core takes `ms` to answer each stock document (0: at once again). */
+export const setStockSlow = (orgId: string, ms: number) => {
+  stockOf(orgId).slowMs = ms;
 };

@@ -10,6 +10,7 @@ import { logger } from '#/logger.ts';
 import { lookupProducts } from '#/modules/deals/catalog.ts';
 import { countsInErkhet } from '#/modules/erkhet/config.ts';
 import { lineAt, type Place, waitsForPlace } from './places.ts';
+import { keepShortfalls } from './shortfalls.ts';
 
 // Core keeps the stock (its decision 63). A POS order is one core stock document, `pos_order` by
 // the order's id: its goods out of its branch and department once it is paid, or once its till
@@ -21,6 +22,16 @@ export const ORDER_DOC = 'pos_order';
 
 /** The job comes after the direct send and only retries what it missed. */
 const RETRY_AFTER_MS = 60_000;
+
+/**
+ * How long a send someone waits on gives core: a till's customer is holding the goods (core's
+ * `stock` skill). Past it the till goes on and the order's job sends the document.
+ */
+export const BRIEF_WAIT_MS = 1500;
+
+/** The call options of a send: a short deadline when someone waits on it. */
+export const briefly = (brief: boolean) =>
+  brief ? { signal: AbortSignal.timeout(BRIEF_WAIT_MS) } : {};
 
 const Clock = z.object({ version: z.coerce.number().int() });
 
@@ -87,6 +98,7 @@ const savedOrder = (orgId: string, orderId: string) =>
       .select({
         branchId: posOrders.stockBranchId,
         departmentId: posOrders.stockDepartmentId,
+        posId: posOrders.posId,
         status: posOrders.status,
         paidAt: posOrders.paidAt,
         stockMovedAt: posOrders.stockMovedAt,
@@ -99,7 +111,11 @@ const savedOrder = (orgId: string, orderId: string) =>
 
     const lines = moves
       ? await tx
-          .select({ productId: posOrderLines.productId, quantity: posOrderLines.quantity })
+          .select({
+            productId: posOrderLines.productId,
+            name: posOrderLines.name,
+            quantity: posOrderLines.quantity,
+          })
           .from(posOrderLines)
           .where(eq(posOrderLines.orderId, orderId))
       : [];
@@ -124,11 +140,13 @@ export const finalCode = (error: unknown) =>
   error instanceof ORPCError && FINAL_REFUSALS.has(String(error.code)) ? String(error.code) : null;
 
 /**
- * Sends core the order's document as its saved rows make it, at the place its goods moved at.
- * Throws while core can't be reached, so its job tries again; a refusal no retry changes is
- * logged once with the document instead.
+ * Sends core the order's document as its saved rows make it, at the place its goods moved at,
+ * without `requireStock`: core takes stock below 0 for a till that sold while core was out of
+ * reach, and the POS's managers see what each product is short (`shortfalls.ts`). `brief` gives
+ * core a short while, for a send someone waits on. Throws while core can't be reached, so its
+ * job tries again; a refusal no retry changes is logged once with the document instead.
  */
-export const sendOrderStock = async (orgId: string, orderId: string) => {
+export const sendOrderStock = async (orgId: string, orderId: string, { brief = false } = {}) => {
   // The version before the read: a send that read older rows always carries a lower version than
   // one that read newer rows, so core never takes old lines over new ones (`stale`).
   const version = await nextVersion();
@@ -152,13 +170,20 @@ export const sendOrderStock = async (orgId: string, orderId: string) => {
   );
 
   try {
-    await core.forOrg(orgId).stockMoves.replace({
-      docType: ORDER_DOC,
-      docId: orderId,
-      version,
-      date: (order?.paidAt ?? order?.createdAt)?.toISOString(),
-      lines: moved,
-    });
+    const answer = await core.forOrg(orgId).stockMoves.replace(
+      {
+        docType: ORDER_DOC,
+        docId: orderId,
+        version,
+        date: (order?.paidAt ?? order?.createdAt)?.toISOString(),
+        lines: moved,
+      },
+      briefly(brief),
+    );
+
+    if (order && answer.result === 'applied') {
+      await keepShortfalls(orgId, { orderId, posId: order.posId, lines }, answer.data);
+    }
   } catch (error) {
     const code = finalCode(error);
 
@@ -238,9 +263,12 @@ export const followOrderStock = async (tx: Tx, orgId: string, orderId: string) =
   return true;
 };
 
-/** Sends the order's document once its change committed; out of reach, its job sends it. */
+/**
+ * Sends the order's document once its change committed, giving core a short while: the till
+ * waits on it. Out of reach or slow, its job sends it.
+ */
 export const sendStockQuietly = (orgId: string, orderId: string) =>
-  sendOrderStock(orgId, orderId).catch((error: unknown) => {
+  sendOrderStock(orgId, orderId, { brief: true }).catch((error: unknown) => {
     logger.warn(
       { err: error, orgId, orderId },
       'POS order stock not in core yet; its job sends it',

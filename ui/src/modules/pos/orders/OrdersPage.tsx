@@ -12,6 +12,7 @@ import { PosHeader } from '@/pos/PosHeader.tsx';
 import { POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 import { OrdersSummary, useOrdersSummary } from './OrdersSummary.tsx';
 import { OrdersTable } from './OrdersTable.tsx';
+import { StockShortfalls } from './StockShortfalls.tsx';
 
 /** `/sales/pos/:posId/orders`: the orders a POS took, filtered and summed; each opens in core's panel. */
 export const OrdersPage = () => {
@@ -35,6 +36,7 @@ export const OrdersPage = () => {
           totalCount={summary.data?.count}
         />
       </ViewBar>
+      <StockShortfalls posId={posId} />
       <OrdersTable
         posId={posId}
         filters={filters}

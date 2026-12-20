@@ -37,6 +37,8 @@ const NO_SALES = { count: 0, totalAmount: 0, cashAmount: 0, mobileAmount: 0, pai
 
 /** What the sales API answers these pages: an empty POS and pipeline. */
 const REPLIES: Record<string, unknown> = {
+  '/rpc/me': { userId: 'u-me', permissions: ['sales.pos.view'], canChange: true },
+  '/rpc/posStockShortfalls/list': [],
   '/rpc/pipelines/get': { id: 'pipe-1', name: 'Sales', stages: [], labels: [] },
   '/rpc/pos/get': { id: 'pos-1', name: 'Cafe' },
   '/rpc/posOrders/list': EMPTY_PAGE,

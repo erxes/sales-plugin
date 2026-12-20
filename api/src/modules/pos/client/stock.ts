@@ -1,4 +1,4 @@
-import { passCoreError } from '@erxes/plugin-sdk';
+import { coreAnswered, passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { categoryTree, pagesOf } from '#/modules/deals/catalog.ts';
 import { countsInErkhet } from '#/modules/erkhet/config.ts';
 import { remainders as erkhetRemainders } from '#/modules/erkhet/stock.ts';
 import {
+  briefly,
   exact,
   goodsOf,
   markStockMoved,
@@ -182,18 +183,24 @@ const sendTake = async (
   lines: ReturnType<typeof outLines>,
   tries = 1,
 ): Promise<void> => {
-  const answer = await core.forOrg(orgId).stockMoves.replace({
-    docType: ORDER_DOC,
-    docId: orderId,
-    version: await nextVersion(),
-    requireStock: true,
-    lines,
-  });
+  const answer = await core.forOrg(orgId).stockMoves.replace(
+    {
+      docType: ORDER_DOC,
+      docId: orderId,
+      version: await nextVersion(),
+      requireStock: true,
+      lines,
+    },
+    briefly(true),
+  );
 
   if (answer.result === 'stale' && tries < STALE_TRIES) {
     await sendTake(orgId, orderId, lines, tries + 1);
   }
 };
+
+/** Core was not reached in time: the 503 `passCoreError` makes of no answer, a timeout or a 5xx. */
+const unanswered = (error: unknown) => error instanceof ORPCError && !coreAnswered(error);
 
 /** Core's refusal of a take as the till should show it. */
 const takeRefusal = (error: unknown) => {
@@ -258,7 +265,8 @@ const takeInCore = async (
  * The till is about to close the order, which erxes has as pushed: when its POS checks stock in
  * core, core takes the order's goods (all or nothing, never the last one twice), or answers what is
  * short. A POS that doesn't keep stock in core only compares. A paid order, a POS that checks
- * nothing or reads Erkhet's stock has nothing to take here.
+ * nothing or reads Erkhet's stock has nothing to take here. Core gets a short while to answer; past
+ * it, or out of reach, the till closes the order and its job sends the goods later.
  */
 export const takeTillStock = async (ref: PosRef, { id }: z.infer<typeof PosStockTake>) => {
   const { order, settings, lines, erkhet } = await planOf(ref, id);
@@ -275,11 +283,31 @@ export const takeTillStock = async (ref: PosRef, { id }: z.infer<typeof PosStock
     ? { branchId: order.branchId, departmentId: order.departmentId }
     : await placeFor(ref);
 
-  const wanted = await checkedOf(ref.orgId, lines, settings.excluded);
+  try {
+    const wanted = await checkedOf(ref.orgId, lines, settings.excluded);
 
-  if (!wanted.size) return { short: [] };
+    if (!wanted.size) return { short: [] };
 
-  return settings.keep
-    ? takeInCore(ref.orgId, order.id, { place, wanted, takenBefore: Boolean(order.movedAt) })
-    : shortIn(ref.orgId, place, wanted);
+    return settings.keep
+      ? await takeInCore(ref.orgId, order.id, {
+          place,
+          wanted,
+          takenBefore: Boolean(order.movedAt),
+        })
+      : await shortIn(ref.orgId, place, wanted);
+  } catch (error) {
+    if (!unanswered(error)) throw error;
+
+    // A customer waits at the till: it sells on. A POS that keeps stock in core notes the
+    // order's goods are core's all the same, and the order's job sends them, below 0 if it must.
+    logger.warn(
+      { err: error, orgId: ref.orgId, orderId: order.id },
+      'core did not answer; the till sells on',
+    );
+
+    if (settings.keep)
+      await withOrg(ref.orgId, (tx) => markStockMoved(tx, ref.orgId, order.id, place));
+
+    return { short: [] };
+  }
 };
