@@ -213,13 +213,17 @@ const takeRefusal = (error: unknown) => {
 /**
  * Core takes the checked goods with `requireStock`, then the order notes its goods are core's
  * and sends its whole document. If that save fails, core gets the document as saved again, which
- * gives the goods back.
+ * gives the goods back. Short, it names every product short by what is for sale; an order taken
+ * before holds some already, so core's own answer names what it can still take.
  */
 const takeInCore = async (
   orgId: string,
   orderId: string,
-  place: Place,
-  wanted: Map<string, number>,
+  {
+    place,
+    wanted,
+    takenBefore,
+  }: { place: Place; wanted: Map<string, number>; takenBefore: boolean },
 ) => {
   try {
     await sendTake(orgId, orderId, outLines(place, wanted));
@@ -228,7 +232,7 @@ const takeInCore = async (
 
     if (!short) throw takeRefusal(error);
 
-    return shortIn(orgId, place, wanted, short);
+    return takenBefore ? { short: [short] } : shortIn(orgId, place, wanted, short);
   }
 
   try {
@@ -276,6 +280,6 @@ export const takeTillStock = async (ref: PosRef, { id }: z.infer<typeof PosStock
   if (!wanted.size) return { short: [] };
 
   return settings.keep
-    ? takeInCore(ref.orgId, order.id, place, wanted)
+    ? takeInCore(ref.orgId, order.id, { place, wanted, takenBefore: Boolean(order.movedAt) })
     : shortIn(ref.orgId, place, wanted);
 };
