@@ -7,6 +7,7 @@ import { db, type Tx, withOrg } from '#/db/client.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
 import { lookupProducts } from '#/modules/deals/catalog.ts';
+import { countsInErkhet } from '#/modules/erkhet/config.ts';
 import { lineAt, type Place, waitsForPlace } from './places.ts';
 
 // Core keeps the stock (its decision 63). A POS order is one core stock document, `pos_order` by
@@ -163,8 +164,8 @@ export const markStockMoved = async (tx: Tx, orgId: string, orderId: string, pla
 /**
  * After a push changed what the order moves (paid, returned, or edited after its till took its
  * stock): queues its document when core has it already, or its POS keeps stock at a place. A POS
- * waiting for its place keeps none, and the log says so. Returns whether to send it once the push
- * commits.
+ * whose stock Erkhet counts keeps none in core, so the sale counts once; a POS waiting for its
+ * place keeps none either, and the log says so. Returns whether to send it once the push commits.
  */
 export const followOrderStock = async (tx: Tx, orgId: string, orderId: string) => {
   const [row] = await tx
@@ -181,6 +182,8 @@ export const followOrderStock = async (tx: Tx, orgId: string, orderId: string) =
     .where(eq(posOrders.id, orderId));
 
   if (!row || !(row.keeps || row.movedAt)) return false;
+
+  if (!row.movedAt && (await countsInErkhet(tx, row.posId))) return false;
 
   if (!row.movedAt && row.waits) {
     logger.warn(

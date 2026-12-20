@@ -4,7 +4,7 @@ import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addCompany, addCustomer, addProduct, addUser, editCustomer } from '#/test/fake-core.ts';
 import { startErkhet } from '#/test/fake-erkhet.ts';
-import { setCoreStock } from '#/test/fake-stock.ts';
+import { coreStock, setCoreStock } from '#/test/fake-stock.ts';
 import { connect, deliverEvent, orderInfo } from './helpers.ts';
 
 // Core signs events; here the token `core` stands for a valid signature.
@@ -187,6 +187,39 @@ describe('erkhet stock for the POS client', () => {
       status: 200,
       json: { remainders: [{ productId: tea.id, remainder: 3, remainders: [] }] },
     });
+  });
+});
+
+describe('a POS sale counted once, in Erkhet or in core', () => {
+  it('moves no core stock for a POS whose stock Erkhet counts, and core’s for one it doesn’t', async () => {
+    const orgId = 'org-ep6';
+    const client = await connect(orgId, erkhet);
+    const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T4' });
+    const erkhetTill = await client.pos.create({ name: 'Erkhet till', saveRemainder: true });
+    const coreTill = await client.pos.create({ name: 'Core till', saveRemainder: true });
+
+    await client.erkhet.savePosConfig({ posId: erkhetTill.id, account: '1301', location: '01' });
+    await client.erkhet.savePosConfig({ posId: coreTill.id });
+    setCoreStock(orgId, tea.id, {}, 5);
+
+    await app.callPos(erkhetTill.token, '/orders', { orders: [paidOrder('a', tea.id)] });
+    expect(coreStock(orgId, tea.id)).toBe(5);
+
+    await app.callPos(coreTill.token, '/orders', { orders: [paidOrder('b', tea.id)] });
+    expect(coreStock(orgId, tea.id)).toBe(3);
+
+    // Erkhet counting the till's stock from now on leaves the sale core counted in core.
+    await client.erkhet.savePosConfig({ posId: coreTill.id, account: '1301', location: '01' });
+    await app.callPos(coreTill.token, '/orders', {
+      orders: [
+        {
+          ...paidOrder('b', tea.id),
+          status: 'return',
+          returnInfo: { cashAmount: 11_000, returnedAt: '2026-11-14T03:00:00Z' },
+        },
+      ],
+    });
+    expect(coreStock(orgId, tea.id)).toBe(5);
   });
 });
 
