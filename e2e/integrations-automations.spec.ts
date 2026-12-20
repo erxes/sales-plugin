@@ -24,7 +24,8 @@ test("an automation on a deal's move is conditioned on its stage", async ({
 
   const name = `Deals won ${unique()}`;
 
-  await page.goto('/automations');
+  // Core opens automations on AI workflows; deal triggers are built in Flows.
+  await page.goto('/automations?kind=flow');
   await page.getByRole('button', { name: 'New automation' }).click();
   await page.waitForURL(/\/automations\/\w+$/);
 
