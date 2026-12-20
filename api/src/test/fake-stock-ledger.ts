@@ -190,7 +190,6 @@ export const rowOf = (stock: Stock, key: string) => {
     branchId: branchId || null,
     departmentId: departmentId || null,
     ...balanceAt(stock, key),
-    cost: 0,
     soonIn: 0,
     updatedAt: new Date().toISOString(),
   };
