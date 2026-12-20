@@ -40,6 +40,7 @@ const posOf = (fields: Partial<PosDetail> = {}): PosDetail => ({
   checkRemainder: false,
   checkExcludeCategoryIds: [],
   saveRemainder: false,
+  needsStockPlace: false,
   banFractions: false,
   issueEbarimt: false,
   acceptCoupons: false,

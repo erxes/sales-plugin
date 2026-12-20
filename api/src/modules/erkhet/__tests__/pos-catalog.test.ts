@@ -4,6 +4,7 @@ import { startApp } from '#/test/app.ts';
 import { clientAs } from '#/test/client.ts';
 import { addCompany, addCustomer, addProduct, addUser, editCustomer } from '#/test/fake-core.ts';
 import { startErkhet } from '#/test/fake-erkhet.ts';
+import { setCoreStock } from '#/test/fake-stock.ts';
 import { connect, deliverEvent, orderInfo } from './helpers.ts';
 
 // Core signs events; here the token `core` stands for a valid signature.
@@ -171,7 +172,7 @@ describe('erkhet stock for the POS client', () => {
     });
   });
 
-  it('reads core’s stock when the POS has no Erkhet account and location, by its branch', async () => {
+  it('reads core’s stock when the POS has no Erkhet account and location', async () => {
     const orgId = 'org-ep5';
     const client = await connect(orgId, erkhet);
     const tea = await addProduct(orgId, { name: 'Tea', price: 5_500, code: 'T3' });
@@ -179,10 +180,12 @@ describe('erkhet stock for the POS client', () => {
 
     await client.erkhet.savePosConfig({ posId });
     erkhet.stock['1301'] = { '01': { T3: 7 } };
+    setCoreStock(orgId, tea.id, {}, 3);
 
+    // The organisation's only POS sells from the empty place: no branch, no department.
     await expect(app.callPos(token, '/remainders', { productIds: [tea.id] })).resolves.toEqual({
-      status: 400,
-      json: { message: 'Pick the POS’s branch in its erxes settings: erxes keeps stock by branch' },
+      status: 200,
+      json: { remainders: [{ productId: tea.id, remainder: 3, remainders: [] }] },
     });
   });
 });

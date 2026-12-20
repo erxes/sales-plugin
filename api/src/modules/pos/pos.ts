@@ -15,6 +15,7 @@ import { assertPaymentChoice } from '#/modules/payments/payments.service.ts';
 import { PaymentChoice, SavedChoice } from '#/modules/payments/schemas.ts';
 import { assertTeamRefs } from '#/modules/teams/teams.service.ts';
 import { nextRevision } from './client/revision.ts';
+import { assertPlaceAllowed, waitsForPlace } from './places.ts';
 import { posFor, saveGroups, saveSlots } from './pos.service.ts';
 import { GroupInput, Pos, PosFields, PosProductGroup, PosSlot, SlotInput } from './schemas.ts';
 import { issueToken } from './tokens.ts';
@@ -52,12 +53,27 @@ const list = reads(view)
 const get = reads(view)
   .route({ summary: 'Get one POS with its menu groups and tables' })
   .input(z.object({ id: Id }))
-  .output(Pos.extend({ productGroups: z.array(PosProductGroup), slots: z.array(PosSlot) }))
+  .output(
+    Pos.extend({
+      productGroups: z.array(PosProductGroup),
+      slots: z.array(PosSlot),
+      needsStockPlace: z.boolean().meta({
+        description:
+          'The POS uses stock with neither a branch nor a department while another POS names one: it keeps no stock in erxes until it names its own',
+      }),
+    }),
+  )
   .handler(async ({ input, context: { tx } }) => {
     const current = await posFor(tx, input.id);
 
+    const [place] = await tx
+      .select({ waits: waitsForPlace })
+      .from(pos)
+      .where(eq(pos.id, current.id));
+
     return {
       ...current,
+      needsStockPlace: place?.waits ?? false,
       productGroups: await tx
         .select(columnsOf(productGroups))
         .from(productGroups)
@@ -81,24 +97,40 @@ const programsOf = (orgId: string, fields: Fields) =>
   ]);
 
 /**
- * The fields a save writes: a POS that keeps stock has a branch, the teams and score campaign the POS names are this organisation's,
+ * The fields a save writes: the teams and score campaign the POS names are this organisation's,
  * its tier and payment programmes core's that list sales (`programs`), and its programmes'
- * payment types are keyed by programme.
+ * payment types are keyed by programme. Its branch and department are one stock place, written
+ * whole: a side left out is none.
  */
 const posValues = async (tx: Tx, fields: Fields, programs: Program[]) => {
-  if (fields.saveRemainder && !fields.branchId) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: 'Pick the POS’s branch to keep its stock: erxes keeps stock by branch',
-    });
-  }
-
   await assertTeamRefs(tx, { ...fields, branchIds: fields.allowBranchIds });
   await assertCampaigns(tx, [fields.earnCampaignId]);
 
   if (fields.earnTier) assertTierBands(programs, fields.earnTier.programId, fields.earnTier.bands);
 
-  return { ...fields, paymentTypes: programPaymentRows(programs, fields.paymentTypes) };
+  return {
+    ...fields,
+    branchId: fields.branchId ?? null,
+    departmentId: fields.departmentId ?? null,
+    paymentTypes: programPaymentRows(programs, fields.paymentTypes),
+  };
 };
+
+type Values = Awaited<ReturnType<typeof posValues>>;
+
+/** Whether the save changes the POS's stock place, or starts using stock. */
+const placeChanged = (
+  before: Pick<
+    Values,
+    'branchId' | 'departmentId' | 'showRemainder' | 'checkRemainder' | 'saveRemainder'
+  >,
+  after: Values,
+) =>
+  before.branchId !== after.branchId ||
+  before.departmentId !== after.departmentId ||
+  (after.showRemainder && !before.showRemainder) ||
+  (after.checkRemainder && !before.checkRemainder) ||
+  (after.saveRemainder && !before.saveRemainder);
 
 /** Creates a POS and its client token; the token is shown this once. */
 const create = callsCore(manage)
@@ -110,6 +142,8 @@ const create = callsCore(manage)
 
     return inOrg(async (tx) => {
       const values = await posValues(tx, input, programs);
+
+      await assertPlaceAllowed(tx, null, values);
 
       const created = one(
         await tx
@@ -143,6 +177,9 @@ const update = callsCore(manage)
       const before = await posFor(tx, id);
 
       const values = await posValues(tx, fields, programs);
+
+      // A POS keeps the place it has; only a new place or a new use of stock is checked.
+      if (placeChanged(before, values)) await assertPlaceAllowed(tx, id, values);
 
       const updated = one(
         await tx

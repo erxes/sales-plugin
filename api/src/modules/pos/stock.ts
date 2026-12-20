@@ -7,6 +7,7 @@ import { db, type Tx, withOrg } from '#/db/client.ts';
 import { pos, posOrderLines, posOrders } from '#/db/schema/pos.ts';
 import { logger } from '#/logger.ts';
 import { lookupProducts } from '#/modules/deals/catalog.ts';
+import { lineAt, type Place, waitsForPlace } from './places.ts';
 
 // Core keeps the stock (its decision 63). A POS order is one core stock document, `pos_order` by
 // the order's id: its goods out of its branch and department once it is paid, or once its till
@@ -18,12 +19,6 @@ export const ORDER_DOC = 'pos_order';
 
 /** The job comes after the direct send and only retries what it missed. */
 const RETRY_AFTER_MS = 60_000;
-
-/** Where core keeps the goods: a branch, and a department or none. */
-export interface Place {
-  branchId: string;
-  departmentId: string | null;
-}
 
 const Clock = z.object({ version: z.coerce.number().int() });
 
@@ -44,8 +39,7 @@ export const outLines = (place: Place, wanted: Map<string, number>): StockMoveLi
       ? [
           {
             productId,
-            branchId: place.branchId,
-            ...(place.departmentId ? { departmentId: place.departmentId } : {}),
+            ...lineAt(place),
             count: -quantity,
           },
         ]
@@ -104,17 +98,11 @@ const savedOrder = (orgId: string, orderId: string) =>
   });
 
 /**
- * Sends core the order's document as its saved rows make it. An order without a branch keeps no
- * stock in core, and says so in the log. Throws while core can't be reached or refuses.
+ * Sends core the order's document as its saved rows make it, at its branch and department pair.
+ * Throws while core can't be reached or refuses.
  */
 export const sendOrderStock = async (orgId: string, orderId: string) => {
   const { order, lines } = await savedOrder(orgId, orderId);
-
-  if (order && !order.branchId) {
-    logger.warn({ orgId, orderId }, 'POS order has no branch, so core keeps none of its stock');
-
-    return;
-  }
 
   const goods = lines.length
     ? await goodsOf(
@@ -123,9 +111,10 @@ export const sendOrderStock = async (orgId: string, orderId: string) => {
       )
     : new Map();
 
-  const place = order?.branchId
-    ? { branchId: order.branchId, departmentId: order.departmentId }
-    : null;
+  const place: Place = {
+    branchId: order?.branchId ?? null,
+    departmentId: order?.departmentId ?? null,
+  };
 
   await core
     .forOrg(orgId)
@@ -134,12 +123,10 @@ export const sendOrderStock = async (orgId: string, orderId: string) => {
       docId: orderId,
       version: await nextVersion(),
       date: (order?.paidAt ?? order?.createdAt)?.toISOString(),
-      lines: place
-        ? outLines(
-            place,
-            sumGoods(lines, (id) => goods.has(id)),
-          )
-        : [],
+      lines: outLines(
+        place,
+        sumGoods(lines, (id) => goods.has(id)),
+      ),
     })
     .catch(passCoreError('stock'));
 };
@@ -165,17 +152,32 @@ export const markStockMoved = async (tx: Tx, orgId: string, orderId: string) => 
 
 /**
  * After a push changed what the order moves (paid, returned, or edited after its till took its
- * stock): queues its document when its POS keeps stock or core has it already. Returns whether to
- * send it once the push commits.
+ * stock): queues its document when core has it already, or its POS keeps stock at a place. A POS
+ * waiting for its place keeps none, and the log says so. Returns whether to send it once the push
+ * commits.
  */
 export const followOrderStock = async (tx: Tx, orgId: string, orderId: string) => {
   const [row] = await tx
-    .select({ keeps: pos.saveRemainder, movedAt: posOrders.stockMovedAt })
+    .select({
+      posId: pos.id,
+      keeps: pos.saveRemainder,
+      waits: waitsForPlace,
+      movedAt: posOrders.stockMovedAt,
+    })
     .from(posOrders)
     .innerJoin(pos, eq(pos.id, posOrders.posId))
     .where(eq(posOrders.id, orderId));
 
   if (!row || !(row.keeps || row.movedAt)) return false;
+
+  if (!row.movedAt && row.waits) {
+    logger.warn(
+      { orgId, posId: row.posId, orderId },
+      'POS waits for its stock place, so core keeps none of the order’s goods',
+    );
+
+    return false;
+  }
 
   await markStockMoved(tx, orgId, orderId);
 

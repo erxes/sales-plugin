@@ -15,29 +15,19 @@ import {
   nextVersion,
   ORDER_DOC,
   outLines,
-  type Place,
   queueStockJob,
   sendOrderStock,
   sendStockQuietly,
   sumGoods,
 } from '../stock.ts';
+import { atPlace, type Place, posPlace, waitingRefusal } from '../places.ts';
 import type { PosRef } from './config.ts';
 import type { PosStockTake } from './schemas.ts';
 
-// What the till asks of stock. A POS reads core's stock at its branch and department, unless its
-// Erkhet settings name a stock account and location (`countsInErkhet`): then Erkhet's, as before.
-// Core's number for the till is what it can sell: on hand less what other documents reserved.
-
-const noBranch = () =>
-  new ORPCError('BAD_REQUEST', {
-    message: 'Pick the POS’s branch in its erxes settings: erxes keeps stock by branch',
-  });
-
-const placeOf = (row: { branchId: string | null; departmentId: string | null }): Place => {
-  if (!row.branchId) throw noBranch();
-
-  return { branchId: row.branchId, departmentId: row.departmentId };
-};
+// What the till asks of stock. A POS reads core's stock at its branch and department pair,
+// unless its Erkhet settings name a stock account and location (`countsInErkhet`): then Erkhet's,
+// as before. Core's number for the till is what it can sell: on hand less what other documents
+// reserved.
 
 /** What core can sell of each product in the place: on hand less reserved; none held is 0. */
 const availableIn = async (orgId: string, place: Place, productIds: string[]) => {
@@ -45,11 +35,7 @@ const availableIn = async (orgId: string, place: Place, productIds: string[]) =>
     pagesOf(productIds).map((ids) =>
       core
         .forOrg(orgId)
-        .productInventories.remainders({
-          ids: ids.join(','),
-          branchId: place.branchId,
-          ...(place.departmentId ? { departmentId: place.departmentId } : {}),
-        })
+        .productInventories.list({ productIds: ids.join(','), ...atPlace(place) })
         .catch(passCoreError('stock')),
     ),
   );
@@ -61,20 +47,24 @@ const availableIn = async (orgId: string, place: Place, productIds: string[]) =>
   );
 };
 
+/** The POS's place for its stock; refused while it waits for one of its own. */
+const placeFor = async (ref: PosRef) => {
+  const found = await withOrg(ref.orgId, (tx) => posPlace(tx, ref.posId));
+
+  if (!found) throw new ORPCError('NOT_FOUND', { message: 'The POS is gone' });
+
+  if (found.waits) throw waitingRefusal(found.name);
+
+  return found.place;
+};
+
 /** The till's stock of the products: core's goods at the POS's place, or Erkhet's. */
 export const tillRemainders = async (ref: PosRef, productIds: string[]) => {
-  const { place, erkhet } = await withOrg(ref.orgId, async (tx) => {
-    const [row] = await tx
-      .select({ branchId: pos.branchId, departmentId: pos.departmentId })
-      .from(pos)
-      .where(eq(pos.id, ref.posId));
-
-    return { place: row, erkhet: await countsInErkhet(tx, ref.posId) };
-  });
+  const erkhet = await withOrg(ref.orgId, (tx) => countsInErkhet(tx, ref.posId));
 
   if (erkhet) return erkhetRemainders(ref.orgId, { productIds, posId: ref.posId });
 
-  const at = placeOf(place ?? { branchId: null, departmentId: null });
+  const at = await placeFor(ref);
   const goods = [...(await goodsOf(ref.orgId, productIds)).keys()];
 
   const available = goods.length
@@ -224,7 +214,10 @@ export const takeTillStock = async (ref: PosRef, { id }: z.infer<typeof PosStock
 
   if (order.paidAt || !settings?.check || erkhet) return { short: [] };
 
-  const place = placeOf(order);
+  // A POS waiting for its place can't check what it has.
+  await placeFor(ref);
+
+  const place = { branchId: order.branchId, departmentId: order.departmentId };
   const wanted = await checkedOf(ref.orgId, lines, settings.excluded);
 
   if (!wanted.size) return { short: [] };

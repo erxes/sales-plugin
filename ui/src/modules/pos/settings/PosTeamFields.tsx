@@ -1,3 +1,4 @@
+import { Alert } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FieldGrid, SettingField } from '~/components/SettingsFields.tsx';
@@ -5,8 +6,11 @@ import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { TeamSelect, TeamsPicker } from '~/components/teamPickers.tsx';
 import type { PosValues } from './posDraft.ts';
 
-/** The branch and department the till sells for, and the branches whose stock it may sell. */
-export const PosTeamFields = () => {
+/**
+ * The branch and department the till sells for, one stock place in erxes, and the branches whose
+ * stock it may sell. A POS `waiting` for its place keeps no stock in erxes until it names one.
+ */
+export const PosTeamFields = ({ waiting }: { waiting: boolean }) => {
   const { t } = useTranslation('sales');
   const { control } = useFormContext<PosValues>();
 
@@ -15,12 +19,25 @@ export const PosTeamFields = () => {
       title={t('pos-teams', 'Branch and department')}
       description={t('pos-teams-hint', 'Who the till sells for, and whose stock it may sell.')}
     >
+      {waiting && (
+        <Alert variant="warning">
+          <Alert.Description>
+            {t(
+              'pos-needs-stock-place',
+              'This POS keeps no stock in erxes until you pick its branch or department: other POSes keep theirs at one.',
+            )}
+          </Alert.Description>
+        </Alert>
+      )}
       <FieldGrid>
         <SettingField
           control={control}
           name="branchId"
           label={t('branch', 'Branch')}
-          description={t('pos-branch-hint', 'Orders taken here belong to it.')}
+          description={t(
+            'pos-branch-hint',
+            'Orders taken here belong to it, and erxes keeps the till’s stock at this branch and department. Leave both empty only when one place keeps all stock.',
+          )}
         >
           {(field) => (
             <TeamSelect

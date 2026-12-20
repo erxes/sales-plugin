@@ -155,7 +155,7 @@ export const usePosTabs = (pos: PosDetail) => {
       content: (
         <>
           <GeneralFields />
-          <PosTeamFields />
+          <PosTeamFields waiting={pos.needsStockPlace} />
         </>
       ),
     },
