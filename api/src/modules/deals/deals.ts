@@ -15,6 +15,7 @@ import { payingPoints, payPointsFirst } from '#/modules/loyalty/scores/paying.ts
 import { removeDealVouchers } from '#/modules/loyalty/vouchers/dealSettle.ts';
 import { archiveProcedures } from './archive.ts';
 import { assertContacts } from './catalog.ts';
+import { fromConversation } from './conversation.ts';
 import { createDeal } from './create.ts';
 import { publishChanges } from './activity.ts';
 import { assertLineAssignees, dealColumns, dealFor } from './deals.service.ts';
@@ -127,7 +128,7 @@ const get = reads(view)
 
 const create = callsCore(manage)
   .route({ summary: 'Create a deal in a stage with its lines; may issue an eBarimt receipt' })
-  .input(CreateDeal)
+  .input(CreateDeal.extend({ conversationProof: z.string().min(1).max(2048).optional() }))
   .output(Deal)
   .handler(({ input, context: { member, inOrg } }) => createDeal(member, inOrg, input));
 
@@ -279,6 +280,7 @@ const remove = writes(permission('deal.remove'))
   });
 
 export const dealProcedures = {
+  fromConversation,
   list,
   totals,
   get,

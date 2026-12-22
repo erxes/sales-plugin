@@ -13,7 +13,12 @@ import { DealNew } from '@/deals/record/DealNew.tsx';
 
 /** `deals.create`'s body in oRPC's RPC format: the input, and `meta` naming what is a Date. */
 const CreateBody = z.object({
-  json: z.object({ name: z.string(), closeDate: z.iso.datetime().nullable() }),
+  json: z.object({
+    name: z.string(),
+    conversationProof: z.string().optional(),
+    customerId: z.string().nullish(),
+    closeDate: z.iso.datetime().nullable(),
+  }),
   meta: z.array(z.tuple([z.number(), z.string()])).default([]),
 });
 
@@ -56,6 +61,12 @@ beforeEach(() => {
       const href = hrefOf(input);
 
       if (href.endsWith('/core/v1/auth/me')) return Response.json({ user: { id: 'user-1' } });
+
+      if (href.endsWith('/v1/conversations/dealSource')) {
+        const { id } = z.object({ id: z.string() }).parse(await new Response(init?.body).json());
+
+        return Response.json({ conversationProof: `proof for ${id}` });
+      }
 
       if (href.includes('/rpc/stages/list')) {
         return Response.json({ json: [{ id: 'stage-1', name: 'Open', archivedAt: null }] });
@@ -109,6 +120,31 @@ describe('DealNew', () => {
       'closeDate',
     ]);
     expect(toIsoDay(picked)).toBe(toIsoDay(new Date(today.getFullYear(), today.getMonth(), 14)));
+  });
+
+  it('prefills a conversation draft and submits its customer and fresh receipt', async () => {
+    const onCreated = vi.fn<(id: string) => void>();
+    await render(
+      <DealNew
+        defaults={{
+          pipelineId: 'pipeline-1',
+          stageId: 'stage-1',
+          conversationId: 'chat-7',
+          customerId: 'buyer-1',
+          name: 'Two phones',
+        }}
+        onCancel={vi.fn<() => void>()}
+        onCreated={onCreated}
+      />,
+    );
+    expect(document.querySelector<HTMLInputElement>('#deal-name')?.value).toBe('Two phones');
+    await click(document.querySelector('button[type="submit"]'));
+    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('deal-1'));
+    expect(sent[0]?.json).toMatchObject({
+      name: 'Two phones',
+      customerId: 'buyer-1',
+      conversationProof: 'proof for chat-7',
+    });
   });
 
   it('saves other plugins’ sections once the deal exists, before the panel shows it', async () => {

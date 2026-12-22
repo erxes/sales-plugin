@@ -311,3 +311,23 @@ export const checklistItems = table(
     }).onDelete('cascade'),
   ],
 );
+
+/** One conversion per Frontline conversation. Copying a deal never copies its source. */
+export const conversationDeals = table(
+  'conversation_deals',
+  {
+    id: id(),
+    orgId: orgId(),
+    conversationId: text().notNull(),
+    dealId: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex('sales_conversation_deals_org_conversation_key').on(t.orgId, t.conversationId),
+    index('sales_conversation_deals_org_deal_idx').on(t.orgId, t.dealId),
+    foreignKey({
+      columns: [t.orgId, t.dealId],
+      foreignColumns: [deals.orgId, deals.id],
+      name: 'sales_conversation_deals_deal_fk',
+    }).onDelete('cascade'),
+  ],
+);

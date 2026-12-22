@@ -29,6 +29,7 @@ import { prepareLines, type PreparedLine } from './prepare.ts';
 import { todaysRates } from './rates.ts';
 import { keepRates, type TakenRate } from './rates.service.ts';
 import type { CreateDeal } from './schemas.ts';
+import { conversationOf, linkConversation } from './conversation.ts';
 import { recordStageEntry } from './stage-history.ts';
 
 type CreateInput = z.infer<typeof CreateDeal>;
@@ -126,12 +127,13 @@ export const insertDeal = async (
 export const createDeal = async (
   member: PluginMember,
   inOrg: <T>(fn: (tx: Tx, afterCommit: (work: FollowUp) => void) => Promise<T>) => Promise<T>,
-  { lines, ...input }: CreateInput,
+  { lines, conversationProof, ...input }: CreateInput & { conversationProof?: string },
 ) => {
   const { pipeline, stage } = await withOrg(member.orgId, (tx) =>
     stageFor(tx, member, input.stageId),
   );
 
+  const conversationId = conversationProof ? await conversationOf(member, conversationProof) : null;
   const currency = await orgCurrency(member.orgId);
 
   await assertContacts(member.orgId, input);
@@ -173,6 +175,8 @@ export const createDeal = async (
         rates,
         target.targetId,
       );
+
+      if (conversationId) await linkConversation(tx, member.orgId, conversationId, deal.id);
 
       const productIds = prepared.flatMap((line) => (line.productId ? [line.productId] : []));
 
