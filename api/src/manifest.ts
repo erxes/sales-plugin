@@ -79,6 +79,13 @@ export const manifest = {
   // events:read: accounting's answers after it posts deals and POS orders (`modules/accounting`).
   // inventories:write: a POS order's goods go out of core's stock, and its till takes them with
   // `requireStock` before it is paid (`modules/pos/stock.ts`); products:read reads the stock.
+  pluginReads: [
+    {
+      plugin: 'frontline',
+      permissions: ['frontline.inbox.view'],
+      reason: 'Confirm the member can read the conversation before creating a deal from it.',
+    },
+  ],
   scopes: [
     'customers:read',
     'customers:write',

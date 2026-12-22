@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   DateField,
   Editor,
@@ -7,8 +7,6 @@ import {
   PanelFormRow,
   type TDataValue,
   type TRecordDraftProps,
-  type TRecordExtensionContacts,
-  useDraftExtensions,
 } from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,14 +18,16 @@ import { StageSelect } from '~/components/StageSelect.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { Deal } from '~/lib/types.ts';
-import { useMutationHandlers } from '~/lib/mutations.ts';
 import { FieldRows } from '~/modules/fields/FieldRows.tsx';
-import { client, orpc } from '~/orpc.ts';
-import { DEAL_TIMELINE, DEAL_TYPE } from './dealRecord.ts';
+import { orpc } from '~/orpc.ts';
+import { useCreateDeal } from './useCreateDeal.ts';
+import { DEAL_TIMELINE } from './dealRecord.ts';
 
 /** What an opener may start a deal with: the board's column, or a contact's panel. */
 const Defaults = z
   .object({
+    conversationId: z.string().min(1),
+    name: z.string(),
     pipelineId: z.string(),
     stageId: z.string(),
     customerId: z.string().nullable(),
@@ -215,29 +215,6 @@ const PlacementRows = ({
 };
 
 /**
- * Creates the deal, then saves other plugins' sections on it (`recordExtensions`), so the panel
- * shows the deal with them; Save stays busy until both are done.
- */
-const useCreateDeal = (defaults: Record<string, unknown>, contacts: TRecordExtensionContacts) => {
-  const extensions = useDraftExtensions(DEAL_TYPE, defaults, contacts);
-
-  const create = useMutation({
-    ...orpc.deals.create.mutationOptions(
-      useMutationHandlers([orpc.deals.key(), orpc.stages.key()]),
-    ),
-    mutationFn: async (input: Parameters<typeof client.deals.create>[0]) => {
-      const deal = await client.deals.create(input);
-
-      await extensions.save(deal.id);
-
-      return deal;
-    },
-  });
-
-  return { create, sections: extensions.sections };
-};
-
-/**
  * A new deal in core's side panel, under its "New deal" header: from a stage's add (that stage),
  * from a customer's or company's Deals tab (that contact), the page's Add deal, or another
  * plugin's page (a car's). Other plugins' sections (`recordExtensions`) sit among its rows and
@@ -249,7 +226,7 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
   const placement = usePlacement(start);
 
   const [draft, setDraft] = useState<Draft>({
-    name: '',
+    name: start.name ?? '',
     stageId: start.stageId ?? null,
     customerId: start.customerId ?? null,
     companyId: start.companyId ?? null,
@@ -263,11 +240,8 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
 
   // Other plugins' sections see the customer and company as they are picked, and may pick them:
   // a repair shop's car brings its driver.
-  const { create, sections } = useCreateDeal(defaults, {
-    customerId: draft.customerId,
-    companyId: draft.companyId,
-    onChange: set,
-  });
+  const contacts = { customerId: draft.customerId, companyId: draft.companyId, onChange: set };
+  const { create, sections } = useCreateDeal(defaults, contacts, start.conversationId);
 
   const [submitted, setSubmitted] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);

@@ -7,7 +7,12 @@ import type * as CoreModule from '#/core.ts';
 // Tests never reach core: its catalog, customers and companies live in memory (fake-core.ts).
 vi.mock('#/core.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModule>()),
-  core: (await import('./fake-core.ts')).fakeCore,
+  core: {
+    ...(await import('./fake-core.ts')).fakeCore,
+    fetchPlugin: vi.fn<typeof CoreModule.core.fetchPlugin>(
+      async () => new Response(null, { status: 403 }),
+    ),
+  },
 }));
 
 // Runs before each test file: a throwaway database owned by a role without
