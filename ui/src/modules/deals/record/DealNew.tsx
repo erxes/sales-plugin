@@ -41,7 +41,10 @@ type Draft = Pick<
   'name' | 'customerId' | 'companyId' | 'assignedUserIds' | 'closeDate' | 'description'
 > & { stageId: string | null; properties: Record<string, TDataValue> };
 
-/** A pipeline, then one of its open stages: the first ones until the member picks. */
+/**
+ * The opener's pipeline or the only one there is; otherwise the member picks, so a deal never lands
+ * in a pipeline nobody chose. Then its first open stage, until they pick another.
+ */
 const usePlacement = (defaults: z.infer<typeof Defaults>) => {
   const [picked, setPipelineId] = useState(defaults.pipelineId ?? null);
   const boards = useQuery(orpc.boards.list.queryOptions({ input: {} }));
@@ -53,7 +56,8 @@ const usePlacement = (defaults: z.infer<typeof Defaults>) => {
     })),
   );
 
-  const pipelineId = picked ?? pipelines[0]?.value ?? null;
+  const only = pipelines.length === 1 ? pipelines[0]?.value : undefined;
+  const pipelineId = picked ?? only ?? null;
 
   const stages = useQuery({
     ...orpc.stages.list.queryOptions({ input: { pipelineId: pipelineId ?? '' } }),
@@ -144,6 +148,14 @@ type Translate = ReturnType<typeof useTranslation>['t'];
 
 type DraftErrors = { name?: string; pipeline?: string; stage?: string };
 
+const pipelineError = (t: Translate, { loading, pipelineId, pipelines }: Placement) => {
+  if (loading || pipelineId) return undefined;
+
+  return pipelines.length
+    ? t('pick-pipeline', 'Pick a pipeline')
+    : t('pipeline-needed', 'Add a pipeline in Settings first');
+};
+
 /** What stops Save, under the row that needs it, instead of the browser's bubble. */
 const draftErrors = (
   t: Translate,
@@ -152,10 +164,7 @@ const draftErrors = (
   stageId: string | null,
 ): DraftErrors => ({
   name: name.trim() ? undefined : t('name-needed', 'A name is needed'),
-  pipeline:
-    placement.loading || placement.pipelineId
-      ? undefined
-      : t('pipeline-needed', 'Add a pipeline in Settings first'),
+  pipeline: pipelineError(t, placement),
   stage:
     !placement.pipelineId || stageId || placement.stagesLoading
       ? undefined
@@ -187,7 +196,7 @@ const PlacementRows = ({
         <Picker
           {...picker}
           label={t('pipeline', 'Pipeline')}
-          placeholder={t('pipeline', 'Pipeline')}
+          placeholder={t('pick-pipeline', 'Pick a pipeline')}
           loading={placement.loading}
           value={placement.pipelineId}
           onChange={(pipelineId) => {
