@@ -15,12 +15,16 @@ import { DealNew } from '@/deals/record/DealNew.tsx';
 const CreateBody = z.object({
   json: z.object({
     name: z.string(),
+    stageId: z.string(),
     conversationProof: z.string().optional(),
     customerId: z.string().nullish(),
     closeDate: z.iso.datetime().nullable(),
   }),
   meta: z.array(z.tuple([z.number(), z.string()])).default([]),
 });
+
+/** The boards the member sees; none unless a test needs them. */
+let boards: { name: string; pipelines: { id: string; name: string }[] }[] = [];
 
 let sent: z.infer<typeof CreateBody>[] = [];
 
@@ -38,6 +42,11 @@ const VehicleSection = ({ defaults, onSave }: DraftExtensionsProps) => {
   return <p>Vehicle {String(defaults.carId)}</p>;
 };
 
+const pipelinePicker = () =>
+  [...document.querySelectorAll('button')].find((button) =>
+    button.textContent.startsWith('Pipeline: '),
+  );
+
 const hrefOf = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
 
@@ -45,6 +54,7 @@ const hrefOf = (input: RequestInfo | URL) => {
 };
 
 beforeEach(() => {
+  boards = [];
   sent = [];
   happened = [];
   setPluginRuntime({
@@ -68,8 +78,16 @@ beforeEach(() => {
         return Response.json({ conversationProof: `proof for ${id}` });
       }
 
+      if (href.includes('/rpc/boards/list')) return Response.json({ json: boards });
+
       if (href.includes('/rpc/stages/list')) {
-        return Response.json({ json: [{ id: 'stage-1', name: 'Open', archivedAt: null }] });
+        const { json } = z
+          .object({ json: z.object({ pipelineId: z.string() }) })
+          .parse(await new Response(init?.body).json());
+
+        const id = `first of ${json.pipelineId}`;
+
+        return Response.json({ json: [{ id, name: 'Open', archivedAt: null }] });
       }
 
       if (!href.endsWith('/rpc/deals/create')) return Response.json({ json: [] });
@@ -145,6 +163,52 @@ describe('DealNew', () => {
       customerId: 'buyer-1',
       conversationProof: 'proof for chat-7',
     });
+  });
+
+  it('asks for a pipeline when the opener names none, and creates nothing until then', async () => {
+    const onCreated = vi.fn<(id: string) => void>();
+    boards = [
+      { name: 'Sales', pipelines: [{ id: 'global', name: 'Global' }] },
+      { name: 'Academy', pipelines: [{ id: 'academy', name: 'Academy' }] },
+    ];
+    await render(
+      <DealNew
+        defaults={{ conversationId: 'chat-7', name: 'Two phones' }}
+        onCancel={vi.fn<() => void>()}
+        onCreated={onCreated}
+      />,
+    );
+
+    await vi.waitFor(() => expect(pipelinePicker()?.textContent).toContain('Pick a pipeline'));
+    await click(document.querySelector('button[type="submit"]'));
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('Pick a pipeline');
+    expect(sent).toEqual([]);
+
+    await click(pipelinePicker());
+    await click(
+      [...document.querySelectorAll('[role="option"]')].find((option) =>
+        option.textContent.includes('Academy / Academy'),
+      ),
+    );
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Open'));
+    await click(document.querySelector('button[type="submit"]'));
+    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('deal-1'));
+    expect(sent.map(({ json }) => json.stageId)).toEqual(['first of academy']);
+  });
+
+  it('uses the only pipeline there is', async () => {
+    const onCreated = vi.fn<(id: string) => void>();
+    boards = [{ name: 'Sales', pipelines: [{ id: 'global', name: 'Global' }] }];
+    await render(
+      <DealNew
+        defaults={{ name: 'Two phones' }}
+        onCancel={vi.fn<() => void>()}
+        onCreated={onCreated}
+      />,
+    );
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Open'));
+    await click(document.querySelector('button[type="submit"]'));
+    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('deal-1'));
   });
 
   it('saves other plugins’ sections once the deal exists, before the panel shows it', async () => {
