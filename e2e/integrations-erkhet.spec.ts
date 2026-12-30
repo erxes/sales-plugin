@@ -191,7 +191,7 @@ test('a failed Erkhet sync shows why, and sending it again tries once more', asy
 
   const sheet = page.getByRole('dialog');
 
-  await expect(sheet.getByRole('button', { name: deal.name })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: deal.name })).toBeVisible();
   await expect(sheet.getByText(failed?.error ?? '').first()).toBeVisible();
   await sheet.getByRole('button', { name: 'Send again' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();

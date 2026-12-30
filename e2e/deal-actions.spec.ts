@@ -117,6 +117,9 @@ test('the panel edits and moves a deal', async ({ page, sales, api, pipe, errors
   await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill(renamed);
   await page.keyboard.press('Enter');
   await expect(cardOf(column(page, 'Lead'), renamed)).toBeVisible();
+  await button(/^Show \d+ empty fields/)
+    .first()
+    .click();
   await button('Priority').click();
   await choose(page, 'High');
   await button('Add assignee').click();
@@ -132,6 +135,7 @@ test('the panel edits and moves a deal', async ({ page, sales, api, pipe, errors
   await expect(cardOf(column(page, 'Lead'), renamed)).toContainText(label.name);
   await button(/^Close date/).click();
   await page.getByRole('gridcell', { name: '28' }).first().click();
+  await button('Add description').click();
   await panel.getByLabel('Description').click();
   await page.keyboard.type('Needs a quote');
   await panel.getByRole('heading', { name: 'General' }).click();

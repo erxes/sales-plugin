@@ -12,8 +12,8 @@ const Money = ({ amount, alert = false }: { amount: number; alert?: boolean }) =
   const money = useOrgMoney();
 
   return (
-    <Table.Cell className="text-right">
-      <span className={alert ? 'font-semibold tabular-nums text-destructive-text' : 'tabular-nums'}>
+    <Table.Cell inset="x" numeric className="text-right">
+      <span className={alert ? 'font-semibold text-destructive-text' : undefined}>
         {money(amount)}
       </span>
     </Table.Cell>
@@ -28,7 +28,7 @@ const Amounts = ({
   amounts: ReturnType<typeof coverTotals>;
 }) => (
   <Table.Row>
-    <Table.Cell>{label}</Table.Cell>
+    <Table.Cell inset="x">{label}</Table.Cell>
     <Money amount={amounts.expected} />
     <Money amount={amounts.counted} />
     <Money amount={amounts.difference} alert={amounts.difference !== 0} />
@@ -83,11 +83,11 @@ const CashNotes = ({ notes }: { notes: Detail['paidSummary'] }) => {
         <Table.Body>
           {notes.map((note) => (
             <Table.Row key={note.kindOfVal}>
-              <Table.Cell className="text-right">
-                <span className="tabular-nums">{format.number(note.kindOfVal)}</span>
+              <Table.Cell inset="x" numeric className="text-right">
+                {format.number(note.kindOfVal)}
               </Table.Cell>
-              <Table.Cell className="text-right">
-                <span className="tabular-nums">{format.number(note.value)}</span>
+              <Table.Cell inset="x" numeric className="text-right">
+                {format.number(note.value)}
               </Table.Cell>
               <Money amount={note.amount} />
             </Table.Row>

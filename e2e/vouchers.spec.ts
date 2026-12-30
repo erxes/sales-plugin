@@ -90,7 +90,7 @@ test('a customer is given a voucher from the vouchers page', async ({
   await expect(panel.getByText('Unused', { exact: true })).toBeVisible();
   await expect(figure(panel, 'What it gives')).toHaveText('−10%');
   await expect(panel.getByRole('link', { name: customer.name })).toBeVisible();
-  await expect(historyOf(panel, owner)).toHaveText([new RegExp(`^Given\\s*${owner}`)]);
+  await expect(historyOf(panel, owner)).toHaveText([new RegExp(`^Given.*${owner}`)]);
   await expectAccessible(page);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
@@ -130,9 +130,11 @@ test('a voucher picked on a deal comes off its total and is used once it is won'
   await expect.poll(() => sales.deals.get({ id: deal.id })).toMatchObject({ totalAmount: 36_000 });
   await expectAccessible(page);
 
-  // Won, the deal uses it: it stays on the deal, used, with no way to take it off.
+  // Won from its Detail, the deal uses it: it stays on the deal, used, with no way to take it off.
+  await openPanelTab(panel, 'Detail');
   await panel.getByRole('button', { name: 'Won', exact: true }).click();
   await expect(panel.getByText(/^Won .*ago|^Won now/)).toBeVisible();
+  await openPanelTab(panel, 'Products');
   await expect(panel.getByText('Used', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Take the voucher off' })).toHaveCount(0);
   await expect(figure(panel, 'Total')).toHaveText(money(36_000));

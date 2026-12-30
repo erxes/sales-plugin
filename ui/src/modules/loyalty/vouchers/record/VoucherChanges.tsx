@@ -74,7 +74,7 @@ export const EndField = ({ voucher }: { voucher: VoucherDetail }) => {
         aria-label={label}
         disabled={extend.isPending}
         value={isoDayOf(voucher.expiresAt)}
-        placeholder="YYYY/MM/DD"
+        placeholder={t('set-date', 'Set date')}
         onSave={(next) => {
           const endsAt = endOfIsoDay(next);
 

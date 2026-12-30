@@ -77,6 +77,7 @@ test('a deal is added, edited and dragged to the next stage', async ({ page, sal
   await expect(panel.getByLabel('Name')).toHaveValue(name);
   // The saved deal replaces the draft, and with it the editor: type once it has its actions.
   await expect(panel.getByRole('button', { name: 'Deal actions' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Add description' }).click();
   await panel.getByLabel('Description').click();
   await page.keyboard.type('Two pallets');
   await expect(panel.getByLabel('Description')).toContainText('Two pallets');

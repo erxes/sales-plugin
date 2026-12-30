@@ -1,4 +1,4 @@
-import { IconCalendar } from '@tabler/icons-react';
+import { IconCalendar, IconPlus } from '@tabler/icons-react';
 import {
   Badge,
   DateField,
@@ -52,21 +52,16 @@ const LabelsField = ({
 }: RowsProps & { pipeline: PipelineDetail }) => {
   const { t } = useTranslation('sales');
   const picked = pipeline.labels.filter((label) => deal.labelIds.includes(label.id));
-  const labels = t('labels', 'Labels');
 
   return (
-    <PanelField
-      icon={FIELD_ICONS.labels}
-      label={labels}
-      placeholder={picked.length ? undefined : labels}
-    >
+    <PanelField icon={FIELD_ICONS.labels} label={t('labels', 'Labels')}>
       <LabelsPicker
         {...field(disabled)}
         labels={pipeline.labels}
         value={deal.labelIds}
         onChange={(labelIds) => update({ labelIds })}
         display={
-          picked.length > 0 && (
+          picked.length > 0 ? (
             <span className="flex min-w-0 items-center gap-1 overflow-hidden">
               {picked.map((label) => (
                 <Badge key={label.id} variant="secondary" className="shrink-0">
@@ -77,6 +72,11 @@ const LabelsField = ({
                   {label.name}
                 </Badge>
               ))}
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              {!disabled && <IconPlus className="size-4" aria-hidden="true" />}
+              {disabled ? t('no-labels', 'No labels') : t('add-labels', 'Add labels')}
             </span>
           )
         }
@@ -93,9 +93,7 @@ const GeneralRows = ({
   disabled,
 }: RowsProps & { pipeline: PipelineDetail }) => {
   const { t } = useTranslation('sales');
-  const priority = t('priority', 'Priority');
-  const departments = t('departments', 'Departments');
-  const branches = t('branches', 'Branches');
+  const none = t('none', 'None');
 
   return (
     <PanelSection title={t('general', 'General')}>
@@ -109,8 +107,8 @@ const GeneralRows = ({
       <LabelsField deal={deal} pipeline={pipeline} update={update} disabled={disabled} />
       <PanelField
         icon={FIELD_ICONS.priority}
-        label={priority}
-        placeholder={deal.priority ? undefined : priority}
+        label={t('priority', 'Priority')}
+        placeholder={deal.priority ? undefined : none}
         empty={!deal.priority}
       >
         <PriorityPicker
@@ -121,8 +119,8 @@ const GeneralRows = ({
       </PanelField>
       <PanelField
         icon={FIELD_ICONS.department}
-        label={departments}
-        placeholder={deal.departmentIds.length ? undefined : departments}
+        label={t('departments', 'Departments')}
+        placeholder={deal.departmentIds.length ? undefined : none}
         empty={!deal.departmentIds.length}
       >
         <TeamsPicker
@@ -134,8 +132,8 @@ const GeneralRows = ({
       </PanelField>
       <PanelField
         icon={FIELD_ICONS.branch}
-        label={branches}
-        placeholder={deal.branchIds.length ? undefined : branches}
+        label={t('branches', 'Branches')}
+        placeholder={deal.branchIds.length ? undefined : none}
         empty={!deal.branchIds.length}
       >
         <TeamsPicker
@@ -192,7 +190,7 @@ const DateRows = ({ deal, update, disabled }: RowsProps) => {
           aria-label={t('start-date', 'Start date')}
           value={isoDayOf(deal.startDate)}
           onSave={(day) => update({ startDate: fromIsoDay(day) })}
-          placeholder="YYYY/MM/DD"
+          placeholder={t('set-date', 'Set date')}
         >
           {!deal.startDate && <EmptyDayIcon />}
         </DateField>
@@ -204,7 +202,7 @@ const DateRows = ({ deal, update, disabled }: RowsProps) => {
           aria-label={t('close-date', 'Close date')}
           value={isoDayOf(deal.closeDate)}
           onSave={(day) => update({ closeDate: fromIsoDay(day) })}
-          placeholder="YYYY/MM/DD"
+          placeholder={t('set-date', 'Set date')}
         >
           {!deal.closeDate && <EmptyDayIcon />}
         </DateField>
