@@ -1,8 +1,8 @@
-import { memberQueries } from '@erxes/core-contract/client';
 import type { Client } from '@sales/api';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, cn, MemberInline, PanelSection, Skeleton, useFormat } from 'erxes-ui';
+import { Badge, cn, PanelSection, Skeleton, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Member } from '~/components/Member.tsx';
 import { useNow } from '~/lib/useNow.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -74,18 +74,18 @@ const Row = ({
   const otherPipeline = previous && previous.pipelineId !== entry.pipelineId;
 
   return (
-    <li className="relative flex gap-2.5 pb-3 last:pb-0">
+    <li className="relative flex gap-3 pb-4 last:pb-0">
       <span
         aria-hidden="true"
         className={cn(
-          'mt-1 size-2 shrink-0 rounded-full',
+          'mt-1.5 size-2 shrink-0 rounded-full',
           entry.probability === 'won' && 'bg-success',
           entry.probability === 'lost' && 'bg-destructive',
           !closed(entry) && (until === null ? 'bg-primary' : 'bg-border'),
         )}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+        <div className="flex flex-wrap items-center gap-1.5 font-medium">
           <span>{title(entry, !previous)}</span>
           {otherPipeline && entry.pipelineName && (
             <span className="font-normal text-muted-foreground">{entry.pipelineName}</span>
@@ -107,9 +107,7 @@ const Row = ({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          {entry.movedBy && (
-            <MemberInline memberId={entry.movedBy} members={memberQueries} size="xs" />
-          )}
+          {entry.movedBy && <Member id={entry.movedBy} />}
           <time
             dateTime={new Date(entry.createdAt).toISOString()}
             title={format.dateTime(entry.createdAt)}
@@ -141,9 +139,9 @@ export const StageHistory = ({ dealId }: { dealId: string }) => {
   return (
     <PanelSection title={t('stage-history', 'Stage history')}>
       {history.isPending && <Skeleton className="h-12" />}
-      {history.error && <p className="text-xs text-destructive-text">{history.error.message}</p>}
+      {history.error && <p className="text-destructive-text">{history.error.message}</p>}
       {entries.length > 0 && (
-        <ol aria-label={t('stage-history', 'Stage history')} className="flex flex-col px-1">
+        <ol aria-label={t('stage-history', 'Stage history')} className="flex flex-col">
           {entries.map((entry, index) => {
             const next = entries[index + 1];
 

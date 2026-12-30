@@ -107,7 +107,7 @@ export const LineList = ({ lines, products, repeated, ...props }: LineListProps)
   return (
     <ul
       aria-label={t('products-services', 'Products & services')}
-      className="mx-3 rounded-md border"
+      className="mx-4 rounded-md border"
     >
       {lines.map((line) => (
         <LineItem

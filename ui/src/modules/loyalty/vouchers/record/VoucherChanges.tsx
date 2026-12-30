@@ -1,16 +1,16 @@
-import { type Icon, IconBan, IconCheck } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import {
   Button,
   DateField,
   PanelField,
-  PanelSection,
-  Spinner,
+  PanelFormRow,
+  RecordActionForm,
+  RecordNextStep,
   Textarea,
   useConfirm,
   useFormat,
 } from 'erxes-ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -87,89 +87,93 @@ export const EndField = ({ voucher }: { voucher: VoucherDetail }) => {
   );
 };
 
-/** A note the change needs and the button that sends it, as freezing an account asks why. */
-const NoteSection = ({
-  title,
-  label,
-  icon: ActionIcon,
-  destructive,
-  pending,
-  onSend,
+type Change = 'use' | 'cancel';
+
+/** The note a change needs: where the voucher was used, or why it is cancelled. */
+const ChangeForm = ({
+  voucher,
+  change,
+  onDone,
 }: {
-  title: string;
-  label: string;
-  icon: Icon;
-  destructive?: boolean;
-  pending: boolean;
-  onSend: (note: string) => void;
+  voucher: VoucherDetail;
+  change: Change;
+  onDone: () => void;
 }) => {
+  const { t } = useTranslation('sales');
+  const id = useId();
+  const handlers = useMutationHandlers(VOUCHER_KEYS, onDone);
+  const markUsed = useMutation(orpc.vouchers.markUsed.mutationOptions(handlers));
+  const cancel = useMutation(orpc.vouchers.cancel.mutationOptions(handlers));
   const [note, setNote] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const cancels = change === 'cancel';
+  const missing = submitted && !note.trim();
 
   return (
-    <PanelSection title={title}>
-      <form
-        className="flex flex-col gap-2 px-2 pb-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSend(note.trim());
-        }}
+    <RecordActionForm
+      title={cancels ? t('voucher-cancel', 'Cancel voucher') : t('voucher-mark-used', 'Mark used')}
+      destructive={cancels}
+      saving={markUsed.isPending || cancel.isPending}
+      onCancel={onDone}
+      onSubmit={() => {
+        const text = note.trim();
+
+        setSubmitted(true);
+
+        if (!text) return;
+
+        if (cancels) cancel.mutate({ id: voucher.id, reason: text });
+        else markUsed.mutate({ id: voucher.id, note: text });
+      }}
+    >
+      <PanelFormRow
+        label={
+          cancels
+            ? t('voucher-cancel-why', 'Why cancel it')
+            : t('voucher-used-where', 'Where it was used')
+        }
+        required
+        htmlFor={id}
+        error={missing ? t('voucher-note-needed', 'Write a few words') : undefined}
       >
         <Textarea
-          aria-label={label}
-          placeholder={label}
+          id={id}
           rows={2}
           maxLength={500}
+          aria-invalid={missing}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <Button
-          type="submit"
-          size="sm"
-          variant="secondary"
-          tone={destructive ? 'destructive' : undefined}
-          className="self-start"
-          disabled={!note.trim() || pending}
-        >
-          {pending ? <Spinner size="sm" /> : <ActionIcon />}
-          {title}
-        </Button>
-      </form>
-    </PanelSection>
+      </PanelFormRow>
+    </RecordActionForm>
   );
 };
 
 /**
- * Marking an unused voucher used outside sales, saying where (not once sales took some of a
- * bonus voucher's units), and cancelling it, saying why.
+ * What a member who gives vouchers can do with an unused one: mark it used outside sales (not once
+ * sales took some of a bonus voucher's units), or cancel it. Either asks for a note in place.
  */
-export const ChangeSections = ({ voucher }: { voucher: VoucherDetail }) => {
+export const VoucherNext = ({ voucher }: { voucher: VoucherDetail }) => {
   const { t } = useTranslation('sales');
   const me = useMe();
-  const handlers = useMutationHandlers(VOUCHER_KEYS);
-  const markUsed = useMutation(orpc.vouchers.markUsed.mutationOptions(handlers));
-  const cancel = useMutation(orpc.vouchers.cancel.mutationOptions(handlers));
+  const [change, setChange] = useState<Change | null>(null);
 
   if (!me.can('voucher.issue') || !unused(voucher)) return null;
 
+  if (change) {
+    return <ChangeForm voucher={voucher} change={change} onDone={() => setChange(null)} />;
+  }
+
   return (
-    <>
+    <RecordNextStep text={t('voucher-used-elsewhere', 'Used somewhere outside a sale?')}>
       {voucher.bonusUsed === 0 && (
-        <NoteSection
-          title={t('voucher-mark-used', 'Mark used')}
-          label={t('voucher-used-where', 'Where it was used')}
-          icon={IconCheck}
-          pending={markUsed.isPending}
-          onSend={(note) => markUsed.mutate({ id: voucher.id, note })}
-        />
+        <Button size="lg" onClick={() => setChange('use')}>
+          {t('voucher-mark-used', 'Mark used')}
+        </Button>
       )}
-      <NoteSection
-        title={t('voucher-cancel', 'Cancel voucher')}
-        label={t('voucher-cancel-why', 'Why cancel it')}
-        icon={IconBan}
-        destructive
-        pending={cancel.isPending}
-        onSend={(reason) => cancel.mutate({ id: voucher.id, reason })}
-      />
-    </>
+      <Button size="lg" variant="outline" onClick={() => setChange('cancel')}>
+        {t('voucher-cancel', 'Cancel voucher')}
+      </Button>
+    </RecordNextStep>
   );
 };

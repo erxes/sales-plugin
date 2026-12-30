@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { z } from 'zod';
 import { dealOf } from '~/test/deal.ts';
 import { click, render } from '~/test/render.ts';
-import { DealActions } from '@/deals/record/DealPanel.tsx';
+import { DealSubtitle } from '@/deals/record/DealPanel.tsx';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { DealSummary } from '@/deals/record/DealSummary.tsx';
 
@@ -115,7 +115,12 @@ const steps = () => [
 ];
 
 const renderStrip = async () => {
-  await render(<DealSummary contentType={DEAL_TYPE} contentId="deal-1" />);
+  await render(
+    <>
+      <DealSubtitle contentType={DEAL_TYPE} contentId="deal-1" />
+      <DealSummary contentType={DEAL_TYPE} contentId="deal-1" />
+    </>,
+  );
   await vi.waitFor(() => expect(steps()).toHaveLength(3));
 };
 
@@ -126,7 +131,7 @@ const ticked = () => steps().map((step) => Boolean(step.querySelector('.tabler-i
 const withRules = (id: string, rules: Rules) =>
   STAGES.map((each) => (each.id === id ? { ...each, ...rules } : each));
 
-describe('the strip over a deal’s tabs', () => {
+describe('the top of a deal’s panel', () => {
   it('shows the deal’s stage and the open stages, done up to its own', async () => {
     await renderStrip();
 
@@ -250,39 +255,32 @@ describe('the strip over a deal’s tabs', () => {
 const button = (name: string) =>
   [...document.querySelectorAll('button')].find((each) => each.textContent === name);
 
-describe('the deal’s header', () => {
+describe('closing a deal', () => {
   it('shows the number and moves the deal to its pipeline’s won stage', async () => {
-    await render(<DealActions contentType={DEAL_TYPE} contentId="deal-1" />);
+    await renderStrip();
     await vi.waitFor(() => expect(button('Won')).toBeDefined());
 
-    expect(document.body.textContent).toContain('#20261120/0001');
+    expect(document.body.textContent).toContain('20261120/0001');
     expect(button('Lost')?.disabled).toBe(false);
 
     await click(button('Won'));
     await vi.waitFor(() => expect(sent).toEqual([{ id: 'deal-1', stageId: 'won' }]));
   });
 
-  it('presses the outcome the deal has and offers only those its pipeline has', async () => {
+  it('says the deal is won and offers only the ends its pipeline has', async () => {
     deal = dealIn('won');
     stages = STAGES.filter((each) => each.probability !== 'lost');
-    await render(<DealActions contentType={DEAL_TYPE} contentId="deal-1" />);
-    await vi.waitFor(() => expect(button('Won')).toBeDefined());
+    await renderStrip();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Won '));
 
-    expect(button('Won')?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.body.textContent).not.toContain('Has the customer decided?');
+    expect(button('Won')).toBeUndefined();
     expect(button('Lost')).toBeUndefined();
-
-    // Pressed, it does nothing.
-    await click(button('Won'));
-
-    expect(sent).toEqual([]);
   });
 
   it('offers no outcome to a member who may not change deals', async () => {
     permissions = ['sales.deal.view'];
-    await render(<DealActions contentType={DEAL_TYPE} contentId="deal-1" />);
-    await vi.waitFor(() =>
-      expect(document.querySelector('button[aria-label="Deal actions"]')).not.toBeNull(),
-    );
+    await renderStrip();
 
     expect(button('Won')).toBeUndefined();
     expect(button('Lost')).toBeUndefined();
@@ -291,7 +289,7 @@ describe('the deal’s header', () => {
   it('locks Lost while the won stage keeps its deals, and says why', async () => {
     deal = dealIn('won');
     stages = withRules('won', { exitRule: 'nobody' });
-    await render(<DealActions contentType={DEAL_TYPE} contentId="deal-1" />);
+    await renderStrip();
     await vi.waitFor(() => expect(button('Lost')).toBeDefined());
 
     expect(button('Lost')?.disabled).toBe(true);

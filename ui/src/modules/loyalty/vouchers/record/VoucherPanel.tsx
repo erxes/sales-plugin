@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import {
   Button,
   DropdownMenu,
+  RecordFacts,
   Skeleton,
   Spinner,
   type TRecordSlotProps,
@@ -14,26 +15,63 @@ import { ErrorState } from '~/components/States.tsx';
 import { useMe } from '~/lib/me.ts';
 import { useRemoveHandlers } from '~/lib/mutations.ts';
 import { client } from '~/orpc.ts';
+import { Owner } from '@/loyalty/Owner.tsx';
+import { useVoucherEnd, useVoucherGives } from '@/loyalty/vouchers/gives.ts';
 import type { VoucherDetail as Voucher } from '@/loyalty/vouchers/labels.ts';
 import { VoucherStateBadge } from '@/loyalty/vouchers/VoucherStateBadge.tsx';
-import { ChangeSections } from './VoucherChanges.tsx';
+import { VoucherNext } from './VoucherChanges.tsx';
 import { HistorySection } from './VoucherHistory.tsx';
 import { SalesSection, TermsSection } from './VoucherSections.tsx';
 import { useVoucher, VOUCHER_KEYS } from './voucherRecord.ts';
 
-/** The panel header's title: the voucher's campaign and its state. */
+/** The heading: the voucher's campaign. */
 export const VoucherTitle = ({ contentId }: TRecordSlotProps) => {
   const voucher = useVoucher(contentId);
 
-  if (voucher.isPending) return <Skeleton className="h-4 w-32" />;
+  if (voucher.isPending) return <Skeleton className="h-6 w-40" />;
 
-  if (!voucher.data) return <span className="truncate">{voucher.error?.message}</span>;
+  return voucher.data?.campaignTitle ?? voucher.error?.message;
+};
+
+/** Under the name: the voucher's state and whose it is, one click away. */
+export const VoucherSubtitle = ({ contentId }: TRecordSlotProps) => {
+  const { data: voucher } = useVoucher(contentId);
+
+  if (!voucher) return null;
 
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate">{voucher.data.campaignTitle}</span>
-      <VoucherStateBadge state={voucher.data.state} />
-    </span>
+    <>
+      <VoucherStateBadge state={voucher.state} />
+      <Owner type={voucher.ownerType} id={voucher.ownerId} />
+    </>
+  );
+};
+
+/** What it gives and until when, then marking it used or cancelling it while it can be. */
+export const VoucherSummary = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('sales');
+  const { data: voucher } = useVoucher(contentId);
+  const gives = useVoucherGives(voucher ? [voucher] : []);
+  const endOf = useVoucherEnd();
+
+  if (!voucher) return null;
+
+  const end = endOf(voucher);
+
+  return (
+    <>
+      <RecordFacts
+        facts={[
+          { label: t('voucher-gives', 'What it gives'), value: gives(voucher) },
+          {
+            label: t('voucher-expires', 'Expires'),
+            value: end.day,
+            tone: end.soon ? 'warning' : undefined,
+          },
+        ]}
+      />
+      <VoucherNext voucher={voucher} />
+    </>
   );
 };
 
@@ -78,7 +116,7 @@ export const VoucherActions = ({ contentId }: TRecordSlotProps) => {
           />
         }
       >
-        <IconDots className="size-4" />
+        <IconDots />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
         <DropdownMenu.Item
@@ -98,10 +136,7 @@ export const VoucherActions = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-/**
- * The Detail tab: what the voucher gives and where it stands, the sales it is on, its history,
- * then marking it used or cancelling it for a member who gives vouchers.
- */
+/** The Detail tab: the voucher's terms, the sales it is on and its history. */
 export const VoucherDetail = ({ contentId }: TRecordSlotProps) => {
   const voucher = useVoucher(contentId);
 
@@ -116,7 +151,6 @@ export const VoucherDetail = ({ contentId }: TRecordSlotProps) => {
       <TermsSection voucher={voucher.data} />
       <SalesSection voucher={voucher.data} />
       <HistorySection voucher={voucher.data} />
-      <ChangeSections voucher={voucher.data} />
     </>
   );
 };

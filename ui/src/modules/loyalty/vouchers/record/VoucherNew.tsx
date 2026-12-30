@@ -1,5 +1,4 @@
 import type { Client } from '@sales/api';
-import { IconUserCircle, IconUsers } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Button,
@@ -15,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Picker } from '~/components/Picker.tsx';
 import { MembersPicker } from '~/components/pickers.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { endOfIsoDay, isoDayOf } from '~/lib/format.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { OwnerType } from '~/lib/types.ts';
@@ -88,13 +86,7 @@ const CampaignRow = ({
   const label = t('campaign', 'Campaign');
 
   return (
-    <PanelFormRow
-      label={label}
-      icon={FIELD_ICONS.labels}
-      required
-      error={error}
-      hint={picked && gives(picked)}
-    >
+    <PanelFormRow label={label} required error={error} hint={picked && gives(picked)}>
       <Picker
         variant="outline"
         className="w-full"
@@ -131,7 +123,7 @@ const OwnerRows = ({
 
   return (
     <>
-      <PanelFormRow label={typeLabel} icon={IconUserCircle}>
+      <PanelFormRow label={typeLabel}>
         <Picker
           variant="outline"
           className="w-full"
@@ -146,7 +138,7 @@ const OwnerRows = ({
           }}
         />
       </PanelFormRow>
-      <PanelFormRow label={label} icon={IconUsers} required error={error}>
+      <PanelFormRow label={label} required error={error}>
         {draft.ownerType === 'user' ? (
           <MembersPicker
             variant="outline"
@@ -175,8 +167,8 @@ const Refusals = ({ given, onDone }: { given: Given; onDone: () => void }) => {
   const { t } = useTranslation('sales');
 
   return (
-    <div className="flex flex-1 flex-col gap-3 p-3 text-xs">
-      <p className="text-sm font-medium">
+    <div className="flex flex-1 flex-col gap-3 p-4 text-sm">
+      <p className="font-medium">
         {given.issued.length
           ? t('voucher-given-count', '{{count}} vouchers given', {
               count: given.issued.length,
@@ -200,7 +192,7 @@ const Refusals = ({ given, onDone }: { given: Given; onDone: () => void }) => {
           </li>
         ))}
       </ul>
-      <Button size="sm" className="self-end" onClick={onDone}>
+      <Button className="self-end" onClick={onDone}>
         {t('close', 'Close')}
       </Button>
     </div>
@@ -297,7 +289,6 @@ export const VoucherNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
         <OwnerRows draft={draft} error={errors.owners} set={set} />
         <PanelFormRow
           label={t('voucher-ends', 'Ends')}
-          icon={FIELD_ICONS.closeDate}
           hint={t('voucher-ends-hint', 'Empty: the campaign’s validity from today, else its end.')}
         >
           <DateField

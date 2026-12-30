@@ -5,6 +5,8 @@ import {
   Command,
   Empty,
   Popover,
+  RecordLink,
+  type RecordRef,
   RecordTable,
   type RecordTableColumnDef,
   RecordTableInlineCell,
@@ -85,12 +87,21 @@ export const CursorTable = <T extends { id: string }>({
   );
 };
 
-/** The name column's cell: the record's name as core's chip, opening it in the side panel. */
+/** The name column's cell of a settings row, opening its form. */
 export const NameCell = ({ children, onOpen }: { children: ReactNode; onOpen: () => void }) => (
   <RecordTableInlineCell>
     <RecordTableInlineCell.Anchor onClick={onOpen}>
       <span className="flex min-w-0 gap-1.5 truncate">{children}</span>
     </RecordTableInlineCell.Anchor>
+  </RecordTableInlineCell>
+);
+
+/** The name column's cell of a record: its name, a link that opens it in the side panel. */
+export const RecordCell = ({ record, children }: { record: RecordRef; children: ReactNode }) => (
+  <RecordTableInlineCell>
+    <RecordLink record={record} look="chip">
+      <span className="truncate">{children}</span>
+    </RecordLink>
   </RecordTableInlineCell>
 );
 

@@ -1,10 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Button, useFormat } from 'erxes-ui';
+import { Badge, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Member } from '~/components/Member.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { SettingsSection } from '~/components/SettingsPage.tsx';
 import { useDates } from '~/lib/format.ts';
-import { nameOf, useMembers } from '~/lib/people.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { type AssignmentRun, useAssignmentLabels } from './labels.ts';
@@ -26,20 +26,26 @@ export const useRuns = (assignmentId: string) =>
       query.state.data?.pages[0]?.items[0]?.status === 'running' ? WATCH_MS : false,
   });
 
-const Run = ({ run, startedBy }: { run: AssignmentRun; startedBy: string }) => {
+const Run = ({ run }: { run: AssignmentRun }) => {
   const { t } = useTranslation('sales');
   const labels = useAssignmentLabels();
   const format = useFormat();
   const dates = useDates();
 
   return (
-    <li className="flex flex-col gap-1 border-b py-2 text-sm last:border-b-0">
+    <li className="flex flex-col gap-1 border-b px-2 py-2 text-sm last:border-b-0">
       <span className="flex flex-wrap items-center gap-2">
         <span className="tabular-nums">{dates.dateTime(run.startedAt)}</span>
         <Badge variant={run.status === 'failed' ? 'destructive' : 'secondary'}>
           {labels.run[run.status]}
         </Badge>
-        <span className="text-muted-foreground">{startedBy}</span>
+        {run.startedBy ? (
+          <Member id={run.startedBy} />
+        ) : (
+          <span className="text-muted-foreground">
+            {t('assignment-by-schedule', 'By schedule')}
+          </span>
+        )}
       </span>
       <span className="text-muted-foreground">
         {t('assignment-totals', '{{awarded}} given · {{skipped}} skipped · {{failed}} failed', {
@@ -58,36 +64,17 @@ export const RunsSection = ({ assignmentId }: { assignmentId: string }) => {
   const { t } = useTranslation('sales');
   const runs = useRuns(assignmentId);
   const items = runs.data?.pages.flatMap((page) => page.items) ?? [];
-  const members = useMembers(items.map((run) => run.startedBy));
 
   return (
     <SettingsSection
       title={t('assignment-runs-title', 'Runs')}
       description={t('assignment-runs-hint', 'Each run gives it to whoever has not had it yet.')}
     >
-      <RecordRows loading={runs.isPending} error={runs.error} empty={!items.length}>
+      <RecordRows loading={runs.isPending} error={runs.error} empty={!items.length} pages={runs}>
         {items.map((run) => (
-          <Run
-            key={run.id}
-            run={run}
-            startedBy={
-              run.startedBy
-                ? nameOf(members.get(run.startedBy))
-                : t('assignment-by-schedule', 'By schedule')
-            }
-          />
+          <Run key={run.id} run={run} />
         ))}
       </RecordRows>
-      {runs.hasNextPage && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={runs.isFetchingNextPage}
-          onClick={() => void runs.fetchNextPage()}
-        >
-          {t('load-more', 'Load more')}
-        </Button>
-      )}
     </SettingsSection>
   );
 };

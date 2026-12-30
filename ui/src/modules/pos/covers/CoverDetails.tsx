@@ -1,4 +1,4 @@
-import { Table, useFormat } from 'erxes-ui';
+import { PanelSection, Table, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { PaymentType, PosCover } from '~/lib/types.ts';
 import { useOrgMoney } from '@/pos/reports/useOrgMoney.ts';
@@ -121,25 +121,24 @@ export const CoverDetails = ({
   const notes = cover.details.find((detail) => detail.paidType === 'cash')?.paidSummary ?? [];
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="cover-details">
-      <h3 id="cover-details" className="text-sm font-semibold">
-        {t('counted', 'Counted')}
-      </h3>
-      {cover.details.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('nothing-counted', 'Nothing counted')}</p>
-      ) : (
-        <TypesTable cover={cover} titleOf={titleOf} />
-      )}
-      {notes.length > 0 && <CashNotes notes={notes} />}
-      {cover.details
-        .filter((detail) => detail.terminalResults.length > 0)
-        .map((detail) => (
-          <TerminalResults
-            key={detail.paidType}
-            title={titleOf(detail.paidType)}
-            results={detail.terminalResults}
-          />
-        ))}
-    </section>
+    <PanelSection title={t('counted', 'Counted')}>
+      <div className="flex flex-col gap-4">
+        {cover.details.length === 0 ? (
+          <p className="text-muted-foreground">{t('nothing-counted', 'Nothing counted')}</p>
+        ) : (
+          <TypesTable cover={cover} titleOf={titleOf} />
+        )}
+        {notes.length > 0 && <CashNotes notes={notes} />}
+        {cover.details
+          .filter((detail) => detail.terminalResults.length > 0)
+          .map((detail) => (
+            <TerminalResults
+              key={detail.paidType}
+              title={titleOf(detail.paidType)}
+              results={detail.terminalResults}
+            />
+          ))}
+      </div>
+    </PanelSection>
   );
 };

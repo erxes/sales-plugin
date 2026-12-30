@@ -1,6 +1,6 @@
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Checkbox, Input, PanelSection } from 'erxes-ui';
+import { Button, Checkbox, Input } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutationHandlers } from '~/lib/mutations.ts';
@@ -35,7 +35,6 @@ const AddLine = ({
         placeholder={label}
         disabled={disabled}
         value={text}
-        className="h-8"
         onChange={(event) => setText(event.target.value)}
       />
     </form>
@@ -52,7 +51,7 @@ const ChecklistBlock = ({ checklist, disabled }: { checklist: Checklist; disable
   const total = checklist.items.length;
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border p-3">
+    <div className="flex flex-col gap-2 rounded-lg border p-3">
       <span className="flex items-center gap-2">
         <span className="flex-1 text-sm font-medium">{checklist.title}</span>
         <span className="text-xs tabular-nums text-muted-foreground">
@@ -118,7 +117,7 @@ export const Checklists = ({ dealId, disabled }: { dealId: string; disabled: boo
   );
 
   return (
-    <PanelSection title={t('checklists', 'Checklists')}>
+    <div className="flex flex-col gap-3 px-4 py-3">
       {lists.data?.map((checklist) => (
         <ChecklistBlock key={checklist.id} checklist={checklist} disabled={disabled} />
       ))}
@@ -127,6 +126,6 @@ export const Checklists = ({ dealId, disabled }: { dealId: string; disabled: boo
         disabled={disabled}
         onAdd={(title) => create.mutate({ dealId, title })}
       />
-    </PanelSection>
+    </div>
   );
 };

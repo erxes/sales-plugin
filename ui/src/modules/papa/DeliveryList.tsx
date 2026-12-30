@@ -2,13 +2,14 @@ import { IconTruckDelivery } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Badge, type RecordTableColumnDef, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { column, CursorTable, RecordCell, TextCell } from '~/components/CursorTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import type { PapaDeliveryRow as Row } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
+import { POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 import { usePapaStatusLabels } from './labels.ts';
 
 const PAGE = 50;
@@ -34,13 +35,15 @@ const Amount = ({ value }: { value: number | null }) => {
   return <TextCell align="end">{value === null ? '' : money(value, 'MNT')}</TextCell>;
 };
 
-const useColumns = (onOpen: (orderId: string) => void): RecordTableColumnDef<Row>[] => {
+const useColumns = (): RecordTableColumnDef<Row>[] => {
   const { t } = useTranslation('sales');
   const statuses = usePapaStatusLabels();
 
   return [
     column<Row>('name', t('number', 'Number'), FIELD_ICONS.number, 140, (row) => (
-      <NameCell onOpen={() => onOpen(row.orderId)}>{row.orderNumber}</NameCell>
+      <RecordCell record={{ contentType: POS_ORDER_TYPE, contentId: row.orderId }}>
+        {row.orderNumber}
+      </RecordCell>
     )),
     column<Row>('sent', t('papa-sent', 'Sent'), FIELD_ICONS.date, 160, (row) => (
       <When date={row.sentAt} />
@@ -84,13 +87,7 @@ const useColumns = (onOpen: (orderId: string) => void): RecordTableColumnDef<Row
 };
 
 /** Each delivery the POS sent to Papa, newest first; the number opens the order. */
-export const DeliveryList = ({
-  posId,
-  onOpen,
-}: {
-  posId: string;
-  onOpen: (orderId: string) => void;
-}) => {
+export const DeliveryList = ({ posId }: { posId: string }) => {
   const { t } = useTranslation('sales');
 
   const query = useInfiniteQuery(
@@ -104,7 +101,7 @@ export const DeliveryList = ({
   return (
     <CursorTable
       tableId="sales_papa_delivery_list"
-      columns={useColumns(onOpen)}
+      columns={useColumns()}
       rows={query.data?.pages.flatMap((page) => page.items) ?? []}
       loading={query.isPending}
       error={query.error}

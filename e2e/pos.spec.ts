@@ -114,11 +114,10 @@ test('an order the till pushed shows in the orders table and its sheet', async (
 
   await openRow(page, number);
 
-  // The order opens in core's side panel: lines on Detail, payments on their tab.
+  // The order opens in core's side panel: what was sold, then how it was paid.
   const panel = page.locator('[data-record-side-panel]');
 
-  await expect(panel.getByRole('cell', { name: 'Latte' })).toBeVisible();
-  await panel.getByRole('tab', { name: 'Payments' }).click();
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Latte' })).toContainText('2 × ');
   await expect(panel.getByRole('heading', { name: 'Payments' })).toBeVisible();
   await expectAccessible(page);
   expect(errors).toEqual([]);

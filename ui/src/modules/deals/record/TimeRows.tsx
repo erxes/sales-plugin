@@ -7,7 +7,7 @@ import {
   IconTimelineEvent,
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Input, PanelField, PanelSection, Popover } from 'erxes-ui';
+import { Button, Input, PanelField, Popover } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MultiPicker } from '~/components/Picker.tsx';
@@ -124,7 +124,7 @@ const TimeSpent = ({ deal }: { deal: DealDetail }) => {
           {formatSpent(spent)}
         </span>
         {track?.status === 'completed' && (
-          <span className="text-xs text-muted-foreground">{t('completed', 'Completed')}</span>
+          <span className="text-muted-foreground">{t('completed', 'Completed')}</span>
         )}
         <span className="ml-auto flex items-center">
           {running ? (
@@ -187,6 +187,7 @@ const WaitsFor = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) =
       icon={IconTimelineEvent}
       label={label}
       placeholder={deal.relations.length ? undefined : label}
+      empty={!deal.relations.length}
     >
       <MultiPicker
         variant="field"
@@ -210,13 +211,9 @@ const WaitsFor = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) =
 };
 
 /** Time spent on the deal and what it waits for. */
-export const TimeRows = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) => {
-  const { t } = useTranslation('sales');
-
-  return (
-    <PanelSection title={t('time', 'Time')} nested>
-      <TimeSpent deal={deal} />
-      <WaitsFor deal={deal} disabled={disabled} />
-    </PanelSection>
-  );
-};
+export const TimeRows = ({ deal, disabled }: { deal: DealDetail; disabled: boolean }) => (
+  <>
+    <TimeSpent deal={deal} />
+    <WaitsFor deal={deal} disabled={disabled} />
+  </>
+);

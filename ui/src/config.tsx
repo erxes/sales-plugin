@@ -7,7 +7,6 @@ import {
   IconPackage,
   IconReceipt,
   IconReceiptTax,
-  IconShoppingCart,
   IconTruckDelivery,
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
@@ -47,7 +46,6 @@ getI18n().addResourceBundle(
     'POS orders': 'POS захиалга',
     'POS cover': 'Хаалт',
     eBarimt: 'eBarimt',
-    Payments: 'Төлбөр',
     Voucher: 'Ваучер',
     Vouchers: 'Ваучер',
     Loyalty: 'Лоялти',
@@ -70,6 +68,7 @@ const withText =
   };
 
 const dealPanel = withText(() => import('@/deals/record/DealPanel.tsx'));
+const dealSummary = withText(() => import('@/deals/record/DealSummary.tsx'));
 const dealDetail = withText(() => import('@/deals/record/DealDetail.tsx'));
 const dealTabs = withText(() => import('@/deals/record/DealTabs.tsx'));
 const dealNew = withText(() => import('@/deals/record/DealNew.tsx'));
@@ -83,6 +82,8 @@ const voucherNew = withText(() => import('@/loyalty/vouchers/record/VoucherNew.t
 const dealLoyaltyTab = withText(() => import('@/loyalty/scores/DealLoyaltyTab.tsx'));
 
 const DealTitle = lazy(async () => ({ default: (await dealPanel()).DealTitle }));
+const DealSubtitle = lazy(async () => ({ default: (await dealPanel()).DealSubtitle }));
+const DealSummary = lazy(async () => ({ default: (await dealSummary()).DealSummary }));
 const DealActions = lazy(async () => ({ default: (await dealPanel()).DealActions }));
 const DealDetail = lazy(async () => ({ default: (await dealDetail()).DealDetail }));
 const DealNew = lazy(async () => ({ default: (await dealNew()).DealNew }));
@@ -91,15 +92,20 @@ const DealChecklistsTab = lazy(async () => ({ default: (await dealTabs()).DealCh
 const DealReceiptsTab = lazy(async () => ({ default: (await dealTabs()).DealReceiptsTab }));
 const DealOrdersTab = lazy(async () => ({ default: (await dealTabs()).DealOrdersTab }));
 const OrderTitle = lazy(async () => ({ default: (await orderPanel()).OrderTitle }));
+const OrderSubtitle = lazy(async () => ({ default: (await orderPanel()).OrderSubtitle }));
+const OrderSummary = lazy(async () => ({ default: (await orderPanel()).OrderSummary }));
 const OrderDetail = lazy(async () => ({ default: (await orderPanel()).OrderDetail }));
-const OrderPaymentsTab = lazy(async () => ({ default: (await orderPanel()).OrderPaymentsTab }));
 const OrderDeliveryTab = lazy(async () => ({ default: (await deliveryTab()).OrderDeliveryTab }));
 const CoverTitle = lazy(async () => ({ default: (await coverPanel()).CoverTitle }));
+const CoverSubtitle = lazy(async () => ({ default: (await coverPanel()).CoverSubtitle }));
+const CoverSummary = lazy(async () => ({ default: (await coverPanel()).CoverSummary }));
 const CoverActions = lazy(async () => ({ default: (await coverPanel()).CoverActions }));
 const CoverDetail = lazy(async () => ({ default: (await coverPanel()).CoverDetail }));
 const DealsTab = lazy(async () => ({ default: (await relationTabs()).DealsTab }));
 const PosOrdersTab = lazy(async () => ({ default: (await relationTabs()).PosOrdersTab }));
 const VoucherTitle = lazy(async () => ({ default: (await voucherPanel()).VoucherTitle }));
+const VoucherSubtitle = lazy(async () => ({ default: (await voucherPanel()).VoucherSubtitle }));
+const VoucherSummary = lazy(async () => ({ default: (await voucherPanel()).VoucherSummary }));
 const VoucherActions = lazy(async () => ({ default: (await voucherPanel()).VoucherActions }));
 const VoucherDetail = lazy(async () => ({ default: (await voucherPanel()).VoucherDetail }));
 const VoucherNew = lazy(async () => ({ default: (await voucherNew()).VoucherNew }));
@@ -126,6 +132,8 @@ export const CONFIG: IUIConfig = {
       icon: IconBriefcase2,
       detailPath: dealPath,
       Title: DealTitle,
+      Subtitle: DealSubtitle,
+      Summary: DealSummary,
       Actions: DealActions,
       Detail: DealDetail,
       New: DealNew,
@@ -162,14 +170,10 @@ export const CONFIG: IUIConfig = {
       icon: IconReceipt,
       detailPath: orderPath,
       Title: OrderTitle,
+      Subtitle: OrderSubtitle,
+      Summary: OrderSummary,
       Detail: OrderDetail,
       tabs: [
-        {
-          value: 'payments',
-          label: 'Payments',
-          icon: IconShoppingCart,
-          component: OrderPaymentsTab,
-        },
         {
           value: 'delivery',
           label: 'Delivery',
@@ -186,6 +190,8 @@ export const CONFIG: IUIConfig = {
       icon: IconCashRegister,
       detailPath: coverPath,
       Title: CoverTitle,
+      Subtitle: CoverSubtitle,
+      Summary: CoverSummary,
       Actions: CoverActions,
       Detail: CoverDetail,
       activity: POS_COVER_TIMELINE,
@@ -197,6 +203,8 @@ export const CONFIG: IUIConfig = {
       icon: IconGiftCard,
       detailPath: voucherPath,
       Title: VoucherTitle,
+      Subtitle: VoucherSubtitle,
+      Summary: VoucherSummary,
       Actions: VoucherActions,
       Detail: VoucherDetail,
       New: VoucherNew,

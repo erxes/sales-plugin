@@ -3,25 +3,11 @@ import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useNow } from '~/lib/useNow.ts';
 import type { Deal } from '~/lib/types.ts';
-
-const DAY = 24 * 60 * 60 * 1000;
+import { closeStatusOf } from './closeStatus.ts';
 
 type DateValue = NonNullable<Deal['closeDate']>;
 
 type Dated = Pick<Deal, 'startDate' | 'closeDate' | 'isComplete'>;
-
-/** Where the deal stands against its close date. */
-const statusOf = (deal: Dated, now: number) => {
-  if (deal.isComplete) return 'complete';
-
-  if (!deal.closeDate) return 'open';
-
-  const left = new Date(deal.closeDate).getTime() - now;
-
-  if (left < 0) return 'overdue';
-
-  return left < DAY ? 'soon' : 'open';
-};
 
 const STATUS_COLORS = {
   complete: 'text-muted-foreground line-through',
@@ -46,7 +32,7 @@ export const DealDates = ({ deal }: { deal: Dated }) => {
   const short = (value: DateValue) =>
     format.date(value, new Date(value).getFullYear() === year ? 'MMM d' : 'PP');
 
-  const status = statusOf(deal, now);
+  const status = closeStatusOf(deal, now);
 
   const title = [
     deal.startDate && t('start-on', 'Starts {{date}}', { date: format.date(deal.startDate) }),

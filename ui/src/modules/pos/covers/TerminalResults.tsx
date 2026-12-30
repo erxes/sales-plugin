@@ -24,7 +24,7 @@ export const TerminalResults = ({ title, results }: { title: string; results: Re
 
   return (
     <Collapsible>
-      <Collapsible.Trigger render={<Button variant="ghost" size="sm" className="justify-start" />}>
+      <Collapsible.Trigger render={<Button variant="ghost" className="justify-start" />}>
         <Collapsible.TriggerIcon />
         {t('terminal-results-of', '{{title}}: {{count}} terminal settlements', {
           defaultValue_one: '{{title}}: {{count}} terminal settlement',

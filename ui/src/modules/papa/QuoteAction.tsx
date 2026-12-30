@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Label } from 'erxes-ui';
+import { Button, Input, PanelFormRow } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutationHandlers } from '~/lib/mutations.ts';
@@ -45,15 +45,14 @@ const PinPicker = ({
   const [zoom, setZoom] = useState(point ? PIN_ZOOM : CITY_ZOOM);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="papa-address">{t('papa-address', 'Delivery address')}</Label>
+    <div className="flex flex-col gap-4">
+      <PanelFormRow htmlFor="papa-address" label={t('papa-address', 'Delivery address')}>
         <Input
           id="papa-address"
           value={address}
           onChange={(event) => onAddress(event.target.value)}
         />
-      </div>
+      </PanelFormRow>
       <TileMap
         pins={point ? [{ point, className: 'bg-foreground' }] : []}
         around={[center]}
@@ -65,7 +64,7 @@ const PinPicker = ({
         onPick={onPoint}
         pickLabel={t('papa-pick-pin', 'Click where the order goes')}
       />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {point
           ? t('papa-pin-at', 'Pin at {{lat}}, {{lng}}. Click the map to move it.', {
               lat: point.latitude.toFixed(5),
@@ -115,16 +114,16 @@ export const QuoteAction = ({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {editing && (
         <PinPicker address={address} point={point} onAddress={setAddress} onPoint={setPoint} />
       )}
-      <div className="flex gap-2">
-        <Button type="button" size="sm" disabled={!ready || quote.isPending} onClick={price}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="lg" disabled={!ready || quote.isPending} onClick={price}>
           {t('papa-get-price', 'Get a Papa price')}
         </Button>
         {!editing && (
-          <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>
+          <Button type="button" size="lg" variant="outline" onClick={() => setEditing(true)}>
             {t('papa-change-pin', 'Change address or pin')}
           </Button>
         )}

@@ -140,9 +140,9 @@ test('the panel edits and moves a deal', async ({ page, sales, api, pipe, errors
 
   await expect.poll(() => sales.deals.get({ id: deal.id })).toMatchObject(saved);
 
-  await button('Stage Lead').click();
+  await button('Stage: Lead').click();
   await choose(page, 'Won');
-  await expect(button('Stage Won')).toBeVisible();
+  await expect(button('Stage: Won')).toBeVisible();
   await expect(cardOf(column(page, 'Won'), renamed)).toBeVisible();
   await expectAccessible(page);
   await button('Close').first().click();

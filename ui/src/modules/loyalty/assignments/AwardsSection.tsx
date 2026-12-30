@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Button, useFormat, useOpenRecord } from 'erxes-ui';
+import { Badge, RecordLink, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Picker } from '~/components/Picker.tsx';
@@ -48,18 +48,13 @@ const useOutcome = (assignment: Assignment) => {
 const GivenVoucher = ({ id, state }: { id: string; state: AssignmentAward['voucherState'] }) => {
   const { t } = useTranslation('sales');
   const labels = useVoucherLabels();
-  const { open } = useOpenRecord();
 
   if (!state) return t('voucher-award-removed', 'Voucher removed');
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => open({ contentType: VOUCHER_TYPE, contentId: id })}
-    >
+    <RecordLink record={{ contentType: VOUCHER_TYPE, contentId: id }} look="chip">
       {t('voucher-award', 'Voucher: {{state}}', { state: labels.state[state] })}
-    </Button>
+    </RecordLink>
   );
 };
 
@@ -68,7 +63,7 @@ const Award = ({ award, outcome }: { award: AssignmentAward; outcome: string }) 
   const dates = useDates();
 
   return (
-    <li className="flex flex-wrap items-center gap-2 border-b py-2 text-sm last:border-b-0">
+    <li className="flex flex-wrap items-center gap-2 border-b px-2 py-2 text-sm last:border-b-0">
       <span className="min-w-0 max-w-60">
         <Owner type={award.ownerType} id={award.ownerId} />
       </span>
@@ -136,21 +131,16 @@ export const AwardsSection = ({
         />
       }
     >
-      <RecordRows loading={awards.isPending} error={awards.error} empty={!items.length}>
+      <RecordRows
+        loading={awards.isPending}
+        error={awards.error}
+        empty={!items.length}
+        pages={awards}
+      >
         {items.map((award) => (
           <Award key={award.id} award={award} outcome={outcome(award)} />
         ))}
       </RecordRows>
-      {awards.hasNextPage && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={awards.isFetchingNextPage}
-          onClick={() => void awards.fetchNextPage()}
-        >
-          {t('load-more', 'Load more')}
-        </Button>
-      )}
     </SettingsSection>
   );
 };

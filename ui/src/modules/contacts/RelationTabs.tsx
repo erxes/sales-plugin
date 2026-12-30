@@ -1,10 +1,11 @@
 import { IconPlus } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, type TRelationTabProps, useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { RecordRow, RecordRows } from '~/components/RecordRows.tsx';
+import { RecordRow, RecordRows, RecordTab } from '~/components/RecordRows.tsx';
 import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
+import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { DEAL_TYPE } from '@/deals/record/dealRecord.ts';
 import { OrderRows } from '@/pos/record/OrderRows.tsx';
@@ -12,8 +13,8 @@ import { addSalesStyles } from '~/pluginStyles.ts';
 
 addSalesStyles();
 
-/** The latest deals a tab shows; the deals page has the rest. */
-const LIMIT = 30;
+/** The deals a tab loads at a time, as it scrolls. */
+const PAGE = 30;
 
 const hasContacts = ({ customerIds, companyIds }: TRelationTabProps) =>
   customerIds.length > 0 || companyIds.length > 0;
@@ -27,19 +28,40 @@ export const DealsTab = (props: TRelationTabProps) => {
   const me = useMe();
   const money = useMoney();
   const dates = useDates();
-  const { open, openNew } = useOpenRecord();
+  const { openNew } = useOpenRecord();
   const { customerIds, companyIds } = props;
   const allowed = me.sees('deal.view');
 
-  const deals = useQuery({
-    ...orpc.deals.list.queryOptions({ input: { customerIds, companyIds, limit: LIMIT } }),
+  const deals = useInfiniteQuery({
+    ...orpc.deals.list.infiniteOptions({
+      input: (cursor) => ({ customerIds, companyIds, limit: PAGE, cursor }),
+      initialPageParam: noCursor(),
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
     enabled: allowed && hasContacts(props),
   });
 
-  const items = deals.data?.items ?? [];
+  const items = deals.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <div className="flex flex-col gap-1 p-1">
+    <RecordTab
+      add={
+        me.can('deal.manage') && (
+          <Button
+            variant="outline"
+            onClick={() =>
+              openNew(DEAL_TYPE, {
+                customerId: customerIds[0] ?? null,
+                companyId: companyIds[0] ?? null,
+              })
+            }
+          >
+            <IconPlus />
+            {t('add-deal', 'Add deal')}
+          </Button>
+        )
+      }
+    >
       <RecordRows
         denied={
           !me.loading && !allowed
@@ -49,11 +71,12 @@ export const DealsTab = (props: TRelationTabProps) => {
         loading={me.loading || (hasContacts(props) && deals.isPending)}
         error={deals.error}
         empty={!items.length}
+        pages={deals}
       >
         {items.map((deal) => (
           <RecordRow
             key={deal.id}
-            onOpen={() => open({ contentType: DEAL_TYPE, contentId: deal.id })}
+            record={{ contentType: DEAL_TYPE, contentId: deal.id }}
             name={deal.number ? `${deal.number} ${deal.name}` : deal.name}
             amount={deal.totalAmount ? money(deal.totalAmount, deal.currency) : ''}
             status={`${deal.pipelineName} · ${deal.stageName}`}
@@ -61,32 +84,16 @@ export const DealsTab = (props: TRelationTabProps) => {
           />
         ))}
       </RecordRows>
-      {me.can('deal.manage') && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          onClick={() =>
-            openNew(DEAL_TYPE, {
-              customerId: customerIds[0] ?? null,
-              companyId: companyIds[0] ?? null,
-            })
-          }
-        >
-          <IconPlus />
-          {t('add-deal', 'Add deal')}
-        </Button>
-      )}
-    </div>
+    </RecordTab>
   );
 };
 
 /** "POS orders" on a customer, a company or another plugin's record: what they bought. */
 export const PosOrdersTab = (props: TRelationTabProps) => (
-  <div className="p-1">
+  <RecordTab>
     <OrderRows
       input={{ customerIds: props.customerIds, companyIds: props.companyIds }}
       enabled={hasContacts(props)}
     />
-  </div>
+  </RecordTab>
 );

@@ -2,7 +2,10 @@ import type { Icon } from '@tabler/icons-react';
 import { PanelField } from 'erxes-ui';
 import type { ReactNode } from 'react';
 
-/** A record's read-only field, as core's panel rows are: icon and label, then the value. */
+/**
+ * A record's read-only field, as core's panel rows are: icon and label, then the value. One the
+ * record lacks waits behind its section's "Show empty fields".
+ */
 export const DetailRow = ({
   label,
   icon,
@@ -12,7 +15,9 @@ export const DetailRow = ({
   icon: Icon;
   children: ReactNode;
 }) => (
-  <PanelField label={label} icon={icon} cell={false}>
-    <span className="flex min-h-7 items-center break-words px-2 text-xs">{children || '—'}</span>
+  <PanelField label={label} icon={icon} cell={false} empty={!children}>
+    <span className="flex min-h-8 min-w-0 flex-wrap items-center gap-1 px-2 py-1 wrap-anywhere">
+      {children || '—'}
+    </span>
   </PanelField>
 );

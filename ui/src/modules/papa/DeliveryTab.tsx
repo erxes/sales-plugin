@@ -30,7 +30,7 @@ const NextStep = ({
   if (delivery?.status === 'QUOTED' || (delivery?.status === 'FAILED' && !canQuote(delivery))) {
     return (
       <PanelSection title={t('papa-send', 'Send to Papa')}>
-        <div className="flex flex-col gap-4 p-3">
+        <div className="flex flex-col gap-6">
           <SendAction order={order} delivery={delivery} />
           {delivery.status === 'QUOTED' && <QuoteAction order={order} delivery={delivery} />}
         </div>
@@ -40,7 +40,7 @@ const NextStep = ({
 
   return (
     <PanelSection title={t('actions', 'Actions')}>
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-4">
         {canQuote(delivery) && <QuoteAction order={order} delivery={delivery} />}
         {delivery && <LiveActions delivery={delivery} />}
       </div>

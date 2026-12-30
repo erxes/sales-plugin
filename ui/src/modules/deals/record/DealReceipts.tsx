@@ -42,9 +42,9 @@ export const DealReceipts = ({ dealId }: { dealId: string }) => {
         <li key={receipt.id}>
           <Link
             to={paths.ebarimtReceipt(receipt.id)}
-            className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-xs hover:bg-accent"
+            className="flex min-h-9 items-center gap-3 rounded-sm px-2 py-1.5 text-sm hover:bg-accent focus-visible:shadow-focus focus-visible:outline-hidden"
           >
-            <span className="flex-1 truncate">
+            <span className="flex-1 truncate font-medium">
               {receipt.kind === 'return' ? `${t('return', 'Return')} · ` : ''}
               {receipt.billId ?? dates.dateTime(receipt.createdAt)}
             </span>

@@ -5,6 +5,7 @@ import {
   Button,
   DropdownMenu,
   PanelSection,
+  RecordFacts,
   Skeleton,
   Spinner,
   Textarea,
@@ -15,36 +16,71 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
+import { Member } from '~/components/Member.tsx';
 import { ErrorState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers, useRemoveHandlers } from '~/lib/mutations.ts';
-import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosCover } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { CoverDetails } from '@/pos/covers/CoverDetails.tsx';
+import { coverTotals } from '@/pos/covers/coverTotals.ts';
 import { useCoverStatusLabels } from '@/pos/labels.ts';
+import { useOrgMoney } from '@/pos/reports/useOrgMoney.ts';
 import { useCover } from './posRecords.ts';
 
-/** The panel header's title: the shift's end and the cover's status. */
+/** The heading: when the shift it closes ended. */
 export const CoverTitle = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
-  const statuses = useCoverStatusLabels();
   const dates = useDates();
   const cover = useCover(contentId);
 
-  if (cover.isPending) return <Skeleton className="h-4 w-32" />;
+  if (cover.isPending) return <Skeleton className="h-6 w-40" />;
 
-  if (!cover.data) return <span className="truncate">{cover.error?.message}</span>;
+  if (!cover.data) return cover.error?.message;
+
+  return t('cover-of', 'Cover {{date}}', { date: dates.dateTime(cover.data.endAt) });
+};
+
+/** Under it: the cover's status, its POS and who cashed up, whose card opens. */
+export const CoverSubtitle = ({ contentId }: TRecordSlotProps) => {
+  const statuses = useCoverStatusLabels();
+  const { data: cover } = useCover(contentId);
+
+  if (!cover) return null;
 
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate">
-        {t('cover-of', 'Cover {{date}}', { date: dates.dateTime(cover.data.endAt) })}
-      </span>
-      <Badge variant="secondary">{statuses[cover.data.status]}</Badge>
-    </span>
+    <>
+      <Badge variant="secondary">{statuses[cover.status]}</Badge>
+      <span className="truncate text-muted-foreground">{cover.posName}</span>
+      {cover.userId && <Member id={cover.userId} />}
+    </>
+  );
+};
+
+/** What the orders say, what the cashier counted, and what is missing or over. */
+export const CoverSummary = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('sales');
+  const money = useOrgMoney();
+  const { data: cover } = useCover(contentId);
+
+  if (!cover) return null;
+
+  const { expected, counted, difference } = coverTotals(cover);
+
+  return (
+    <RecordFacts
+      facts={[
+        { label: t('expected', 'Expected'), value: money(expected) },
+        { label: t('counted', 'Counted'), value: money(counted) },
+        {
+          label: t('difference', 'Difference'),
+          value: money(difference),
+          tone: difference === 0 ? undefined : 'destructive',
+        },
+      ]}
+    />
   );
 };
 
@@ -75,7 +111,7 @@ export const CoverActions = ({ contentId }: TRecordSlotProps) => {
           <Button variant="ghost" size="icon" aria-label={t('cover-actions', 'Cover actions')} />
         }
       >
-        <IconDots className="size-4" />
+        <IconDots />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
         <DropdownMenu.Item
@@ -127,7 +163,7 @@ const Note = ({ cover, disabled }: { cover: PosCover; disabled: boolean }) => {
       {!disabled && (
         <Button
           type="submit"
-          size="sm"
+          size="lg"
           className="self-start"
           disabled={!changed || save.isPending}
         >
@@ -141,28 +177,19 @@ const Note = ({ cover, disabled }: { cover: PosCover; disabled: boolean }) => {
 
 const Shift = ({ cover }: { cover: PosCover }) => {
   const { t } = useTranslation('sales');
-  const cashiers = useMembers([cover.userId]);
   const dates = useDates();
 
   return (
     <>
-      <Row icon={FIELD_ICONS.pipeline} label={t('pos', 'POS')}>
-        {cover.posName}
-      </Row>
       <Row icon={FIELD_ICONS.date} label={t('shift-start', 'Shift start')}>
         {dates.dateTime(cover.beginAt)}
       </Row>
       <Row icon={FIELD_ICONS.closeDate} label={t('shift-end', 'Shift end')}>
         {dates.dateTime(cover.endAt)}
       </Row>
-      <Row icon={FIELD_ICONS.cashier} label={t('cashier', 'Cashier')}>
-        {nameOf(cover.userId ? cashiers.get(cover.userId) : undefined)}
+      <Row icon={FIELD_ICONS.description} label={t('description', 'Description')}>
+        {cover.description}
       </Row>
-      {cover.description && (
-        <Row icon={FIELD_ICONS.description} label={t('description', 'Description')}>
-          {cover.description}
-        </Row>
-      )}
       <Row icon={FIELD_ICONS.date} label={t('created-at', 'Created')}>
         {dates.dateTime(cover.createdAt)}
       </Row>
@@ -173,7 +200,7 @@ const Shift = ({ cover }: { cover: PosCover }) => {
   );
 };
 
-/** The Detail tab: the shift, what the cashier counted, and the office's note. */
+/** The Detail tab: what the cashier counted, the shift, and the office's note. */
 export const CoverDetail = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const me = useMe();
@@ -190,12 +217,10 @@ export const CoverDetail = ({ contentId }: TRecordSlotProps) => {
 
   return (
     <>
+      <CoverDetails cover={cover.data} paymentTypes={pos.data?.paymentTypes ?? []} />
       <PanelSection title={t('shift', 'Shift')}>
         <Shift cover={cover.data} />
       </PanelSection>
-      <div className="border-b p-3">
-        <CoverDetails cover={cover.data} paymentTypes={pos.data?.paymentTypes ?? []} />
-      </div>
       <PanelSection title={t('note', 'Note')}>
         <Note
           key={cover.data.updatedAt.toString()}

@@ -1,60 +1,37 @@
-import { Table, useMoney } from 'erxes-ui';
+import { PanelSection, useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { PosOrderDetail } from '~/lib/types.ts';
 
-/** What the order sold, as the till priced it. */
+/** What the order sold, as the till priced it: each product, how many at what price, its amount. */
 export const OrderLines = ({ order }: { order: PosOrderDetail }) => {
-  const inCurrency = useMoney();
   const { t } = useTranslation('sales');
+  const inCurrency = useMoney();
+  const format = useFormat();
   const money = (amount: number) => inCurrency(amount, order.currency);
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="order-lines">
-      <h3 id="order-lines" className="text-sm font-semibold">
-        {t('products', 'Products')}
-      </h3>
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>{t('product', 'Product')}</Table.Head>
-            <Table.Head className="text-right">{t('quantity', 'Qty')}</Table.Head>
-            <Table.Head className="text-right">{t('unit-price', 'Price')}</Table.Head>
-            <Table.Head className="text-right">{t('discount', 'Discount')}</Table.Head>
-            <Table.Head className="text-right">{t('amount', 'Amount')}</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {order.lines.map((line) => (
-            <Table.Row key={line.id}>
-              <Table.Cell className="max-w-56">
-                <span className="block truncate">
-                  {line.name}
-                  {line.isTake && (
-                    <span className="ml-1.5 text-xs text-muted-foreground">
-                      {t('to-take', 'to take')}
-                    </span>
-                  )}
-                </span>
-              </Table.Cell>
-              <Table.Cell className="text-right">
-                <span className="tabular-nums">{line.quantity}</span>
-              </Table.Cell>
-              <Table.Cell className="text-right">
-                <span className="tabular-nums">{money(line.unitPrice)}</span>
-              </Table.Cell>
-              <Table.Cell className="text-right">
-                <span className="tabular-nums">{line.discount ? money(line.discount) : ''}</span>
-              </Table.Cell>
-              <Table.Cell className="text-right">
-                <span className="tabular-nums">{money(line.amount)}</span>
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table>
-      <span className="text-right text-sm font-semibold tabular-nums">
-        {t('total', 'Total')} {money(order.totalAmount)}
-      </span>
-    </section>
+    <PanelSection title={t('products', 'Products')}>
+      <ul className="flex flex-col divide-y">
+        {order.lines.map((line) => (
+          <li key={line.id} className="flex items-start justify-between gap-4 py-2">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium wrap-anywhere">{line.name}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {[
+                  `${format.number(line.quantity)} × ${money(line.unitPrice)}`,
+                  line.discount
+                    ? t('line-discount-off', '{{amount}} off', { amount: money(line.discount) })
+                    : null,
+                  line.isTake ? t('to-take', 'to take') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+            <span className="flex-none tabular-nums">{money(line.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </PanelSection>
   );
 };

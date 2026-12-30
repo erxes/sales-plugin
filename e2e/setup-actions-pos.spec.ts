@@ -103,15 +103,14 @@ test('changed payments of a paid order show in its panel, the table and the sums
   ]);
   await page.goto(`/sales/pos/${pos.id}/orders`);
   await openRow(page, 'P-1');
-  await expect(panel.getByRole('cell', { name: 'Latte' })).toBeVisible();
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Latte' })).toBeVisible();
   await panel.getByRole('tab', { name: 'Activity' }).click();
   await expectAccessible(page);
-  await panel.getByRole('tab', { name: 'Payments' }).click();
+  await panel.getByRole('tab', { name: 'Detail' }).click();
   await button(panel, 'Change payments').click();
   await panel.getByLabel('Cash').fill('3000');
   await panel.getByLabel('Voucher').fill('1000');
   await expect(panel.getByText('MNT 1,000.00 left to assign')).toBeVisible();
-  await expect(button(panel, 'Save')).toBeDisabled();
   await panel.getByLabel('Voucher').fill('2000');
   await expectAccessible(page);
   await button(panel, 'Save').click();

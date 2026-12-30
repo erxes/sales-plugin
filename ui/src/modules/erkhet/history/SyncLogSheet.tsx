@@ -1,6 +1,6 @@
 import { IconRefresh, IconSearch } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Sheet, Spinner, toast, useConfirm, useOpenRecord } from 'erxes-ui';
+import { Button, PanelSection, Sheet, Spinner, toast, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
 import { JsonSection } from '~/components/JsonSection.tsx';
@@ -11,28 +11,18 @@ import { useMe } from '~/lib/me.ts';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { SyncLog } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
-import { DealLink } from '@/ebarimt/receipts/ReceiptSource.tsx';
+import { DealLink, OrderLink } from '@/ebarimt/receipts/ReceiptSource.tsx';
 import { useErkhetLabels } from '@/erkhet/labels.ts';
-import { POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 import { SyncStatus } from './SyncLogsTable.tsx';
 
 /** What was sent: a deal or POS order opens in core's panel; a catalog entry shows its kind. */
 const Source = ({ log }: { log: SyncLog }) => {
   const labels = useErkhetLabels();
-  const { open } = useOpenRecord();
 
   if (log.contentType === 'deal') return <DealLink dealId={log.contentId} />;
 
   if (log.contentType === 'pos_order') {
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => open({ contentType: POS_ORDER_TYPE, contentId: log.contentId })}
-      >
-        {labels.contentType[log.contentType]}
-      </Button>
-    );
+    return <OrderLink orderId={log.contentId}>{labels.contentType[log.contentType]}</OrderLink>;
   }
 
   return <>{labels.contentType[log.contentType]}</>;
@@ -103,7 +93,7 @@ const Details = ({ log }: { log: SyncLog }) => {
 
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <PanelSection title={t('general', 'General')}>
         <Row icon={FIELD_ICONS.status} label={t('status', 'Status')}>
           <SyncStatus log={log} />
         </Row>
@@ -119,7 +109,7 @@ const Details = ({ log }: { log: SyncLog }) => {
         <Row icon={FIELD_ICONS.paid} label={t('erkhet-sent-at', 'Last sent')}>
           {log.sentAt ? dates.dateTime(log.sentAt) : ''}
         </Row>
-      </div>
+      </PanelSection>
       <JsonSection title={t('erkhet-request', 'Sent')} value={log.request} />
       <JsonSection
         title={t('erkhet-response', 'Erkhet answered')}
@@ -146,12 +136,10 @@ export const SyncLogSheet = ({ id, onClose }: { id: string; onClose: () => void 
           {log.data && <Actions log={log.data} />}
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content>
-          <div className="flex flex-col gap-2">
-            {log.error && <ErrorState error={log.error} retry={() => void log.refetch()} />}
-            {log.isPending && <Loading />}
-            {log.data && <Details log={log.data} />}
-          </div>
+        <Sheet.Content inset="none">
+          {log.error && <ErrorState error={log.error} retry={() => void log.refetch()} />}
+          {log.isPending && <Loading />}
+          {log.data && <Details log={log.data} />}
         </Sheet.Content>
       </Sheet.View>
     </Sheet>

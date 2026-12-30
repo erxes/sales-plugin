@@ -2,15 +2,16 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Badge, type RecordTableColumnDef, useMoney } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { column, CursorTable, RecordCell, TextCell } from '~/components/CursorTable.tsx';
+import { Member } from '~/components/Member.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
-import { nameOf, useMembers } from '~/lib/people.ts';
 import type { ListParams, PosOrder } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { BuyerName } from '@/pos/BuyerName.tsx';
 import { useOrderStatusLabels, useOrderTypeLabels } from '@/pos/labels.ts';
+import { POS_ORDER_TYPE } from '@/pos/record/posRecords.ts';
 
 const PAGE = 50;
 
@@ -22,21 +23,21 @@ const When = ({ date }: { date: Date | string | null }) => (
   <TextCell>{useDates().dateTime(date)}</TextCell>
 );
 
-/** The cashier's name, from core's members. */
-export const Cashier = ({ userId }: { userId: string | null }) => {
-  const cashiers = useMembers([userId]);
+/** Who took it; a click opens their card. */
+export const Cashier = ({ userId }: { userId: string | null }) => (
+  <span className="flex h-8 min-w-0 items-center px-2">{userId && <Member id={userId} />}</span>
+);
 
-  return <TextCell>{nameOf(userId ? cashiers.get(userId) : undefined)}</TextCell>;
-};
-
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PosOrder>[] => {
+const useColumns = (): RecordTableColumnDef<PosOrder>[] => {
   const { t } = useTranslation('sales');
   const statuses = useOrderStatusLabels();
   const types = useOrderTypeLabels();
 
   return [
     column<PosOrder>('name', t('number', 'Number'), FIELD_ICONS.number, 160, (order) => (
-      <NameCell onOpen={() => onOpen(order.id)}>{order.number}</NameCell>
+      <RecordCell record={{ contentType: POS_ORDER_TYPE, contentId: order.id }}>
+        {order.number}
+      </RecordCell>
     )),
     column<PosOrder>('taken', t('taken', 'Taken'), FIELD_ICONS.date, 170, (order) => (
       <When date={order.createdAt} />
@@ -78,13 +79,11 @@ export const OrdersTable = ({
   filters,
   filtered,
   empty,
-  onOpen,
 }: {
   posId: string;
   filters: ListParams;
   filtered: boolean;
   empty: ReactNode;
-  onOpen: (id: string) => void;
 }) => {
   const query = useInfiniteQuery(
     orpc.posOrders.list.infiniteOptions({
@@ -97,7 +96,7 @@ export const OrdersTable = ({
   return (
     <CursorTable
       tableId="sales_pos_orders"
-      columns={useColumns(onOpen)}
+      columns={useColumns()}
       rows={query.data?.pages.flatMap((page) => page.items) ?? []}
       loading={query.isPending}
       error={query.error}

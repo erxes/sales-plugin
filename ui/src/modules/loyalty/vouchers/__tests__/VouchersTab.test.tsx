@@ -95,10 +95,10 @@ describe('the Vouchers tab on a customer', () => {
     await vi.waitFor(() => expect(button('Give a voucher')).toBeDefined());
     await click(button('Give a voucher'));
 
-    expect(openNew).toHaveBeenCalledWith('sales:voucher', {
-      ownerType: 'customer',
-      ownerIds: ['cust-bat'],
-    });
+    expect(openNew.mock.lastCall?.slice(0, 2)).toEqual([
+      'sales:voucher',
+      { ownerType: 'customer', ownerIds: ['cust-bat'] },
+    ]);
   });
 
   it('shows vouchers only to members who may see them, and giving to those who may give', async () => {

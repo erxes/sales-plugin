@@ -1,7 +1,7 @@
 import { IconRefresh } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Input, Label, Switch, Textarea, useConfirm } from 'erxes-ui';
-import { type ReactNode, useState } from 'react';
+import { Button, Input, Label, PanelFormRow, Switch, Textarea, useConfirm } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutationHandlers } from '~/lib/mutations.ts';
 import type { PapaDelivery, PosOrderDetail } from '~/lib/types.ts';
@@ -9,14 +9,6 @@ import { orpc } from '~/orpc.ts';
 import { PAPA_CANCELLABLE, PAPA_RESENDABLE } from './labels.ts';
 
 const useHandlers = () => useMutationHandlers([orpc.papa.key(), orpc.posOrders.key()]);
-
-/** A labelled box of the send form. */
-const Field = ({ id, label, children }: { id: string; label: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-1.5">
-    <Label htmlFor={id}>{label}</Label>
-    {children}
-  </div>
-);
 
 /** Who gets it and what the driver reads; Papa then announces it to drivers. */
 export const SendAction = ({
@@ -36,41 +28,44 @@ export const SendAction = ({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         send.mutate({ orderId: order.id, receiverName, receiverPhone, note, receiverPays });
       }}
     >
-      <Field id="papa-receiver-name" label={t('papa-receiver-name', 'Receiver name')}>
+      <PanelFormRow htmlFor="papa-receiver-name" label={t('papa-receiver-name', 'Receiver name')}>
         <Input
           id="papa-receiver-name"
           value={receiverName}
           onChange={(e) => setReceiverName(e.target.value)}
         />
-      </Field>
-      <Field id="papa-receiver-phone" label={t('papa-receiver-phone', 'Receiver phone')}>
+      </PanelFormRow>
+      <PanelFormRow
+        htmlFor="papa-receiver-phone"
+        label={t('papa-receiver-phone', 'Receiver phone')}
+      >
         <Input
           id="papa-receiver-phone"
           value={receiverPhone}
           onChange={(e) => setReceiverPhone(e.target.value)}
         />
-      </Field>
-      <Field id="papa-driver-note" label={t('papa-note', 'Driver note')}>
+      </PanelFormRow>
+      <PanelFormRow htmlFor="papa-driver-note" label={t('papa-note', 'Driver note')}>
         <Textarea
           id="papa-driver-note"
           rows={2}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-      </Field>
+      </PanelFormRow>
       <div className="flex items-center gap-2">
         <Switch id="papa-receiver-pays" checked={receiverPays} onCheckedChange={setReceiverPays} />
         <Label htmlFor="papa-receiver-pays">
           {t('papa-receiver-pays', 'The receiver pays the fee')}
         </Label>
       </div>
-      <Button type="submit" size="sm" className="self-start" disabled={send.isPending}>
+      <Button type="submit" size="lg" className="self-start" disabled={send.isPending}>
         {retry ? t('papa-send-again', 'Send again') : t('papa-send', 'Send to Papa')}
       </Button>
     </form>
@@ -85,17 +80,17 @@ const CancelAction = ({ delivery }: { delivery: PapaDelivery }) => {
   const cancel = useMutation(orpc.papa.cancel.mutationOptions(useHandlers()));
 
   return (
-    <div className="flex flex-col gap-2">
-      <Field id="papa-cancel-reason" label={t('papa-cancel-reason', 'Why cancel')}>
+    <div className="flex flex-col gap-4">
+      <PanelFormRow htmlFor="papa-cancel-reason" label={t('papa-cancel-reason', 'Why cancel')}>
         <Textarea
           id="papa-cancel-reason"
           rows={2}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
-      </Field>
+      </PanelFormRow>
       <Button
-        size="sm"
+        size="lg"
         variant="destructive"
         className="self-start"
         disabled={cancel.isPending}
@@ -117,9 +112,9 @@ const PayAction = ({ delivery }: { delivery: PapaDelivery }) => {
   const pay = useMutation(orpc.papa.pay.mutationOptions(useHandlers()));
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Button
-        size="sm"
+        size="lg"
         variant="outline"
         disabled={pay.isPending}
         onClick={() => pay.mutate({ orderId: delivery.orderId, method: 'wallet' })}
@@ -127,7 +122,7 @@ const PayAction = ({ delivery }: { delivery: PapaDelivery }) => {
         {t('papa-pay-wallet', 'Pay from the Papa wallet')}
       </Button>
       <Button
-        size="sm"
+        size="lg"
         variant="outline"
         disabled={pay.isPending}
         onClick={() => pay.mutate({ orderId: delivery.orderId, method: 'outside' })}
@@ -147,14 +142,14 @@ const PhotoAction = ({ delivery }: { delivery: PapaDelivery }) => {
   if (!photo.data?.image) return null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
       <img
         src={photo.data.image}
         alt={t('papa-photo', 'The driver’s photo')}
         className="max-h-60 w-fit rounded-md border"
       />
       <Button
-        size="sm"
+        size="lg"
         className="self-start"
         disabled={approve.isPending}
         onClick={() => approve.mutate({ orderId: delivery.orderId })}
@@ -176,17 +171,21 @@ export const LiveActions = ({ delivery }: { delivery: PapaDelivery }) => {
   const owned = delivery.status === 'FAILED' && Boolean(delivery.papaOrderId);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-2">
         {delivery.papaOrderId && (
-          <Button disabled={refresh.isPending} onClick={() => refresh.mutate({ orderId })}>
+          <Button
+            size="lg"
+            disabled={refresh.isPending}
+            onClick={() => refresh.mutate({ orderId })}
+          >
             <IconRefresh className={refresh.isPending ? 'animate-spin' : undefined} />
             {t('papa-refresh', 'Ask Papa now')}
           </Button>
         )}
         {delivery.status === 'START' && (
           <Button
-            size="sm"
+            size="lg"
             variant="outline"
             disabled={markDelivered.isPending}
             onClick={() =>

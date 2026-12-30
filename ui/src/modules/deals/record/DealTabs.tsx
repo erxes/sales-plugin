@@ -1,5 +1,6 @@
 import { Spinner, type TRecordSlotProps } from 'erxes-ui';
 import type { ReactNode } from 'react';
+import { RecordTab } from '~/components/RecordRows.tsx';
 import { ErrorState } from '~/components/States.tsx';
 import { useMe } from '~/lib/me.ts';
 import type { DealDetail } from '~/lib/types.ts';
@@ -50,14 +51,14 @@ export const DealChecklistsTab = ({ contentId }: TRecordSlotProps) => (
 
 /** eBarimt: the tax receipts issued for the deal. */
 export const DealReceiptsTab = ({ contentId }: TRecordSlotProps) => (
-  <div className="p-3">
+  <RecordTab>
     <DealReceipts dealId={contentId} />
-  </div>
+  </RecordTab>
 );
 
 /** POS orders made into this deal, each opening on top. */
 export const DealOrdersTab = ({ contentId }: TRecordSlotProps) => (
-  <div className="p-1">
+  <RecordTab>
     <OrderRows input={{ dealId: contentId }} />
-  </div>
+  </RecordTab>
 );

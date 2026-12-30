@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Sheet, useMoney } from 'erxes-ui';
+import { PanelSection, Sheet, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
-import { FormSection } from '~/components/FormSection.tsx';
 import { JsonSection } from '~/components/JsonSection.tsx';
 import { ErrorState, Loading } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -22,7 +21,7 @@ const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
   const dates = useDates();
 
   return (
-    <div className="flex flex-col gap-1">
+    <PanelSection title={t('general', 'General')}>
       <Row icon={FIELD_ICONS.status} label={t('status', 'Status')}>
         <StatusBadge receipt={receipt} />
       </Row>
@@ -30,7 +29,7 @@ const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
         <ReceiptSource receipt={receipt} />
       </Row>
       <Row icon={FIELD_ICONS.number} label={t('bill-id', 'Bill id')}>
-        <span className="font-mono text-xs">{receipt.billId}</span>
+        <span className="font-mono">{receipt.billId}</span>
       </Row>
       <Row icon={FIELD_ICONS.number} label={t('number', 'Number')}>
         {receipt.number}
@@ -75,7 +74,7 @@ const Properties = ({ receipt }: { receipt: ReceiptDetail }) => {
           </Link>
         </Row>
       )}
-    </div>
+    </PanelSection>
   );
 };
 
@@ -86,18 +85,18 @@ const Returns = ({ receipt }: { receipt: ReceiptDetail }) => {
   if (receipt.returns.length === 0) return null;
 
   return (
-    <FormSection title={t('receipt-returns', 'Returns')}>
+    <PanelSection title={t('receipt-returns', 'Returns')}>
       {receipt.returns.map((one) => (
         <Link
           key={one.id}
           to={paths.ebarimtReceipt(one.id)}
-          className="flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-muted/50"
+          className="-mx-2 flex min-h-9 items-center gap-3 rounded-sm px-2 py-1.5 hover:bg-accent focus-visible:shadow-focus focus-visible:outline-hidden"
         >
           <span className="flex-1">{dates.dateTime(one.createdAt)}</span>
           <StatusBadge receipt={one} />
         </Link>
       ))}
-    </FormSection>
+    </PanelSection>
   );
 };
 
@@ -119,24 +118,22 @@ export const ReceiptSheet = ({ id, onClose }: { id: string; onClose: () => void 
           {receipt.data && <ReceiptActions receipt={receipt.data} />}
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content>
-          <div className="flex flex-col gap-2">
-            {receipt.error && (
-              <ErrorState error={receipt.error} retry={() => void receipt.refetch()} />
-            )}
-            {receipt.isPending && <Loading />}
-            {receipt.data && (
-              <>
-                <Properties receipt={receipt.data} />
-                <Returns receipt={receipt.data} />
-                <JsonSection
-                  title={t('posapi-response', 'PosAPI response')}
-                  value={receipt.data.response}
-                  error={receipt.data.error}
-                />
-              </>
-            )}
-          </div>
+        <Sheet.Content inset="none">
+          {receipt.error && (
+            <ErrorState error={receipt.error} retry={() => void receipt.refetch()} />
+          )}
+          {receipt.isPending && <Loading />}
+          {receipt.data && (
+            <>
+              <Properties receipt={receipt.data} />
+              <Returns receipt={receipt.data} />
+              <JsonSection
+                title={t('posapi-response', 'PosAPI response')}
+                value={receipt.data.response}
+                error={receipt.data.error}
+              />
+            </>
+          )}
         </Sheet.Content>
       </Sheet.View>
     </Sheet>

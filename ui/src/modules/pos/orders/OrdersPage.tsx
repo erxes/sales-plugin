@@ -1,7 +1,7 @@
 import { memberQueries } from '@erxes/core-contract/client';
 import { IconReceipt } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { ListFilter, PageContainer, useListFilterParams, useOpenRecord, ViewBar } from 'erxes-ui';
+import { ListFilter, PageContainer, useListFilterParams, ViewBar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { EmptyState } from '~/components/States.tsx';
@@ -18,7 +18,6 @@ import { StockShortfalls } from './StockShortfalls.tsx';
 export const OrdersPage = () => {
   const { t } = useTranslation('sales');
   const { posId = '' } = useParams();
-  const { open } = useOpenRecord();
   const filters = useListFilterParams();
   const pos = useQuery(orpc.pos.get.queryOptions({ input: { id: posId } }));
   const summary = useOrdersSummary(posId, filters);
@@ -41,7 +40,6 @@ export const OrdersPage = () => {
         posId={posId}
         filters={filters}
         filtered={Boolean(filters.filter || filters.search)}
-        onOpen={(id) => open({ contentType: POS_ORDER_TYPE, contentId: id })}
         empty={
           <EmptyState
             icon={<IconReceipt />}

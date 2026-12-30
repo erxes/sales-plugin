@@ -13,9 +13,9 @@ import {
 import { Badge, PanelSection, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
+import { Member } from '~/components/Member.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
-import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PapaDelivery } from '~/lib/types.ts';
 import { DeliveryMap } from './DeliveryMap.tsx';
 import { usePapaStatusLabels, usePapaStepLabels } from './labels.ts';
@@ -141,31 +141,28 @@ const History = ({ delivery }: Props) => {
   const { t } = useTranslation('sales');
   const steps = usePapaStepLabels();
   const dates = useDates();
-  const people = useMembers([delivery.sentBy, delivery.cancelledBy]);
 
   return (
     <PanelSection title={t('papa-history', 'History')}>
       <Row icon={FIELD_ICONS.date} label={t('papa-sent', 'Sent')}>
-        {delivery.sentAt &&
-          [
-            dates.dateTime(delivery.sentAt),
-            delivery.sentBy
-              ? nameOf(people.get(delivery.sentBy))
-              : t('papa-automatic', 'automatically'),
-          ].join(' · ')}
+        {delivery.sentAt && (
+          <>
+            {dates.dateTime(delivery.sentAt)}
+            {delivery.sentBy ? (
+              <Member id={delivery.sentBy} />
+            ) : (
+              t('papa-automatic', 'automatically')
+            )}
+          </>
+        )}
       </Row>
       <Row icon={FIELD_ICONS.date} label={t('papa-delivered', 'Delivered')}>
         {delivery.deliveredAt && dates.dateTime(delivery.deliveredAt)}
       </Row>
       {delivery.closedAt && (
         <Row icon={FIELD_ICONS.date} label={t('papa-closed', 'Ended')}>
-          {[
-            dates.dateTime(delivery.closedAt),
-            delivery.cancelReason,
-            delivery.cancelledBy && nameOf(people.get(delivery.cancelledBy)),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {[dates.dateTime(delivery.closedAt), delivery.cancelReason].filter(Boolean).join(' · ')}
+          {delivery.cancelledBy && <Member id={delivery.cancelledBy} />}
         </Row>
       )}
       <Row icon={FIELD_ICONS.stage} label={t('papa-deal-step', 'Deal')}>

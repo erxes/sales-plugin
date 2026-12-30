@@ -8,7 +8,7 @@ import {
   column,
   CursorTable,
   leadingColumns,
-  NameCell,
+  RecordCell,
   TextCell,
 } from '~/components/CursorTable.tsx';
 import { MemberAvatars } from '~/components/MemberAvatar.tsx';
@@ -20,6 +20,7 @@ import type { Deal, DealListInput, Stage } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
 import { orpc } from '~/orpc.ts';
 import { DealsCommandBar } from './DealsCommandBar.tsx';
+import { DEAL_TYPE } from './record/dealRecord.ts';
 
 const PAGE = 50;
 
@@ -72,10 +73,10 @@ const useColumns = (
   return [
     ...leadingColumns<Deal>(onOpen),
     column<Deal>('name', t('deal', 'Deal'), FIELD_ICONS.name, 280, (deal) => (
-      <NameCell onOpen={() => onOpen(deal.id)}>
-        {deal.number && <span className="text-muted-foreground">{deal.number}</span>}
+      <RecordCell record={{ contentType: DEAL_TYPE, contentId: deal.id }}>
+        {deal.number && <span className="text-muted-foreground">{deal.number} </span>}
         {deal.name}
-      </NameCell>
+      </RecordCell>
     )),
     column<Deal>('stage', t('stage', 'Stage'), FIELD_ICONS.stage, 160, (deal) => (
       <StageCell stage={stageOf.get(deal.stageId)} />

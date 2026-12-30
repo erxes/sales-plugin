@@ -4,13 +4,11 @@ import {
   IconDots,
   IconEye,
   IconEyeOff,
-  IconLock,
   IconTrash,
 } from '@tabler/icons-react';
 import {
   Button,
   Command,
-  IconTip,
   Popover,
   Skeleton,
   TextField,
@@ -19,16 +17,19 @@ import {
   useOpenRecord,
   useRecordPanel,
 } from 'erxes-ui';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ContactLinks } from '~/components/Contact.tsx';
+import { Picker } from '~/components/Picker.tsx';
 import { useMe } from '~/lib/me.ts';
-import type { DealDetail as Deal, PipelineStage } from '~/lib/types.ts';
-import { useMoveLock } from '@/deals/stageMoves.tsx';
-import { DEAL_TYPE, stagesFor, useDeal, useDealPipeline } from './dealRecord.ts';
+import type { DealDetail as Deal } from '~/lib/types.ts';
+import { useStageOptions } from '@/deals/stageMoves.tsx';
+import { DEAL_TYPE, useDeal } from './dealRecord.ts';
+import { type DealMoves, useDealMoves } from './useDealMoves.ts';
 import { useDealMutations } from './useDealMutations.ts';
 
 /**
- * The panel header's title: the deal's name, renamed in place as core renames a company (click,
+ * The heading: the deal's name, renamed in place as core renames a company (click,
  * Enter saves, Escape cancels).
  */
 export const DealTitle = ({ contentId }: TRecordSlotProps) => {
@@ -37,13 +38,13 @@ export const DealTitle = ({ contentId }: TRecordSlotProps) => {
   const deal = useDeal(contentId);
   const { update } = useDealMutations();
 
-  if (deal.isPending) return <Skeleton className="h-4 w-32" />;
+  if (deal.isPending) return <Skeleton className="h-6 w-40" />;
 
-  if (!deal.data) return <span className="truncate">{deal.error?.message}</span>;
+  if (!deal.data) return deal.error?.message;
 
   const { id, name } = deal.data;
 
-  if (!me.can('deal.manage')) return <span className="truncate">{name}</span>;
+  if (!me.can('deal.manage')) return name;
 
   return (
     <TextField
@@ -54,6 +55,29 @@ export const DealTitle = ({ contentId }: TRecordSlotProps) => {
       onSave={(next) => {
         if (next.trim() && next.trim() !== name) update.mutate({ id, name: next.trim() });
       }}
+    />
+  );
+};
+
+/** The deal's stage; it opens the pipeline's stages to move the deal to. */
+const DealStage = ({
+  deal,
+  stages,
+  disabled,
+  onMove,
+}: Pick<DealMoves, 'deal' | 'stages' | 'disabled' | 'onMove'>) => {
+  const { t } = useTranslation('sales');
+  const options = useStageOptions(deal.stageId, stages);
+
+  return (
+    <Picker
+      variant="outline"
+      className="w-auto max-w-full"
+      label={t('stage', 'Stage')}
+      disabled={disabled}
+      value={deal.stageId}
+      onChange={(stageId) => stageId && onMove(stageId)}
+      options={options}
     />
   );
 };
@@ -118,104 +142,24 @@ const DealMenuItems = ({ deal, close }: { deal: Deal; close: () => void }) => {
   );
 };
 
-/** Won reads as the good end, lost as the bad one. */
-const OUTCOME_TONES = { won: 'primary', lost: 'destructive' } as const;
+/** Under the name: the deal's number, its stage to change, and whom it is for, one click away. */
+export const DealSubtitle = ({ contentId }: TRecordSlotProps) => {
+  const { moves } = useDealMoves(contentId);
 
-/**
- * Moves the deal to its pipeline's first `probability` stage. While the deal is in such a stage
- * the button reads as pressed and does nothing.
- */
-const OutcomeButton = ({
-  deal,
-  stages,
-  probability,
-  pending,
-  onMove,
-  children,
-}: {
-  deal: Deal;
-  stages: PipelineStage[];
-  probability: keyof typeof OUTCOME_TONES;
-  pending: boolean;
-  onMove: (stageId: string) => void;
-  children: ReactNode;
-}) => {
-  const { t } = useTranslation('sales');
-  const lockOf = useMoveLock();
-  const target = stages.find((stage) => stage.probability === probability);
+  if (!moves) return null;
 
-  const reached = stages.some(
-    (stage) => stage.id === deal.stageId && stage.probability === probability,
-  );
-
-  if (!target) return null;
-
-  // Pressed, a click does nothing, so nothing is locked.
-  const from = stages.find((stage) => stage.id === deal.stageId);
-  const locked = reached ? null : lockOf(from, target);
-
-  const button = (
-    <Button
-      variant={reached ? 'secondary' : 'outline'}
-      size="sm"
-      aria-pressed={reached}
-      aria-description={locked ?? undefined}
-      disabled={pending || Boolean(locked)}
-      title={
-        reached || locked ? undefined : t('move-to', 'Move to {{name}}', { name: target.name })
-      }
-      tone={OUTCOME_TONES[probability]}
-      onClick={() => {
-        if (!reached) onMove(target.id);
-      }}
-    >
-      {locked && <IconLock aria-hidden="true" />}
-      {children}
-    </Button>
-  );
-
-  // A disabled button takes no pointer, so the span around it shows why.
-  return locked ? (
-    <IconTip label={locked}>
-      <span className="flex">{button}</span>
-    </IconTip>
-  ) : (
-    button
-  );
-};
-
-/** Won and Lost, for a member who may move the deal, when its pipeline has those stages. */
-const Outcomes = ({ deal }: { deal: Deal }) => {
-  const { t } = useTranslation('sales');
-  const me = useMe();
-  const pipeline = useDealPipeline(deal);
-  const { move } = useDealMutations();
-
-  if (!me.can('deal.manage') || !pipeline.data) return null;
-
-  const common = {
-    deal,
-    stages: stagesFor(pipeline.data, deal),
-    pending: move.isPending,
-    onMove: (stageId: string) => move.mutate({ id: deal.id, stageId }),
-  };
+  const { deal, stages, disabled, onMove } = moves;
 
   return (
     <>
-      <OutcomeButton {...common} probability="won">
-        {t('won', 'Won')}
-      </OutcomeButton>
-      <OutcomeButton {...common} probability="lost">
-        {t('lost', 'Lost')}
-      </OutcomeButton>
+      {deal.number && <span className="text-muted-foreground tabular-nums">{deal.number}</span>}
+      <DealStage deal={deal} stages={stages} disabled={disabled} onMove={onMove} />
+      <ContactLinks customerId={deal.customerId} companyId={deal.companyId} />
     </>
   );
 };
 
-/**
- * The header's actions: the deal's number (the Detail tab has it while the panel is narrow),
- * Won and Lost, then the menu, drawn as core's contact menu (a command list under the dots).
- */
+/** The header's menu, drawn as core's contact menu (a command list under the dots). */
 export const DealActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
   const [open, setOpen] = useState(false);
@@ -224,42 +168,33 @@ export const DealActions = ({ contentId }: TRecordSlotProps) => {
   if (!deal.data) return null;
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      {deal.data.number && (
-        <span className="hidden truncate font-mono text-xs text-muted-foreground @lg/record-panel:inline">
-          #{deal.data.number}
-        </span>
-      )}
-      <Outcomes deal={deal.data} />
-      <Popover open={open} onOpenChange={setOpen}>
-        <Popover.Trigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7"
-              aria-label={t('deal-actions', 'Deal actions')}
-              title={t('deal-actions', 'Deal actions')}
-            />
-          }
-        >
-          <IconDots className="size-4" />
-        </Popover.Trigger>
-        <Popover.Content
-          variant="flush"
-          aria-label={t('deal-actions', 'Deal actions')}
-          className="min-w-70"
-          align="end"
-          side="bottom"
-          sideOffset={8}
-        >
-          <Command>
-            <Command.List>
-              <DealMenuItems deal={deal.data} close={() => setOpen(false)} />
-            </Command.List>
-          </Command>
-        </Popover.Content>
-      </Popover>
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('deal-actions', 'Deal actions')}
+            title={t('deal-actions', 'Deal actions')}
+          />
+        }
+      >
+        <IconDots />
+      </Popover.Trigger>
+      <Popover.Content
+        variant="flush"
+        aria-label={t('deal-actions', 'Deal actions')}
+        className="min-w-70"
+        align="end"
+        side="bottom"
+        sideOffset={8}
+      >
+        <Command>
+          <Command.List>
+            <DealMenuItems deal={deal.data} close={() => setOpen(false)} />
+          </Command.List>
+        </Command>
+      </Popover.Content>
+    </Popover>
   );
 };

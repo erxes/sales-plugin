@@ -100,7 +100,7 @@ export const LinesFooter = ({
   usePageHotkey('$', () => onPaying(!paying), { useKey: true, when: () => !disabled });
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-t px-3 py-3">
+    <div className="flex flex-wrap items-end justify-between gap-3 border-t px-4 py-3">
       <div className="flex flex-wrap items-center gap-1">
         <Breakdown deal={deal} currencies={currenciesOf(deal)} disabled={disabled} />
         <DealCoupon deal={deal} disabled={disabled} />

@@ -3,6 +3,7 @@ import {
   DateField,
   Editor,
   Input,
+  PanelFormColumns,
   PanelFormLayout,
   PanelFormRow,
   type TDataValue,
@@ -15,7 +16,6 @@ import { Picker } from '~/components/Picker.tsx';
 import { ContactField } from '~/components/Contact.tsx';
 import { MembersPicker } from '~/components/pickers.tsx';
 import { StageSelect } from '~/components/StageSelect.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { fromIsoDay, isoDayOf } from '~/lib/format.ts';
 import type { Deal } from '~/lib/types.ts';
 import { FieldRows } from '~/modules/fields/FieldRows.tsx';
@@ -77,17 +77,13 @@ const usePlacement = (defaults: z.infer<typeof Defaults>) => {
 
 const picker = { variant: 'outline' as const, className: 'w-full' };
 
-/** The description editor under the rows, as a new customer's is (NewContactForm). */
+/** The description editor, among the optional rows. */
 const DescriptionRow = ({ value, set }: { value: string; set: (description: string) => void }) => {
   const { t } = useTranslation('sales');
   const label = t('description', 'Description');
 
   return (
-    <div className="flex flex-col gap-1.5 pt-2">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-accent-foreground">
-        <FIELD_ICONS.description className="size-3.5" aria-hidden="true" />
-        {label}
-      </span>
+    <PanelFormRow label={label}>
       <Editor
         initialContent={value}
         onChange={set}
@@ -95,49 +91,47 @@ const DescriptionRow = ({ value, set }: { value: string; set: (description: stri
         label={label}
         isHTML
       />
-    </div>
+    </PanelFormRow>
   );
 };
 
-/** Who the deal is for, who works on it, and when it should close: rows as core's draft has. */
+/** Whom the deal is for, who works on it, and when it should close. */
 const PeopleRows = ({ draft, set }: { draft: Draft; set: (change: Partial<Draft>) => void }) => {
   const { t } = useTranslation('sales');
-  const assignees = t('assignees', 'Assignees');
 
   return (
     <>
-      <PanelFormRow label={t('customer', 'Customer')} icon={FIELD_ICONS.customer}>
+      <PanelFormRow label={t('customer', 'Customer')}>
         <ContactField
           type="customer"
-          disabled={false}
           value={draft.customerId}
           onChange={(customerId) => set({ customerId })}
         />
       </PanelFormRow>
-      <PanelFormRow label={t('company', 'Company')} icon={FIELD_ICONS.company}>
+      <PanelFormRow label={t('company', 'Company')}>
         <ContactField
           type="company"
-          disabled={false}
           value={draft.companyId}
           onChange={(companyId) => set({ companyId })}
         />
       </PanelFormRow>
-      <PanelFormRow label={assignees} icon={FIELD_ICONS.assignees}>
-        <MembersPicker
-          {...picker}
-          empty={assignees}
-          value={draft.assignedUserIds}
-          onChange={(assignedUserIds) => set({ assignedUserIds })}
-        />
-      </PanelFormRow>
-      <PanelFormRow label={t('close-date', 'Close date')} icon={FIELD_ICONS.closeDate}>
-        <DateField
-          aria-label={t('close-date', 'Close date')}
-          placeholder={t('none', 'None')}
-          value={isoDayOf(draft.closeDate)}
-          onSave={(day) => set({ closeDate: fromIsoDay(day) })}
-        />
-      </PanelFormRow>
+      <PanelFormColumns>
+        <PanelFormRow label={t('assignees', 'Assignees')}>
+          <MembersPicker
+            {...picker}
+            value={draft.assignedUserIds}
+            onChange={(assignedUserIds) => set({ assignedUserIds })}
+          />
+        </PanelFormRow>
+        <PanelFormRow label={t('close-date', 'Close date')}>
+          <DateField
+            aria-label={t('close-date', 'Close date')}
+            placeholder={t('none', 'None')}
+            value={isoDayOf(draft.closeDate)}
+            onSave={(day) => set({ closeDate: fromIsoDay(day) })}
+          />
+        </PanelFormRow>
+      </PanelFormColumns>
     </>
   );
 };
@@ -186,13 +180,8 @@ const PlacementRows = ({
   const { t } = useTranslation('sales');
 
   return (
-    <>
-      <PanelFormRow
-        label={t('pipeline', 'Pipeline')}
-        icon={FIELD_ICONS.pipeline}
-        required
-        error={errors.pipeline}
-      >
+    <PanelFormColumns>
+      <PanelFormRow label={t('pipeline', 'Pipeline')} required error={errors.pipeline}>
         <Picker
           {...picker}
           label={t('pipeline', 'Pipeline')}
@@ -206,12 +195,7 @@ const PlacementRows = ({
           options={placement.pipelines}
         />
       </PanelFormRow>
-      <PanelFormRow
-        label={t('stage', 'Stage')}
-        icon={FIELD_ICONS.stage}
-        required
-        error={errors.stage}
-      >
+      <PanelFormRow label={t('stage', 'Stage')} required error={errors.stage}>
         <StageSelect
           stages={placement.stages}
           value={stageId ?? ''}
@@ -219,7 +203,7 @@ const PlacementRows = ({
           onChange={onStage}
         />
       </PanelFormRow>
-    </>
+    </PanelFormColumns>
   );
 };
 
@@ -278,22 +262,14 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         saving={create.isPending}
         saveLabel={t('create-deal', 'Create deal')}
       >
-        <PanelFormRow
-          label={t('name', 'Name')}
-          icon={FIELD_ICONS.name}
-          required
-          htmlFor="deal-name"
-          error={errors.name}
-        >
+        <PanelFormRow label={t('name', 'Name')} required htmlFor="deal-name" error={errors.name}>
           <Input
             ref={nameInput}
             id="deal-name"
             aria-invalid={Boolean(errors.name)}
             maxLength={500}
-            placeholder={t('name', 'Name')}
             value={draft.name}
             variant="bordered"
-            text="sm"
             onChange={(event) => set({ name: event.target.value })}
           />
         </PanelFormRow>
@@ -304,13 +280,13 @@ export const DealNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
           onStage={(next) => set({ stageId: next })}
         />
         <PeopleRows draft={draft} set={set} />
+        {sections}
         <FieldRows
           recordType={DEAL_TIMELINE}
           appliesTo={{}}
           values={draft.properties}
           onChange={(properties) => set({ properties })}
         />
-        {sections}
         <DescriptionRow value={draft.description} set={(description) => set({ description })} />
       </PanelFormLayout>
     </form>

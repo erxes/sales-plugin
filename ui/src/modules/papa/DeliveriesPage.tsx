@@ -9,7 +9,6 @@ import {
   useFormat,
   useListDisplay,
   useMoney,
-  useOpenRecord,
   ViewBar,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -128,7 +127,6 @@ const DeliveryReport = ({ posId, interval }: { posId: string; interval: 'day' | 
 export const DeliveriesPage = () => {
   const { t } = useTranslation('sales');
   const { posId = '' } = useParams();
-  const { open } = useOpenRecord();
 
   const displays = [
     { key: 'list', label: t('papa-each-delivery', 'Each delivery'), icon: IconList },
@@ -160,10 +158,7 @@ export const DeliveriesPage = () => {
         </ListFilter>
       </ViewBar>
       {display === 'list' ? (
-        <DeliveryList
-          posId={posId}
-          onOpen={(orderId) => open({ contentType: POS_ORDER_TYPE, contentId: orderId })}
-        />
+        <DeliveryList posId={posId} />
       ) : (
         <DeliveryReport posId={posId} interval={display === 'month' ? 'month' : 'day'} />
       )}

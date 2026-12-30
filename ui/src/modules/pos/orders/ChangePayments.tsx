@@ -1,11 +1,9 @@
-import { IconCash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import {
-  Button,
   fromAmountInput,
   InputGroup,
   PanelFormRow,
-  Spinner,
+  RecordActionForm,
   toAmountInput,
   useMoney,
 } from 'erxes-ui';
@@ -52,7 +50,7 @@ const PartRow = ({
   error?: string;
   onChange: (text: string) => void;
 }) => (
-  <PanelFormRow label={part.label} icon={IconCash} htmlFor={`pay-${part.key}`} error={error}>
+  <PanelFormRow label={part.label} htmlFor={`pay-${part.key}`} error={error}>
     <InputGroup>
       <InputGroup.Input
         id={`pay-${part.key}`}
@@ -76,7 +74,7 @@ const Balance = ({ left, currency }: { left: number; currency: string }) => {
 
   return (
     <output
-      className={left === 0 ? 'text-xs text-muted-foreground' : 'text-xs text-destructive-text'}
+      className={left === 0 ? 'text-sm text-muted-foreground' : 'text-sm text-destructive-text'}
     >
       {left === 0
         ? t('payments-match', 'The payments add up to the total.')
@@ -121,12 +119,12 @@ export const ChangePayments = ({
   const info = new Map(order.paidAmounts.map((part) => [part.type, part.info]));
 
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-1"
-      onSubmit={(event) => {
-        event.preventDefault();
-
+    <RecordActionForm
+      title={t('change-payments', 'Change payments')}
+      submitLabel={t('save', 'Save')}
+      saving={change.isPending}
+      onCancel={onDone}
+      onSubmit={() => {
         if (typos || left !== 0) return;
 
         change.mutate({
@@ -158,15 +156,6 @@ export const ChangePayments = ({
         />
       ))}
       <Balance left={left} currency={currency} />
-      <span className="flex justify-end gap-1 pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
-          {t('cancel', 'Cancel')}
-        </Button>
-        <Button type="submit" size="sm" disabled={typos || left !== 0 || change.isPending}>
-          {change.isPending && <Spinner size="sm" />}
-          {t('save', 'Save')}
-        </Button>
-      </span>
-    </form>
+    </RecordActionForm>
   );
 };

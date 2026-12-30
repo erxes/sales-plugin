@@ -86,9 +86,10 @@ test('a customer is given a voucher from the vouchers page', async ({
   await panel.getByRole('button', { name: 'Give', exact: true }).click();
 
   // The one voucher given takes the draft's place: what it gives, whose it is, its history.
-  await expect(panel.getByRole('heading', { name: `${campaign.title} Unused` })).toBeVisible();
-  await expect(panel.getByRole('tabpanel')).toContainText(/What it gives\s*−10%/);
-  await expect(panel.getByRole('button', { name: customer.name })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: campaign.title })).toBeVisible();
+  await expect(panel.getByText('Unused', { exact: true })).toBeVisible();
+  await expect(figure(panel, 'What it gives')).toHaveText('−10%');
+  await expect(panel.getByRole('link', { name: customer.name })).toBeVisible();
   await expect(historyOf(panel, owner)).toHaveText([new RegExp(`^Given\\s*${owner}`)]);
   await expectAccessible(page);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
@@ -131,7 +132,7 @@ test('a voucher picked on a deal comes off its total and is used once it is won'
 
   // Won, the deal uses it: it stays on the deal, used, with no way to take it off.
   await panel.getByRole('button', { name: 'Won', exact: true }).click();
-  await expect(panel.getByRole('button', { name: 'Won', pressed: true })).toBeVisible();
+  await expect(panel.getByText(/^Won .*ago|^Won now/)).toBeVisible();
   await expect(panel.getByText('Used', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Take the voucher off' })).toHaveCount(0);
   await expect(figure(panel, 'Total')).toHaveText(money(36_000));
@@ -144,7 +145,7 @@ test('a voucher picked on a deal comes off its total and is used once it is won'
   await expectAccessible(page);
   await openVouchersTab(page, customer.name, tag);
 
-  const used = panel.getByRole('button', { name: `${campaign.title} −10% Used` });
+  const used = panel.getByRole('link', { name: `${campaign.title} −10% Used` });
 
   await expect(used).toBeVisible();
   await expectAccessible(page);

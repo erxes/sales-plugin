@@ -219,7 +219,7 @@ export const PayArea = ({
   return (
     <form
       aria-label={t('payment', 'Payment')}
-      className="flex flex-col gap-3 border-t px-3 py-3"
+      className="flex flex-col gap-3 border-t px-4 py-3"
       onSubmit={(event) => {
         event.preventDefault();
 

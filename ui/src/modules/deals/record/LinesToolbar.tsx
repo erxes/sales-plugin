@@ -94,7 +94,7 @@ export const LinesToolbar = ({
   const { t } = useTranslation('sales');
 
   return (
-    <div className="flex items-center gap-2 px-3 pt-3">
+    <div className="flex items-center gap-2 px-4 pt-3">
       <InputGroup className="flex-1">
         <InputGroup.Addon>
           <IconSearch />

@@ -20,13 +20,15 @@ and renders `./sales` (the `Sales` export) under `/sales/*`.
   `api/src/router.ts`; after a mutation, invalidate `orpc.<group>.key()`.
 - Text uses `t(key, 'English default')` from `react-i18next`.
 - Other plugins draw sections on a deal through core's `recordExtensions` (`hosts: ['sales:deal']`):
-  `DealDetail` renders erxes-ui's `RecordExtensions` first, above the deal's fields, and `DealNew`
+  `DealDetail` renders erxes-ui's `RecordExtensions` under the description, above the deal's fields, and `DealNew`
   renders `useDraftExtensions` among its rows and saves them once the deal exists, before the panel
   shows it. Both share the deal's customer and company as `contacts`, with an `onChange` that sets
   them (a car picked for a deal with no customer brings its driver). A draft section gets the
   opener's `defaults`, so `openNew('sales:deal', { carId })` from another plugin's page starts it
   filled. `DealCard` renders `RecordCardExtensions` under the deal's name: a plugin's `Card` line,
   such as the car.
+- A name shown anywhere is a link: `RecordRow` and `RecordCell` for records, `Contact` for a customer
+  or company, `Member` for a team member (`src/components`).
 - The deals page opens on the board (`useDealDisplays`' first display) until the member picks
   another. A stage folds to a narrow strip from its column header; the folded stages are kept per
   pipeline in this browser (`DealsBoard`'s `foldedStages`).

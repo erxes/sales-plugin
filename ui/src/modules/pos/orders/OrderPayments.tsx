@@ -1,5 +1,5 @@
 import { IconPencil } from '@tabler/icons-react';
-import { Button, useMoney } from 'erxes-ui';
+import { Button, PanelSection, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow } from '~/components/DetailRow.tsx';
@@ -9,6 +9,7 @@ import { useMe } from '~/lib/me.ts';
 import type { PaymentType, PosOrderDetail } from '~/lib/types.ts';
 import { ChangePayments } from './ChangePayments.tsx';
 
+/** One way it was paid; a way it wasn't waits behind "Show empty fields". */
 const Amount = ({
   label,
   amount,
@@ -22,7 +23,7 @@ const Amount = ({
 
   return (
     <DetailRow label={label} icon={FIELD_ICONS.payment}>
-      <span className="tabular-nums">{money(amount, currency)}</span>
+      {amount !== 0 && <span className="tabular-nums">{money(amount, currency)}</span>}
     </DetailRow>
   );
 };
@@ -37,7 +38,7 @@ const Refund = ({ order, titles }: { order: PosOrderDetail; titles: Map<string, 
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-sm text-muted-foreground">
+      <p className="pt-2 text-muted-foreground">
         {t('returned-at', 'Returned {{date}}', { date: dates.dateTime(returnInfo.returnedAt) })}
         {returnInfo.description ? `: ${returnInfo.description}` : ''}
       </p>
@@ -56,7 +57,7 @@ const Refund = ({ order, titles }: { order: PosOrderDetail; titles: Map<string, 
   );
 };
 
-/** How the order was paid, and changing it when a member may. */
+/** How the order was paid; for a member who may, a form to correct it takes their place. */
 export const OrderPayments = ({
   order,
   paymentTypes,
@@ -73,40 +74,41 @@ export const OrderPayments = ({
   const canChange =
     me.can('pos_order.change_payments') && Boolean(order.paidAt) && order.status !== 'return';
 
-  return (
-    <section className="flex flex-col gap-2" aria-labelledby="order-payments">
-      <span className="flex items-center justify-between">
-        <h3 id="order-payments" className="text-sm font-semibold">
-          {t('payments', 'Payments')}
-        </h3>
-        {canChange && !editing && (
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            <IconPencil className="size-4" />
-            {t('change-payments', 'Change payments')}
-          </Button>
-        )}
-      </span>
-      {editing ? (
+  if (editing) {
+    return (
+      <div className="border-b p-4">
         <ChangePayments
           order={order}
           paymentTypes={paymentTypes}
           onDone={() => setEditing(false)}
         />
-      ) : (
-        <div className="flex flex-col gap-1">
-          <Amount label={t('cash', 'Cash')} amount={order.cashAmount} currency={currency} />
-          <Amount label={t('card', 'Card')} amount={order.mobileAmount} currency={currency} />
-          {order.paidAmounts.map((paid) => (
-            <Amount
-              key={paid.type}
-              label={titles.get(paid.type) ?? paid.type}
-              amount={paid.amount}
-              currency={currency}
-            />
-          ))}
-        </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <PanelSection
+      title={t('payments', 'Payments')}
+      end={
+        canChange && (
+          <Button variant="ghost" onClick={() => setEditing(true)}>
+            <IconPencil />
+            {t('change-payments', 'Change payments')}
+          </Button>
+        )
+      }
+    >
+      <Amount label={t('cash', 'Cash')} amount={order.cashAmount} currency={currency} />
+      <Amount label={t('card', 'Card')} amount={order.mobileAmount} currency={currency} />
+      {order.paidAmounts.map((paid) => (
+        <Amount
+          key={paid.type}
+          label={titles.get(paid.type) ?? paid.type}
+          amount={paid.amount}
+          currency={currency}
+        />
+      ))}
       <Refund order={order} titles={titles} />
-    </section>
+    </PanelSection>
   );
 };

@@ -1,192 +1,28 @@
-import { IconCheck, IconLock, IconSquareCheck } from '@tabler/icons-react';
+import { IconLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button,
-  cn,
+  IconTip,
+  RecordFacts,
+  RecordNextStep,
   Skeleton,
-  Tooltip,
+  type TRecordFact,
   type TRecordSlotProps,
   useFormat,
+  useMoney,
   useRecordPanel,
 } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Picker } from '~/components/Picker.tsx';
-import { useMe } from '~/lib/me.ts';
-import type { DealDetail as Deal, PipelineStage as Stage } from '~/lib/types.ts';
+import { useNow } from '~/lib/useNow.ts';
 import { orpc } from '~/orpc.ts';
-import { useMoveLock, useStageOptions } from '@/deals/stageMoves.tsx';
-import { CHECKLISTS_TAB, stagesFor, useDeal, useDealPipeline } from './dealRecord.ts';
-import { useDealMutations } from './useDealMutations.ts';
-
-type Moves = {
-  deal: Deal;
-  stages: Stage[];
-  /** The member may not move the deal. */
-  disabled: boolean;
-  /** Why the member may not move the deal to a stage, or null when they may. */
-  lockOf: (stage: Stage) => string | null;
-  onMove: (stageId: string) => void;
-};
-
-/** The deal's stage and since when; it opens the pipeline's stages to move the deal to. */
-const StageChip = ({ deal, stages, disabled, onMove }: Moves) => {
-  const { t } = useTranslation('sales');
-  const format = useFormat();
-  const options = useStageOptions(deal.stageId, stages);
-  const current = stages.find((stage) => stage.id === deal.stageId);
-
-  return (
-    <Picker
-      variant="outline"
-      label={t('stage', 'Stage')}
-      disabled={disabled}
-      value={deal.stageId}
-      onChange={(stageId) => {
-        if (stageId && stageId !== deal.stageId) onMove(stageId);
-      }}
-      options={options}
-      className="h-7 w-auto max-w-full"
-      display={
-        <span className="flex min-w-0 items-baseline gap-1.5">
-          <span className="truncate font-medium">{current?.name ?? deal.stageName}</span>
-          <span
-            className="shrink-0 text-xs font-normal text-muted-foreground"
-            title={format.dateTime(deal.stageChangedAt)}
-          >
-            {format.relative(deal.stageChangedAt)}
-          </span>
-        </span>
-      }
-    />
-  );
-};
-
-/** A step's name, and why the deal may not go there when it may not. */
-const stepLabel = (name: string, locked: string | null) => (locked ? `${name}: ${locked}` : name);
-
-/**
- * One step: filled and ticked when done, ringed when the deal is in it; a click moves it there.
- * A step the member may not move the deal to shows a lock, and its tooltip says why.
- */
-const Step = ({
-  stage,
-  done,
-  current,
-  disabled,
-  locked,
-  onMove,
-}: {
-  stage: Stage;
-  done: boolean;
-  current: boolean;
-  disabled: boolean;
-  locked: string | null;
-  onMove: (stageId: string) => void;
-}) => {
-  const { t } = useTranslation('sales');
-  const still = disabled || current || Boolean(locked);
-  const why = disabled ? null : locked;
-
-  return (
-    <Tooltip>
-      <Tooltip.Trigger render={<span className="shrink-0" />}>
-        {/* A dot, not a button's look: a plain button with the focus ring Button uses. */}
-        <button
-          type="button"
-          aria-label={
-            still
-              ? stepLabel(stage.name, why)
-              : t('move-to', 'Move to {{name}}', { name: stage.name })
-          }
-          aria-current={current ? 'step' : undefined}
-          aria-disabled={still || undefined}
-          onClick={() => {
-            if (!still) onMove(stage.id);
-          }}
-          className={cn(
-            'flex size-4 items-center justify-center rounded-full border-2 outline-offset-2 transition focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring/70 @2xl/deal-summary:size-5',
-            done
-              ? 'border-primary bg-primary text-primary-foreground'
-              : 'border-border bg-background',
-            current && 'ring-4 ring-primary/20',
-            still ? 'cursor-default' : 'cursor-pointer hover:scale-110',
-            !still && !done && 'hover:border-primary/60',
-          )}
-        >
-          {done ? (
-            <IconCheck
-              aria-hidden="true"
-              strokeWidth={3}
-              className="size-2.5 @2xl/deal-summary:size-3"
-            />
-          ) : (
-            why && (
-              <IconLock
-                aria-hidden="true"
-                className="size-2.5 text-muted-foreground @2xl/deal-summary:size-3"
-              />
-            )
-          )}
-        </button>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{stepLabel(stage.name, why)}</Tooltip.Content>
-    </Tooltip>
-  );
-};
-
-/**
- * The pipeline's open stages in order, done up to the deal's own. Won and lost end a deal, so
- * they are the header's buttons, not steps: a won deal has every step done, a lost one none.
- */
-const Steps = ({ deal, stages, disabled, lockOf, onMove }: Moves) => {
-  const { t } = useTranslation('sales');
-
-  const steps = stages.filter(
-    (stage) => stage.probability !== 'won' && stage.probability !== 'lost',
-  );
-
-  const won = stages.some((stage) => stage.id === deal.stageId && stage.probability === 'won');
-  const reached = won ? steps.length - 1 : steps.findIndex((stage) => stage.id === deal.stageId);
-
-  if (steps.length < 2) return null;
-
-  return (
-    <Tooltip.Provider>
-      <ol
-        aria-label={t('stages', 'Stages')}
-        className="order-last flex min-w-0 basis-full items-center overflow-x-auto p-1 @2xl/deal-summary:order-none @2xl/deal-summary:flex-1 @2xl/deal-summary:basis-0"
-      >
-        {steps.map((stage, index) => (
-          <li
-            key={stage.id}
-            className="flex min-w-6 flex-1 items-center last:min-w-0 last:flex-none @2xl/deal-summary:min-w-8"
-          >
-            <Step
-              stage={stage}
-              done={index <= reached}
-              current={stage.id === deal.stageId}
-              disabled={disabled}
-              locked={lockOf(stage)}
-              onMove={onMove}
-            />
-            {index < steps.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'mx-0.5 h-0.5 min-w-1 flex-1 rounded-full @2xl/deal-summary:mx-1',
-                  index < reached ? 'bg-primary' : 'bg-border',
-                )}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
-    </Tooltip.Provider>
-  );
-};
+import { closeStatusOf } from '@/deals/closeStatus.ts';
+import { CHECKLISTS_TAB } from './dealRecord.ts';
+import { DealSteps } from './DealSteps.tsx';
+import { type DealMoves, useDealMoves } from './useDealMoves.ts';
 
 /** How many of the deal's checklist items are done; a click opens its Checklists tab. */
-const ChecklistCount = ({ dealId }: { dealId: string }) => {
+const useChecklistFact = (dealId: string): TRecordFact | null => {
   const { t } = useTranslation('sales');
   const panel = useRecordPanel();
   const lists = useQuery(orpc.checklists.list.queryOptions({ input: { dealId } }));
@@ -195,68 +31,163 @@ const ChecklistCount = ({ dealId }: { dealId: string }) => {
 
   if (!total) return null;
 
-  const label = t('checklist-progress', '{{checked}} of {{total}} checklist items done', {
-    checked,
-    total,
+  return {
+    label: t('checklists', 'Checklists'),
+    value: (
+      <button
+        type="button"
+        aria-label={t('checklist-progress', '{{checked}} of {{total}} checklist items done', {
+          checked,
+          total,
+        })}
+        disabled={!panel}
+        onClick={() => panel?.setTab(CHECKLISTS_TAB)}
+        className="rounded-sm underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-hidden"
+      >
+        {checked}/{total}
+      </button>
+    ),
+  };
+};
+
+/** What it is worth, when it should close, since when it is in its stage, and its checklists. */
+const Facts = ({ deal }: Pick<DealMoves, 'deal'>) => {
+  const { t } = useTranslation('sales');
+  const format = useFormat();
+  const money = useMoney();
+  const now = useNow();
+  const checklists = useChecklistFact(deal.id);
+  const status = closeStatusOf(deal, now);
+
+  const facts: TRecordFact[] = [
+    { label: t('amount', 'Amount'), value: money(deal.totalAmount, deal.currency) },
+  ];
+
+  if (deal.closeDate) {
+    facts.push({
+      label: t('close-date', 'Close date'),
+      value: format.date(deal.closeDate),
+      tone: status === 'overdue' ? 'destructive' : status === 'soon' ? 'warning' : undefined,
+    });
+  }
+
+  facts.push({
+    label: t('in-stage-since', 'In this stage since'),
+    value: (
+      <time
+        dateTime={new Date(deal.stageChangedAt).toISOString()}
+        title={format.dateTime(deal.stageChangedAt)}
+      >
+        {format.relative(deal.stageChangedAt, now)}
+      </time>
+    ),
   });
 
-  return (
+  if (checklists) facts.push(checklists);
+
+  return <RecordFacts facts={facts} />;
+};
+
+/** Moves the deal to `target`, or shows why the member may not. */
+const OutcomeButton = ({
+  target,
+  usual,
+  moves,
+  children,
+}: {
+  target: DealMoves['stages'][number];
+  /** The step most deals take: the filled button. */
+  usual: boolean;
+  moves: DealMoves;
+  children: ReactNode;
+}) => {
+  const { t } = useTranslation('sales');
+  const locked = moves.lockOf(target);
+
+  const button = (
     <Button
-      variant="outline"
-      size="sm"
-      aria-label={label}
-      title={label}
-      disabled={!panel}
-      onClick={() => panel?.setTab(CHECKLISTS_TAB)}
+      variant={usual ? 'default' : 'outline'}
+      size="lg"
+      aria-description={locked ?? undefined}
+      disabled={moves.disabled || Boolean(locked)}
+      title={locked ? undefined : t('move-to', 'Move to {{name}}', { name: target.name })}
+      onClick={() => moves.onMove(target.id)}
     >
-      <IconSquareCheck aria-hidden="true" />
-      <span className="tabular-nums">
-        {checked}/{total}
-      </span>
+      {locked && <IconLock aria-hidden="true" />}
+      {children}
     </Button>
+  );
+
+  // A disabled button takes no pointer, so the span around it shows why.
+  return locked ? (
+    <IconTip label={locked}>
+      <span className="flex">{button}</span>
+    </IconTip>
+  ) : (
+    button
   );
 };
 
 /**
- * The strip over the deal's tabs: its stage and since when, the pipeline's steps and its
- * checklists' progress. Narrow, the steps take a row of their own.
+ * Closing the deal, in one of its pipeline's first won or lost stage: both while it is open;
+ * once it ended, how and when, and the other end in case it changed.
  */
-export const DealSummary = ({ contentId }: TRecordSlotProps) => {
-  const me = useMe();
-  const deal = useDeal(contentId);
-  const pipeline = useDealPipeline(deal.data);
-  const { move } = useDealMutations();
-  const lockOf = useMoveLock();
+const Outcome = ({ moves }: { moves: DealMoves }) => {
+  const { t } = useTranslation('sales');
+  const format = useFormat();
+  const now = useNow();
+  const { deal, stages } = moves;
+  const ended = stages.find((stage) => stage.id === deal.stageId)?.probability;
+  const wonStage = stages.find((stage) => stage.probability === 'won');
+  const lostStage = stages.find((stage) => stage.probability === 'lost');
+  const when = format.relative(deal.stageChangedAt, now);
 
-  // The Detail tab shows why the deal or its pipeline didn't load.
-  if (deal.error || pipeline.error) return null;
+  if (!wonStage && !lostStage) return null;
 
-  if (!deal.data || !pipeline.data) return <Skeleton className="m-3 h-7" />;
+  const won = wonStage && ended !== 'won' && (
+    <OutcomeButton target={wonStage} usual={ended !== 'lost'} moves={moves}>
+      {t('won', 'Won')}
+    </OutcomeButton>
+  );
 
-  // A move shows at once; the deal refetches before the mutation settles.
-  const shown = move.isPending ? { ...deal.data, stageId: move.variables.stageId } : deal.data;
-  const stages = stagesFor(pipeline.data, deal.data);
-  const from = stages.find((stage) => stage.id === shown.stageId);
+  const lost = lostStage && ended !== 'lost' && (
+    <OutcomeButton target={lostStage} usual={false} moves={moves}>
+      {t('lost', 'Lost')}
+    </OutcomeButton>
+  );
 
-  const moves = {
-    deal: shown,
-    stages,
-    disabled: !me.can('deal.manage') || move.isPending,
-    lockOf: (stage: Stage) => lockOf(from, stage),
-    onMove: (stageId: string) => move.mutate({ id: shown.id, stageId }),
-  };
+  const text =
+    ended === 'won'
+      ? t('won-when', 'Won {{when}}', { when })
+      : ended === 'lost'
+        ? t('lost-when', 'Lost {{when}}', { when })
+        : t('deal-decided', 'Has the customer decided?');
 
   return (
-    <div className="@container/deal-summary flex-none border-b">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
-        <div className="min-w-0 max-w-full">
-          <StageChip {...moves} />
-        </div>
-        <Steps {...moves} />
-        <div className="ml-auto">
-          <ChecklistCount dealId={shown.id} />
-        </div>
-      </div>
-    </div>
+    <RecordNextStep text={text} tone={ended === 'won' ? 'success' : 'default'}>
+      {won}
+      {lost}
+    </RecordNextStep>
+  );
+};
+
+/**
+ * Over the deal's fields: its pipeline's steps, its key figures, and closing it as won or lost
+ * for a member who may move it.
+ */
+export const DealSummary = ({ contentId }: TRecordSlotProps) => {
+  const { moves, failed, canMove } = useDealMoves(contentId);
+
+  // The Detail tab shows why the deal or its pipeline didn't load.
+  if (failed) return null;
+
+  if (!moves) return <Skeleton className="h-16" />;
+
+  return (
+    <>
+      <DealSteps {...moves} />
+      <Facts deal={moves.deal} />
+      {canMove && <Outcome moves={moves} />}
+    </>
   );
 };

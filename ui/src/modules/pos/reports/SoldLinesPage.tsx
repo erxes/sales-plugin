@@ -1,8 +1,8 @@
 import { IconListDetails } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, type RecordTableColumnDef, useFormat, useMoney, useOpenRecord } from 'erxes-ui';
+import { Badge, type RecordTableColumnDef, useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { column, CursorTable, NameCell, TextCell } from '~/components/CursorTable.tsx';
+import { column, CursorTable, RecordCell, TextCell } from '~/components/CursorTable.tsx';
 import { EmptyState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
@@ -21,7 +21,6 @@ const Money = ({ line, amount }: { line: PosSoldLine; amount: number }) => (
 
 const useColumns = (): RecordTableColumnDef<PosSoldLine>[] => {
   const { t } = useTranslation('sales');
-  const { open } = useOpenRecord();
   const format = useFormat();
   const dates = useDates();
   const statuses = useOrderStatusLabels();
@@ -29,9 +28,9 @@ const useColumns = (): RecordTableColumnDef<PosSoldLine>[] => {
 
   return [
     column<PosSoldLine>('name', t('number', 'Number'), FIELD_ICONS.number, 140, (line) => (
-      <NameCell onOpen={() => open({ contentType: POS_ORDER_TYPE, contentId: line.orderId })}>
+      <RecordCell record={{ contentType: POS_ORDER_TYPE, contentId: line.orderId }}>
         {line.number}
-      </NameCell>
+      </RecordCell>
     )),
     column<PosSoldLine>('product', t('product', 'Product'), FIELD_ICONS.product, 200, (line) => (
       <TextCell>{line.name}</TextCell>

@@ -1,5 +1,5 @@
-import { IconGiftCard, IconPackage, IconShoppingCart, IconUserCircle } from '@tabler/icons-react';
-import { PanelField, PanelSection, useMoney } from 'erxes-ui';
+import { IconPackage, IconShoppingCart } from '@tabler/icons-react';
+import { PanelSection, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
@@ -7,11 +7,7 @@ import { paths } from '~/layout/paths.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
 import { useOrgCurrency } from '~/lib/people.ts';
-import { useLoyaltyLabels } from '@/loyalty/labels.ts';
-import { Owner } from '@/loyalty/Owner.tsx';
-import { useVoucherGives } from '@/loyalty/vouchers/gives.ts';
 import { useVoucherLabels, type VoucherDetail } from '@/loyalty/vouchers/labels.ts';
-import { VoucherStateBadge } from '@/loyalty/vouchers/VoucherStateBadge.tsx';
 import { SaleLink } from './SaleLink.tsx';
 import { EndField } from './VoucherChanges.tsx';
 
@@ -50,49 +46,35 @@ const useWorksOn = () => {
   };
 };
 
-/** What the voucher gives: a discount and the sales it works on, or free units and how many are left. */
-const GivesRows = ({ voucher }: { voucher: VoucherDetail }) => {
+/** The sales a discount works on, or how many free units are left. */
+const TermsRows = ({ voucher }: { voucher: VoucherDetail }) => {
   const { t } = useTranslation('sales');
-  const gives = useVoucherGives([voucher]);
   const worksOn = useWorksOn();
   const count = voucher.bonusCount ?? 0;
 
-  return (
-    <>
-      <Row icon={IconGiftCard} label={t('voucher-gives', 'What it gives')}>
-        {gives(voucher)}
-      </Row>
-      {voucher.voucherType === 'bonus' ? (
-        <Row icon={IconPackage} label={t('voucher-units-left', 'Free units left')}>
-          {`${String(count - voucher.bonusUsed)} / ${String(count)}`}
-        </Row>
-      ) : (
-        <Row icon={IconShoppingCart} label={t('voucher-works-on', 'Works on')}>
-          {worksOn(voucher)}
-        </Row>
-      )}
-    </>
+  return voucher.voucherType === 'bonus' ? (
+    <Row icon={IconPackage} label={t('voucher-units-left', 'Free units left')}>
+      {`${String(count - voucher.bonusUsed)} / ${String(count)}`}
+    </Row>
+  ) : (
+    <Row icon={IconShoppingCart} label={t('voucher-works-on', 'Works on')}>
+      {worksOn(voucher)}
+    </Row>
   );
 };
 
 /**
- * The voucher: what it gives, whose it is, its campaign (whose settings it opens), its state,
- * where it came from, when it was given and ends, and when it was used or cancelled and why.
+ * The voucher: its campaign (whose settings it opens), what it works on, where it came from, when
+ * it was given and ends, and when it was used or cancelled and why. Its state and owner are under
+ * its name (`VoucherSubtitle`), what it gives in its key figures.
  */
 export const TermsSection = ({ voucher }: { voucher: VoucherDetail }) => {
   const { t } = useTranslation('sales');
   const labels = useVoucherLabels();
-  const owners = useLoyaltyLabels();
   const dates = useDates();
 
   return (
     <PanelSection title={t('voucher', 'Voucher')}>
-      <GivesRows voucher={voucher} />
-      <PanelField label={owners.ownerType[voucher.ownerType]} icon={IconUserCircle} cell={false}>
-        <span className="flex min-h-7 min-w-0 items-center px-1">
-          <Owner type={voucher.ownerType} id={voucher.ownerId} />
-        </span>
-      </PanelField>
       <Row icon={FIELD_ICONS.labels} label={t('campaign', 'Campaign')}>
         <Link
           className="font-medium underline underline-offset-2"
@@ -101,9 +83,7 @@ export const TermsSection = ({ voucher }: { voucher: VoucherDetail }) => {
           {voucher.campaignTitle}
         </Link>
       </Row>
-      <Row icon={FIELD_ICONS.status} label={t('status', 'Status')}>
-        <VoucherStateBadge state={voucher.state} />
-      </Row>
+      <TermsRows voucher={voucher} />
       <Row icon={FIELD_ICONS.source} label={t('source', 'Source')}>
         {labels.source[voucher.source]}
       </Row>
@@ -136,9 +116,9 @@ export const SalesSection = ({ voucher }: { voucher: VoucherDetail }) => {
     <PanelSection title={t('voucher-sales', 'Sales')}>
       <ul className="flex flex-col">
         {voucher.uses.map((use) => (
-          <li key={use.id} className="flex min-w-0 items-center gap-2 text-xs">
+          <li key={use.id} className="flex min-h-9 min-w-0 items-center gap-2">
             <SaleLink sale={use} />
-            <span className="ml-auto flex-none px-2 text-muted-foreground">
+            <span className="ml-auto flex-none text-xs text-muted-foreground">
               {[
                 voucher.voucherType === 'bonus' &&
                   t('voucher-free-units', '{{count}} free units', {

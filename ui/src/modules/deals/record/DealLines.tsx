@@ -75,7 +75,7 @@ const AddLines = ({
   const [choosing, setChoosing] = useState(false);
 
   return (
-    <div className="mx-3 flex gap-2">
+    <div className="mx-4 flex gap-2">
       <AddLine dealId={dealId} onPick={(productId) => onAdd([productId])} />
       <Button variant="dashed" tone="muted" onClick={() => setChoosing(true)}>
         <IconPlaylistAdd />
@@ -163,7 +163,7 @@ const LinesTable = ({
     // Each view keeps the columns a member picked, hid or moved.
     tableId={fill ? 'sales_deal_lines_all' : 'sales_deal_lines'}
     variant="inset"
-    className={fill ? 'mx-3 min-h-0 w-auto flex-1' : 'mx-3 w-auto'}
+    className={fill ? 'mx-4 min-h-0 w-auto flex-1' : 'mx-4 w-auto'}
   >
     <RecordTable.Scroll
       className={fill ? 'h-full' : 'h-auto'}
@@ -244,7 +244,7 @@ export const DealLines = ({ deal, disabled }: { deal: DealDetail; disabled: bool
         />
       )}
       {shown.length === 0 && (
-        <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">
           {deal.lines.length
             ? t('no-matches', 'No matches')
             : t('no-deal-products', 'No products on this deal yet.')}

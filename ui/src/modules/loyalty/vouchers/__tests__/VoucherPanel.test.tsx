@@ -5,7 +5,12 @@ import { z } from 'zod';
 import { now } from '~/test/deal.ts';
 import { calendarDay, click, dateField, render } from '~/test/render.ts';
 import type { VoucherDetail as Voucher } from '@/loyalty/vouchers/labels.ts';
-import { VoucherActions, VoucherDetail } from '@/loyalty/vouchers/record/VoucherPanel.tsx';
+import {
+  VoucherActions,
+  VoucherDetail,
+  VoucherSubtitle,
+  VoucherSummary,
+} from '@/loyalty/vouchers/record/VoucherPanel.tsx';
 import { button, inputsTo, meWith, type Sent, settle, stubApi, voucherOf } from './api.ts';
 
 const USED_ON_DEAL = {
@@ -50,11 +55,13 @@ beforeEach(() => {
   });
 });
 
-/** The voucher in core's panel: its header menu and Detail tab, once the voucher shows. */
+/** The voucher in core's panel: its header, key figures and Detail tab, once the voucher shows. */
 const panel = async () => {
   await render(
     <MemoryRouter>
       <VoucherActions contentType="sales:voucher" contentId="v-1" />
+      <VoucherSubtitle contentType="sales:voucher" contentId="v-1" />
+      <VoucherSummary contentType="sales:voucher" contentId="v-1" />
       <VoucherDetail contentType="sales:voucher" contentId="v-1" />
     </MemoryRouter>,
   );
@@ -71,7 +78,10 @@ const text = () => document.body.textContent ?? '';
 
 /** Types into a text area the way React hears it. */
 const typeNote = async (label: string, note: string) => {
-  const area = document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`);
+  const area = [...document.querySelectorAll('textarea')].find((each) =>
+    each.labels[0]?.textContent.startsWith(label),
+  );
+
   const descriptor = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
 
   if (!area) throw new Error(`No ${label}`);
@@ -119,6 +129,13 @@ describe('a voucher’s panel', () => {
   it('cancels an unused voucher saying why, and marks one used saying where', async () => {
     await panel();
     await vi.waitFor(() => expect(button('Cancel voucher')).toBeDefined());
+    await click(button('Cancel voucher'));
+
+    // Without a reason it asks for one, and cancels nothing.
+    await click(button('Cancel voucher'));
+    expect(text()).toContain('Write a few words');
+    expect(inputsTo(sent, '/rpc/vouchers/cancel')).toEqual([]);
+
     await typeNote('Why cancel it', 'Asked for a refund');
     await click(button('Cancel voucher'));
 
@@ -128,6 +145,9 @@ describe('a voucher’s panel', () => {
       ]),
     );
 
+    // Done, the form gives its place back to the next step.
+    await vi.waitFor(() => expect(button('Mark used')).toBeDefined());
+    await click(button('Mark used'));
     await typeNote('Where it was used', 'Paper slip at the till');
     await click(button('Mark used'));
 

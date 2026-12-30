@@ -6,7 +6,6 @@ import {
   PageContainer,
   type TListFilterField,
   useListFilterParams,
-  useOpenRecord,
   ViewBar,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +15,6 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
 import { COVER_STATUSES, useCoverStatusLabels } from '@/pos/labels.ts';
 import { PosHeader } from '@/pos/PosHeader.tsx';
-import { POS_COVER_TYPE } from '@/pos/record/posRecords.ts';
 import { CoversTable, useCovers } from './CoversTable.tsx';
 
 /** Every field the covers narrow by; the API applies them (`api/src/modules/pos/covers.ts`). */
@@ -58,7 +56,6 @@ const useCoverFields = (): TListFilterField[] => {
 export const CoversPage = () => {
   const { t } = useTranslation('sales');
   const { posId = '' } = useParams();
-  const { open } = useOpenRecord();
   const filters = useListFilterParams();
   const pos = useQuery(orpc.pos.get.queryOptions({ input: { id: posId } }));
   const covers = useCovers(posId, filters);
@@ -79,7 +76,6 @@ export const CoversPage = () => {
         posId={posId}
         filters={filters}
         filtered={Boolean(filters.filter || filters.search)}
-        onOpen={(id) => open({ contentType: POS_COVER_TYPE, contentId: id })}
         empty={
           <EmptyState
             icon={<IconCashRegister />}

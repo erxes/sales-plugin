@@ -12,8 +12,6 @@
   "add-bundle": "Багц нэмэх",
   "add-campaign": "Аян нэмэх",
   "add-closed-date": "Хаалттай өдөр нэмэх",
-  "add-company": "Байгууллага нэмэх",
-  "add-customer": "Харилцагч нэмэх",
   "add-deal": "Хэлцэл нэмэх",
   "add-deal-to": "{{stage}}-д хэлцэл нэмэх",
   "add-erkhet-pos": "ПОС нэмэх",
@@ -373,7 +371,6 @@
   "less-of": "{{name}}-г нэгээр хасах",
   "line-branch": "{{name}}-ийн салбар",
   "load-failed": "Ачаалж чадсангүй",
-  "load-more": "Цааш ачаалах",
   "loading": "Ачаалж байна",
   "look-up": "Хайх",
   "lost": "Алдсан",
@@ -1527,5 +1524,13 @@
   "stock-below-zero": "Үлдэгдэл хасах боллоо",
   "stock-below-zero-hint": "erxes-тэй холбогдож чадахгүй байхад касс эдгээрийг зарсан. Тавиураа тоолж, байгааг нь орлогод аваарай.",
   "stock-short-line": "{{name}}: {{short}} дутуу, захиалга {{number}}",
-  "dismiss": "Хаах"
+  "dismiss": "Хаах",
+  "in-stage-since": "Энэ шатанд орсон",
+  "won-when": "{{when}} ялсан",
+  "lost-when": "{{when}} алдсан",
+  "deal-decided": "Харилцагч шийдсэн үү?",
+  "voucher-note-needed": "Хэдэн үг бичнэ үү",
+  "voucher-used-elsewhere": "Борлуулалтаас гадуур ашигласан уу?",
+  "line-discount-off": "{{amount}} хөнгөлсөн",
+  "papa-order-paid": "Төлбөр"
 }

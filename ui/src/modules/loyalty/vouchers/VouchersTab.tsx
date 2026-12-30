@@ -2,7 +2,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Button, type TRelationTabProps, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { RecordRow, RecordRows } from '~/components/RecordRows.tsx';
+import { RecordRow, RecordRows, RecordTab } from '~/components/RecordRows.tsx';
 import { useMe } from '~/lib/me.ts';
 import type { OwnerType } from '~/lib/types.ts';
 import { noCursor } from '~/lib/useLoadMore.ts';
@@ -14,7 +14,7 @@ import { VOUCHER_TYPE } from './record/voucherRecord.ts';
 
 addSalesStyles();
 
-const PAGE = 10;
+const PAGE = 30;
 
 type Owned = { ownerType: OwnerType; ownerId: string };
 
@@ -25,7 +25,7 @@ const CLOSED_STATES = VOUCHER_STATES.filter((state) => !OPEN_STATES.some((open) 
 const stateIn = (states: readonly Voucher['state'][]) =>
   JSON.stringify({ match: 'all', rules: [{ path: 'subject.state', op: 'in', value: states }] });
 
-/** The owner's vouchers that still work, every one, then the rest newest first, a page at a time. */
+/** The owner's vouchers that still work, every one, then the rest newest first, a page at a time as the tab scrolls. */
 const useOwnerVouchers = (owner: Owned) => {
   const running = useQuery(
     orpc.vouchers.list.queryOptions({
@@ -60,34 +60,33 @@ const OwnerVouchers = ({ ownerType, ownerId }: Owned) => {
   const { t } = useTranslation('sales');
   const me = useMe();
   const labels = useVoucherLabels();
-  const { open, openNew } = useOpenRecord();
+  const { openNew } = useOpenRecord();
   const { rows, loading, error, closed } = useOwnerVouchers({ ownerType, ownerId });
   const gives = useVoucherGives(rows);
   const endOf = useVoucherEnd();
 
   return (
-    <section className="flex flex-col">
-      {me.can('voucher.issue') && (
-        <div className="flex px-2 pt-2 pb-1">
+    <RecordTab
+      add={
+        me.can('voucher.issue') && (
           <Button
-            variant="ghost"
-            size="xs"
-            className="ml-auto"
+            variant="outline"
             onClick={() => openNew(VOUCHER_TYPE, { ownerType, ownerIds: [ownerId] })}
           >
             <IconPlus />
             {t('voucher-give-one', 'Give a voucher')}
           </Button>
-        </div>
-      )}
-      <RecordRows loading={loading} error={error} empty={!rows.length}>
+        )
+      }
+    >
+      <RecordRows loading={loading} error={error} empty={!rows.length} pages={closed}>
         {rows.map((voucher) => {
           const end = endOf(voucher);
 
           return (
             <RecordRow
               key={voucher.id}
-              onOpen={() => open({ contentType: VOUCHER_TYPE, contentId: voucher.id })}
+              record={{ contentType: VOUCHER_TYPE, contentId: voucher.id }}
               name={voucher.campaignTitle}
               amount={gives(voucher)}
               status={[
@@ -105,18 +104,7 @@ const OwnerVouchers = ({ ownerType, ownerId }: Owned) => {
           );
         })}
       </RecordRows>
-      {closed.hasNextPage && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          disabled={closed.isFetchingNextPage}
-          onClick={() => void closed.fetchNextPage()}
-        >
-          {t('load-more', 'Load more')}
-        </Button>
-      )}
-    </section>
+    </RecordTab>
   );
 };
 
@@ -139,7 +127,7 @@ export const VouchersTab = (props: TRelationTabProps) => {
 
   if (me.loading || !owner || !allowed) {
     return (
-      <div className="p-1">
+      <RecordTab>
         <RecordRows
           denied={
             !me.loading && !allowed
@@ -152,13 +140,9 @@ export const VouchersTab = (props: TRelationTabProps) => {
         >
           {null}
         </RecordRows>
-      </div>
+      </RecordTab>
     );
   }
 
-  return (
-    <div className="p-1">
-      <OwnerVouchers {...owner} />
-    </div>
-  );
+  return <OwnerVouchers {...owner} />;
 };

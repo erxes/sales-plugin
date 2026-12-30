@@ -1,12 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { Badge, PanelSection, Skeleton, Spinner, type TRecordSlotProps } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import {
+  Badge,
+  PanelSection,
+  RecordFacts,
+  Skeleton,
+  Spinner,
+  type TRecordSlotProps,
+  useMoney,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DetailRow as Row } from '~/components/DetailRow.tsx';
+import { Member } from '~/components/Member.tsx';
 import { ErrorState } from '~/components/States.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useDates } from '~/lib/format.ts';
-import { nameOf, useMembers } from '~/lib/people.ts';
 import type { PosOrderDetail } from '~/lib/types.ts';
 import { orpc } from '~/orpc.ts';
 import { BuyerName } from '@/pos/BuyerName.tsx';
@@ -15,51 +22,66 @@ import { OrderLines } from '@/pos/orders/OrderLines.tsx';
 import { OrderPayments } from '@/pos/orders/OrderPayments.tsx';
 import { useOrder } from './posRecords.ts';
 
-/** The panel header's title: the order's number and status. */
+/** The heading: the order's number. */
 export const OrderTitle = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('sales');
+  const order = useOrder(contentId);
+
+  if (order.isPending) return <Skeleton className="h-6 w-32" />;
+
+  if (!order.data) return order.error?.message;
+
+  return t('order-number', 'Order {{number}}', { number: order.data.number });
+};
+
+/** Under the number: the order's status and who bought it, one click away. */
+export const OrderSubtitle = ({ contentId }: TRecordSlotProps) => {
   const statuses = useOrderStatusLabels();
-  const order = useOrder(contentId);
+  const { data: order } = useOrder(contentId);
 
-  if (order.isPending) return <Skeleton className="h-4 w-32" />;
-
-  if (!order.data) return <span className="truncate">{order.error?.message}</span>;
-
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate">
-        {t('order-number', 'Order {{number}}', { number: order.data.number })}
-      </span>
-      <Badge variant="secondary">{statuses[order.data.status]}</Badge>
-    </span>
-  );
-};
-
-/** A slot's body once the order has loaded. */
-const WithOrder = ({
-  contentId,
-  children,
-}: {
-  contentId: string;
-  children: (order: PosOrderDetail) => ReactNode;
-}) => {
-  const order = useOrder(contentId);
-
-  if (order.error) return <ErrorState error={order.error} retry={() => void order.refetch()} />;
-
-  if (!order.data) return <Spinner area="lg" />;
-
-  return children(order.data);
-};
-
-const Properties = ({ order }: { order: PosOrderDetail }) => {
-  const { t } = useTranslation('sales');
-  const types = useOrderTypeLabels();
-  const cashiers = useMembers([order.userId]);
-  const dates = useDates();
+  if (!order) return null;
 
   return (
     <>
+      <Badge variant="secondary">{statuses[order.status]}</Badge>
+      <BuyerName order={order} />
+    </>
+  );
+};
+
+/** What it came to and whether it is paid. */
+export const OrderSummary = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('sales');
+  const money = useMoney();
+  const dates = useDates();
+  const { data: order } = useOrder(contentId);
+
+  if (!order) return null;
+
+  return (
+    <RecordFacts
+      facts={[
+        { label: t('total', 'Total'), value: money(order.totalAmount, order.currency) },
+        order.paidAt
+          ? { label: t('paid', 'Paid'), value: dates.dateTime(order.paidAt) }
+          : {
+              label: t('papa-order-paid', 'Payment'),
+              value: t('unpaid', 'Unpaid'),
+              tone: 'warning',
+            },
+      ]}
+    />
+  );
+};
+
+/** Where, when and by whom the order was taken. */
+const Properties = ({ order }: { order: PosOrderDetail }) => {
+  const { t } = useTranslation('sales');
+  const types = useOrderTypeLabels();
+  const dates = useDates();
+
+  return (
+    <PanelSection title={t('order', 'Order')}>
       <Row icon={FIELD_ICONS.pipeline} label={t('pos', 'POS')}>
         {order.posName}
       </Row>
@@ -69,59 +91,27 @@ const Properties = ({ order }: { order: PosOrderDetail }) => {
       <Row icon={FIELD_ICONS.date} label={t('taken', 'Taken')}>
         {dates.dateTime(order.createdAt)}
       </Row>
-      <Row icon={FIELD_ICONS.paid} label={t('paid', 'Paid')}>
-        {order.paidAt ? dates.dateTime(order.paidAt) : t('unpaid', 'Unpaid')}
-      </Row>
       <Row icon={FIELD_ICONS.cashier} label={t('cashier', 'Cashier')}>
-        {nameOf(order.userId ? cashiers.get(order.userId) : undefined)}
+        {order.userId && <Member id={order.userId} />}
       </Row>
-      <Row icon={FIELD_ICONS.customer} label={t('buyer', 'Buyer')}>
-        <BuyerName order={order} />
+      <Row icon={FIELD_ICONS.table} label={t('table', 'Table')}>
+        {order.slotCode}
       </Row>
-      {order.slotCode && (
-        <Row icon={FIELD_ICONS.table} label={t('table', 'Table')}>
-          {order.slotCode}
-        </Row>
-      )}
-      {order.origin && (
-        <Row icon={FIELD_ICONS.origin} label={t('origin', 'Origin')}>
-          {order.origin}
-        </Row>
-      )}
-      {order.description && (
-        <Row icon={FIELD_ICONS.description} label={t('description', 'Description')}>
-          {order.description}
-        </Row>
-      )}
+      <Row icon={FIELD_ICONS.origin} label={t('origin', 'Origin')}>
+        {order.origin}
+      </Row>
+      <Row icon={FIELD_ICONS.description} label={t('description', 'Description')}>
+        {order.description}
+      </Row>
       <Row icon={FIELD_ICONS.billType} label={t('accounting-response', 'Accounting response')}>
-        {order.accountingResponse || '-'}
+        {order.accountingResponse}
       </Row>
-    </>
+    </PanelSection>
   );
 };
 
-/** The Detail tab: where and when the order was taken, who bought it, and its lines. */
+/** The Detail tab: what was sold, how it was paid, and where and when it was taken. */
 export const OrderDetail = ({ contentId }: TRecordSlotProps) => {
-  const { t } = useTranslation('sales');
-
-  return (
-    <WithOrder contentId={contentId}>
-      {(order) => (
-        <>
-          <PanelSection title={t('order', 'Order')}>
-            <Properties order={order} />
-          </PanelSection>
-          <div className="p-3">
-            <OrderLines order={order} />
-          </div>
-        </>
-      )}
-    </WithOrder>
-  );
-};
-
-/** Payments: how the order was paid, with its POS's payment types; changed here when allowed. */
-export const OrderPaymentsTab = ({ contentId }: TRecordSlotProps) => {
   const order = useOrder(contentId);
 
   const pos = useQuery({
@@ -129,17 +119,19 @@ export const OrderPaymentsTab = ({ contentId }: TRecordSlotProps) => {
     enabled: Boolean(order.data),
   });
 
+  if (order.error) return <ErrorState error={order.error} retry={() => void order.refetch()} />;
+
+  if (!order.data) return <Spinner area="lg" />;
+
   return (
-    <WithOrder contentId={contentId}>
-      {(loaded) => (
-        <div className="p-3">
-          <OrderPayments
-            key={loaded.updatedAt.toString()}
-            order={loaded}
-            paymentTypes={pos.data?.paymentTypes ?? []}
-          />
-        </div>
-      )}
-    </WithOrder>
+    <>
+      <OrderLines order={order.data} />
+      <OrderPayments
+        key={order.data.updatedAt.toString()}
+        order={order.data}
+        paymentTypes={pos.data?.paymentTypes ?? []}
+      />
+      <Properties order={order.data} />
+    </>
   );
 };

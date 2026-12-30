@@ -7,7 +7,7 @@ import {
   column,
   CursorTable,
   leadingColumns,
-  NameCell,
+  RecordCell,
   TextCell,
 } from '~/components/CursorTable.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -18,6 +18,7 @@ import { orpc } from '~/orpc.ts';
 import { Owner } from '@/loyalty/Owner.tsx';
 import { useVoucherEnd, useVoucherGives, type VoucherEnd } from './gives.ts';
 import type { Voucher } from './labels.ts';
+import { VOUCHER_TYPE } from './record/voucherRecord.ts';
 import { VoucherStateBadge } from './VoucherStateBadge.tsx';
 
 const PAGE = 50;
@@ -55,7 +56,9 @@ const useColumns = (
   return [
     ...leadingColumns<Voucher>(onOpen),
     column<Voucher>('name', t('voucher-gives', 'What it gives'), IconGiftCard, 180, (voucher) => (
-      <NameCell onOpen={() => onOpen(voucher.id)}>{gives(voucher)}</NameCell>
+      <RecordCell record={{ contentType: VOUCHER_TYPE, contentId: voucher.id }}>
+        {gives(voucher)}
+      </RecordCell>
     )),
     column<Voucher>('owner', t('owner', 'Owner'), IconUserCircle, 200, (voucher) => (
       <span className="flex h-8 min-w-0 items-center px-1">

@@ -1,5 +1,5 @@
 import { IconCircleCheck, IconCoins, IconStairsUp, IconArrowBackUp } from '@tabler/icons-react';
-import { Badge, Button, Spinner, type TRecordSlotProps, useMoney, useOpenRecord } from 'erxes-ui';
+import { Badge, RecordLink, Spinner, type TRecordSlotProps, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { RecordRows } from '~/components/RecordRows.tsx';
@@ -21,7 +21,7 @@ import {
 } from './dealLoyalty.ts';
 
 const Heading = ({ children }: { children: string }) => (
-  <h3 className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">{children}</h3>
+  <h3 className="pt-3 pb-1 font-semibold">{children}</h3>
 );
 
 /** Stage ids as their names, in the pipeline's order. */
@@ -52,7 +52,7 @@ const EarnRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) => {
       t('earn-needs-customer', 'Choose the deal’s customer or company to earn');
 
     return (
-      <li key={row.campaignId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
+      <li key={row.campaignId} className="flex items-start gap-2 py-2">
         <IconCoins className="mt-0.5 size-4 flex-none text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">
@@ -86,7 +86,7 @@ const TierAndRefundRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty
   return (
     <>
       {data.tiers.map((row) => (
-        <li key={row.programId} className="flex items-start gap-2 px-2 py-1.5 text-sm">
+        <li key={row.programId} className="flex items-start gap-2 py-2">
           <IconStairsUp className="mt-0.5 size-4 flex-none text-muted-foreground" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">
@@ -107,7 +107,7 @@ const TierAndRefundRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty
         </li>
       ))}
       {data.refundStageIds.length > 0 && (
-        <li className="flex items-start gap-2 px-2 py-1.5 text-sm">
+        <li className="flex items-start gap-2 py-2">
           <IconArrowBackUp className="mt-0.5 size-4 flex-none text-muted-foreground" />
           <span className="text-xs text-muted-foreground">
             {t(
@@ -156,7 +156,7 @@ const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) =
       {data.standing.map((row) => (
         <li
           key={[row.programId, row.ownerType, row.ownerId, row.kind, row.campaignId].join(':')}
-          className="flex flex-col gap-0.5 px-2 py-1.5 text-xs"
+          className="flex flex-col gap-0.5 px-2 py-2"
         >
           <span className="flex items-center gap-2">
             <span className="truncate font-medium">{titleOf(row)}</span>
@@ -165,7 +165,7 @@ const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) =
               {points(row.points)}
             </span>
           </span>
-          <span className="flex items-center gap-2 text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="truncate">
               {row.kind === 'spend'
                 ? t('points-pay-amount', 'Pays {{amount}}', {
@@ -186,19 +186,15 @@ const StandingRows = ({ deal, data }: { deal: DealDetail; data: DealLoyalty }) =
 /** The points' history is core's, on the owner's Points tab: opened on top in the panel. */
 const HistoryLink = ({ owner }: { owner: NonNullable<DealLoyalty['owner']> }) => {
   const { t } = useTranslation('sales');
-  const { open } = useOpenRecord();
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="self-start"
-      onClick={() => open({ contentType: `core:${owner.ownerType}`, contentId: owner.ownerId })}
-    >
-      {owner.ownerType === 'customer'
-        ? t('points-history-on-customer', 'Points history: the customer’s Points tab')
-        : t('points-history-on-company', 'Points history: the company’s Points tab')}
-    </Button>
+    <span className="pt-2">
+      <RecordLink record={{ contentType: `core:${owner.ownerType}`, contentId: owner.ownerId }}>
+        {owner.ownerType === 'customer'
+          ? t('points-history-on-customer', 'Points history: the customer’s Points tab')
+          : t('points-history-on-company', 'Points history: the company’s Points tab')}
+      </RecordLink>
+    </span>
   );
 };
 
@@ -209,7 +205,7 @@ const Totals = ({ data }: { data: DealLoyalty }) => {
   const { earned, spent } = pointsTotals(data.standing);
 
   return (
-    <div className="flex flex-wrap gap-2 px-2 pt-2">
+    <div className="flex flex-wrap gap-2">
       <Badge variant="secondary">
         {t('points-earned-n', 'Earned {{points}}', { points: points(earned) })}
       </Badge>
@@ -234,11 +230,11 @@ const Body = ({ deal }: { deal: DealDetail }) => {
   const nothing = !data.earns.length && !data.tiers.length && !data.refundStageIds.length;
 
   return (
-    <div className="flex flex-col pb-3">
+    <div className="flex flex-col gap-1 px-4 py-3 text-sm">
       <Totals data={data} />
       <Heading>{t('where-it-earns', 'Where this deal earns')}</Heading>
       {nothing ? (
-        <p className="px-2 text-xs text-muted-foreground">
+        <p className="text-muted-foreground">
           {t('no-earning-here', 'No campaign earns in this pipeline.')}{' '}
           {managesCampaigns && (
             <Link to={paths.settingsScoreCampaigns} className="text-primary hover:underline">
@@ -247,7 +243,7 @@ const Body = ({ deal }: { deal: DealDetail }) => {
           )}
         </p>
       ) : (
-        <ul>
+        <ul className="flex flex-col divide-y">
           <EarnRows deal={deal} data={data} />
           <TierAndRefundRows deal={deal} data={data} />
         </ul>
@@ -270,7 +266,7 @@ export const DealLoyaltyTab = ({ contentId }: TRecordSlotProps) => {
 
   if (!sees) {
     return (
-      <p className="p-3 text-sm text-muted-foreground">
+      <p className="px-4 py-3 text-sm text-muted-foreground">
         {t('no-loyalty-access', 'You don’t have access to loyalty.')}
       </p>
     );
